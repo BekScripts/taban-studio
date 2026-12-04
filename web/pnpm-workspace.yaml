@@ -1,0 +1,4 @@
+# Workspace members. mockups/ is deliberately not listed: it is never installed,
+# linted, type-checked or tested. Add "apps/*" with the first app.
+packages:
+  - "packages/*"
