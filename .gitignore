@@ -17,6 +17,9 @@ venv/
 .env.*
 !.env.example
 
+# Node
+node_modules/
+
 # Tooling caches
 .pytest_cache/
 .ruff_cache/

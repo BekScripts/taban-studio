@@ -1,8 +1,18 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup sync check lint format format-check types test test-ci \
-        test-unit cov docs docs-build sync-skills check-name clean
+.PHONY: help setup sync check check-python check-web lint format format-check \
+        types imports test test-ci test-unit cov docs docs-build sync-skills \
+        check-name clean
 
 UV := uv
+
+# pnpm runs through corepack, which ships with the Node version pinned in
+# web/.node-version and reads the pnpm version from the packageManager field in
+# web/package.json. CI installs pnpm itself and passes PNPM=pnpm.
+PNPM ?= corepack pnpm
+export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
+# Run from inside web/: corepack resolves packageManager from the working
+# directory, not from pnpm's --dir flag.
+WEB := cd web && $(PNPM)
 
 # Optional trees, resolved at call time: mypy errors on a configured path that
 # matches nothing, and packages/ and scripts/ may be absent or empty.
@@ -14,27 +24,41 @@ help:  ## Show this help
 
 setup:  ## First-time setup: install everything and wire up agent skills
 	$(UV) sync --all-packages --all-groups
+	$(WEB) install --frozen-lockfile
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
 	@echo "Ready. Run 'make check' to verify."
 
 sync:  ## Reinstall the workspace after dependency changes
 	$(UV) sync --all-packages --all-groups
+	$(WEB) install --frozen-lockfile
 
-check: lint format-check types test  ## Everything CI runs — the gate before you push
+check: check-python check-web  ## Everything CI runs, both sides — the gate before you push
+
+check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
+
+check-web:  ## Web: ESLint, Prettier check, type check, Vitest
+	$(WEB) run lint
+	$(WEB) run format:check
+	$(WEB) --recursive --include-workspace-root --if-present run typecheck
+	$(WEB) run test
 
 lint:  ## Ruff lint
 	$(UV) run ruff check .
 
-format:  ## Ruff format (writes)
+format:  ## Ruff and Prettier (writes)
 	$(UV) run ruff format .
 	$(UV) run ruff check --fix .
+	$(WEB) run format
 
 format-check:  ## Ruff format check (no writes)
 	$(UV) run ruff format --check .
 
 types:  ## mypy strict
 	$(UV) run mypy src tests $(EXTRA_SRC)
+
+imports:  ## import-linter: packages respect the layers (ADR 0004)
+	$(UV) run lint-imports
 
 test:  ## Full test suite with coverage
 	$(UV) run pytest --cov --cov-report=term-missing

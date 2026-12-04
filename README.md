@@ -2,47 +2,83 @@
 
 > Internal Solise tool that generates, adjusts, and publishes websites for local service businesses.
 
-Studio is the Solise team's internal tool: they enter a client's details and
-media, Studio generates a complete website, the team adjusts it, and Studio
-publishes it to the client's domain.
+The Solise team enters a client's details and media, Solise Digitals generates a
+complete website, the team adjusts it, and Solise Digitals publishes it to the
+client's domain. Clients never log in.
+
+A Python back end (FastAPI, at the repo root) and a TypeScript front end (a pnpm
+workspace in `web/`) live side by side and share no source code.
+
+## Prerequisites
+
+| Tool | Version | Install |
+| --- | --- | --- |
+| [uv](https://docs.astral.sh/uv/) | 0.11 or later | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| [Node.js](https://nodejs.org/) | 24 (pinned in `web/.node-version`) | any version manager that reads `.node-version`, e.g. `fnm` or `nvm` |
+| make, git | any recent | Xcode Command Line Tools on macOS |
+
+uv installs the Python version from `.python-version` for you. pnpm needs no
+separate install: corepack, which ships with Node 24, runs the version pinned in
+`web/package.json`.
 
 ## Quick start
 
 ```bash
-make setup               # create .venv, install everything, link agent skills
-make check               # lint + types + tests
+git clone https://github.com/BekScripts/solise-digitals.git
+cd solise-digitals
+make setup               # install Python and web dependencies, link agent skills, create .env
+make check               # every check on both sides — what CI runs
+```
+
+Start the API and call it:
+
+```bash
+uv run solise-digitals   # serves on http://127.0.0.1:8000 (API_HOST, API_PORT)
+curl http://127.0.0.1:8000/health    # {"status":"ok"}
 ```
 
 ## Layout
 
 ```
-src/solise_digitals/  the application — the deployable
+src/solise_digitals/  the FastAPI app — the deployable
 tests/                tests for src/, split unit/ and integration/
-packages/<name>/      shared libraries
-docs/                 mkdocs site, organised by Diátaxis type
-scripts/              standalone PEP 723 scripts — created when first needed
+packages/             Python packages: solise-domain, solise-data-access,
+                      solise-api-clients, solise-services
+web/                  the front end: one pnpm workspace
+  packages/sections/  section components and themes
+  mockups/            design mockups — not shipped, not checked
+docs/                 mkdocs site, organised by Diátaxis type, plus ADRs
 .agents/skills/       the skills every agent follows (single source of truth)
 ```
 
-Every shared package has three linked names — directory `api-clients`,
-distribution `api-clients`, import `api_clients`:
+Python packages have three linked names — directory `solise-api-clients`,
+distribution `solise-api-clients`, import `solise_api_clients`:
 
 ```python
-from api_clients import Client
+from solise_api_clients import Client
 ```
+
+Their dependency direction is enforced by import-linter; see
+[docs/explanation/architecture.md](docs/explanation/architecture.md).
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `make check` | Everything CI runs: lint, format check, types, tests |
+| `make setup` | First-time install of both sides |
+| `make check` | Everything CI runs: `check-python` then `check-web` |
+| `make check-python` | Ruff, format check, mypy, import-linter, pytest |
+| `make check-web` | ESLint, Prettier check, TypeScript type check, Vitest |
+| `make sync` | Reinstall both sides after dependency changes |
 | `make test` | pytest with coverage |
-| `make lint` / `make format` | Ruff check / Ruff write |
+| `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |
+| `make imports` | import-linter layer contracts |
 | `make docs` | Serve the docs site locally |
 | `make sync-skills` | Re-link `.agents/skills/` into `.claude/skills/` |
 
 Full list: `make help`, or [docs/reference/commands.md](docs/reference/commands.md).
+Settings: [docs/reference/configuration.md](docs/reference/configuration.md).
 
 ## Working with AI agents
 

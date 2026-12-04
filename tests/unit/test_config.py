@@ -46,3 +46,31 @@ def test_settings_are_cached() -> None:
     get_settings.cache_clear()
 
     assert get_settings() is get_settings()
+
+
+@pytest.mark.unit
+def test_api_binds_to_localhost_port_8000_by_default() -> None:
+    settings = Settings()
+
+    assert settings.api_host == "127.0.0.1"
+    assert settings.api_port == 8000
+
+
+@pytest.mark.unit
+def test_reads_api_host_and_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("API_HOST", "0.0.0.0")  # noqa: S104 — a value under test, not a bind
+    monkeypatch.setenv("API_PORT", "9000")
+
+    settings = Settings()
+
+    assert settings.api_host == "0.0.0.0"  # noqa: S104
+    assert settings.api_port == 9000
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("port", ["0", "65536"])
+def test_rejects_api_port_out_of_range(monkeypatch: pytest.MonkeyPatch, port: str) -> None:
+    monkeypatch.setenv("API_PORT", port)
+
+    with pytest.raises(ValueError, match="api_port"):
+        Settings()

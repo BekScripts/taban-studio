@@ -16,3 +16,7 @@ See the `adr` skill for when to write one and the format to use.
 | --- | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-use-uv-workspaces.md) | Use uv workspaces for shared packages | Accepted |
+| [0003](0003-typescript-workspace-in-web.md) | Keep a TypeScript workspace in web/ alongside the Python app | Accepted |
+| [0004](0004-package-layering.md) | Layer the four Python packages and enforce it with import-linter | Accepted |
+| [0005](0005-platform-choices.md) | Platform: FastAPI, Supabase, the Claude API, Netlify, and a Pydantic site file | Accepted |
+| [0006](0006-solise-package-prefix.md) | Prefix Python packages with solise- | Accepted |

@@ -6,10 +6,6 @@
       "headers": {
         "X-MCP-Toolsets": "context,repos,issues,pull_requests,actions"
       }
-    },
-    "atlassian": {
-      "type": "http",
-      "url": "https://mcp.atlassian.com/v1/mcp/authv2"
     }
   }
 }

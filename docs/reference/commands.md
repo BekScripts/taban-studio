@@ -5,19 +5,24 @@ title: Commands
 
 # Commands
 
-Every `make` target. Each wraps `uv run`, so the workspace environment is always
-used.
+Every `make` target. Python targets wrap `uv run`, so the workspace environment
+is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
+`corepack pnpm` and can be overridden (CI passes `PNPM=pnpm`).
 
 | Target | Runs |
 | --- | --- |
-| `make setup` | `uv sync --all-packages --all-groups`, links agent skills, creates `.env` |
-| `make sync` | `uv sync --all-packages --all-groups` |
-| `make check` | `lint`, `format-check`, `types`, `test` |
+| `make setup` | `uv sync --all-packages --all-groups`, `pnpm install --frozen-lockfile` in `web/`, links agent skills, creates `.env` |
+| `make sync` | `uv sync --all-packages --all-groups`, then `pnpm install --frozen-lockfile` in `web/` |
+| `make check` | `check-python` then `check-web`; fails if either fails |
+| `make check-python` | `lint`, `format-check`, `types`, `imports`, `test` |
+| `make check-web` | In `web/`: `pnpm run lint` (ESLint), `pnpm run format:check` (Prettier), `typecheck` (`tsc --noEmit`) in every workspace package and the root, `pnpm run test` (Vitest) |
 | `make lint` | `ruff check .` |
-| `make format` | `ruff format .` then `ruff check --fix .` |
+| `make format` | `ruff format .`, `ruff check --fix .`, then `prettier --write .` in `web/` |
 | `make format-check` | `ruff format --check .` |
 | `make types` | `mypy` over `src`, `tests`, and any packages/scripts present |
+| `make imports` | `lint-imports` — the import-linter contracts in the root `pyproject.toml` |
 | `make test` | `pytest --cov --cov-report=term-missing` |
+| `make test-ci` | `pytest` with terminal and XML coverage reports |
 | `make test-unit` | `pytest -m unit -q` |
 | `make cov` | `pytest --cov --cov-report=html` |
 | `make docs` | `mkdocs serve` |
@@ -27,6 +32,9 @@ used.
 | `make clean` | Removes caches and build artifacts |
 
 `make check` is what CI runs. Every check in CI is reachable through it.
+
+`web/mockups/` is outside the pnpm workspace and is excluded from every web
+check.
 
 ## Test markers
 

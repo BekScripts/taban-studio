@@ -1,0 +1,28 @@
+# solise-data-access
+
+Persistence for Solise Digitals: database repositories, migrations, and file storage.
+
+## Use
+
+```python
+from solise_data_access import something
+```
+
+To depend on this package, add it in two places in the consuming
+`pyproject.toml`:
+
+```toml
+[project]
+dependencies = ["solise-data-access"]
+
+[tool.uv.sources]
+solise-data-access = { workspace = true }
+```
+
+## Boundaries
+
+**Belongs here:** reading and writing the database and file storage: repository implementations of the protocols in `solise-domain`, migrations, and storage adapters.
+
+**Does not belong here:** business rules (those go in `solise-domain`), calls to outside HTTP services (`solise-api-clients`), and workflows that combine several steps (`solise-services`).
+
+**May depend on:** `solise_domain` only. It must not import `solise_api_clients` (an independent sibling), `solise_services`, or the `solise_digitals` app.

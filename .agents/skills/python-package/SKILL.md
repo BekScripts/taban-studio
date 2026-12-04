@@ -17,12 +17,14 @@ is cheap; an unnecessary package is not.
 
 | Form | Rule | Example |
 | --- | --- | --- |
-| directory | kebab-case | `packages/api-clients/` |
-| distribution | identical to the directory | `name = "api-clients"` |
-| import | directory with `-` → `_` | `from api_clients import ...` |
+| directory | kebab-case | `packages/solise-api-clients/` |
+| distribution | identical to the directory | `name = "solise-api-clients"` |
+| import | directory with `-` → `_` | `from solise_api_clients import ...` |
 
-Names are lowercase, start with a letter, and use single hyphens. No prefixes,
-no suffixes like `-lib` or `-utils`, no plural/singular drift between forms.
+Names are lowercase, start with a letter, and use single hyphens. No suffixes
+like `-lib` or `-utils`, and no plural/singular drift between forms. A project
+prefix is the one permitted addition, and is required when the bare name is
+taken on PyPI — this repo uses `solise-` (ADR 0006).
 
 Name the package for the concern it owns, not the layer it sits in. `billing`
 and `api-clients` say something; `utils`, `common`, `helpers`, `core`, and

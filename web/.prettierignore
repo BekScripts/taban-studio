@@ -1,0 +1,4 @@
+mockups/
+pnpm-lock.yaml
+**/dist/
+**/coverage/
