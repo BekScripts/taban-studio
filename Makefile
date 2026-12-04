@@ -16,7 +16,11 @@ WEB := cd web && $(PNPM)
 
 # Optional trees, resolved at call time: mypy errors on a configured path that
 # matches nothing, and packages/ and scripts/ may be absent or empty.
-EXTRA_SRC := $(wildcard packages/*/src) $(wildcard scripts/*.py)
+# Only real workspace members (a folder with a pyproject.toml) count: a renamed
+# package leaves its old folder behind holding only __pycache__, and mypy fails
+# on a src/ with no .py files in it.
+PACKAGE_SRC := $(wildcard $(patsubst %/pyproject.toml,%/src,$(wildcard packages/*/pyproject.toml)))
+EXTRA_SRC := $(PACKAGE_SRC) $(wildcard scripts/*.py)
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
