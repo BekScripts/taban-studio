@@ -18,6 +18,8 @@ working directory. Field names map to upper-case variables: `log_level` reads
 | `ENVIRONMENT` | `local` \| `test` \| `staging` \| `production` | `local` | Deployment environment. |
 | `LOG_LEVEL` | `DEBUG` \| `INFO` \| `WARNING` \| `ERROR` | `INFO` | Minimum level emitted. |
 | `LOG_JSON` | bool | `false` | Emit JSON logs instead of console-formatted. |
+| `API_HOST` | str | `127.0.0.1` | Interface the API server binds to. |
+| `API_PORT` | int, 1–65535 | `8000` | TCP port the API server listens on. |
 
 A field without a default is required: the process fails at startup if the
 variable is absent.

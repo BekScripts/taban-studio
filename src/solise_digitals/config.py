@@ -36,6 +36,16 @@ class Settings(BaseSettings):
         default=False,
         description="Emit machine-readable JSON logs. Enable outside local dev.",
     )
+    api_host: str = Field(
+        default="127.0.0.1",
+        description="Interface the API server binds to. Use 0.0.0.0 inside a container.",
+    )
+    api_port: int = Field(
+        default=8000,
+        ge=1,
+        le=65535,
+        description="TCP port the API server listens on.",
+    )
 
     @property
     def is_production(self) -> bool:

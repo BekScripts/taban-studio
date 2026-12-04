@@ -27,6 +27,8 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "structlog>=24.4",
+    "fastapi>=0.165.1",
+    "uvicorn>=0.55.0",
 ]
 
 [project.scripts]
@@ -63,6 +65,7 @@ test = [
     "pytest-cov>=6.0",
     "pytest-asyncio>=0.24",
     "pytest-randomly>=3.16",
+    "httpx2>=2.17.1",
 ]
 lint = [
     "ruff>=0.14",
