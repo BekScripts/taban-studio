@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "business": {
+    "name": "Fictional Falls Plumbing Co.",
+    "trade": "plumber",
+    "tagline": "Leaks fixed, drains cleared, no fuss.",
+    "about": "A fictional plumbing business used to test the Solise Digitals site file. Every fact here is invented.",
+    "phone": "+15555550142",
+    "lead_email": "leads@example.com",
+    "address": {
+      "street": "1 Example Lane",
+      "city": "Fictional Falls",
+      "region": "Example State",
+      "postal_code": "00000",
+      "country": "US"
+    },
+    "service_areas": [
+      "Fictional Falls",
+      "North Example",
+      { "placeholder": true, "note": "Owner to confirm the third service area" }
+    ],
+    "hours": {
+      "periods": [
+        { "day": "mon", "opens": "08:00", "closes": "12:00" },
+        { "day": "mon", "opens": "13:00", "closes": "17:00" },
+        { "day": "sat", "opens": "22:00", "closes": "06:00" }
+      ],
+      "note": {
+        "placeholder": true,
+        "note": "Owner to confirm whether emergency call-outs run 24/7"
+      }
+    },
+    "booking_url": "https://booking.example/fictional-falls-plumbing",
+    "social": {
+      "facebook": "https://facebook.example/fictional-falls-plumbing",
+      "instagram": "https://instagram.example/fictional-falls-plumbing",
+      "google_business_profile": "https://maps.example/fictional-falls-plumbing",
+      "yelp": "https://yelp.example/fictional-falls-plumbing"
+    }
+  },
+  "theme": {
+    "id": "classic",
+    "primary_colour": "#1a6fb5",
+    "accent_colour": "#F2A900"
+  },
+  "primary_action": "quote",
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Fictional Falls Plumbing Co.",
+        "description": "A fictional plumber in Fictional Falls, used as a test fixture.",
+        "image_id": "van-photo"
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "split",
+          "hidden": false,
+          "heading": "Plumbing help in Fictional Falls",
+          "subheading": "Same-day visits across the fictional valley.",
+          "media_id": "van-tour"
+        },
+        {
+          "id": "services",
+          "type": "services",
+          "layout": "grid",
+          "heading": "What we do",
+          "intro": "Every job priced before we start.",
+          "items": [
+            {
+              "name": "Drain cleaning",
+              "description": "Blocked sinks, showers and outside drains.",
+              "image_id": "drain-photo"
+            },
+            { "name": "Leak repair" }
+          ]
+        },
+        {
+          "id": "about",
+          "type": "about",
+          "layout": "split",
+          "heading": "About us",
+          "body": "An invented family business, here only to exercise every field.",
+          "image_id": "team-photo"
+        },
+        {
+          "id": "reviews",
+          "type": "reviews",
+          "layout": "carousel",
+          "heading": "What customers say",
+          "items": [
+            {
+              "reviewer_name": "Alex Example",
+              "text": "A fictional review for a fictional plumber.",
+              "rating": 5,
+              "source": "google",
+              "source_url": "https://reviews.example/fictional-falls-plumbing/1"
+            },
+            {
+              "reviewer_name": "Jordan Example",
+              "text": "Another fictional review, supplied by the client.",
+              "source": "client_provided"
+            }
+          ]
+        },
+        {
+          "id": "gallery",
+          "type": "gallery",
+          "layout": "masonry",
+          "heading": "Recent work",
+          "media_ids": ["drain-photo", "van-tour"]
+        },
+        {
+          "id": "cta",
+          "type": "cta_band",
+          "layout": "inset",
+          "heading": "Need a plumber today?",
+          "text": "Tell us what's wrong and we'll send a price.",
+          "background_image_id": "van-photo"
+        }
+      ]
+    },
+    {
+      "slug": "contact",
+      "nav_label": "Contact",
+      "seo": {
+        "title": "Contact Fictional Falls Plumbing Co.",
+        "description": "Ask for a quote or book a visit with a fictional plumber."
+      },
+      "sections": [
+        {
+          "id": "area-hours",
+          "type": "service_area_hours",
+          "layout": "side_by_side",
+          "heading": "Where and when we work"
+        },
+        {
+          "id": "quote",
+          "type": "quote_form",
+          "layout": "split",
+          "heading": "Ask for a quote",
+          "intro": "We reply within one working day."
+        },
+        {
+          "id": "booking",
+          "type": "booking",
+          "layout": "button",
+          "heading": "Book a visit",
+          "intro": "Pick a time that suits you."
+        },
+        {
+          "id": "faq",
+          "type": "faq",
+          "layout": "accordion",
+          "heading": "Questions",
+          "items": [
+            {
+              "question": "Do you charge a call-out fee?",
+              "answer": "No. This fictional plumber prices each job before starting."
+            },
+            {
+              "question": "How long have you been in business?",
+              "answer": {
+                "placeholder": true,
+                "note": "Owner to confirm years in business"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "media": [
+    {
+      "id": "van-photo",
+      "kind": "image",
+      "storage_key": "examples/fictional-falls/van.jpg",
+      "alt": "A white van with a fictional plumbing logo",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "drain-photo",
+      "kind": "image",
+      "storage_key": "examples/fictional-falls/drain.jpg",
+      "alt": "A cleared outdoor drain",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "team-photo",
+      "kind": "image",
+      "storage_key": "examples/fictional-falls/team.jpg",
+      "alt": "Two plumbers in matching overalls",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "van-tour",
+      "kind": "video",
+      "storage_key": "examples/fictional-falls/van-tour.mp4",
+      "alt": "A short tour of the fully stocked van",
+      "width": 1920,
+      "height": 1080,
+      "poster_id": "van-photo"
+    }
+  ]
+}

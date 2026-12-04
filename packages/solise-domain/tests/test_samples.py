@@ -1,0 +1,109 @@
+"""The shared samples in contracts/examples/, read from disk.
+
+These are the same files the TypeScript tests check against the exported JSON
+Schema, so both sides agree on what is valid.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from solise_domain import PlaceholderLocation, SiteFileError, find_placeholders, parse_site_file
+
+pytestmark = pytest.mark.integration
+
+EXAMPLES = Path(__file__).resolve().parents[3] / "contracts" / "examples"
+VALID = sorted((EXAMPLES / "valid").glob("*.json"))
+INVALID = sorted((EXAMPLES / "invalid").glob("*.json"))
+
+# Every invalid sample, and the text its error must contain: the location of
+# the field that breaks the rule, plus a word or two from the message.
+EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
+    "bad-colour": ("theme.primary_colour", "#rrggbb"),
+    "booking-section-without-url": ("business.booking_url", "booking section"),
+    "booking-url-not-https": ("business.booking_url", "https:// URL"),
+    "booking-without-url": ("business.booking_url", "primary action is 'booking'"),
+    "duplicate-media-id": ("media[1].id", "more than one asset"),
+    "duplicate-page-slug": ("pages[2].slug", "already used"),
+    "duplicate-section-id": ("pages[0].sections[1].id", "unique across the whole site"),
+    "image-without-alt": ("media[0].alt", "required"),
+    "layout-not-allowed": ("pages[0].sections[0].layout", "'grid' is not allowed"),
+    "no-home-page": ("pages", "no home page"),
+    "rating-out-of-range": ("pages[0].sections[1].items[0].rating", "less than or equal to 5"),
+    "unknown-field": ("business.fax", "Unknown field"),
+    "unknown-media-in-page": ("pages[0].seo.image_id", "not in media"),
+    "unknown-media-in-section": ("pages[0].sections[0].media_id", "not in media"),
+    "unknown-poster-in-video": ("media[0].poster_id", "not in media"),
+    "unknown-schema-version": ("schema_version", "newer than"),
+}
+
+
+def _load(path: Path) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
+def test_samples_are_present() -> None:
+    assert [path.stem for path in VALID] == ["full", "minimal"]
+    assert INVALID
+
+
+def test_every_invalid_sample_has_an_expected_error() -> None:
+    assert {path.stem for path in INVALID} == set(EXPECTED_ERRORS)
+
+
+@pytest.mark.parametrize("path", VALID, ids=lambda path: path.stem)
+def test_valid_sample_parses(path: Path) -> None:
+    parse_site_file(_load(path))
+
+
+@pytest.mark.parametrize("path", VALID, ids=lambda path: path.stem)
+def test_valid_sample_round_trips_losslessly(path: Path) -> None:
+    site = parse_site_file(_load(path))
+
+    again = parse_site_file(site.model_dump(mode="json"))
+
+    assert again == site
+    assert again.model_dump(mode="json") == site.model_dump(mode="json")
+
+
+@pytest.mark.parametrize("path", INVALID, ids=lambda path: path.stem)
+def test_invalid_sample_fails_naming_its_field(path: Path) -> None:
+    with pytest.raises(SiteFileError) as caught:
+        parse_site_file(_load(path))
+
+    message = str(caught.value)
+    for expected in EXPECTED_ERRORS[path.stem]:
+        assert expected in message
+
+
+@pytest.mark.parametrize("path", INVALID, ids=lambda path: path.stem)
+def test_invalid_sample_breaks_exactly_one_rule(path: Path) -> None:
+    with pytest.raises(SiteFileError) as caught:
+        parse_site_file(_load(path))
+
+    assert len(caught.value.issues) == 1, caught.value.issues
+
+
+def test_finds_exactly_the_placeholders_in_the_full_sample() -> None:
+    site = parse_site_file(_load(EXAMPLES / "valid" / "full.json"))
+
+    assert find_placeholders(site) == [
+        PlaceholderLocation("business.service_areas[2]", "Owner to confirm the third service area"),
+        PlaceholderLocation(
+            "business.hours.note", "Owner to confirm whether emergency call-outs run 24/7"
+        ),
+        PlaceholderLocation(
+            "pages[1].sections[3].items[1].answer", "Owner to confirm years in business"
+        ),
+    ]
+
+
+def test_full_sample_uses_every_section_type() -> None:
+    data = _load(EXAMPLES / "valid" / "full.json")
+
+    types = {section["type"] for page in data["pages"] for section in page["sections"]}
+
+    assert len(types) == 10
