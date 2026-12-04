@@ -21,13 +21,14 @@ If you are on `main` and need to commit, create a branch first.
 ## Branches
 
 ```
-<type>/<short-description>       feat/invoice-retry
-<type>/<ticket>-<description>    feat/PROJ-412-invoice-retry
+<type>/p<phase>-t<task>-<short-description>    chore/p0-t1-finish-scaffold
+<type>/<short-description>                     fix/health-route-typo
 ```
 
 Types match commit types below. Lowercase, hyphenated, no personal names.
-Include the Jira key when there is one — the Atlassian MCP server can then link
-the branch to the issue.
+Work from a roadmap task uses the first form, with the phase and task numbers
+from `docs/reference/site-system-roadmap.md`; the second is for anything
+outside a task.
 
 ## Commits — Conventional Commits
 
@@ -57,8 +58,6 @@ feat(billing): add cursor pagination to invoice listing
 
 Offset pagination degraded past ~50k rows because the database still
 scanned every skipped row. Cursor pagination keeps it constant-time.
-
-Refs: PROJ-412
 ```
 
 Rules:
@@ -97,7 +96,7 @@ The description explains the change to someone with no context:
 One paragraph on what changed.
 
 ## Why
-The problem this solves. Link the issue or Jira ticket.
+The problem this solves. Link the issue, or name the roadmap task.
 
 ## How
 Notable implementation decisions, and anything rejected along the way.

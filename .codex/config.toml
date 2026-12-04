@@ -9,6 +9,3 @@ url = "https://api.githubcopilot.com/mcp/"
 
 [mcp_servers.github.headers]
 X-MCP-Toolsets = "context,repos,issues,pull_requests,actions"
-
-[mcp_servers.atlassian]
-url = "https://mcp.atlassian.com/v1/mcp/authv2"
