@@ -116,7 +116,7 @@ solise-digitals/
 *Goal: a healthy two-language repo that the coding agent can work in.*
 
 - [x] **0.0 Initialise the template** (Aziz, 2026-12-03). `init-project` run, four packages created, pushed to `main`.
-- [~] **0.1 Finish the scaffold** (M). Brief v0.5 issued 2026-12-03. FastAPI app with `/health`; packages renamed with the `solise-` prefix; package boundaries written and enforced by `import-linter`; `web/` pnpm workspace with `mockups/`; one root `make check`; CI for both sides; proprietary licence, no Atlassian, no release workflow; ADRs 0003 to 0006. **Skill shipped:** `frontend-package`. Done when: a fresh clone reaches a passing `make setup && make check` from the README alone, CI is green, and a deliberate bad import fails the build.
+- [x] **0.1 Finish the scaffold** (M). Brief v0.5 issued 2026-12-03. FastAPI app with `/health`; packages renamed with the `solise-` prefix; package boundaries written and enforced by `import-linter`; `web/` pnpm workspace with `mockups/`; one root `make check`; CI for both sides; proprietary licence, no Atlassian, no release workflow; ADRs 0003 to 0006. **Skill shipped:** `frontend-package`. Done when: a fresh clone reaches a passing `make setup && make check` from the README alone, CI is green, and a deliberate bad import fails the build.
 - [ ] **0.2 Setup verification and conventions** (S). A clean-machine pass over the README; fix anything the 0.1 report flagged; contributing note for the second developer. Done when: the second developer sets up the repo without asking a question.
 
 ### Phase 1 — Site file and section library
