@@ -43,6 +43,7 @@ nav:
   - Home: index.md
   - Tutorials:
       - tutorials/index.md
+      - Set up your machine: tutorials/set-up-your-machine.md
   - How-to:
       - how-to/index.md
       - Add a shared package: how-to/add-a-shared-package.md

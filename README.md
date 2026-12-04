@@ -23,6 +23,10 @@ separate install: corepack, which ships with Node 24, runs the version pinned in
 
 ## Quick start
 
+New to the project? Follow
+[Set up your machine](docs/tutorials/set-up-your-machine.md) instead: it walks
+through every step, how work flows here, and the most likely setup failures.
+
 ```bash
 git clone https://github.com/BekScripts/solise-digitals.git
 cd solise-digitals
