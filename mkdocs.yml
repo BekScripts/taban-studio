@@ -51,6 +51,7 @@ nav:
       - reference/index.md
       - Configuration: reference/configuration.md
       - Commands: reference/commands.md
+      - Roadmap: reference/site-system-roadmap.md
   - Explanation:
       - explanation/index.md
       - Architecture: explanation/architecture.md

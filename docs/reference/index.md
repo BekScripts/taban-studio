@@ -15,3 +15,4 @@ reference page, that sentence belongs in
 
 - [Configuration](configuration.md) — every setting the app reads
 - [Commands](commands.md) — every `make` target
+- [Roadmap](site-system-roadmap.md) — phases, tasks, and decisions for the project
