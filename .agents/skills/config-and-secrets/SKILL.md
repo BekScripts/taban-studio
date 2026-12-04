@@ -50,6 +50,9 @@ is genuinely safe in production.
 docstring, not in a comment, not in `.env.example`, not "temporarily".
 
 - `.env` is gitignored. Confirm before writing anything into it.
+- `.claude/settings.json` denies agents each real env file by name, because a
+  deny beats any allow in Claude Code and a `.env.*` glob would also hide the
+  committed, placeholder-only `.env.example`.
 - Use `SecretStr` for credentials so they don't leak through `repr()` or a
   logged settings object:
 
