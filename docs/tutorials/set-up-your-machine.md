@@ -70,8 +70,8 @@ make check
 
 This is exactly what CI runs on every pull request: Ruff, mypy, import-linter
 and pytest on the Python side, then ESLint, Prettier, the TypeScript type check
-and Vitest on the web side. It takes under a minute. The last lines show the
-Vitest result:
+and Vitest on the web side. It takes under a minute. Near the end, Vitest
+prints:
 
 ```
  Test Files  1 passed (1)
@@ -175,10 +175,18 @@ for you.
 ### Port 8000 is already in use
 
 **You see** `address already in use` when you run `make docs` or
-`uv run solise-digitals`.
+`uv run solise-digitals`. Or the API starts cleanly, but `curl` gets something
+other than `{"status":"ok"}`, such as an HTML `Not Found` page. On macOS a
+program listening on `0.0.0.0:8000` does not stop the API from starting, so
+that program can answer your request instead.
 
-**Fix:** something else is on port 8000, often the docs server or the API
-still running in another terminal. Stop it with `Ctrl+C` in that terminal. If
-it is a different program, run the API on another port by changing
-`API_PORT=8000` to `API_PORT=8001` in your `.env`, start it again, and call
-`curl http://127.0.0.1:8001/health`.
+**Fix:** find what is on port 8000:
+
+```bash
+lsof -nP -iTCP:8000 -sTCP:LISTEN
+```
+
+If it is the docs server or the API still running in another terminal, stop
+it with `Ctrl+C` in that terminal. If it is a different program, run the API
+on another port: change `API_PORT=8000` to `API_PORT=8001` in your `.env`,
+start the API again, and call `curl http://127.0.0.1:8001/health`.
