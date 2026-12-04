@@ -4,7 +4,7 @@
 
 ## Why
 
-<!-- The problem this solves. Link the issue or Jira ticket. -->
+<!-- The problem this solves. Link the issue, if there is one. -->
 
 ## How
 
