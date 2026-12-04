@@ -71,6 +71,7 @@ lint = [
     "ruff>=0.14",
     "mypy>=1.14",
     "pre-commit>=4.0",
+    "import-linter>=2.17",
 ]
 docs = [
     "mkdocs>=1.6",
@@ -144,6 +145,43 @@ known-first-party = [
 
 [tool.ruff.format]
 docstring-code-format = true
+
+# ----------------------------------------------------------------------------
+# import-linter — package layering (ADR 0004). Run by `make imports`.
+#
+# Imports point down the layers only. The `|` makes solise_data_access and
+# solise_api_clients independent siblings: neither may import the other.
+# ----------------------------------------------------------------------------
+
+[tool.importlinter]
+root_packages = [
+    "solise_digitals",
+    "solise_services",
+    "solise_data_access",
+    "solise_api_clients",
+    "solise_domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Packages follow the layers"
+type = "layers"
+layers = [
+    "solise_digitals",
+    "solise_services",
+    "solise_data_access | solise_api_clients",
+    "solise_domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "No package imports the app"
+type = "forbidden"
+source_modules = [
+    "solise_services",
+    "solise_data_access",
+    "solise_api_clients",
+    "solise_domain",
+]
+forbidden_modules = ["solise_digitals"]
 
 # ----------------------------------------------------------------------------
 # mypy — strict type checking

@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup sync check lint format format-check types test test-ci \
-        test-unit cov docs docs-build sync-skills check-name clean
+.PHONY: help setup sync check lint format format-check types imports test \
+        test-ci test-unit cov docs docs-build sync-skills check-name clean
 
 UV := uv
 
@@ -21,7 +21,7 @@ setup:  ## First-time setup: install everything and wire up agent skills
 sync:  ## Reinstall the workspace after dependency changes
 	$(UV) sync --all-packages --all-groups
 
-check: lint format-check types test  ## Everything CI runs — the gate before you push
+check: lint format-check types imports test  ## Everything CI runs — the gate before you push
 
 lint:  ## Ruff lint
 	$(UV) run ruff check .
@@ -35,6 +35,9 @@ format-check:  ## Ruff format check (no writes)
 
 types:  ## mypy strict
 	$(UV) run mypy src tests $(EXTRA_SRC)
+
+imports:  ## import-linter: packages respect the layers (ADR 0004)
+	$(UV) run lint-imports
 
 test:  ## Full test suite with coverage
 	$(UV) run pytest --cov --cov-report=term-missing
