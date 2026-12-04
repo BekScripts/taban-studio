@@ -34,95 +34,234 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `scripts` | adding a one-off or maintenance script |
 | `git-workflow` | branching, committing, or opening a PR |
 
-These are the skills that apply to any Python project. Domain-specific
-procedures — a database layer, an HTTP client convention, a queue protocol —
-are written per project as they earn their place. Add one with a new directory
-in `.agents/skills/` and a row in this table, then run `make sync-skills`.
+Domain-specific procedures are written per project as they earn their place. Add
+one with a new directory in `.agents/skills/` and a row in this table, then run
+`make sync-skills`.
+
+### Skills for adding things
+
+A task that introduces a new kind of thing also ships the skill for adding the
+next one. The skill is written from what the task learned, in the same PR.
+
+| Skill | For adding or changing | Arrives with |
+| --- | --- | --- |
+| `frontend-package` | a package or app under `web/` | task 0.1 |
+| `site-schema-change` | a field or type in the site file, and regenerating contracts | task 1.1 |
+| `site-theme` | a theme | task 1.2 |
+| `site-section` | a section or a section layout | task 1.3 |
+| `api-endpoint` | a route in `solise_digitals` | task 2.1 |
+| `database-change` | a table, migration or repository | task 2.3 |
+| `generation-step` | a step in the AI pipeline, with its evaluation | task 3.1 |
+| `publish-target` | a hosting target | task 4.3 |
 
 ## Project
 
 Solise Digitals is an internal tool for the Solise team, which builds websites
 for local service businesses. When the team lands a client, they enter the
-client's details, photos, videos, and reference material into Studio; Studio
-generates a complete website, the team adjusts it, and Studio publishes it to the
-client's domain. Only the Solise team uses Studio — clients never log in.
+client's details, photos, videos, and reference material; Solise Digitals
+generates a complete website, the team adjusts it, and Solise Digitals publishes
+it to the client's domain. Only the Solise team uses it — clients never log in.
+
+The plan of record is the [roadmap](docs/reference/site-system-roadmap.md).
+
+### The rule everything depends on
+
+The AI never writes raw website code per client. It produces a structured
+**site file** (business facts, pages, ordered sections with a layout choice
+each, theme, media). The section library renders that file. Generation, theme
+switching, editing and publishing all read and write the same file. If a task
+seems to need per-client code, stop and raise it.
 
 ## Layout
 
 ```
-src/solise_digitals/  the application — the deployable
-tests/                tests for src/, split unit/ and integration/
-packages/<name>/      shared libraries, each a workspace member
-docs/                 mkdocs site, organised by Diátaxis type
-scripts/              standalone PEP 723 scripts — created when first needed
+solise-digitals/
+├── AGENTS.md  CLAUDE.md  README.md  Makefile  pyproject.toml  uv.lock
+├── .agents/skills/  .claude/  .github/
+├── docs/                         mkdocs site by Diátaxis type, plus adr/
+├── contracts/                    GENERATED: site file JSON Schema and the API's OpenAPI spec
+│
+├── src/solise_digitals/          the deployable: FastAPI app. Routes, auth, wiring. Thin.
+├── tests/                        unit/ and integration/ for the app
+├── packages/                     Python packages, one uv workspace
+│   ├── solise-domain/            the site file format and business rules. Pure: no I/O.
+│   ├── solise-data-access/       persistence: database repositories, migrations, file storage
+│   ├── solise-api-clients/       thin clients for outside services: Claude API, Netlify
+│   └── solise-services/          use cases that combine the others: generation, media, publishing
+│
+└── web/                          the front end. TypeScript, one pnpm workspace.
+    ├── apps/
+    │   ├── studio/               the team app (Next.js)
+    │   └── builder/              site file to static site (Astro)
+    ├── packages/
+    │   ├── sections/             section components and themes
+    │   ├── services/             front-end services: API calls, data fetching, state
+    │   ├── site-types/           GENERATED from contracts/. Never edited by hand.
+    │   └── api-client/           GENERATED from contracts/. Never edited by hand.
+    └── mockups/                  design mockups and prototypes. Not shipped, not checked by CI.
 ```
 
-Where new code goes:
+**Nothing here is created ahead of need.** A web package or app, or a new
+Python package, is created by the task that first needs it, following the
+`frontend-package` or `python-package` skill. The tree above is the destination,
+not the starting point. Today `web/` holds only `packages/sections/` and
+`mockups/`, and `contracts/` does not exist yet.
 
-- **One caller** → a module in `src/solise_digitals/`.
-- **Two or more callers** → a package in `packages/`. Never create one
-  speculatively; extracting later is cheap.
-
-This repo builds one deployable. A second service belongs in its own repository,
-not a second directory here.
+The repo holds one Python deployable and one TypeScript workspace, side by side.
+Why that departs from the template's one-deployable rule is recorded in
+[ADR 0003](docs/adr/0003-typescript-workspace-in-web.md).
 
 Documentation is classified by Diátaxis — `docs/tutorials/`, `docs/how-to/`,
 `docs/reference/`, `docs/explanation/`, plus `docs/adr/` for decisions. Every
 page declares `type:` in frontmatter and belongs to exactly one.
 
+### Where code goes
+
+| It is… | It goes in |
+| --- | --- |
+| A rule about clients, sites, versions or publishing that needs no I/O; the site file models | `packages/solise-domain` |
+| Reading or writing the database or file storage | `packages/solise-data-access` |
+| Calling an outside HTTP service | `packages/solise-api-clients` |
+| A workflow that combines the above (generate a site, process an upload, publish) | `packages/solise-services` |
+| An HTTP route, auth, or wiring things together | `src/solise_digitals` |
+| Anything that draws a page, or a front-end service that feeds one | `web/` |
+| A design mockup or throwaway prototype | `web/mockups/` |
+
+### Dependency direction
+
+```
+solise_digitals       →  any package
+solise_services       →  solise_data_access, solise_api_clients, solise_domain
+solise_data_access    →  solise_domain
+solise_api_clients    →  solise_domain
+solise_domain         →  nothing in this repo
+```
+
+One way only. `solise_data_access` and `solise_api_clients` never import each
+other or `solise_services`. No package imports `solise_digitals`.
+`solise_domain` declares the interfaces it needs (for example a repository
+protocol); `solise_data_access` implements them. These rules are enforced by
+`import-linter` in `make check` ([ADR 0004](docs/adr/0004-package-layering.md)).
+
+### The line between Python and `web/`
+
+The two sides share no source code. The only things that cross are the
+generated files in `contracts/`, and the web packages generated from them. A
+change to the site file or the API is made in Python, then regenerated. CI fails
+if generated files are out of date.
+
 ## Naming
 
-Every shared package has three linked names, derived mechanically. Taking
-`billing` as an example:
+Python packages carry the `solise-` prefix and have three linked names, derived
+mechanically:
 
 | Form | Example | Where |
 | --- | --- | --- |
-| directory | `billing` | `packages/billing/` |
-| distribution | `billing` | `name` in its `pyproject.toml` |
-| import | `billing` | `src/billing/`, and in every import |
+| directory | `solise-api-clients` | `packages/solise-api-clients/` |
+| distribution | `solise-api-clients` | `name` in its `pyproject.toml` |
+| import | `solise_api_clients` | `src/solise_api_clients/`, and in every import |
 
-A hyphenated name converts to underscores for the import form only:
-`solise-api-clients` on disk becomes `solise_api_clients` in Python. kebab-case on disk and in
+The bare names (`domain`, `data-access`, `api-clients`, `services`) are all
+taken on PyPI, and a workspace package silently shadows a PyPI package of the
+same name ([ADR 0006](docs/adr/0006-solise-package-prefix.md)). Run
+`make check-name NAME=<name>` for every new package. kebab-case on disk and in
 metadata, snake_case in code. Never invent a fourth form, and never let the
 import name drift from the directory name.
 
 ```python
-from billing import Invoice  # correct
 from solise_api_clients import Client  # correct — solise-api-clients on disk
-import packages.billing  # wrong — never do this
+from api_clients import Client  # wrong — the bare name is someone else's package
+import packages.solise_domain  # wrong — never do this
 ```
+
+Web packages and apps are named `@solise/<directory>`: `web/packages/sections/`
+is `@solise/sections`. See the `frontend-package` skill.
 
 ## Commands
 
-Run these through `make`; it wraps `uv run` so the right environment is always
-used. Never invoke `pip`, `python -m venv`, or a bare `python`.
+Run these through `make`. Python targets wrap `uv run` so the right environment
+is always used; web targets run pnpm (through corepack) from inside `web/`.
+Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 
 | Command | Purpose |
 | --- | --- |
-| `make check` | Everything CI runs. Run this before saying you are done. |
+| `make setup` | First-time install of both sides, plus skill links and `.env` |
+| `make check` | Everything CI runs, both sides. Run this before saying you are done. |
+| `make check-python` | Ruff, mypy, import-linter, pytest |
+| `make check-web` | ESLint, Prettier check, type check, Vitest |
 | `make test` | pytest with coverage (fails under 80%) |
-| `make lint` / `make format` | Ruff check / Ruff write |
+| `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |
-| `make sync` | Reinstall the workspace after dependency changes |
+| `make imports` | import-linter layer contracts |
+| `make sync` | Reinstall both sides after dependency changes |
+| `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
 
 ## Non-negotiables
 
-- **Type everything.** mypy runs in strict mode. No bare `Any`, no untyped
-  defs, no blanket `# type: ignore` — narrow it to a code and explain why.
+- **Type everything.** mypy runs in strict mode, and TypeScript runs strict.
+  No bare `Any`, no untyped defs, no blanket `# type: ignore` — narrow it to a
+  code and explain why.
 - **Never read `os.environ` directly.** Add a typed field to `src/solise_digitals/config.py`
   and a matching line in `.env.example`.
 - **Never commit a secret.** Not in code, tests, fixtures, or docs. `.env` is
   gitignored; `.env.example` holds names with placeholder values only.
-- **Never edit `uv.lock` by hand.** Use `uv add` / `uv remove`.
+- **Never edit `uv.lock` or `web/pnpm-lock.yaml` by hand.** Use `uv add` /
+  `uv remove` and `pnpm add` / `pnpm remove`.
 - **Never leave a failing or skipped test** without saying so explicitly.
-- **Public API is `__init__.py`.** Anything a package exports lives in
-  `__all__`. Reaching into a package's submodules from outside is a bug.
+- **Public API is `__init__.py`** (or `src/index.ts` on the web side). Anything
+  a package exports lives in `__all__`. Reaching into a package's submodules
+  from outside is a bug.
 - **Docstrings are Google style** on every public module, class, and function.
 - **Ask before** deleting files, rewriting history, force-pushing, or changing
   anything under `.github/workflows/`.
+
+## Your role and its limits
+
+You are the developer agent. The orchestrator plans the work and Aziz makes
+product decisions.
+
+- Implement one task brief per session, then stop.
+- Do not add features, dependencies or services the brief does not ask for.
+- Do not change the layout, the stack or the site file format on your own.
+  Propose it in your report.
+- If something is unclear or blocked, stop and list the question. Do not guess.
+- Small technical choices inside the task are yours. List each one in your
+  report.
+
+## Honesty rules for generated sites
+
+- Never invent reviews, testimonials, statistics, licences, awards, years in
+  business or guarantees.
+- A fact missing from the intake becomes a flagged placeholder, never a
+  plausible guess.
+- A site with unresolved placeholders must not be publishable.
+
+## Client data
+
+Client material is private. Never put real client data in tests, fixtures,
+mockups, logs or commits. Fixtures and mockups use obviously fictional
+businesses. Clients keep their own email; nothing here may change a client's
+email DNS records.
+
+## Branches
+
+`<type>/p<phase>-t<task>-short-name`, for example `chore/p0-t1-finish-scaffold`.
+Otherwise follow the `git-workflow` skill.
 
 ## Reporting back
 
 State what you changed, what you ran, and what the result was. If `make check`
 did not pass, say that plainly and show the failure — do not describe work as
 finished when it is not. If you skipped part of a task, say which part and why.
+
+End every session with this report, so Aziz can relay it to the orchestrator:
+
+```
+Task: <id and name>
+Done:
+Decisions I made:
+Versions installed:
+Questions / blockers:
+How to verify:
+Next:
+```
