@@ -13,9 +13,11 @@ else's PR rather than yours.
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | push, PR | lint, types, tests across the changed packages |
-| `release.yml` | tag `v*` | build and publish |
+| `ci.yml` | push, PR | Python jobs (lint, types, import-linter, tests) and the web job (`make check-web`), each when its side changed |
 | `docs.yml` | push to main | build and deploy the docs site |
+
+There is no release workflow. Solise Digitals is a private app, not a published
+package, and every distribution carries `Private :: Do Not Upload`.
 
 ## The local/CI contract
 
@@ -52,8 +54,12 @@ unless you know exactly why you need them.
 
 ## Monorepo builds
 
-`ci.yml` currently uses one coarse `dorny/paths-filter` check: docs-only changes
-skip the expensive jobs, everything else runs the full suite. That is the right
+`ci.yml` currently uses coarse `dorny/paths-filter` checks: docs-only changes
+skip the expensive jobs, a Python change runs the full Python suite, a `web/`
+change (outside `web/mockups/`) runs the web job, and a change to the
+`Makefile` or `ci.yml` runs both. Excluding a path needs
+`predicate-quantifier: every`, which is why the web filter is its own step. A
+new job goes in the final `ci` gate's `needs` list. That is the right
 default for a workspace with few packages — a per-package matrix costs more in
 maintenance than it saves in minutes until the suite is genuinely slow.
 
@@ -69,7 +75,10 @@ everything is never wrong; a stale fine-grained one is silently wrong.
 ## Caching
 
 `setup-uv` with `enable-cache: true` handles the dependency cache, keyed on
-`uv.lock`. Don't hand-roll `actions/cache` for the venv. Never cache anything
+`uv.lock`. On the web side, `actions/setup-node` with `cache: pnpm` caches the
+pnpm store, keyed on `web/pnpm-lock.yaml`; `pnpm/action-setup` must run first so
+pnpm exists when the cache is resolved. Don't hand-roll `actions/cache` for
+either. Never cache anything
 keyed on something mutable, and never cache test results.
 
 ## Debugging a failure
