@@ -24,11 +24,11 @@ scripts/              standalone PEP 723 scripts — created when first needed
 .agents/skills/       the skills every agent follows (single source of truth)
 ```
 
-Every shared package has three linked names — directory `api-clients`,
-distribution `api-clients`, import `api_clients`:
+Every shared package has three linked names — directory `solise-api-clients`,
+distribution `solise-api-clients`, import `solise_api_clients`:
 
 ```python
-from api_clients import Client
+from solise_api_clients import Client
 ```
 
 ## Commands

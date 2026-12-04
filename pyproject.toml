@@ -18,10 +18,10 @@ authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 dependencies = [
     # Workspace packages: add each shared package you depend on here, and give
     # it a matching entry under [tool.uv.sources] below.
-    "data-access",
-    "api-clients",
-    "domain",
-    "services",
+    "solise-domain",
+    "solise-data-access",
+    "solise-api-clients",
+    "solise-services",
     # Third-party runtime dependencies.
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
@@ -42,10 +42,10 @@ members = ["packages/*"]
 [tool.uv.sources]
 # Every workspace package listed in [project.dependencies] needs an entry here,
 # otherwise uv resolves it from PyPI instead of from packages/.
-data-access = { workspace = true }
-api-clients = { workspace = true }
-domain = { workspace = true }
-services = { workspace = true }
+solise-domain = { workspace = true }
+solise-data-access = { workspace = true }
+solise-api-clients = { workspace = true }
+solise-services = { workspace = true }
 
 # ----------------------------------------------------------------------------
 # Dev dependencies (installed for the whole workspace by `uv sync`)
@@ -130,7 +130,13 @@ convention = "google"
 
 [tool.ruff.lint.isort]
 # Add each package's import name here.
-known-first-party = ["solise_digitals", "data_access", "api_clients", "domain", "services"]
+known-first-party = [
+    "solise_digitals",
+    "solise_domain",
+    "solise_data_access",
+    "solise_api_clients",
+    "solise_services",
+]
 
 [tool.ruff.format]
 docstring-code-format = true

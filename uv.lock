@@ -8,11 +8,11 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "api-clients",
-    "data-access",
-    "domain",
-    "services",
+    "solise-api-clients",
+    "solise-data-access",
     "solise-digitals",
+    "solise-domain",
+    "solise-services",
 ]
 
 [[package]]
@@ -23,11 +23,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/5f/56/a8120250d128bed16
 wheels = [
     { url = "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl", hash = "sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0", size = 13427, upload-time = "2026-07-23T20:16:12.938Z" },
 ]
-
-[[package]]
-name = "api-clients"
-version = "0.1.0"
-source = { editable = "packages/api-clients" }
 
 [[package]]
 name = "ast-serialize"
@@ -262,11 +257,6 @@ wheels = [
 ]
 
 [[package]]
-name = "data-access"
-version = "0.1.0"
-source = { editable = "packages/data-access" }
-
-[[package]]
 name = "distlib"
 version = "0.4.3"
 source = { registry = "https://pypi.org/simple" }
@@ -274,11 +264,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/c9/02/bd72be9134d25ed78
 wheels = [
     { url = "https://files.pythonhosted.org/packages/02/08/9c41fb51ab5b43eb21674aff13df270e8ba6c4b29c8624e328dc7a9482af/distlib-0.4.3-py2.py3-none-any.whl", hash = "sha256:4b0ce306c966eb73bc3a7b6abad017c556dadd92c44701562cd528ac7fde4d5b", size = 470628, upload-time = "2026-06-12T08:04:50.506Z" },
 ]
-
-[[package]]
-name = "domain"
-version = "0.1.0"
-source = { editable = "packages/domain" }
 
 [[package]]
 name = "filelock"
@@ -1048,11 +1033,6 @@ wheels = [
 ]
 
 [[package]]
-name = "services"
-version = "0.1.0"
-source = { editable = "packages/services" }
-
-[[package]]
 name = "six"
 version = "1.17.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1062,16 +1042,26 @@ wheels = [
 ]
 
 [[package]]
+name = "solise-api-clients"
+version = "0.1.0"
+source = { editable = "packages/solise-api-clients" }
+
+[[package]]
+name = "solise-data-access"
+version = "0.1.0"
+source = { editable = "packages/solise-data-access" }
+
+[[package]]
 name = "solise-digitals"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "api-clients" },
-    { name = "data-access" },
-    { name = "domain" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "services" },
+    { name = "solise-api-clients" },
+    { name = "solise-data-access" },
+    { name = "solise-domain" },
+    { name = "solise-services" },
     { name = "structlog" },
 ]
 
@@ -1107,12 +1097,12 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "api-clients", editable = "packages/api-clients" },
-    { name = "data-access", editable = "packages/data-access" },
-    { name = "domain", editable = "packages/domain" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pydantic-settings", specifier = ">=2.6" },
-    { name = "services", editable = "packages/services" },
+    { name = "solise-api-clients", editable = "packages/solise-api-clients" },
+    { name = "solise-data-access", editable = "packages/solise-data-access" },
+    { name = "solise-domain", editable = "packages/solise-domain" },
+    { name = "solise-services", editable = "packages/solise-services" },
     { name = "structlog", specifier = ">=24.4" },
 ]
 
@@ -1145,6 +1135,16 @@ test = [
     { name = "pytest-cov", specifier = ">=6.0" },
     { name = "pytest-randomly", specifier = ">=3.16" },
 ]
+
+[[package]]
+name = "solise-domain"
+version = "0.1.0"
+source = { editable = "packages/solise-domain" }
+
+[[package]]
+name = "solise-services"
+version = "0.1.0"
+source = { editable = "packages/solise-services" }
 
 [[package]]
 name = "structlog"

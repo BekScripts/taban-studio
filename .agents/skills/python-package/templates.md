@@ -4,8 +4,8 @@ Read this when creating a package. Substitute throughout:
 
 | Placeholder | Means | Example |
 | --- | --- | --- |
-| `NAME` | kebab-case directory and distribution name | `api-clients` |
-| `IMPORT` | `NAME` with hyphens → underscores | `api_clients` |
+| `NAME` | kebab-case directory and distribution name | `solise-api-clients` |
+| `IMPORT` | `NAME` with hyphens → underscores | `solise_api_clients` |
 | `DESCRIPTION` | one line, ends with a period | `Outbound HTTP clients.` |
 | `AUTHOR` / `EMAIL` | copied from the root `pyproject.toml` | `Ada Lovelace` |
 

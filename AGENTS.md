@@ -81,13 +81,13 @@ Every shared package has three linked names, derived mechanically. Taking
 | import | `billing` | `src/billing/`, and in every import |
 
 A hyphenated name converts to underscores for the import form only:
-`api-clients` on disk becomes `api_clients` in Python. kebab-case on disk and in
+`solise-api-clients` on disk becomes `solise_api_clients` in Python. kebab-case on disk and in
 metadata, snake_case in code. Never invent a fourth form, and never let the
 import name drift from the directory name.
 
 ```python
 from billing import Invoice  # correct
-from api_clients import Client  # correct — api-clients on disk
+from solise_api_clients import Client  # correct — solise-api-clients on disk
 import packages.billing  # wrong — never do this
 ```
 
