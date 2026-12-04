@@ -23,7 +23,8 @@ version = "0.1.0"
 description = "DESCRIPTION"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+license = "LicenseRef-Proprietary"
+classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "AUTHOR", email = "EMAIL" }]
 
 dependencies = []

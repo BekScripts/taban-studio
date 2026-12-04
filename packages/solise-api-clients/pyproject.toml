@@ -4,7 +4,8 @@ version = "0.1.0"
 description = "Thin clients for the outside HTTP services Solise Digitals calls."
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+license = "LicenseRef-Proprietary"
+classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 
 dependencies = []

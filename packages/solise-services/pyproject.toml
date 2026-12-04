@@ -4,7 +4,8 @@ version = "0.1.0"
 description = "Solise Digitals use cases that combine the domain, persistence, and outside clients."
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+license = "LicenseRef-Proprietary"
+classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 
 dependencies = []

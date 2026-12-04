@@ -4,7 +4,8 @@ version = "0.1.0"
 description = "Persistence for Solise Digitals: database repositories, migrations, and file storage."
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+license = "LicenseRef-Proprietary"
+classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 
 dependencies = []

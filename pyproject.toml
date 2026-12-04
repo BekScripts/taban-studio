@@ -12,7 +12,8 @@ version = "0.1.0"
 description = "Internal Solise tool that generates, adjusts, and publishes websites for local service businesses."
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+license = "LicenseRef-Proprietary"
+classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 
 dependencies = [
