@@ -1,0 +1,91 @@
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+from solise_domain import SECTION_LAYOUTS, SiteFileIssue, site_file_json_schema
+from solise_domain.site_file.parsing import format_location
+
+pytestmark = pytest.mark.unit
+
+
+def _objects(node: object) -> Iterator[dict[str, Any]]:
+    """Yield every object schema in the tree."""
+    if isinstance(node, dict):
+        if node.get("type") == "object":
+            yield node
+        for child in node.values():
+            yield from _objects(child)
+    elif isinstance(node, list):
+        for child in node:
+            yield from _objects(child)
+
+
+def test_schema_names_the_2020_12_dialect() -> None:
+    schema = site_file_json_schema()
+
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    assert schema["title"] == "SiteFile"
+
+
+def test_schema_forbids_unknown_fields_on_every_object() -> None:
+    objects = list(_objects(site_file_json_schema()))
+
+    assert objects
+    assert all(obj.get("additionalProperties") is False for obj in objects)
+
+
+def test_schema_has_no_field_titles() -> None:
+    for obj in _objects(site_file_json_schema()):
+        for name, prop in obj.get("properties", {}).items():
+            assert "title" not in prop, name
+
+
+def test_schema_pins_the_schema_version() -> None:
+    properties: Any = site_file_json_schema()["properties"]
+
+    assert properties["schema_version"]["const"] == 1
+
+
+def test_every_section_type_has_exactly_two_layouts() -> None:
+    assert len(SECTION_LAYOUTS) == 10
+    assert all(len(set(layouts)) == 2 for layouts in SECTION_LAYOUTS.values())
+
+
+def test_section_layouts_name_the_brief_section_types() -> None:
+    assert set(SECTION_LAYOUTS) == {
+        "hero",
+        "services",
+        "about",
+        "reviews",
+        "gallery",
+        "service_area_hours",
+        "cta_band",
+        "quote_form",
+        "booking",
+        "faq",
+    }
+
+
+@pytest.mark.parametrize(
+    ("loc", "expected"),
+    [
+        ((), ""),
+        (("business", "about"), "business.about"),
+        (("business", "tagline", "value"), "business.tagline"),
+        (("business", "tagline", "is_placeholder", "note"), "business.tagline.note"),
+        (("business", "service_areas", 1, "value"), "business.service_areas[1]"),
+        (("pages", 0, "sections", 2, "hero", "heading"), "pages[0].sections[2].heading"),
+        (("pages", 0, "sections", 1, "about", "body"), "pages[0].sections[1].body"),
+        (("media", 3, "image", "alt"), "media[3].alt"),
+    ],
+)
+def test_formats_error_locations_as_site_file_paths(
+    loc: tuple[int | str, ...], expected: str
+) -> None:
+    assert format_location(loc) == expected
+
+
+def test_an_issue_without_a_location_renders_as_its_message() -> None:
+    assert str(SiteFileIssue("", "Broken.")) == "Broken."
+    assert str(SiteFileIssue("theme.id", "Bad.")) == "theme.id: Bad."

@@ -1,0 +1,167 @@
+"""The site file itself, and the rules that span more than one field."""
+
+from collections.abc import Iterator
+from typing import Literal, Self
+
+from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
+
+from solise_domain.site_file._base import SiteModel
+from solise_domain.site_file._types import Colour, Slug
+from solise_domain.site_file.business import Business
+from solise_domain.site_file.errors import SiteFileIssue
+from solise_domain.site_file.media import MediaAsset, MediaKind, VideoAsset
+from solise_domain.site_file.pages import Page
+from solise_domain.site_file.sections import IMAGE_ONLY, BookingSection, MediaReference
+
+SITE_RULES_ERROR = "site_rules"
+"""The Pydantic error type raised when cross-field rules fail. Its context
+carries the individual issues under `issues`."""
+
+PrimaryAction = Literal["call", "quote", "booking"]
+
+
+class Theme(SiteModel):
+    """The theme the site is rendered with, and optional colour overrides."""
+
+    id: Slug = Field(description="The theme's id. Task 1.2 restricts this to real themes.")
+    primary_colour: Colour | None = Field(
+        default=None, description="Overrides the theme's primary colour, as #rrggbb."
+    )
+    accent_colour: Colour | None = Field(
+        default=None, description="Overrides the theme's accent colour, as #rrggbb."
+    )
+
+
+class SiteFile(SiteModel):
+    """A complete client website, as structured data. Version 1."""
+
+    schema_version: Literal[1] = Field(description="The site file format version.")
+    business: Business = Field(description="The business the site is for.")
+    theme: Theme = Field(description="The theme and colour overrides.")
+    primary_action: PrimaryAction = Field(
+        description="What the site's main buttons ask visitors to do: call, request a quote, "
+        "or book online."
+    )
+    pages: list[Page] = Field(min_length=1, description="The pages, in navigation order.")
+    media: list[MediaAsset] = Field(
+        default_factory=list, description="Every photo and video the site refers to."
+    )
+
+    @model_validator(mode="after")
+    def _check_site_rules(self) -> Self:
+        """Apply the rules a single field cannot check, reporting all failures at once."""
+        issues = [
+            *self._page_issues(),
+            *self._section_id_issues(),
+            *self._media_issues(),
+            *self._booking_issues(),
+        ]
+        if issues:
+            raise PydanticCustomError(
+                SITE_RULES_ERROR,
+                "{summary}",
+                {
+                    "summary": "; ".join(str(issue) for issue in issues),
+                    "issues": [(issue.location, issue.message) for issue in issues],
+                },
+            )
+        return self
+
+    def _page_issues(self) -> Iterator[SiteFileIssue]:
+        seen: dict[str, int] = {}
+        for index, page in enumerate(self.pages):
+            if page.slug in seen:
+                shown = repr(page.slug) if page.slug else "'' (the home page)"
+                yield SiteFileIssue(
+                    f"pages[{index}].slug",
+                    f"Page slug {shown} is already used by pages[{seen[page.slug]}]. "
+                    "Each page needs its own slug.",
+                )
+            else:
+                seen[page.slug] = index
+        if "" not in seen:
+            yield SiteFileIssue(
+                "pages",
+                "There is no home page. Exactly one page must have the empty slug ''.",
+            )
+
+    def _section_id_issues(self) -> Iterator[SiteFileIssue]:
+        seen: dict[str, str] = {}
+        for page_index, page in enumerate(self.pages):
+            for section_index, section in enumerate(page.sections):
+                location = f"pages[{page_index}].sections[{section_index}]"
+                if section.id in seen:
+                    yield SiteFileIssue(
+                        f"{location}.id",
+                        f"Section id {section.id!r} is already used by {seen[section.id]}. "
+                        "Section ids must be unique across the whole site.",
+                    )
+                else:
+                    seen[section.id] = location
+
+    def _media_issues(self) -> Iterator[SiteFileIssue]:
+        kinds: dict[str, MediaKind] = {}
+        for index, asset in enumerate(self.media):
+            if asset.id in kinds:
+                yield SiteFileIssue(
+                    f"media[{index}].id",
+                    f"Media id {asset.id!r} is used by more than one asset. "
+                    "Each media asset needs its own id.",
+                )
+            else:
+                kinds[asset.id] = asset.kind
+        for location, reference in self._media_references():
+            yield from _check_reference(location, reference, kinds)
+
+    def _media_references(self) -> Iterator[tuple[str, MediaReference]]:
+        for page_index, page in enumerate(self.pages):
+            page_location = f"pages[{page_index}]"
+            if page.seo.image_id is not None:
+                yield page_location, MediaReference("seo.image_id", page.seo.image_id, IMAGE_ONLY)
+            for section_index, section in enumerate(page.sections):
+                section_location = f"{page_location}.sections[{section_index}]"
+                for reference in section.media_references():
+                    yield section_location, reference
+        for index, asset in enumerate(self.media):
+            if isinstance(asset, VideoAsset) and asset.poster_id is not None:
+                yield f"media[{index}]", MediaReference("poster_id", asset.poster_id, IMAGE_ONLY)
+
+    def _booking_issues(self) -> Iterator[SiteFileIssue]:
+        if self.business.booking_url is not None:
+            return
+        if self.primary_action == "booking":
+            yield SiteFileIssue(
+                "business.booking_url",
+                "The primary action is 'booking', so business.booking_url must be set "
+                "(an https:// URL, or a placeholder until the owner supplies it).",
+            )
+        for page_index, page in enumerate(self.pages):
+            for section_index, section in enumerate(page.sections):
+                if isinstance(section, BookingSection):
+                    yield SiteFileIssue(
+                        "business.booking_url",
+                        f"pages[{page_index}].sections[{section_index}] is a booking section, "
+                        "so business.booking_url must be set (an https:// URL, or a "
+                        "placeholder until the owner supplies it).",
+                    )
+
+
+def _check_reference(
+    location: str, reference: MediaReference, kinds: dict[str, MediaKind]
+) -> Iterator[SiteFileIssue]:
+    """Report a reference to a missing media id, or to the wrong kind of media."""
+    full_location = f"{location}.{reference.location}"
+    kind = kinds.get(reference.media_id)
+    if kind is None:
+        yield SiteFileIssue(
+            full_location,
+            f"Media id {reference.media_id!r} is not in media. "
+            "Add the asset to media or fix the id.",
+        )
+    elif kind not in reference.kinds:
+        wanted = " or ".join(reference.kinds)
+        yield SiteFileIssue(
+            full_location,
+            f"Media id {reference.media_id!r} is a {kind}, but this spot needs {wanted}.",
+        )
