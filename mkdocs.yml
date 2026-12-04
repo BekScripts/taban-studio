@@ -59,3 +59,7 @@ nav:
       - adr/index.md
       - 0001 Record architecture decisions: adr/0001-record-architecture-decisions.md
       - 0002 Use uv workspaces: adr/0002-use-uv-workspaces.md
+      - 0003 TypeScript workspace in web: adr/0003-typescript-workspace-in-web.md
+      - 0004 Package layering: adr/0004-package-layering.md
+      - 0005 Platform choices: adr/0005-platform-choices.md
+      - 0006 solise- package prefix: adr/0006-solise-package-prefix.md

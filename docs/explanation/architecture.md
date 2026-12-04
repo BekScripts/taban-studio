@@ -5,66 +5,94 @@ title: Architecture
 
 # Architecture
 
-> TODO: replace this with the real architecture once the project has one.
+Solise Digitals turns a client's intake material into a structured **site
+file**, lets the team shape it, and publishes it as a static website. Every part
+of the system reads or writes that one file. The AI never writes per-client
+website code, so a theme switch, a layout change and a regeneration are all
+edits to data, and every client site is rendered by the same section library.
 
-## Shape
-
-```
-src/solise_digitals/  the application
-  config.py           the only place that reads the environment
-  logging.py          structlog setup
-  <feature>/          one directory per feature
-
-packages/<name>/      shared libraries, one bounded concern each
-```
-
-The workspace is a single uv workspace: one lockfile, one virtualenv, every
-package installed editable.
-
-## One deployable per repository
-
-The application lives at `src/`, not in a directory alongside its siblings.
-There is no `apps/` tree, because a repository that builds one thing should not
-carry a directory implying it builds several.
-
-A genuinely separate deployable — a queue worker, a scheduled job, a companion
-service — gets its own repository, with shared code extracted into a package.
-That boundary is enforced by deployment reality rather than by convention, which
-makes it far harder to erode than a directory split.
-
-The cost is that splitting a service out later means creating a repository
-rather than a directory. In exchange, nothing in this repo can quietly grow a
-second lifecycle.
-
-Organising one app's code is not a reason to reach for another top-level
-directory. That is what modules inside `src/` are for.
-
-## Dependency direction
+## Two sides, one repository
 
 ```
-src/solise_digitals  →  packages/*  →  packages/*
+ Python: repo root, uv workspace           TypeScript: web/, pnpm workspace
+┌──────────────────────────────────┐      ┌──────────────────────────────────┐
+│ src/solise_digitals  FastAPI app │      │ apps/studio     team app         │
+│ packages/solise-*    four layers │      │ apps/builder    static builder   │
+└────────────────┬─────────────────┘      │ packages/*      sections, types  │
+                 │ exports                └────────────────▲─────────────────┘
+                 ▼                                         │ generated from
+   contracts/  site file JSON Schema, OpenAPI spec ────────┘
 ```
 
-Strictly one-way. A package never imports from `src/solise_digitals`, and package
-dependencies never form a cycle. When a package needs something the application
-has, the dependency is inverted: the shared piece moves down into a package, or
-the application passes it in.
+The back end owns the site file format, persistence, AI calls and publishing.
+The front end owns everything that draws a page. The two share no source code:
+the only things that cross are generated files in `contracts/` and the web
+packages generated from them (`site-types`, `api-client`). A change to the site
+file is made in Python and regenerated, so the two sides cannot drift silently.
 
-uv cannot enforce this — Python will happily import anything on the path. It is
-held up by review and by the `python-package` skill.
+The template this repo started from allows one deployable per repository. This
+repo keeps one Python deployable and adds a front-end workspace beside it, on
+purpose; [ADR 0003](../adr/0003-typescript-workspace-in-web.md) records why.
+
+Most of the tree is created by later tasks, and nothing is created ahead of
+need. Today the Python side has the app and four empty packages, and `web/` has
+`packages/sections` and `mockups/`.
+
+## Python: four layers
+
+```
+                solise_digitals              routes, auth, wiring (thin)
+                       │
+                       ▼
+                solise_services              use cases: generate, media, publish
+                 │           │
+                 ▼           ▼
+   solise_data_access   solise_api_clients   database and storage / Claude API, Netlify
+                 │           │               (siblings: never import each other)
+                 ▼           ▼
+                 solise_domain               site file models, rules, interfaces; no I/O
+```
+
+Imports point down only. The innermost package, `solise_domain`, depends on
+nothing in the repo; it declares the interfaces it needs (a repository protocol,
+for example) and the outer packages implement them. That keeps the rules
+testable without a database or network, and makes the storage and hosting
+providers replaceable.
+
+[import-linter](../adr/0004-package-layering.md) enforces the layers in
+`make check`. A wrong-direction import fails the build rather than waiting for a
+reviewer to notice it.
+
+Packages carry a `solise-` prefix because every bare name was already taken on
+PyPI ([ADR 0006](../adr/0006-solise-package-prefix.md)).
+
+## TypeScript: one workspace
+
+`web/` is a single pnpm workspace with a strict shared `tsconfig`, ESLint,
+Prettier and Vitest. Apps (`apps/`) are the things that run or build; packages
+(`packages/`) are what they import. `mockups/` sits outside the workspace. It
+holds design work that is never shipped, never imported and never checked. The
+`frontend-package` skill has the rules.
+
+## One gate
+
+`make check` runs every check on both sides, and CI runs the same command
+through path-filtered jobs. A change on one side runs that side's jobs, and a
+change to the shared plumbing runs both. A check that cannot run locally through
+`make` does not belong in CI.
 
 ## Boundaries that matter
 
-- **Configuration has one door.** `src/solise_digitals/config.py` is the only reader of the
-  environment; everything else receives a `Settings` object. Scattered
-  `os.getenv` calls are untyped, unvalidated, and fail at first use rather than
-  at startup.
-- **A package's public API is its `__init__.py`.** Reaching into a submodule from
-  outside is a bug, not a shortcut — it turns an internal detail into something
-  you can't change without breaking a caller you don't know about.
-- **Entry points stay thin.** `__main__.py` wires dependencies together and
-  returns an exit code. A branch on business state there is a branch in the
-  wrong place.
+- **Configuration has one door.** `src/solise_digitals/config.py` is the only
+  reader of the environment; everything else receives a `Settings` object.
+- **A package's public API is its entry point.** That is `__init__.py` in
+  Python and `src/index.ts` on the web. Reaching into a submodule from outside
+  is a bug.
+- **Entry points stay thin.** `__main__.py` builds the app from settings and
+  starts the server; the app factory only mounts routers.
+- **The AI is called only from Python**, and never writes code: its output is a
+  site file, validated against the schema
+  ([ADR 0005](../adr/0005-platform-choices.md)).
 
 ## Decisions
 
