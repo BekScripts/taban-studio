@@ -5,13 +5,19 @@ description: Write and structure application code in src/. Covers module layout,
 
 # Application code
 
-`src/app/` is the deployable, and there is exactly one per repository. It
-composes shared packages into something that runs. Logic that could serve a
-second consumer belongs in `packages/` instead — see the `python-package` skill.
+`src/solise_digitals/` is the Python deployable, and there is exactly one
+Python deployable per repository. It composes shared packages into something
+that runs. Logic that could serve a second consumer belongs in `packages/`
+instead — see the `python-package` skill.
 
-A genuinely separate deployable — a queue worker, a scheduled job, a second
-service — belongs in its own repository, with any shared code published as a
-package. Do not invent a second app directory here.
+The repository's second deployable is the TypeScript front end in `web/`, which
+shares no source code with the Python side — see
+[ADR 0003](../../../docs/adr/0003-typescript-workspace-in-web.md) and the
+`frontend-package` skill.
+
+A genuinely separate Python deployable — a queue worker, a scheduled job, a
+second service — belongs in its own repository, with any shared code published
+as a package. Do not invent a second Python app directory here.
 
 ## Layering
 
