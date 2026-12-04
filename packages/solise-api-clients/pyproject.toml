@@ -1,7 +1,7 @@
 [project]
 name = "solise-api-clients"
 version = "0.1.0"
-description = "Clients for the external HTTP services Solise Digitals calls."
+description = "Thin clients for the outside HTTP services Solise Digitals calls."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

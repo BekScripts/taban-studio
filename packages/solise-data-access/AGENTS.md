@@ -1,13 +1,15 @@
 # solise-data-access
 
-Persistence for Solise Digitals data.
+Persistence for Solise Digitals: database repositories, migrations, and file storage.
 
 Agents working in this directory follow the repository-wide AGENTS.md plus the
 `python-package` skill.
 
 ## Boundaries
 
-TODO: what belongs here, and what must not.
+Belongs here: reading and writing the database and file storage: repository implementations of the protocols in `solise-domain`, migrations, and storage adapters.
+
+Must not be here: business rules (those go in `solise-domain`), calls to outside HTTP services (`solise-api-clients`), and workflows that combine several steps (`solise-services`).
 
 ## Public API
 
@@ -16,5 +18,7 @@ TODO: what belongs here, and what must not.
 
 ## Dependencies
 
-TODO: which other packages this may depend on. It must not import from the root
-app.
+May depend on: `solise_domain` only. It must not import `solise_api_clients` (an independent sibling), `solise_services`, or the `solise_digitals` app.
+
+`import-linter` enforces this in `make check`. A change to this rule is a
+change to ADR 0004, not a local exception.

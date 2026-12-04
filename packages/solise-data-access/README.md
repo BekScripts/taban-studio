@@ -1,6 +1,6 @@
 # solise-data-access
 
-Persistence for Solise Digitals data.
+Persistence for Solise Digitals: database repositories, migrations, and file storage.
 
 ## Use
 
@@ -21,4 +21,8 @@ solise-data-access = { workspace = true }
 
 ## Boundaries
 
-TODO: state what belongs in this package and what does not.
+**Belongs here:** reading and writing the database and file storage: repository implementations of the protocols in `solise-domain`, migrations, and storage adapters.
+
+**Does not belong here:** business rules (those go in `solise-domain`), calls to outside HTTP services (`solise-api-clients`), and workflows that combine several steps (`solise-services`).
+
+**May depend on:** `solise_domain` only. It must not import `solise_api_clients` (an independent sibling), `solise_services`, or the `solise_digitals` app.

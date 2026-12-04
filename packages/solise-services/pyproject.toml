@@ -1,7 +1,7 @@
 [project]
 name = "solise-services"
 version = "0.1.0"
-description = "Shared services for Solise Digitals."
+description = "Solise Digitals use cases that combine the domain, persistence, and outside clients."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

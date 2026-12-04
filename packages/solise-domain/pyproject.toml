@@ -1,7 +1,7 @@
 [project]
 name = "solise-domain"
 version = "0.1.0"
-description = "Solise Digitals business logic, kept free of I/O."
+description = "The Solise Digitals site file format and business rules, with no I/O."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

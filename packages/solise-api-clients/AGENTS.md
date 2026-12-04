@@ -1,13 +1,15 @@
 # solise-api-clients
 
-Clients for the external HTTP services Solise Digitals calls.
+Thin clients for the outside HTTP services Solise Digitals calls.
 
 Agents working in this directory follow the repository-wide AGENTS.md plus the
 `python-package` skill.
 
 ## Boundaries
 
-TODO: what belongs here, and what must not.
+Belongs here: thin, typed clients for outside HTTP services such as the Claude API and Netlify: request building, authentication, response parsing, and error mapping.
+
+Must not be here: decisions about what to call and when (those are workflows in `solise-services`), persistence (`solise-data-access`), and business rules (`solise-domain`).
 
 ## Public API
 
@@ -16,5 +18,7 @@ TODO: what belongs here, and what must not.
 
 ## Dependencies
 
-TODO: which other packages this may depend on. It must not import from the root
-app.
+May depend on: `solise_domain` only. It must not import `solise_data_access` (an independent sibling), `solise_services`, or the `solise_digitals` app.
+
+`import-linter` enforces this in `make check`. A change to this rule is a
+change to ADR 0004, not a local exception.

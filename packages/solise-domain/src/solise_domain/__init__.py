@@ -1,4 +1,4 @@
-"""Solise Digitals business logic, kept free of I/O.
+"""The Solise Digitals site file format and business rules, with no I/O.
 
 This module is the package's public API. Consumers import from the package root
 only::

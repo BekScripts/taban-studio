@@ -1,6 +1,6 @@
 # solise-api-clients
 
-Clients for the external HTTP services Solise Digitals calls.
+Thin clients for the outside HTTP services Solise Digitals calls.
 
 ## Use
 
@@ -21,4 +21,8 @@ solise-api-clients = { workspace = true }
 
 ## Boundaries
 
-TODO: state what belongs in this package and what does not.
+**Belongs here:** thin, typed clients for outside HTTP services such as the Claude API and Netlify: request building, authentication, response parsing, and error mapping.
+
+**Does not belong here:** decisions about what to call and when (those are workflows in `solise-services`), persistence (`solise-data-access`), and business rules (`solise-domain`).
+
+**May depend on:** `solise_domain` only. It must not import `solise_data_access` (an independent sibling), `solise_services`, or the `solise_digitals` app.
