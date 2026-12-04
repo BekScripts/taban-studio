@@ -254,6 +254,10 @@ State what you changed, what you ran, and what the result was. If `make check`
 did not pass, say that plainly and show the failure — do not describe work as
 finished when it is not. If you skipped part of a task, say which part and why.
 
+- When your task is done, tick it in `docs/reference/site-system-roadmap.md` and
+  change nothing else in that file.
+- Briefs are saved in `.briefs/`, which is gitignored. Never commit a brief.
+
 End every session with this report, so Aziz can relay it to the orchestrator:
 
 ```

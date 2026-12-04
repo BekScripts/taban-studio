@@ -41,3 +41,6 @@ site/
 .claude/settings.local.json
 CLAUDE.local.md
 .codex/config.local.toml
+
+# Task briefs from the orchestrator — never committed
+.briefs/
