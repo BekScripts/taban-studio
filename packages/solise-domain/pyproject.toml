@@ -8,7 +8,9 @@ license = "LicenseRef-Proprietary"
 classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 
-dependencies = []
+dependencies = [
+    "pydantic>=2.9",
+]
 
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]

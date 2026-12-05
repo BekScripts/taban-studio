@@ -5,8 +5,19 @@ The Solise Digitals site file format and business rules, with no I/O.
 ## Use
 
 ```python
-from solise_domain import something
+import json
+
+from solise_domain import find_placeholders, parse_site_file
+
+site = parse_site_file(json.loads(text))  # raises SiteFileError, listing every problem
+for missing in find_placeholders(site):
+    print(missing.path, missing.note)  # e.g. pages[0].sections[2].heading
 ```
+
+`parse_site_file` migrates the data to the current `schema_version`, then
+validates it. `site_file_json_schema()` returns the JSON Schema that
+`make contracts` exports to `contracts/`. The format is described field by field
+in `docs/reference/site-file.md`, and the reasoning in ADR 0007.
 
 To depend on this package, add it in two places in the consuming
 `pyproject.toml`:

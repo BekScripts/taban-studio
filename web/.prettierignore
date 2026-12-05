@@ -2,3 +2,6 @@ mockups/
 pnpm-lock.yaml
 **/dist/
 **/coverage/
+# Written by `make contracts` and formatted by the generator with its own pinned
+# Prettier, so a root Prettier upgrade cannot make it look stale.
+packages/*/src/generated/

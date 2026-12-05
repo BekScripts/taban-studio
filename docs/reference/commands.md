@@ -13,7 +13,7 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | --- | --- |
 | `make setup` | `uv sync --all-packages --all-groups`, `pnpm install --frozen-lockfile` in `web/`, links agent skills, creates `.env` |
 | `make sync` | `uv sync --all-packages --all-groups`, then `pnpm install --frozen-lockfile` in `web/` |
-| `make check` | `check-python` then `check-web`; fails if either fails |
+| `make check` | `check-python`, `check-web`, then `check-contracts`; fails if any fails |
 | `make check-python` | `lint`, `format-check`, `types`, `imports`, `test` |
 | `make check-web` | In `web/`: `pnpm run lint` (ESLint), `pnpm run format:check` (Prettier), `typecheck` (`tsc --noEmit`) in every workspace package and the root, `pnpm run test` (Vitest) |
 | `make lint` | `ruff check .` |
@@ -21,6 +21,8 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make format-check` | `ruff format --check .` |
 | `make types` | `mypy` over `src`, `tests`, and any packages/scripts present |
 | `make imports` | `lint-imports` — the import-linter contracts in the root `pyproject.toml` |
+| `make contracts` | `scripts/export_contracts.py` writes `contracts/site-file.schema.json` and `docs/reference/site-file.md`; then `generate` in `@solise/site-types` writes `web/packages/site-types/src/generated/`. `CONTRACTS_OUT=<dir>` writes them under another folder |
+| `make check-contracts` | Runs `contracts` into a temporary folder (removed afterwards) and fails, naming each stale file, if any generated file differs from the checked-in one |
 | `make test` | `pytest --cov --cov-report=term-missing` |
 | `make test-ci` | `pytest` with terminal and XML coverage reports |
 | `make test-unit` | `pytest -m unit -q` |

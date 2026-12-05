@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "business": {
+    "name": "Fictional Falls Plumbing Co.",
+    "trade": "plumber",
+    "tagline": "Leaks fixed, drains cleared, no fuss.",
+    "about": "A fictional plumbing business used to test the Solise Digitals site file.",
+    "phone": "+15555550142",
+    "lead_email": "leads@example.com",
+    "hours": {
+      "periods": [
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "tue",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "wed",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "thu",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "fri",
+          "opens": "08:00",
+          "closes": "16:00"
+        }
+      ]
+    },
+    "booking_url": "http://booking.example/fictional-falls-plumbing"
+  },
+  "theme": {
+    "id": "classic"
+  },
+  "primary_action": "call",
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Fictional Falls Plumbing Co.",
+        "description": "A fictional plumber in Fictional Falls, used as a test fixture."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Plumbing help in Fictional Falls"
+        }
+      ]
+    }
+  ]
+}

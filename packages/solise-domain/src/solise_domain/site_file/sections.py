@@ -1,0 +1,228 @@
+"""Sections: the ordered building blocks of a page.
+
+Each section type declares its allowed layouts as a `Literal` of two names. The
+section library (task 1.3) builds exactly these, and nothing else is valid.
+Header and footer are not sections: every page renders them from the business
+and the page list.
+"""
+
+from collections.abc import Iterator
+from typing import Annotated, Literal, NamedTuple, get_args
+
+from pydantic import Field
+
+from solise_domain.site_file._base import SiteModel
+from solise_domain.site_file._types import Heading, LongText, ShortText, Slug
+from solise_domain.site_file.media import MediaKind
+from solise_domain.site_file.placeholders import Fillable
+from solise_domain.site_file.reviews import Review
+
+IMAGE_ONLY: tuple[MediaKind, ...] = ("image",)
+ANY_MEDIA: tuple[MediaKind, ...] = ("image", "video")
+
+
+class MediaReference(NamedTuple):
+    """A media id used somewhere in a section.
+
+    Attributes:
+        location: Where the id appears, relative to the section, e.g. `image_id`.
+        media_id: The id it refers to.
+        kinds: The media kinds allowed at that spot.
+    """
+
+    location: str
+    media_id: str
+    kinds: tuple[MediaKind, ...]
+
+
+class _Section(SiteModel):
+    """Fields every section has."""
+
+    id: Slug = Field(description="Unique across the whole site file.")
+    hidden: bool = Field(default=False, description="Kept in the file but not rendered.")
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield every media id this section refers to. None by default."""
+        yield from ()
+
+
+class HeroSection(_Section):
+    """The opening banner of a page."""
+
+    type: Literal["hero"]
+    layout: Literal["centered", "split"] = Field(description="How the hero is arranged.")
+    heading: Fillable[Heading] = Field(description="The main headline.")
+    subheading: Fillable[ShortText] | None = Field(default=None, description="A supporting line.")
+    media_id: Slug | None = Field(default=None, description="A background image or video.")
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield the hero image or video, if any."""
+        if self.media_id is not None:
+            yield MediaReference("media_id", self.media_id, ANY_MEDIA)
+
+
+class ServiceItem(SiteModel):
+    """One service the business offers."""
+
+    name: Fillable[Heading] = Field(description="The service's name.")
+    description: Fillable[ShortText] | None = Field(
+        default=None, description="A sentence or two on what it covers."
+    )
+    image_id: Slug | None = Field(default=None, description="An image of the service.")
+
+
+class ServicesSection(_Section):
+    """The services the business offers."""
+
+    type: Literal["services"]
+    layout: Literal["grid", "list"] = Field(description="How the services are arranged.")
+    heading: Fillable[Heading] = Field(description="The section heading.")
+    intro: Fillable[ShortText] | None = Field(default=None, description="A line under the heading.")
+    items: list[ServiceItem] = Field(min_length=1, description="The services, in display order.")
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield each service's image."""
+        for index, item in enumerate(self.items):
+            if item.image_id is not None:
+                yield MediaReference(f"items[{index}].image_id", item.image_id, IMAGE_ONLY)
+
+
+class AboutSection(_Section):
+    """The business's story."""
+
+    type: Literal["about"]
+    layout: Literal["split", "stacked"] = Field(description="How text and image are arranged.")
+    heading: Fillable[Heading] = Field(description="The section heading.")
+    body: Fillable[LongText] = Field(description="The about text.")
+    image_id: Slug | None = Field(default=None, description="An image beside the text.")
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield the about image, if any."""
+        if self.image_id is not None:
+            yield MediaReference("image_id", self.image_id, IMAGE_ONLY)
+
+
+class ReviewsSection(_Section):
+    """Real reviews the business received. Leave the section out if there are none."""
+
+    type: Literal["reviews"]
+    layout: Literal["carousel", "grid"] = Field(description="How the reviews are arranged.")
+    heading: Fillable[Heading] = Field(description="The section heading.")
+    items: list[Review] = Field(min_length=1, description="The reviews, in display order.")
+
+
+class GallerySection(_Section):
+    """Photos and videos of the business's work."""
+
+    type: Literal["gallery"]
+    layout: Literal["grid", "masonry"] = Field(description="How the media are arranged.")
+    heading: Fillable[Heading] | None = Field(default=None, description="The section heading.")
+    media_ids: list[Slug] = Field(min_length=1, description="The media shown, in display order.")
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield every media id in the gallery."""
+        for index, media_id in enumerate(self.media_ids):
+            yield MediaReference(f"media_ids[{index}]", media_id, ANY_MEDIA)
+
+
+class ServiceAreaHoursSection(_Section):
+    """Where the business works and when. Content comes from `business`."""
+
+    type: Literal["service_area_hours"]
+    layout: Literal["side_by_side", "stacked"] = Field(
+        description="Whether areas and hours sit side by side or one above the other."
+    )
+    heading: Fillable[Heading] = Field(description="The section heading.")
+
+
+class CtaBandSection(_Section):
+    """A strip prompting the visitor to take the site's primary action."""
+
+    type: Literal["cta_band"]
+    layout: Literal["full_width", "inset"] = Field(description="How wide the band is.")
+    heading: Fillable[Heading] = Field(description="The prompt.")
+    text: Fillable[ShortText] | None = Field(default=None, description="A supporting line.")
+    background_image_id: Slug | None = Field(default=None, description="A background image.")
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield the background image, if any."""
+        if self.background_image_id is not None:
+            yield MediaReference("background_image_id", self.background_image_id, IMAGE_ONLY)
+
+
+class QuoteFormSection(_Section):
+    """A form for requesting a quote. Submissions go to `business.lead_email`."""
+
+    type: Literal["quote_form"]
+    layout: Literal["split", "centered"] = Field(description="How the form is arranged.")
+    heading: Fillable[Heading] = Field(description="The section heading.")
+    intro: Fillable[ShortText] | None = Field(default=None, description="A line above the form.")
+
+
+class BookingSection(_Section):
+    """Online booking through `business.booking_url`, which must be set."""
+
+    type: Literal["booking"]
+    layout: Literal["embed", "button"] = Field(
+        description="Embed the booking page, or link to it with a button."
+    )
+    heading: Fillable[Heading] = Field(description="The section heading.")
+    intro: Fillable[ShortText] | None = Field(default=None, description="A line above the booking.")
+
+
+class FaqItem(SiteModel):
+    """One question and its answer."""
+
+    question: Fillable[Heading] = Field(description="The question.")
+    answer: Fillable[LongText] = Field(description="The answer.")
+
+
+class FaqSection(_Section):
+    """Frequently asked questions."""
+
+    type: Literal["faq"]
+    layout: Literal["accordion", "two_column"] = Field(description="How the questions are shown.")
+    heading: Fillable[Heading] = Field(description="The section heading.")
+    items: list[FaqItem] = Field(min_length=1, description="The questions, in display order.")
+
+
+SECTION_TYPES: tuple[type[_Section], ...] = (
+    HeroSection,
+    ServicesSection,
+    AboutSection,
+    ReviewsSection,
+    GallerySection,
+    ServiceAreaHoursSection,
+    CtaBandSection,
+    QuoteFormSection,
+    BookingSection,
+    FaqSection,
+)
+
+Section = Annotated[
+    HeroSection
+    | ServicesSection
+    | AboutSection
+    | ReviewsSection
+    | GallerySection
+    | ServiceAreaHoursSection
+    | CtaBandSection
+    | QuoteFormSection
+    | BookingSection
+    | FaqSection,
+    Field(discriminator="type"),
+]
+"""Any section, told apart by its `type`."""
+
+
+def _layouts() -> dict[str, tuple[str, ...]]:
+    """Read each section type's allowed layouts from its model."""
+    layouts: dict[str, tuple[str, ...]] = {}
+    for model in SECTION_TYPES:
+        (type_name,) = get_args(model.model_fields["type"].annotation)
+        layouts[type_name] = get_args(model.model_fields["layout"].annotation)
+    return layouts
+
+
+SECTION_LAYOUTS: dict[str, tuple[str, ...]] = _layouts()
+"""Each section type mapped to its allowed layouts, read from the models."""

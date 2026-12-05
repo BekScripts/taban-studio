@@ -13,7 +13,7 @@ else's PR rather than yours.
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | push, PR | Python jobs (lint, types, import-linter, tests) and the web job (`make check-web`), each when its side changed |
+| `ci.yml` | push, PR | Python jobs (lint, types, import-linter, tests) and the web job (`make check-web`), each when its side changed; the `contracts` job (`make check-contracts`, both runtimes) when either side or `contracts/` changed |
 | `docs.yml` | push to main | build and deploy the docs site |
 
 There is no release workflow. Solise Digitals is a private app, not a published
@@ -57,15 +57,17 @@ unless you know exactly why you need them.
 `ci.yml` currently uses coarse `dorny/paths-filter` checks: docs-only changes
 skip the expensive jobs, a Python change runs the full Python suite, a `web/`
 change (outside `web/mockups/`) runs the web job, and a change to the
-`Makefile` or `ci.yml` runs both. Excluding a path needs
+`Makefile` or `ci.yml` runs both. A change under `contracts/` (or to the
+generated `docs/reference/site-file.md`) runs every job, because both sides
+test against the shared samples. Excluding a path needs
 `predicate-quantifier: every`, which is why the web filter is its own step. A
 new job goes in the final `ci` gate's `needs` list. That is the right
 default for a workspace with few packages — a per-package matrix costs more in
 maintenance than it saves in minutes until the suite is genuinely slow.
 
 When you do split it per package, know the trap: **path filters miss transitive
-dependencies.** If `app` imports `billing`, a change to `billing` must also
-retest `app`. The filter has to encode that, and it has to be updated in the
+dependencies.** If `solise_services` imports `solise_domain`, a change to
+`solise_domain` must also retest `solise_services`. The filter has to encode that, and it has to be updated in the
 same commit that adds the dependency to `pyproject.toml`. Forget, and CI reports
 green on a break.
 

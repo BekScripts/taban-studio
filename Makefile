@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
-        check-name clean
+        check-name clean contracts check-contracts
 
 UV := uv
 
@@ -22,6 +22,13 @@ WEB := cd web && $(PNPM)
 PACKAGE_SRC := $(wildcard $(patsubst %/pyproject.toml,%/src,$(wildcard packages/*/pyproject.toml)))
 EXTRA_SRC := $(PACKAGE_SRC) $(wildcard scripts/*.py)
 
+# Files generated from the site file models. `make contracts` writes them under
+# CONTRACTS_OUT (the repo by default); `make check-contracts` writes them to a
+# temporary folder and compares. The hand-written contracts/examples/ is not here.
+CONTRACTS_OUT ?= $(CURDIR)
+CONTRACT_PATHS := contracts/site-file.schema.json docs/reference/site-file.md \
+                  web/packages/site-types/src/generated
+
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -37,7 +44,7 @@ sync:  ## Reinstall the workspace after dependency changes
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
 
-check: check-python check-web  ## Everything CI runs, both sides — the gate before you push
+check: check-python check-web check-contracts  ## Everything CI runs, both sides — the gate before you push
 
 check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
 
@@ -46,6 +53,34 @@ check-web:  ## Web: ESLint, Prettier check, type check, Vitest
 	$(WEB) run format:check
 	$(WEB) --recursive --include-workspace-root --if-present run typecheck
 	$(WEB) run test
+
+contracts:  ## Regenerate the site file schema, its reference page and @solise/site-types
+	$(UV) run scripts/export_contracts.py \
+	  --schema "$(CONTRACTS_OUT)/contracts/site-file.schema.json" \
+	  --docs "$(CONTRACTS_OUT)/docs/reference/site-file.md"
+	$(WEB) --filter @solise/site-types run generate \
+	  --schema "$(CONTRACTS_OUT)/contracts/site-file.schema.json" \
+	  --example "$(CURDIR)/contracts/examples/valid/full.json" \
+	  --out "$(CONTRACTS_OUT)/web/packages/site-types/src/generated"
+
+check-contracts:  ## Fail if a generated contract file is stale (does not touch your files)
+	@tmp=$$(mktemp -d) && trap 'rm -r "$$tmp"' EXIT && \
+	$(MAKE) --no-print-directory contracts CONTRACTS_OUT="$$tmp" > "$$tmp/generate.log" 2>&1 \
+	  || { cat "$$tmp/generate.log"; echo "check-contracts: generation failed"; exit 1; }; \
+	files=$$( { find $(CONTRACT_PATHS) -type f 2>/dev/null; \
+	            cd "$$tmp" && find $(CONTRACT_PATHS) -type f; } | sort -u ); \
+	stale=0; \
+	for file in $$files; do \
+	  if ! cmp -s "$$file" "$$tmp/$$file"; then \
+	    stale=1; echo "stale: $$file"; \
+	    diff -u "$$file" "$$tmp/$$file" 2>&1 | sed -n '3,14p' | sed 's/^/    /'; \
+	  fi; \
+	done; \
+	if [ $$stale -ne 0 ]; then \
+	  echo "Generated contract files are out of date. Run 'make contracts' and commit the result."; \
+	  exit 1; \
+	fi; \
+	echo "contracts: up to date"
 
 lint:  ## Ruff lint
 	$(UV) run ruff check .
