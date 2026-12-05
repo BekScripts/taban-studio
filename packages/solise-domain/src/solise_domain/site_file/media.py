@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StrictInt
 
 from solise_domain.site_file._base import SiteModel
 from solise_domain.site_file._types import AltText, Slug, StorageKey
@@ -13,10 +13,12 @@ class ImageAsset(SiteModel):
 
     id: Slug = Field(description="Unique among the site's media; sections refer to it.")
     kind: Literal["image"] = Field(description="Always 'image'.")
-    storage_key: StorageKey = Field(description="Where the file lives in file storage.")
+    storage_key: StorageKey = Field(
+        description="Relative key in file storage, such as clients/acme/van.jpg."
+    )
     alt: AltText = Field(description="What the image shows, for people who cannot see it.")
-    width: int = Field(gt=0, description="Width in pixels.")
-    height: int = Field(gt=0, description="Height in pixels.")
+    width: StrictInt = Field(gt=0, description="Width in pixels, a whole number.")
+    height: StrictInt = Field(gt=0, description="Height in pixels, a whole number.")
 
 
 class VideoAsset(SiteModel):
@@ -24,10 +26,12 @@ class VideoAsset(SiteModel):
 
     id: Slug = Field(description="Unique among the site's media; sections refer to it.")
     kind: Literal["video"] = Field(description="Always 'video'.")
-    storage_key: StorageKey = Field(description="Where the file lives in file storage.")
+    storage_key: StorageKey = Field(
+        description="Relative key in file storage, such as clients/acme/van.jpg."
+    )
     alt: AltText | None = Field(default=None, description="A short description of the video.")
-    width: int = Field(gt=0, description="Width in pixels.")
-    height: int = Field(gt=0, description="Height in pixels.")
+    width: StrictInt = Field(gt=0, description="Width in pixels, a whole number.")
+    height: StrictInt = Field(gt=0, description="Height in pixels, a whole number.")
     poster_id: Slug | None = Field(
         default=None, description="The id of an image asset shown before the video plays."
     )

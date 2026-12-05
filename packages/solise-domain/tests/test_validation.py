@@ -188,6 +188,89 @@ def test_rejects_a_rating_outside_one_to_five(site_data: dict[str, Any], rating:
         parse_site_file(site_data)
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        "clients/fictional-falls/van.jpg",
+        "van.jpg",
+        "a/b_c-d.e/f",
+        "clients/.hidden/van.jpg",
+        "clients/..v2/van.jpg",
+    ],
+)
+def test_accepts_a_safe_relative_storage_key(site_data: dict[str, Any], key: str) -> None:
+    site_data["media"] = [_image("drain", storage_key=key)]
+
+    site = parse_site_file(site_data)
+
+    assert site.media[0].storage_key == key
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "../../etc/passwd",
+        "clients/../secrets.jpg",
+        "clients/./van.jpg",
+        ".",
+        "..",
+        "clients/..",
+        "/clients/van.jpg",
+        "clients/van.jpg/",
+        "clients//van.jpg",
+        "https://cdn.example.com/van.jpg",
+        "s3://bucket/van.jpg",
+        "Clients/Van.jpg",
+        "clients/my van.jpg",
+        "clients\\van.jpg",
+        "",
+    ],
+)
+def test_rejects_an_unsafe_storage_key(site_data: dict[str, Any], key: str) -> None:
+    site_data["media"] = [_image("drain", storage_key=key)]
+
+    with pytest.raises(SiteFileError, match=r"media\[0\]\.storage_key: .*clients/acme/van\.jpg"):
+        parse_site_file(site_data)
+
+
+def test_rejects_a_storage_key_longer_than_300_characters(site_data: dict[str, Any]) -> None:
+    site_data["media"] = [_image("drain", storage_key="a/" * 150 + "b.jpg")]
+
+    with pytest.raises(SiteFileError, match=r"media\[0\]\.storage_key: .*at most 300"):
+        parse_site_file(site_data)
+
+
+@pytest.mark.parametrize("field", ["width", "height"])
+@pytest.mark.parametrize("value", [True, 800.0, 800.5, "800"])
+def test_rejects_a_media_size_that_is_not_a_whole_number(
+    site_data: dict[str, Any], field: str, value: object
+) -> None:
+    site_data["media"] = [_image("drain", **{field: value})]
+
+    with pytest.raises(SiteFileError, match=rf"media\[0\]\.{field}: .* is not a whole number"):
+        parse_site_file(site_data)
+
+
+@pytest.mark.parametrize("rating", [True, 5.0, 4.5, "5"])
+def test_rejects_a_rating_that_is_not_a_whole_number(
+    site_data: dict[str, Any], rating: object
+) -> None:
+    site_data["pages"][0]["sections"].append(
+        {
+            "id": "reviews",
+            "type": "reviews",
+            "layout": "grid",
+            "heading": "Reviews",
+            "items": [
+                {"reviewer_name": "A", "text": "Fine.", "rating": rating, "source": "google"}
+            ],
+        }
+    )
+
+    with pytest.raises(SiteFileError, match=r"items\[0\]\.rating: .* is not a whole number"):
+        parse_site_file(site_data)
+
+
 def test_rejects_booking_as_primary_action_without_a_booking_url(
     site_data: dict[str, Any],
 ) -> None:

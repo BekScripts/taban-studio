@@ -140,10 +140,10 @@ A photo. Alt text is required.
 | --- | --- | --- | --- | --- |
 | `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique among the site's media; sections refer to it. |
 | `kind` | `"image"` | yes | no | Always 'image'. |
-| `storage_key` | text, 1 to 500 characters | yes | no | Where the file lives in file storage. |
+| `storage_key` | text, matching `^([a-z0-9_-][a-z0-9._-]*\|\.[a-z0-9_-][a-z0-9._-]*\|\.\.[a-z0-9._-]+)(/([a-z0-9_-][a-z0-9._-]*\|\.[a-z0-9_-][a-z0-9._-]*\|\.\.[a-z0-9._-]+))*$`, at most 300 characters | yes | no | Relative key in file storage, such as clients/acme/van.jpg. |
 | `alt` | text, 1 to 250 characters | yes | no | What the image shows, for people who cannot see it. |
-| `width` | whole number (> 0) | yes | no | Width in pixels. |
-| `height` | whole number (> 0) | yes | no | Height in pixels. |
+| `width` | whole number (> 0) | yes | no | Width in pixels, a whole number. |
+| `height` | whole number (> 0) | yes | no | Height in pixels, a whole number. |
 
 ### VideoAsset
 
@@ -153,10 +153,10 @@ A video, optionally with a poster image shown before it plays.
 | --- | --- | --- | --- | --- |
 | `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique among the site's media; sections refer to it. |
 | `kind` | `"video"` | yes | no | Always 'video'. |
-| `storage_key` | text, 1 to 500 characters | yes | no | Where the file lives in file storage. |
+| `storage_key` | text, matching `^([a-z0-9_-][a-z0-9._-]*\|\.[a-z0-9_-][a-z0-9._-]*\|\.\.[a-z0-9._-]+)(/([a-z0-9_-][a-z0-9._-]*\|\.[a-z0-9_-][a-z0-9._-]*\|\.\.[a-z0-9._-]+))*$`, at most 300 characters | yes | no | Relative key in file storage, such as clients/acme/van.jpg. |
 | `alt` | text, 1 to 250 characters | no | no | A short description of the video. |
-| `width` | whole number (> 0) | yes | no | Width in pixels. |
-| `height` | whole number (> 0) | yes | no | Height in pixels. |
+| `width` | whole number (> 0) | yes | no | Width in pixels, a whole number. |
+| `height` | whole number (> 0) | yes | no | Height in pixels, a whole number. |
 | `poster_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | The id of an image asset shown before the video plays. |
 
 ### Placeholder
@@ -371,7 +371,7 @@ A review the business really received, as it was published.
 | --- | --- | --- | --- | --- |
 | `reviewer_name` | text, 1 to 100 characters | yes | no | The reviewer's name as published. |
 | `text` | text, 1 to 2000 characters | yes | no | The review text, unedited. |
-| `rating` | whole number (≥ 1, ≤ 5) | no | no | Star rating, 1 to 5. |
+| `rating` | whole number (≥ 1, ≤ 5) | no | no | Star rating, a whole number from 1 to 5. |
 | `source` | one of `google`, `yelp`, `facebook`, `angi`, `client_provided` | yes | no | Where the review was published. |
 | `source_url` | text, matching `^https://\S+$`, at most 2048 characters | no | no | A link to the original review. |
 

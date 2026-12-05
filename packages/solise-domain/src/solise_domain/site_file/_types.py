@@ -17,6 +17,11 @@ EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 PHONE_PATTERN = r"^\+[1-9][0-9]{6,14}$"
 TIME_PATTERN = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
 COUNTRY_PATTERN = r"^[A-Z]{2}$"
+# One path segment: lowercase letters, digits, ".", "_" and "-", but never "."
+# or ".." on its own. Written without lookarounds so ECMAScript (ajv) and
+# Python agree, and so there is nothing for a regex engine to disagree about.
+_KEY_SEGMENT = r"([a-z0-9_-][a-z0-9._-]*|\.[a-z0-9_-][a-z0-9._-]*|\.\.[a-z0-9._-]+)"
+STORAGE_KEY_PATTERN = rf"^{_KEY_SEGMENT}(/{_KEY_SEGMENT})*$"
 
 PATTERN_HINTS: dict[str, str] = {
     SLUG_PATTERN: "lowercase letters, digits and single hyphens, for example 'drain-cleaning'",
@@ -29,6 +34,11 @@ PATTERN_HINTS: dict[str, str] = {
     PHONE_PATTERN: "a phone number in international format, for example +15555550123",
     TIME_PATTERN: "a 24-hour time written as HH:MM, for example 08:30",
     COUNTRY_PATTERN: "a two-letter country code in capitals, for example US",
+    STORAGE_KEY_PATTERN: (
+        "a relative storage key: lowercase letters, digits, '.', '_' and '-' in segments"
+        " joined by '/', with no '.' or '..' segment and no leading or trailing '/',"
+        " for example clients/acme/van.jpg"
+    ),
 }
 """A plain-language description of each pattern, used in error messages."""
 
@@ -50,5 +60,5 @@ SeoDescription = Annotated[str, StringConstraints(min_length=1, max_length=160)]
 Note = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 AltText = Annotated[str, StringConstraints(min_length=1, max_length=250)]
 ShortText = Annotated[str, StringConstraints(min_length=1, max_length=300)]
-StorageKey = Annotated[str, StringConstraints(min_length=1, max_length=500)]
+StorageKey = Annotated[str, StringConstraints(pattern=STORAGE_KEY_PATTERN, max_length=300)]
 LongText = Annotated[str, StringConstraints(min_length=1, max_length=2000)]

@@ -1,5 +1,6 @@
 """Reading a site file: migrate, validate, and explain any failure plainly."""
 
+import json
 from collections.abc import Mapping, Sequence
 
 from pydantic import ValidationError
@@ -100,6 +101,16 @@ def _message(error: ErrorDetails) -> str:
     if kind == "string_pattern_mismatch":
         hint = PATTERN_HINTS.get(str(ctx.get("pattern")), f"the pattern {ctx.get('pattern')}")
         return f"{value!r} is not valid here: expected {hint}."
+    if kind == "int_type":
+        return f"{_as_json(value)} is not a whole number. Write it as a plain number, like 4."
     if kind == "literal_error":
         return f"{value!r} is not allowed here. {error['msg']}."
     return f"{error['msg']}."
+
+
+def _as_json(value: object) -> str:
+    """Show a value the way it was written in the JSON file."""
+    try:
+        return json.dumps(value)
+    except TypeError:
+        return repr(value)

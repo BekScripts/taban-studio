@@ -31,10 +31,15 @@ const SCHEMA_RULES = [
   "booking-url-not-https.json",
   "image-without-alt.json",
   "layout-not-allowed.json",
+  "media-key-absolute-url.json",
+  "media-key-traversal.json",
+  "rating-not-integer.json",
   "rating-out-of-range.json",
   "unknown-field.json",
   "unknown-schema-version.json",
 ];
+// One gap in "integer": JSON.parse turns 800.0 into 800, so ajv accepts a
+// whole number written with a decimal point. Python rejects it (StrictInt).
 
 // Python-only: rules that span fields, which JSON Schema cannot express.
 // parse_site_file in solise-domain rejects these files; the schema accepts them.

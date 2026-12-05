@@ -646,7 +646,7 @@
           "type": "string"
         },
         "height": {
-          "description": "Height in pixels.",
+          "description": "Height in pixels, a whole number.",
           "exclusiveMinimum": 0,
           "type": "integer"
         },
@@ -662,13 +662,13 @@
           "type": "string"
         },
         "storage_key": {
-          "description": "Where the file lives in file storage.",
-          "maxLength": 500,
-          "minLength": 1,
+          "description": "Relative key in file storage, such as clients/acme/van.jpg.",
+          "maxLength": 300,
+          "pattern": "^([a-z0-9_-][a-z0-9._-]*|\\.[a-z0-9_-][a-z0-9._-]*|\\.\\.[a-z0-9._-]+)(/([a-z0-9_-][a-z0-9._-]*|\\.[a-z0-9_-][a-z0-9._-]*|\\.\\.[a-z0-9._-]+))*$",
           "type": "string"
         },
         "width": {
-          "description": "Width in pixels.",
+          "description": "Width in pixels, a whole number.",
           "exclusiveMinimum": 0,
           "type": "integer"
         }
@@ -997,7 +997,7 @@
             }
           ],
           "default": null,
-          "description": "Star rating, 1 to 5."
+          "description": "Star rating, a whole number from 1 to 5."
         },
         "reviewer_name": {
           "description": "The reviewer's name as published.",
@@ -1457,7 +1457,7 @@
           "description": "A short description of the video."
         },
         "height": {
-          "description": "Height in pixels.",
+          "description": "Height in pixels, a whole number.",
           "exclusiveMinimum": 0,
           "type": "integer"
         },
@@ -1487,13 +1487,13 @@
           "description": "The id of an image asset shown before the video plays."
         },
         "storage_key": {
-          "description": "Where the file lives in file storage.",
-          "maxLength": 500,
-          "minLength": 1,
+          "description": "Relative key in file storage, such as clients/acme/van.jpg.",
+          "maxLength": 300,
+          "pattern": "^([a-z0-9_-][a-z0-9._-]*|\\.[a-z0-9_-][a-z0-9._-]*|\\.\\.[a-z0-9._-]+)(/([a-z0-9_-][a-z0-9._-]*|\\.[a-z0-9_-][a-z0-9._-]*|\\.\\.[a-z0-9._-]+))*$",
           "type": "string"
         },
         "width": {
-          "description": "Width in pixels.",
+          "description": "Width in pixels, a whole number.",
           "exclusiveMinimum": 0,
           "type": "integer"
         }

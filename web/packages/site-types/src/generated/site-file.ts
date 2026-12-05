@@ -170,7 +170,7 @@ export interface ImageAsset {
    */
   alt: string;
   /**
-   * Height in pixels.
+   * Height in pixels, a whole number.
    */
   height: number;
   /**
@@ -182,11 +182,11 @@ export interface ImageAsset {
    */
   kind: "image";
   /**
-   * Where the file lives in file storage.
+   * Relative key in file storage, such as clients/acme/van.jpg.
    */
   storage_key: string;
   /**
-   * Width in pixels.
+   * Width in pixels, a whole number.
    */
   width: number;
 }
@@ -199,7 +199,7 @@ export interface VideoAsset {
    */
   alt?: string | null;
   /**
-   * Height in pixels.
+   * Height in pixels, a whole number.
    */
   height: number;
   /**
@@ -215,11 +215,11 @@ export interface VideoAsset {
    */
   poster_id?: string | null;
   /**
-   * Where the file lives in file storage.
+   * Relative key in file storage, such as clients/acme/van.jpg.
    */
   storage_key: string;
   /**
-   * Width in pixels.
+   * Width in pixels, a whole number.
    */
   width: number;
 }
@@ -410,7 +410,7 @@ export interface ReviewsSection {
  */
 export interface Review {
   /**
-   * Star rating, 1 to 5.
+   * Star rating, a whole number from 1 to 5.
    */
   rating?: number | null;
   /**
