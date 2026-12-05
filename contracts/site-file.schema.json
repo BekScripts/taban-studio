@@ -1,0 +1,1576 @@
+{
+  "$defs": {
+    "AboutSection": {
+      "additionalProperties": false,
+      "description": "The business's story.",
+      "properties": {
+        "body": {
+          "description": "The about text.",
+          "oneOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "heading": {
+          "description": "The section heading.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "image_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An image beside the text."
+        },
+        "layout": {
+          "description": "How text and image are arranged.",
+          "enum": [
+            "split",
+            "stacked"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "about",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading",
+        "body"
+      ],
+      "title": "AboutSection",
+      "type": "object"
+    },
+    "BookingSection": {
+      "additionalProperties": false,
+      "description": "Online booking through `business.booking_url`, which must be set.",
+      "properties": {
+        "heading": {
+          "description": "The section heading.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line above the booking."
+        },
+        "layout": {
+          "description": "Embed the booking page, or link to it with a button.",
+          "enum": [
+            "embed",
+            "button"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "booking",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading"
+      ],
+      "title": "BookingSection",
+      "type": "object"
+    },
+    "Business": {
+      "additionalProperties": false,
+      "description": "The business the site is for.",
+      "properties": {
+        "about": {
+          "description": "A paragraph about the business.",
+          "oneOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "address": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/PostalAddress"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The street address, if the business publishes one."
+        },
+        "booking_url": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^https://\\S+$",
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An absolute https:// URL for online booking. Required when the primary action is booking or any page has a booking section."
+        },
+        "hours": {
+          "description": "Opening hours.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/OpeningHours"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "lead_email": {
+          "description": "Where quote and contact requests are sent. Shown on the site only if a section chooses to.",
+          "oneOf": [
+            {
+              "maxLength": 254,
+              "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "name": {
+          "description": "The trading name. Never a placeholder.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "phone": {
+          "description": "The public phone number, international format, e.g. +15555550123.",
+          "oneOf": [
+            {
+              "pattern": "^\\+[1-9][0-9]{6,14}$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "service_areas": {
+          "description": "Places the business serves, by name.",
+          "items": {
+            "oneOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/Placeholder"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "social": {
+          "$ref": "#/$defs/SocialLinks",
+          "description": "Links to the business's other profiles."
+        },
+        "tagline": {
+          "description": "One line under the name.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "trade": {
+          "description": "A short label for what they do, e.g. 'plumber', 'salon'.",
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "trade",
+        "tagline",
+        "about",
+        "phone",
+        "lead_email",
+        "hours"
+      ],
+      "title": "Business",
+      "type": "object"
+    },
+    "CtaBandSection": {
+      "additionalProperties": false,
+      "description": "A strip prompting the visitor to take the site's primary action.",
+      "properties": {
+        "background_image_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A background image."
+        },
+        "heading": {
+          "description": "The prompt.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "layout": {
+          "description": "How wide the band is.",
+          "enum": [
+            "full_width",
+            "inset"
+          ],
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A supporting line."
+        },
+        "type": {
+          "const": "cta_band",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading"
+      ],
+      "title": "CtaBandSection",
+      "type": "object"
+    },
+    "FaqItem": {
+      "additionalProperties": false,
+      "description": "One question and its answer.",
+      "properties": {
+        "answer": {
+          "description": "The answer.",
+          "oneOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "question": {
+          "description": "The question.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        }
+      },
+      "required": [
+        "question",
+        "answer"
+      ],
+      "title": "FaqItem",
+      "type": "object"
+    },
+    "FaqSection": {
+      "additionalProperties": false,
+      "description": "Frequently asked questions.",
+      "properties": {
+        "heading": {
+          "description": "The section heading.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "items": {
+          "description": "The questions, in display order.",
+          "items": {
+            "$ref": "#/$defs/FaqItem"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "layout": {
+          "description": "How the questions are shown.",
+          "enum": [
+            "accordion",
+            "two_column"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "faq",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading",
+        "items"
+      ],
+      "title": "FaqSection",
+      "type": "object"
+    },
+    "GallerySection": {
+      "additionalProperties": false,
+      "description": "Photos and videos of the business's work.",
+      "properties": {
+        "heading": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The section heading."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "layout": {
+          "description": "How the media are arranged.",
+          "enum": [
+            "grid",
+            "masonry"
+          ],
+          "type": "string"
+        },
+        "media_ids": {
+          "description": "The media shown, in display order.",
+          "items": {
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "type": {
+          "const": "gallery",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "media_ids"
+      ],
+      "title": "GallerySection",
+      "type": "object"
+    },
+    "HeroSection": {
+      "additionalProperties": false,
+      "description": "The opening banner of a page.",
+      "properties": {
+        "heading": {
+          "description": "The main headline.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "layout": {
+          "description": "How the hero is arranged.",
+          "enum": [
+            "centered",
+            "split"
+          ],
+          "type": "string"
+        },
+        "media_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A background image or video."
+        },
+        "subheading": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A supporting line."
+        },
+        "type": {
+          "const": "hero",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading"
+      ],
+      "title": "HeroSection",
+      "type": "object"
+    },
+    "ImageAsset": {
+      "additionalProperties": false,
+      "description": "A photo. Alt text is required.",
+      "properties": {
+        "alt": {
+          "description": "What the image shows, for people who cannot see it.",
+          "maxLength": 250,
+          "minLength": 1,
+          "type": "string"
+        },
+        "height": {
+          "description": "Height in pixels.",
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "description": "Unique among the site's media; sections refer to it.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "kind": {
+          "const": "image",
+          "description": "Always 'image'.",
+          "type": "string"
+        },
+        "storage_key": {
+          "description": "Where the file lives in file storage.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels.",
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "storage_key",
+        "alt",
+        "width",
+        "height"
+      ],
+      "title": "ImageAsset",
+      "type": "object"
+    },
+    "OpeningHours": {
+      "additionalProperties": false,
+      "description": "When the business is open. A weekday with no period is closed.",
+      "properties": {
+        "note": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line shown with the hours, e.g. '24/7 emergency call-outs'."
+        },
+        "periods": {
+          "description": "Opening periods. A day may have several, for split shifts.",
+          "items": {
+            "$ref": "#/$defs/OpeningPeriod"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "periods"
+      ],
+      "title": "OpeningHours",
+      "type": "object"
+    },
+    "OpeningPeriod": {
+      "additionalProperties": false,
+      "description": "One span of opening time on one weekday.",
+      "properties": {
+        "closes": {
+          "description": "Closing time, 24-hour HH:MM. May be earlier than `opens` for overnight hours.",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "type": "string"
+        },
+        "day": {
+          "description": "The weekday this period falls on.",
+          "enum": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+          ],
+          "type": "string"
+        },
+        "opens": {
+          "description": "Opening time, 24-hour HH:MM.",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "day",
+        "opens",
+        "closes"
+      ],
+      "title": "OpeningPeriod",
+      "type": "object"
+    },
+    "Page": {
+      "additionalProperties": false,
+      "description": "One page of the site.",
+      "properties": {
+        "nav_label": {
+          "description": "The page's name in the navigation.",
+          "maxLength": 30,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sections": {
+          "description": "The page's sections, in order.",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "about": "#/$defs/AboutSection",
+                "booking": "#/$defs/BookingSection",
+                "cta_band": "#/$defs/CtaBandSection",
+                "faq": "#/$defs/FaqSection",
+                "gallery": "#/$defs/GallerySection",
+                "hero": "#/$defs/HeroSection",
+                "quote_form": "#/$defs/QuoteFormSection",
+                "reviews": "#/$defs/ReviewsSection",
+                "service_area_hours": "#/$defs/ServiceAreaHoursSection",
+                "services": "#/$defs/ServicesSection"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeroSection"
+              },
+              {
+                "$ref": "#/$defs/ServicesSection"
+              },
+              {
+                "$ref": "#/$defs/AboutSection"
+              },
+              {
+                "$ref": "#/$defs/ReviewsSection"
+              },
+              {
+                "$ref": "#/$defs/GallerySection"
+              },
+              {
+                "$ref": "#/$defs/ServiceAreaHoursSection"
+              },
+              {
+                "$ref": "#/$defs/CtaBandSection"
+              },
+              {
+                "$ref": "#/$defs/QuoteFormSection"
+              },
+              {
+                "$ref": "#/$defs/BookingSection"
+              },
+              {
+                "$ref": "#/$defs/FaqSection"
+              }
+            ]
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "seo": {
+          "$ref": "#/$defs/Seo",
+          "description": "Search and link-preview fields."
+        },
+        "slug": {
+          "description": "The page's path: empty for the home page, e.g. 'services' otherwise. Never a placeholder.",
+          "maxLength": 60,
+          "pattern": "^([a-z0-9]+(-[a-z0-9]+)*)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "nav_label",
+        "seo",
+        "sections"
+      ],
+      "title": "Page",
+      "type": "object"
+    },
+    "Placeholder": {
+      "additionalProperties": false,
+      "description": "A fact that still has to be supplied, with a note on what is needed.",
+      "properties": {
+        "note": {
+          "description": "What is needed and from whom, e.g. 'Owner to confirm years in business'.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "placeholder": {
+          "const": true,
+          "description": "Always true: marks this value as missing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "placeholder",
+        "note"
+      ],
+      "title": "Placeholder",
+      "type": "object"
+    },
+    "PostalAddress": {
+      "additionalProperties": false,
+      "description": "A street address the business is happy to publish.",
+      "properties": {
+        "city": {
+          "description": "Town or city.",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "country": {
+          "default": "US",
+          "description": "Two-letter country code, e.g. US.",
+          "pattern": "^[A-Z]{2}$",
+          "type": "string"
+        },
+        "postal_code": {
+          "description": "ZIP or postal code.",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "region": {
+          "description": "State, county or region.",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "street": {
+          "description": "Street and number, e.g. '12 Example Lane'.",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "street",
+        "city",
+        "region",
+        "postal_code"
+      ],
+      "title": "PostalAddress",
+      "type": "object"
+    },
+    "QuoteFormSection": {
+      "additionalProperties": false,
+      "description": "A form for requesting a quote. Submissions go to `business.lead_email`.",
+      "properties": {
+        "heading": {
+          "description": "The section heading.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line above the form."
+        },
+        "layout": {
+          "description": "How the form is arranged.",
+          "enum": [
+            "split",
+            "centered"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "quote_form",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading"
+      ],
+      "title": "QuoteFormSection",
+      "type": "object"
+    },
+    "Review": {
+      "additionalProperties": false,
+      "description": "A review the business really received, as it was published.",
+      "properties": {
+        "rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Star rating, 1 to 5."
+        },
+        "reviewer_name": {
+          "description": "The reviewer's name as published.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the review was published.",
+          "enum": [
+            "google",
+            "yelp",
+            "facebook",
+            "angi",
+            "client_provided"
+          ],
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "pattern": "^https://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A link to the original review."
+        },
+        "text": {
+          "description": "The review text, unedited.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "reviewer_name",
+        "text",
+        "source"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "ReviewsSection": {
+      "additionalProperties": false,
+      "description": "Real reviews the business received. Leave the section out if there are none.",
+      "properties": {
+        "heading": {
+          "description": "The section heading.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "items": {
+          "description": "The reviews, in display order.",
+          "items": {
+            "$ref": "#/$defs/Review"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "layout": {
+          "description": "How the reviews are arranged.",
+          "enum": [
+            "carousel",
+            "grid"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "reviews",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading",
+        "items"
+      ],
+      "title": "ReviewsSection",
+      "type": "object"
+    },
+    "Seo": {
+      "additionalProperties": false,
+      "description": "What search engines and link previews show for a page.",
+      "properties": {
+        "description": {
+          "description": "The page summary, at most 160 characters.",
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        "image_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An image asset used in link previews."
+        },
+        "title": {
+          "description": "The page title, at most 60 characters.",
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "description"
+      ],
+      "title": "Seo",
+      "type": "object"
+    },
+    "ServiceAreaHoursSection": {
+      "additionalProperties": false,
+      "description": "Where the business works and when. Content comes from `business`.",
+      "properties": {
+        "heading": {
+          "description": "The section heading.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "layout": {
+          "description": "Whether areas and hours sit side by side or one above the other.",
+          "enum": [
+            "side_by_side",
+            "stacked"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "service_area_hours",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading"
+      ],
+      "title": "ServiceAreaHoursSection",
+      "type": "object"
+    },
+    "ServiceItem": {
+      "additionalProperties": false,
+      "description": "One service the business offers.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A sentence or two on what it covers."
+        },
+        "image_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An image of the service."
+        },
+        "name": {
+          "description": "The service's name.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ServiceItem",
+      "type": "object"
+    },
+    "ServicesSection": {
+      "additionalProperties": false,
+      "description": "The services the business offers.",
+      "properties": {
+        "heading": {
+          "description": "The section heading.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line under the heading."
+        },
+        "items": {
+          "description": "The services, in display order.",
+          "items": {
+            "$ref": "#/$defs/ServiceItem"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "layout": {
+          "description": "How the services are arranged.",
+          "enum": [
+            "grid",
+            "list"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "services",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "heading",
+        "items"
+      ],
+      "title": "ServicesSection",
+      "type": "object"
+    },
+    "SocialLinks": {
+      "additionalProperties": false,
+      "description": "The business's profiles elsewhere. Each is optional.",
+      "properties": {
+        "facebook": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "pattern": "^https://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Facebook page URL."
+        },
+        "google_business_profile": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "pattern": "^https://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Google Business Profile URL."
+        },
+        "instagram": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "pattern": "^https://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Instagram profile URL."
+        },
+        "yelp": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "pattern": "^https://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Yelp listing URL."
+        }
+      },
+      "title": "SocialLinks",
+      "type": "object"
+    },
+    "Theme": {
+      "additionalProperties": false,
+      "description": "The theme the site is rendered with, and optional colour overrides.",
+      "properties": {
+        "accent_colour": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the theme's accent colour, as #rrggbb."
+        },
+        "id": {
+          "description": "The theme's id. Task 1.2 restricts this to real themes.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "primary_colour": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides the theme's primary colour, as #rrggbb."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Theme",
+      "type": "object"
+    },
+    "VideoAsset": {
+      "additionalProperties": false,
+      "description": "A video, optionally with a poster image shown before it plays.",
+      "properties": {
+        "alt": {
+          "anyOf": [
+            {
+              "maxLength": 250,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A short description of the video."
+        },
+        "height": {
+          "description": "Height in pixels.",
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "description": "Unique among the site's media; sections refer to it.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "kind": {
+          "const": "video",
+          "description": "Always 'video'.",
+          "type": "string"
+        },
+        "poster_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The id of an image asset shown before the video plays."
+        },
+        "storage_key": {
+          "description": "Where the file lives in file storage.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels.",
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "storage_key",
+        "width",
+        "height"
+      ],
+      "title": "VideoAsset",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A complete client website, as structured data. Version 1.",
+  "properties": {
+    "business": {
+      "$ref": "#/$defs/Business"
+    },
+    "media": {
+      "description": "Every photo and video the site refers to.",
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "image": "#/$defs/ImageAsset",
+            "video": "#/$defs/VideoAsset"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ImageAsset"
+          },
+          {
+            "$ref": "#/$defs/VideoAsset"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "pages": {
+      "description": "The pages, in navigation order.",
+      "items": {
+        "$ref": "#/$defs/Page"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "primary_action": {
+      "description": "What the site's main buttons ask visitors to do: call, request a quote, or book online.",
+      "enum": [
+        "call",
+        "quote",
+        "booking"
+      ],
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "description": "The site file format version.",
+      "type": "integer"
+    },
+    "theme": {
+      "$ref": "#/$defs/Theme",
+      "description": "The theme and colour overrides."
+    }
+  },
+  "required": [
+    "schema_version",
+    "business",
+    "theme",
+    "primary_action",
+    "pages"
+  ],
+  "title": "SiteFile",
+  "type": "object"
+}
