@@ -52,6 +52,7 @@ nav:
       - reference/index.md
       - Configuration: reference/configuration.md
       - Commands: reference/commands.md
+      - Site file: reference/site-file.md
       - Roadmap: reference/site-system-roadmap.md
   - Explanation:
       - explanation/index.md
@@ -64,3 +65,4 @@ nav:
       - 0004 Package layering: adr/0004-package-layering.md
       - 0005 Platform choices: adr/0005-platform-choices.md
       - 0006 solise- package prefix: adr/0006-solise-package-prefix.md
+      - 0007 Site file format: adr/0007-site-file-format.md
