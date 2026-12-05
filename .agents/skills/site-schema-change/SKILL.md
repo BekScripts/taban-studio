@@ -27,7 +27,12 @@ and names it.
    becomes the TypeScript doc comment and the reference page entry.
 2. Pick the type from `_types.py` (constrained strings) rather than a bare
    `str`. A new pattern needs an entry in `PATTERN_HINTS`, and must mean the
-   same in Python and in ECMAScript regex, because ajv checks it too.
+   same in Python and in ECMAScript regex, because ajv checks it too. Write
+   it without lookarounds: spell out what is allowed instead, as
+   `STORAGE_KEY_PATTERN` does to forbid `.` and `..` segments.
+   Whole numbers are `StrictInt`, never `int`: a plain `int` silently accepts
+   `true`, `4.0` and `"4"`. (ajv cannot see the `4.0` case, because
+   `JSON.parse` turns it into `4`; Python still rejects it.)
 3. **Placeholder or not?** Type it `Fillable[T]` if it states a fact about the
    business that the intake might not supply. Never for: the business name,
    page slugs, ids, enums, layouts, media fields, or anything in a review.
