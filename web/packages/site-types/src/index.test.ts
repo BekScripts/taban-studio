@@ -1,0 +1,102 @@
+import { readFileSync, readdirSync } from "node:fs";
+
+import Ajv2020 from "ajv/dist/2020";
+import { describe, expect, it } from "vitest";
+
+import { fullExample } from "./generated/full-example";
+import type { Section } from "./index";
+
+const contracts = new URL("../../../../contracts/", import.meta.url);
+
+function readJson(path: string): unknown {
+  return JSON.parse(readFileSync(new URL(path, contracts), "utf8"));
+}
+
+function samples(folder: "valid" | "invalid"): string[] {
+  return readdirSync(new URL(`examples/${folder}/`, contracts))
+    .filter((name) => name.endsWith(".json"))
+    .sort();
+}
+
+const ajv = new Ajv2020({ allErrors: true });
+// Pydantic writes OpenAPI-style `discriminator` objects with a `mapping`, which
+// ajv's own discriminator support rejects. Treat it as an annotation: the
+// `oneOf` beside it already does the validating.
+ajv.addKeyword({ keyword: "discriminator" });
+const validate = ajv.compile(readJson("site-file.schema.json") as object);
+
+// Invalid samples the JSON Schema rejects.
+const SCHEMA_RULES = [
+  "bad-colour.json",
+  "booking-url-not-https.json",
+  "image-without-alt.json",
+  "layout-not-allowed.json",
+  "rating-out-of-range.json",
+  "unknown-field.json",
+  "unknown-schema-version.json",
+];
+
+// Python-only: rules that span fields, which JSON Schema cannot express.
+// parse_site_file in solise-domain rejects these files; the schema accepts them.
+// - unique page slugs, section ids and media ids
+// - a home page (slug "") must exist
+// - media ids referenced by sections, pages and videos must exist, and be the
+//   right kind
+// - booking as primary action, or a booking section, needs business.booking_url
+const PYTHON_ONLY = [
+  "booking-section-without-url.json",
+  "booking-without-url.json",
+  "duplicate-media-id.json",
+  "duplicate-page-slug.json",
+  "duplicate-section-id.json",
+  "no-home-page.json",
+  "unknown-media-in-page.json",
+  "unknown-media-in-section.json",
+  "unknown-poster-in-video.json",
+];
+
+describe("valid samples", () => {
+  it.each(samples("valid"))("%s passes the JSON Schema", (name) => {
+    const ok = validate(readJson(`examples/valid/${name}`));
+
+    expect(validate.errors ?? []).toEqual([]);
+    expect(ok).toBe(true);
+  });
+});
+
+describe("invalid samples", () => {
+  it("lists every invalid sample as either a schema rule or Python-only", () => {
+    expect([...SCHEMA_RULES, ...PYTHON_ONLY].sort()).toEqual(
+      samples("invalid"),
+    );
+  });
+
+  it.each(SCHEMA_RULES)("%s fails the JSON Schema", (name) => {
+    expect(validate(readJson(`examples/invalid/${name}`))).toBe(false);
+  });
+
+  it.each(PYTHON_ONLY)(
+    "%s passes the JSON Schema; only Python rejects it",
+    (name) => {
+      expect(validate(readJson(`examples/invalid/${name}`))).toBe(true);
+    },
+  );
+});
+
+describe("generated types", () => {
+  it("type the full sample exactly as it is on disk", () => {
+    // fullExample is valid/full.json assigned to the generated SiteFile type;
+    // `make check-web` type-checks it. This test proves it is the same data.
+    expect(fullExample).toEqual(readJson("examples/valid/full.json"));
+  });
+
+  it("tell sections apart by their type", () => {
+    const sections: Section[] = fullExample.pages.flatMap(
+      (page) => page.sections,
+    );
+
+    const types = new Set(sections.map((section) => section.type));
+
+    expect(types.size).toBe(10);
+  });
+});
