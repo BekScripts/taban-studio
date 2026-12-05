@@ -132,7 +132,7 @@ TODO: what belongs here, and what must not.
 ## Dependencies
 
 TODO: which other packages this may depend on. It must not import from the root
-app.
+app, `solise_digitals`.
 ```
 
 ---
