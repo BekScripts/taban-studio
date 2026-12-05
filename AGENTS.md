@@ -23,6 +23,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | --- | --- |
 | `python-package` | creating, renaming, splitting, or removing anything in `packages/` |
 | `frontend-package` | creating, renaming, or removing a package or app under `web/`, or adding a mockup |
+| `site-schema-change` | adding or changing a field, section type or layout in the site file, or touching `contracts/` |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
