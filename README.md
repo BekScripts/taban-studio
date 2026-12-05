@@ -50,7 +50,10 @@ packages/             Python packages: solise-domain, solise-data-access,
                       solise-api-clients, solise-services
 web/                  the front end: one pnpm workspace
   packages/sections/  section components and themes
+  packages/site-types/  site file types, generated from contracts/
   mockups/            design mockups — not shipped, not checked
+contracts/            site file JSON Schema (generated) and shared samples
+scripts/              maintenance scripts, e.g. the contract exporter
 docs/                 mkdocs site, organised by Diátaxis type, plus ADRs
 .agents/skills/       the skills every agent follows (single source of truth)
 ```
@@ -78,6 +81,7 @@ Their dependency direction is enforced by import-linter; see
 | `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |
 | `make imports` | import-linter layer contracts |
+| `make contracts` | Regenerate the site file schema, reference page and TypeScript types |
 | `make docs` | Serve the docs site locally |
 | `make sync-skills` | Re-link `.agents/skills/` into `.claude/skills/` |
 

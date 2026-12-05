@@ -105,8 +105,9 @@ solise-digitals/
 **Nothing here is created ahead of need.** A web package or app, or a new
 Python package, is created by the task that first needs it, following the
 `frontend-package` or `python-package` skill. The tree above is the destination,
-not the starting point. Today `web/` holds only `packages/sections/` and
-`mockups/`, and `contracts/` does not exist yet.
+not the starting point. Today `web/` holds `packages/sections/`,
+`packages/site-types/` and `mockups/`, and `contracts/` holds the site file
+schema and its hand-written `examples/`.
 
 The repo holds one Python deployable and one TypeScript workspace, side by side.
 Why that departs from the template's one-deployable rule is recorded in
@@ -187,13 +188,15 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | Command | Purpose |
 | --- | --- |
 | `make setup` | First-time install of both sides, plus skill links and `.env` |
-| `make check` | Everything CI runs, both sides. Run this before saying you are done. |
+| `make check` | Everything CI runs, both sides, plus `check-contracts`. Run this before saying you are done. |
 | `make check-python` | Ruff, mypy, import-linter, pytest |
 | `make check-web` | ESLint, Prettier check, type check, Vitest |
 | `make test` | pytest with coverage (fails under 80%) |
 | `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |
 | `make imports` | import-linter layer contracts |
+| `make contracts` | Regenerate the site file schema, its reference page and `@solise/site-types` |
+| `make check-contracts` | Fail if a generated contract file is stale |
 | `make sync` | Reinstall both sides after dependency changes |
 | `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
 
