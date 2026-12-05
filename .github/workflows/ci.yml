@@ -38,6 +38,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
       shared: ${{ steps.filter.outputs.shared }}
+      contracts: ${{ steps.filter.outputs.contracts }}
       web: ${{ steps.web-filter.outputs.web }}
     steps:
       - uses: actions/checkout@v5
@@ -57,6 +58,11 @@ jobs:
             shared:
               - 'Makefile'
               - '.github/workflows/ci.yml'
+            # The shared site file samples and generated files: both sides
+            # test against them, and the contracts job checks they are fresh.
+            contracts:
+              - 'contracts/**'
+              - 'docs/reference/site-file.md'
       # A separate step because excluding web/mockups/ needs every pattern to
       # match, and that quantifier would break the any-of filters above.
       - uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
@@ -71,7 +77,7 @@ jobs:
   quality:
     name: lint + types
     needs: changes
-    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.shared == 'true'
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -98,7 +104,7 @@ jobs:
   test:
     name: test (py${{ matrix.python-version }})
     needs: changes
-    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.shared == 'true'
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -129,7 +135,7 @@ jobs:
   web:
     name: web
     needs: changes
-    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.shared == 'true'
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -151,6 +157,41 @@ jobs:
       - name: lint, format, types, tests
         run: make check-web PNPM=pnpm
 
+  # The generated contract files must match the models. Needs both runtimes:
+  # the schema comes from Python, the TypeScript types from Node.
+  contracts:
+    name: contracts
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true' || needs.changes.outputs.web == 'true' ||
+      needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --all-packages --all-groups
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+
+      - name: generated files are fresh
+        run: make check-contracts PNPM=pnpm
+
   # Single required status check — branch protection points at this one job, so
   # adding a matrix entry never means reconfiguring protection rules.
   #
@@ -160,7 +201,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [changes, quality, test, web]
+    needs: [changes, quality, test, web, contracts]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed
