@@ -15,7 +15,12 @@ for missing in find_placeholders(site):
 ```
 
 `parse_site_file` migrates the data to the current `schema_version`, then
-validates it. `site_file_json_schema()` returns the JSON Schema that
+validates it, including the contrast of a primary colour override.
+
+Themes live here too: `THEMES` is the catalogue, `resolve_theme(site.theme)`
+returns the final tokens with overrides applied, and `check_theme` lists any
+contrast pair a theme fails. `docs/reference/themes.md` lists every token, and
+ADR 0008 records the design. `site_file_json_schema()` returns the JSON Schema that
 `make contracts` exports to `contracts/`. The format is described field by field
 in `docs/reference/site-file.md`, and the reasoning in ADR 0007.
 
