@@ -46,10 +46,10 @@ repos:
     hooks:
       # The repo's own pinned Prettier, run from web/ so web/.prettierignore
       # and web/.prettierrc.json apply. Writes fixes; the commit stops so you
-      # can stage them, as ruff-format does.
+      # can stage them, as ruff-format does. Honours PNPM=pnpm, like make.
       - id: prettier
         name: prettier (web/)
-        entry: bash -c 'cd web && corepack pnpm exec prettier --write --ignore-unknown "${@#web/}"' --
+        entry: bash -c 'cd web && ${PNPM:-corepack pnpm} exec prettier --write --ignore-unknown "${@#web/}"' --
         language: system
         files: ^web/
         exclude: ^web/mockups/
