@@ -16,7 +16,7 @@ _MINIMAL: dict[str, Any] = {
         "lead_email": "leads@example.com",
         "hours": {"periods": [{"day": "mon", "opens": "08:00", "closes": "17:00"}]},
     },
-    "theme": {"id": "classic"},
+    "theme": {"id": "clean"},
     "primary_action": "call",
     "pages": [
         {

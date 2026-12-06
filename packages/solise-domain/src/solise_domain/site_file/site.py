@@ -7,12 +7,16 @@ from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from solise_domain.site_file._base import SiteModel
-from solise_domain.site_file._types import Colour, Slug
+from solise_domain.site_file._types import Colour
 from solise_domain.site_file.business import Business
 from solise_domain.site_file.errors import SiteFileIssue
 from solise_domain.site_file.media import MediaAsset, MediaKind, VideoAsset
 from solise_domain.site_file.pages import Page
 from solise_domain.site_file.sections import IMAGE_ONLY, BookingSection, MediaReference
+from solise_domain.themes._contrast import format_ratio
+from solise_domain.themes.catalogue import THEMES, ThemeId
+from solise_domain.themes.checks import check_theme
+from solise_domain.themes.resolve import passing_primary_shade, resolve_theme
 
 SITE_RULES_ERROR = "site_rules"
 """The Pydantic error type raised when cross-field rules fail. Its context
@@ -24,12 +28,16 @@ PrimaryAction = Literal["call", "quote", "booking"]
 class Theme(SiteModel):
     """The theme the site is rendered with, and optional colour overrides."""
 
-    id: Slug = Field(description="The theme's id. Task 1.2 restricts this to real themes.")
+    id: ThemeId = Field(description="The theme's id: one of the themes in the catalogue.")
     primary_colour: Colour | None = Field(
-        default=None, description="Overrides the theme's primary colour, as #rrggbb."
+        default=None,
+        description="Overrides the theme's primary colour, as #rrggbb. It is also used for "
+        "text, so it must reach 4.5:1 against the theme's background and surface.",
     )
     accent_colour: Colour | None = Field(
-        default=None, description="Overrides the theme's accent colour, as #rrggbb."
+        default=None,
+        description="Overrides the theme's accent colour, as #rrggbb. The accent is only ever "
+        "a fill, so any colour is accepted.",
     )
 
 
@@ -56,6 +64,7 @@ class SiteFile(SiteModel):
             *self._section_id_issues(),
             *self._media_issues(),
             *self._booking_issues(),
+            *self._theme_issues(),
         ]
         if issues:
             raise PydanticCustomError(
@@ -145,6 +154,35 @@ class SiteFile(SiteModel):
                         "so business.booking_url must be set (an https:// URL, or a "
                         "placeholder until the owner supplies it).",
                     )
+
+    def _theme_issues(self) -> Iterator[SiteFileIssue]:
+        primary = self.theme.primary_colour
+        if primary is None:
+            return
+        theme_id = self.theme.id
+        colours = THEMES[theme_id].colours
+        failures = [
+            check
+            for check in check_theme(resolve_theme(self.theme))
+            if check.foreground == "primary"
+        ]
+        if not failures:
+            return
+        against = " and ".join(
+            f"{format_ratio(check.ratio)}:1 against its {check.background} "
+            f"({getattr(colours, check.background)})"
+            for check in failures
+        )
+        message = (
+            f"{primary!r} does not read well enough to be the primary colour in the "
+            f"{theme_id} theme: it has {against}. The primary colour is also used for text, "
+            f"so it needs at least {failures[0].minimum:g}:1 against each. "
+            f"Use it as accent_colour instead (the accent is only ever a fill)"
+        )
+        shade = passing_primary_shade(theme_id, primary)
+        if shade is not None:
+            message += f", or try {shade}, the nearest shade of the same hue that passes"
+        yield SiteFileIssue("theme.primary_colour", message + ".")
 
 
 def _check_reference(

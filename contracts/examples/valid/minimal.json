@@ -17,7 +17,7 @@
       ]
     }
   },
-  "theme": { "id": "classic" },
+  "theme": { "id": "clean" },
   "primary_action": "call",
   "pages": [
     {
