@@ -44,3 +44,6 @@ CLAUDE.local.md
 
 # Task briefs from the orchestrator — never committed
 .briefs/
+
+# Design review output from `make theme-preview` — never committed
+.preview/

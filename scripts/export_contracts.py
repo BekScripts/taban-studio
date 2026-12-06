@@ -1,4 +1,4 @@
-"""Export the site file's JSON Schema and its reference page from the models.
+"""Export the site file and theme contracts, and their reference pages, from the models.
 
 Runs in the project environment (no PEP 723 header) because it imports the
 `solise_domain` workspace package. Output is deterministic: sorted keys, two-space
@@ -8,7 +8,10 @@ calls it with a temporary folder to detect stale files.
 Usage:
     uv run scripts/export_contracts.py                       # print the schema
     uv run scripts/export_contracts.py --schema contracts/site-file.schema.json \
-        --docs docs/reference/site-file.md
+        --docs docs/reference/site-file.md --themes contracts/themes.json \
+        --theme-schema contracts/theme-tokens.schema.json \
+        --theme-cases contracts/theme-override-cases.json \
+        --theme-docs docs/reference/themes.md --examples contracts/examples/valid
 """
 
 import argparse
@@ -16,7 +19,18 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-from solise_domain import site_file_json_schema
+from solise_domain import (
+    CONTRAST_PAIRS,
+    THEMES,
+    Theme,
+    ThemeId,
+    apply_overrides,
+    contrast_checks,
+    floor_ratio,
+    parse_site_file,
+    site_file_json_schema,
+    theme_tokens_json_schema,
+)
 
 JsonObject = dict[str, object]
 
@@ -82,39 +96,61 @@ Besides each field's own type, a site file is rejected when:
 - a section, a page's `seo.image_id` or a video's `poster_id` names a media id
   that is not in `media`, or names a video where an image is needed;
 - `primary_action` is `booking`, or any page has a `booking` section, and
-  `business.booking_url` is not set.
+  `business.booking_url` is not set;
+- `theme.primary_colour` has a contrast ratio under 4.5:1 against the theme's
+  `background` or `surface` (see [Themes](themes.md)).
 
 JSON Schema cannot express these, so only `parse_site_file` checks them.
 """
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Write the schema and the reference page, or print the schema.
+    """Write the contracts and reference pages, or print the site file schema.
 
     Args:
         argv: Command-line arguments, without the program name.
 
     Returns:
-        The process exit code: 0 on success.
+        The process exit code: 0 on success, 2 on bad arguments.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument(
-        "--schema", type=Path, help="write the JSON Schema here (default: print it)"
+        "--schema", type=Path, help="write the site file JSON Schema here (default: print it)"
     )
-    parser.add_argument("--docs", type=Path, help="write the Markdown reference page here")
+    parser.add_argument("--docs", type=Path, help="write the site file reference page here")
+    parser.add_argument("--themes", type=Path, help="write the theme catalogue here")
+    parser.add_argument("--theme-schema", type=Path, help="write the theme tokens schema here")
+    parser.add_argument("--theme-cases", type=Path, help="write the override parity cases here")
+    parser.add_argument("--theme-docs", type=Path, help="write the themes reference page here")
+    parser.add_argument(
+        "--examples", type=Path, help="the valid samples folder, needed by --theme-cases"
+    )
     args = parser.parse_args(argv)
 
     schema = site_file_json_schema()
-    schema_text = json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-
-    if args.schema is None and args.docs is None:
-        print(schema_text, end="")
+    outputs = (args.schema, args.docs, args.themes, args.theme_schema, args.theme_cases)
+    if all(path is None for path in (*outputs, args.theme_docs)):
+        print(_json(schema), end="")
         return 0
+    if args.theme_cases is not None and args.examples is None:
+        parser.error("--theme-cases needs --examples")
     if args.schema is not None:
-        _write(args.schema, schema_text)
+        _write(args.schema, _json(schema))
     if args.docs is not None:
         _write(args.docs, render_reference(schema))
+    if args.themes is not None:
+        _write(args.themes, _json(theme_catalogue()))
+    if args.theme_schema is not None:
+        _write(args.theme_schema, _json(theme_tokens_json_schema()))
+    if args.theme_cases is not None:
+        _write(args.theme_cases, _json(override_cases(sorted(args.examples.glob("*.json")))))
+    if args.theme_docs is not None:
+        _write(args.theme_docs, render_theme_reference())
     return 0
+
+
+def _json(value: object) -> str:
+    return json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
 def _write(path: Path, text: str) -> None:
@@ -268,6 +304,295 @@ def _list(value: object) -> list[object]:
     if not isinstance(value, list):
         raise TypeError(f"expected a JSON array, got {type(value).__name__}")
     return list(value)
+
+
+# ---------------------------------------------------------------------------
+# Themes
+# ---------------------------------------------------------------------------
+
+EDGE_OVERRIDE_COLOURS = (
+    "#000000",
+    "#ffffff",
+    "#767676",  # black wins narrowly: 4.62 against 4.54
+    "#777777",
+    "#ffcc00",
+    "#F2A900",  # upper case, to check overrides are lowercased
+    "#1a6fb5",
+)
+"""Override colours the TypeScript parity test applies to every theme, as both
+primary and accent. Resolved whether or not a site file would accept them."""
+
+CSS_PROPERTIES: tuple[tuple[str, str], ...] = (
+    ("colours.background", "--color-background"),
+    ("colours.surface", "--color-surface"),
+    ("colours.text", "--color-text"),
+    ("colours.muted_text", "--color-muted-text"),
+    ("colours.border", "--color-border"),
+    ("colours.primary", "--color-primary"),
+    ("colours.on_primary", "--color-on-primary"),
+    ("colours.accent", "--color-accent"),
+    ("colours.on_accent", "--color-on-accent"),
+    ("typography.heading_font", "--font-heading"),
+    ("typography.body_font", "--font-body"),
+    ("typography.heading_weight", "--font-heading-weight"),
+    ("typography.body_line_height", "--line-height-body"),
+    ("typography.heading_line_height", "--line-height-heading"),
+    ("typography.scale.small", "--text-small"),
+    ("typography.scale.body", "--text-body"),
+    ("typography.scale.lead", "--text-lead"),
+    ("typography.scale.subheading", "--text-subheading"),
+    ("typography.scale.heading", "--text-heading"),
+    ("typography.scale.display", "--text-display"),
+    *((f"space[{index}]", f"--space-{index + 1}") for index in range(7)),
+    ("shape.radius_small", "--radius-small"),
+    ("shape.radius_large", "--radius-large"),
+    ("layout.content_width", "--content-width"),
+)
+"""Every token that becomes one CSS custom property, by its path in ThemeTokens.
+`themeVariables` in `@solise/sections` implements the same table; its test
+reads the generated page, so the two cannot drift."""
+
+DERIVED_PROPERTIES: tuple[tuple[str, str], ...] = (
+    ("--button-background", "`solid`, `pill`: primary. `outline`: `transparent`."),
+    ("--button-text", "`solid`, `pill`: on_primary. `outline`: primary."),
+    ("--button-border", "primary, in every style."),
+    ("--button-radius", "`solid`, `outline`: `radius_small`. `pill`: `999px`."),
+    (
+        "--shadow-card",
+        "`none`: `none`. `soft`: `0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08)`.",
+    ),
+)
+"""Properties computed from `shape.button_style` and `shape.shadow`, which are
+choices rather than values."""
+
+THEME_DOCS_HEADER = """\
+---
+type: reference
+title: Themes
+---
+
+<!-- GENERATED by `make contracts` from the solise-domain theme catalogue. Do not
+     edit by hand: change the catalogue and run `make contracts`. -->
+
+# Themes
+
+A theme is a complete set of design tokens: colours, fonts, sizes, spacing and
+shapes. A site file picks one with `theme.id`, and may override its `primary`
+and `accent` colours. Sections draw everything from the tokens, as the CSS
+custom properties below, and use nothing else. The design is recorded in
+[ADR 0008](../adr/0008-theme-tokens.md).
+
+The catalogue is `contracts/themes.json` and its token schema
+`contracts/theme-tokens.schema.json`; the TypeScript types and the catalogue are
+in `@solise/site-types`, and `themeVariables` in `@solise/sections` turns a
+theme into CSS custom properties. In Python, `THEMES` holds the catalogue and
+`resolve_theme` applies a site file's overrides.
+
+## CSS custom properties
+
+Each token becomes one property. Colours are `--color-<role>`; fonts and the
+heading weight are `--font-…`; line heights are `--line-height-…`; the type
+scale is `--text-<step>`; spacing is numbered from `--space-1` (smallest);
+radii are `--radius-…`; the content column is `--content-width`. Values are
+final: a colour override changes the properties that use it, including the
+derived ones. Sizes in rem are written with the `rem` unit; line heights and
+the heading weight are unitless.
+
+Focus outlines use `--color-primary`. There is no separate focus token:
+primary already reaches 4.5:1 against the background and the surface in every
+theme, and an override that does not is rejected.
+
+"""
+
+THEME_RULES = """\
+## Contrast
+
+Every theme must pass every pair below, measured with the WCAG 2.x contrast
+ratio. A test over the catalogue fails if a theme breaks one. Ratios on this
+page are rounded down to two decimal places.
+
+{pairs}
+
+`primary` is checked as text because links and outline buttons draw text in
+it. `accent` is only ever a fill, with `on_accent` on top; it is never used for
+text or a thin line, so it is not checked against the background.
+
+## Overrides
+
+A site file may set `theme.primary_colour` and `theme.accent_colour`. An
+override replaces that colour, and its `on_` colour becomes black or white,
+whichever has the higher contrast with it (black on a tie). Override colours
+are lowercased.
+
+- An **accent** override is always accepted: black or white on any colour
+  reaches at least 4.5:1.
+- A **primary** override is rejected unless it reaches 4.5:1 against the
+  theme's `background` and `surface`. The error gives each failing ratio,
+  suggests using the colour as the accent instead, and names the nearest
+  darker or lighter shade of the same hue that passes.
+"""
+
+
+def theme_catalogue() -> JsonObject:
+    """Return every theme's tokens and its measured contrast, keyed by id.
+
+    Returns:
+        `{id: {"tokens": ..., "contrast": [...]}}`, ratios rounded down to
+        two decimal places.
+    """
+    return {
+        theme_id: {
+            "tokens": tokens.model_dump(mode="json"),
+            "contrast": [
+                {
+                    "foreground": check.foreground,
+                    "background": check.background,
+                    "ratio": floor_ratio(check.ratio),
+                    "minimum": check.minimum,
+                }
+                for check in contrast_checks(tokens)
+            ],
+        }
+        for theme_id, tokens in THEMES.items()
+    }
+
+
+def override_cases(samples: list[Path]) -> list[JsonObject]:
+    """List theme choices with the colours Python resolves them to.
+
+    The TypeScript side applies the same overrides and must reach the same
+    colours. The cases are each valid sample's theme, then every edge colour
+    applied to every theme as primary and as accent.
+
+    Args:
+        samples: The valid sample site files.
+
+    Returns:
+        One `{"name", "theme", "colours"}` object per case.
+    """
+    themes: list[tuple[str, Theme]] = []
+    for path in samples:
+        site = parse_site_file(json.loads(path.read_text(encoding="utf-8")))
+        themes.append((f"sample {path.name}", site.theme))
+    for theme_id in THEMES:
+        for colour in EDGE_OVERRIDE_COLOURS:
+            themes.append(
+                (f"{theme_id} primary {colour}", Theme(id=theme_id, primary_colour=colour))
+            )
+            themes.append((f"{theme_id} accent {colour}", Theme(id=theme_id, accent_colour=colour)))
+    return [
+        {
+            "name": name,
+            "theme": theme.model_dump(mode="json", exclude_none=True),
+            "colours": apply_overrides(
+                theme.id, theme.primary_colour, theme.accent_colour
+            ).colours.model_dump(mode="json"),
+        }
+        for name, theme in themes
+    ]
+
+
+def render_theme_reference() -> str:
+    """Render the themes reference page from the catalogue and its schema.
+
+    Returns:
+        The whole Markdown page, ending in a newline.
+    """
+    schema = theme_tokens_json_schema()
+    lines = [THEME_DOCS_HEADER.rstrip(), ""]
+    lines += ["| Token | CSS property | Value | Description |", "| --- | --- | --- | --- |"]
+    for path, prop in CSS_PROPERTIES:
+        kind, description = _token_field(schema, path)
+        lines.append(_row(f"`{path}`", f"`{prop}`", kind, description))
+    lines += ["", "### Derived properties", ""]
+    lines += [
+        "`shape.button_style` and `shape.shadow` are choices, so they become these properties:",
+        "",
+        "| CSS property | Value |",
+        "| --- | --- |",
+    ]
+    lines += [_row(f"`{prop}`", value) for prop, value in DERIVED_PROPERTIES]
+    pairs = ["| Foreground | Background | Minimum |", "| --- | --- | --- |"]
+    pairs += [
+        _row(f"`{pair.foreground}`", f"`{pair.background}`", f"{pair.minimum:g}:1")
+        for pair in CONTRAST_PAIRS
+    ]
+    lines += ["", THEME_RULES.format(pairs="\n".join(pairs)).rstrip(), "", "## The themes", ""]
+    for theme_id in THEMES:
+        lines += _theme_section(theme_id)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _theme_section(theme_id: ThemeId) -> list[str]:
+    tokens = THEMES[theme_id]
+    colours = tokens.colours.model_dump()
+    typography = tokens.typography
+    scale = typography.scale
+    shape = tokens.shape
+    lines = [f"### `{theme_id}`", "", "| Colour | Value |", "| --- | --- |"]
+    lines += [_row(f"`{role}`", f"`{value}`") for role, value in colours.items()]
+    lines += ["", "| Pair | Ratio | Minimum |", "| --- | --- | --- |"]
+    lines += [
+        _row(
+            f"`{check.foreground}` on `{check.background}`",
+            f"{floor_ratio(check.ratio):.2f}:1",
+            f"{check.minimum:g}:1",
+        )
+        for check in contrast_checks(tokens)
+    ]
+    sizes = ", ".join(
+        f"{value:g}"
+        for value in (scale.small, scale.body, scale.lead, scale.subheading, scale.heading)
+    )
+    lines += [
+        "",
+        "| Token | Value |",
+        "| --- | --- |",
+        _row("heading font", f"`{typography.heading_font}`"),
+        _row("body font", f"`{typography.body_font}`"),
+        _row("heading weight", str(typography.heading_weight)),
+        _row(
+            "line height, body / heading",
+            f"{typography.body_line_height:g} / {typography.heading_line_height:g}",
+        ),
+        _row("type scale (rem), small to display", f"{sizes}, {scale.display:g}"),
+        _row("space (rem), 1 to 7", ", ".join(f"{value:g}" for value in tokens.space)),
+        _row("radius small / large (rem)", f"{shape.radius_small:g} / {shape.radius_large:g}"),
+        _row("button style", f"`{shape.button_style}`"),
+        _row("shadow", f"`{shape.shadow}`"),
+        _row("content width (rem)", f"{tokens.layout.content_width:g}"),
+        "",
+    ]
+    return lines
+
+
+def _token_field(schema: JsonObject, path: str) -> tuple[str, str]:
+    """Return a token's plain type and description, following its path through the schema."""
+    defs = _obj(schema.get("$defs", {}))
+    node: JsonObject = schema
+    parts = path.replace("[", ".[").split(".")
+    for part in parts:
+        if part.startswith("["):
+            node = _obj(node.get("items", {}))
+            continue
+        if "$ref" in node:
+            node = _obj(defs[str(node["$ref"]).rsplit("/", 1)[-1]])
+        node = _obj(_obj(node.get("properties", {}))[part])
+    description = str(node.get("description", ""))
+    if path.startswith("space["):
+        return "rem", "One step of the spacing scale, smallest first."
+    kind = node.get("type")
+    if "pattern" in node:
+        return "`#rrggbb`", description
+    if kind == "integer":
+        return "whole number", description
+    if kind == "number":
+        return ("unitless" if "line height" in description else "rem"), description
+    return "text", description
+
+
+def _row(*cells: str) -> str:
+    return "| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |"
 
 
 if __name__ == "__main__":

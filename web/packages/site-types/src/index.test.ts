@@ -4,7 +4,8 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 
 import { fullExample } from "./generated/full-example";
-import type { Section } from "./index";
+import { themeContrast, themes } from "./index";
+import type { Section, SiteFile, ThemeId } from "./index";
 
 const contracts = new URL("../../../../contracts/", import.meta.url);
 
@@ -37,6 +38,7 @@ const SCHEMA_RULES = [
   "rating-out-of-range.json",
   "unknown-field.json",
   "unknown-schema-version.json",
+  "unknown-theme.json",
 ];
 // One gap in "integer": JSON.parse turns 800.0 into 800, so ajv accepts a
 // whole number written with a decimal point. Python rejects it (StrictInt).
@@ -48,6 +50,8 @@ const SCHEMA_RULES = [
 // - media ids referenced by sections, pages and videos must exist, and be the
 //   right kind
 // - booking as primary action, or a booking section, needs business.booking_url
+// - a primary colour override must reach 4.5:1 against the theme's background
+//   and surface
 const PYTHON_ONLY = [
   "booking-section-without-url.json",
   "booking-without-url.json",
@@ -55,6 +59,7 @@ const PYTHON_ONLY = [
   "duplicate-page-slug.json",
   "duplicate-section-id.json",
   "no-home-page.json",
+  "override-low-contrast.json",
   "unknown-media-in-page.json",
   "unknown-media-in-section.json",
   "unknown-poster-in-video.json",
@@ -103,5 +108,38 @@ describe("generated types", () => {
     const types = new Set(sections.map((section) => section.type));
 
     expect(types.size).toBe(10);
+  });
+});
+
+describe("generated themes", () => {
+  it("hold the catalogue exactly as contracts/themes.json has it", () => {
+    const catalogue = readJson("themes.json") as Record<
+      string,
+      { tokens: unknown; contrast: unknown }
+    >;
+
+    expect(Object.keys(themes).sort()).toEqual(Object.keys(catalogue).sort());
+    for (const [id, entry] of Object.entries(catalogue)) {
+      expect(themes[id as ThemeId]).toEqual(entry.tokens);
+      expect(themeContrast[id as ThemeId]).toEqual(entry.contrast);
+    }
+  });
+
+  it("use the same theme ids as the site file", () => {
+    // Fails to type-check if either side has an id the other lacks.
+    const fromSiteFile: SiteFile["theme"]["id"][] = Object.keys(
+      themes,
+    ) as ThemeId[];
+    const fromThemes: ThemeId[] = fromSiteFile;
+
+    expect(fromThemes.sort()).toEqual(["bold", "clean", "warm"]);
+  });
+
+  it("pass every checked contrast pair in every theme", () => {
+    const failing = Object.values(themeContrast)
+      .flat()
+      .filter((check) => check.ratio < check.minimum);
+
+    expect(failing).toEqual([]);
   });
 });

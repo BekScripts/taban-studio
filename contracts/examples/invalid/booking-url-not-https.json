@@ -39,7 +39,7 @@
     "booking_url": "http://booking.example/fictional-falls-plumbing"
   },
   "theme": {
-    "id": "classic"
+    "id": "clean"
   },
   "primary_action": "call",
   "pages": [

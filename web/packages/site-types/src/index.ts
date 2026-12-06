@@ -1,13 +1,15 @@
 /**
- * TypeScript types for the Solise Digitals site file.
+ * TypeScript types for the Solise Digitals site file, and the theme catalogue.
  *
- * Generated from `contracts/site-file.schema.json`, which is exported from the
- * Pydantic models in `solise-domain`. Never edit `src/generated/` by hand:
+ * Generated from `contracts/site-file.schema.json`, `contracts/themes.json` and
+ * `contracts/theme-tokens.schema.json`, which are exported from the Pydantic
+ * models in `solise-domain`. Never edit `src/generated/` by hand:
  * change the models and run `make contracts`. `make check` fails if the
  * generated files are stale.
  *
  * This file is the package's public entry point: consumers import from
- * `@solise/site-types` only.
+ * `@solise/site-types` only. Value imports carry the `.ts` extension so that
+ * Node can run a script that imports this package without a build step.
  */
 import type { SiteFile } from "./generated/site-file";
 
@@ -44,3 +46,16 @@ export type Section = SiteFile["pages"][number]["sections"][number];
 
 /** Any media asset, told apart by its `kind`. Derived from the generated types. */
 export type MediaAsset = NonNullable<SiteFile["media"]>[number];
+
+export { themeContrast, themes } from "./generated/themes.ts";
+export type {
+  ColourRole,
+  ContrastCheck,
+  ThemeColours,
+  ThemeId,
+  ThemeLayout,
+  ThemeShape,
+  ThemeTokens,
+  ThemeTypography,
+  TypeScale,
+} from "./generated/themes.ts";

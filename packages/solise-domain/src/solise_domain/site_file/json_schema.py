@@ -9,7 +9,7 @@ from solise_domain.site_file.site import SiteFile
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 
-class _SiteFileSchemaGenerator(GenerateJsonSchema):
+class TitleFreeSchemaGenerator(GenerateJsonSchema):
     """Pydantic's generator, minus a `title` on every field.
 
     Field titles ("Heading", "Media Id") add nothing to the descriptions, and
@@ -32,5 +32,5 @@ def site_file_json_schema() -> dict[str, object]:
         (unique ids, media references, the home page, the booking URL) are
         enforced by `parse_site_file` only; JSON Schema cannot express them.
     """
-    schema = SiteFile.model_json_schema(schema_generator=_SiteFileSchemaGenerator)
+    schema = SiteFile.model_json_schema(schema_generator=TitleFreeSchemaGenerator)
     return {"$schema": JSON_SCHEMA_DIALECT, **schema}

@@ -33,12 +33,14 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
     "media-key-traversal": ("media[0].storage_key", "no '.' or '..' segment"),
     "layout-not-allowed": ("pages[0].sections[0].layout", "'grid' is not allowed"),
     "no-home-page": ("pages", "no home page"),
+    "override-low-contrast": ("theme.primary_colour", "1.51:1 against its background (#ffffff)"),
     "rating-not-integer": ("pages[0].sections[1].items[0].rating", "true is not a whole number"),
     "rating-out-of-range": ("pages[0].sections[1].items[0].rating", "less than or equal to 5"),
     "unknown-field": ("business.fax", "Unknown field"),
     "unknown-media-in-page": ("pages[0].seo.image_id", "not in media"),
     "unknown-media-in-section": ("pages[0].sections[0].media_id", "not in media"),
     "unknown-poster-in-video": ("media[0].poster_id", "not in media"),
+    "unknown-theme": ("theme.id", "'classic' is not allowed here"),
     "unknown-schema-version": ("schema_version", "newer than"),
 }
 

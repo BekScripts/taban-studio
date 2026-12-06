@@ -21,8 +21,9 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make format-check` | `ruff format --check .` |
 | `make types` | `mypy` over `src`, `tests`, and any packages/scripts present |
 | `make imports` | `lint-imports` — the import-linter contracts in the root `pyproject.toml` |
-| `make contracts` | `scripts/export_contracts.py` writes `contracts/site-file.schema.json` and `docs/reference/site-file.md`; then `generate` in `@solise/site-types` writes `web/packages/site-types/src/generated/`. `CONTRACTS_OUT=<dir>` writes them under another folder |
+| `make contracts` | `scripts/export_contracts.py` writes `contracts/site-file.schema.json`, `docs/reference/site-file.md`, `contracts/themes.json`, `contracts/theme-tokens.schema.json`, `contracts/theme-override-cases.json` and `docs/reference/themes.md`; then `generate` in `@solise/site-types` writes `web/packages/site-types/src/generated/`. `CONTRACTS_OUT=<dir>` writes them under another folder |
 | `make check-contracts` | Runs `contracts` into a temporary folder (removed afterwards) and fails, naming each stale file, if any generated file differs from the checked-in one |
+| `make theme-preview` | `preview` in `@solise/sections` writes `.preview/themes.html` (gitignored): every theme's swatches with contrast ratios, type scale, spacing, a button and a card |
 | `make test` | `pytest --cov --cov-report=term-missing` |
 | `make test-ci` | `pytest` with terminal and XML coverage reports |
 | `make test-unit` | `pytest -m unit -q` |

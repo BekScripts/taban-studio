@@ -59,7 +59,9 @@ Besides each field's own type, a site file is rejected when:
 - a section, a page's `seo.image_id` or a video's `poster_id` names a media id
   that is not in `media`, or names a video where an image is needed;
 - `primary_action` is `booking`, or any page has a `booking` section, and
-  `business.booking_url` is not set.
+  `business.booking_url` is not set;
+- `theme.primary_colour` has a contrast ratio under 4.5:1 against the theme's
+  `background` or `surface` (see [Themes](themes.md)).
 
 JSON Schema cannot express these, so only `parse_site_file` checks them.
 
@@ -117,9 +119,9 @@ The theme the site is rendered with, and optional colour overrides.
 
 | Field | Type | Required | Placeholder | Description |
 | --- | --- | --- | --- | --- |
-| `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | The theme's id. Task 1.2 restricts this to real themes. |
-| `primary_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's primary colour, as #rrggbb. |
-| `accent_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's accent colour, as #rrggbb. |
+| `id` | one of `clean`, `warm`, `bold` | yes | no | The theme's id: one of the themes in the catalogue. |
+| `primary_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface. |
+| `accent_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's accent colour, as #rrggbb. The accent is only ever a fill, so any colour is accepted. |
 
 ### Page
 
