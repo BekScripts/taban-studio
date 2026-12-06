@@ -45,13 +45,38 @@ from solise_domain.site_file.sections import (
     ServicesSection,
 )
 from solise_domain.site_file.site import PrimaryAction, SiteFile, Theme
+from solise_domain.themes._contrast import best_on_colour, contrast_ratio, floor_ratio
+from solise_domain.themes.catalogue import THEMES, ThemeId
+from solise_domain.themes.checks import (
+    CONTRAST_PAIRS,
+    ContrastCheck,
+    ContrastPair,
+    check_theme,
+    contrast_checks,
+)
+from solise_domain.themes.json_schema import theme_tokens_json_schema
+from solise_domain.themes.resolve import apply_overrides, passing_primary_shade, resolve_theme
+from solise_domain.themes.tokens import (
+    ColourRole,
+    ThemeColours,
+    ThemeLayout,
+    ThemeShape,
+    ThemeTokens,
+    ThemeTypography,
+    TypeScale,
+)
 
 __all__ = [
+    "CONTRAST_PAIRS",
     "CURRENT_SCHEMA_VERSION",
     "SECTION_LAYOUTS",
+    "THEMES",
     "AboutSection",
     "BookingSection",
     "Business",
+    "ColourRole",
+    "ContrastCheck",
+    "ContrastPair",
     "CtaBandSection",
     "FaqItem",
     "FaqSection",
@@ -82,11 +107,27 @@ __all__ = [
     "SiteFileIssue",
     "SocialLinks",
     "Theme",
+    "ThemeColours",
+    "ThemeId",
+    "ThemeLayout",
+    "ThemeShape",
+    "ThemeTokens",
+    "ThemeTypography",
+    "TypeScale",
     "VideoAsset",
     "Weekday",
+    "apply_overrides",
+    "best_on_colour",
+    "check_theme",
+    "contrast_checks",
+    "contrast_ratio",
     "find_placeholders",
+    "floor_ratio",
     "parse_site_file",
+    "passing_primary_shade",
+    "resolve_theme",
     "site_file_json_schema",
+    "theme_tokens_json_schema",
 ]
 
 __version__ = "0.1.0"
