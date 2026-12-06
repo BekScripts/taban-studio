@@ -58,8 +58,9 @@ unless you know exactly why you need them.
 skip the expensive jobs, a Python change runs the full Python suite, a `web/`
 change (outside `web/mockups/`) runs the web job, and a change to the
 `Makefile` or `ci.yml` runs both. A change under `contracts/` (or to the
-generated `docs/reference/site-file.md`) runs every job, because both sides
-test against the shared samples. Excluding a path needs
+generated `docs/reference/site-file.md` or `docs/reference/themes.md`) runs
+every job, because both sides test against the shared samples and
+`check-contracts` covers the generated pages. Excluding a path needs
 `predicate-quantifier: every`, which is why the web filter is its own step. A
 new job goes in the final `ci` gate's `needs` list. That is the right
 default for a workspace with few packages — a per-package matrix costs more in
