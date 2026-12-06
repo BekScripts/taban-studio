@@ -16,4 +16,5 @@ reference page, that sentence belongs in
 - [Configuration](configuration.md) — every setting the app reads
 - [Commands](commands.md) — every `make` target
 - [Site file](site-file.md) — every field of the site file, generated from the models
+- [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue
 - [Roadmap](site-system-roadmap.md) — phases, tasks, and decisions for the project

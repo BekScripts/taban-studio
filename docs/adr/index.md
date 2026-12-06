@@ -21,3 +21,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0005](0005-platform-choices.md) | Platform: FastAPI, Supabase, the Claude API, Netlify, and a Pydantic site file | Accepted |
 | [0006](0006-solise-package-prefix.md) | Prefix Python packages with solise- | Accepted |
 | [0007](0007-site-file-format.md) | The site file format, version 1 | Accepted |
+| [0008](0008-theme-tokens.md) | Theme tokens | Accepted |
