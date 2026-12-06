@@ -1,0 +1,107 @@
+---
+name: site-theme
+description: Add or change a theme, or add a theme token. Covers where the tokens and the catalogue live, the contrast pairs every theme must pass, the primary and accent override rules, the CSS custom property naming scheme, regenerating the theme contracts, and the theme preview. Use whenever the task mentions a theme, a colour, a font, a design token, spacing, radius, a CSS custom property, contrast, or contracts/themes.json.
+---
+
+# Themes
+
+A theme is a full set of design tokens. They are defined once, in Python, and
+everything else is generated from them or tested against them (ADR 0008):
+
+| File | Made by |
+| --- | --- |
+| `packages/solise-domain/src/solise_domain/themes/tokens.py` | **you**: the token models |
+| `packages/solise-domain/src/solise_domain/themes/catalogue.py` | **you**: `THEMES` and `ThemeId` |
+| `packages/solise-domain/src/solise_domain/themes/checks.py` | **you**: `CONTRAST_PAIRS` |
+| `scripts/export_contracts.py` | **you**: `CSS_PROPERTIES` and `DERIVED_PROPERTIES`, the naming table |
+| `web/packages/sections/src/theme.ts` | **you**: `themeVariables`, the same naming table in code |
+| `contracts/themes.json`, `contracts/theme-tokens.schema.json`, `contracts/theme-override-cases.json` | `make contracts` |
+| `docs/reference/themes.md` | `make contracts` |
+| `web/packages/site-types/src/generated/themes.ts` | `make contracts` |
+
+**Never edit a generated file.** Change the catalogue, run `make contracts`,
+commit both.
+
+## The rules a theme must meet
+
+Every pair in `CONTRAST_PAIRS` passes, by the WCAG 2.x contrast ratio:
+
+| Foreground | On | Minimum |
+| --- | --- | --- |
+| `text`, `muted_text` | `background`, `surface` | 4.5:1 |
+| `primary` | `background`, `surface` | 4.5:1 |
+| `on_primary` | `primary` | 4.5:1 |
+| `on_accent` | `accent` | 4.5:1 |
+| `border` | `background` | 3:1 |
+
+`test_theme_passes_every_contrast_pair[<id>]` fails, naming the pair, its
+ratio and the minimum, if a theme breaks one.
+
+- **Primary is text.** Links, outline buttons and focus outlines are drawn in
+  it, so it must read on both backgrounds.
+- **Accent is a fill.** Only ever under `on_accent`: badges, highlights. Never
+  text, never a thin line, never a border. A section that uses it that way is
+  a bug, because accent overrides are not checked against the background.
+- **Focus outlines** use `--color-primary`. There is no focus token.
+- A section that puts any other colour on any other background is adding a
+  pair: add it to `CONTRAST_PAIRS` first, and every theme must pass it.
+
+## Overrides
+
+A site file may override `primary_colour` and `accent_colour`.
+`apply_overrides` (Python) and `resolveColours` (TypeScript) replace the
+colour, lowercase it, and set its `on_` colour to black or white, whichever
+contrasts more (black on a tie). `parse_site_file` rejects a primary under
+4.5:1 against the theme's background or surface; the message gives each ratio,
+suggests using it as the accent, and names `passing_primary_shade`'s nearest
+passing shade. Accent overrides are always accepted.
+
+## Add a theme
+
+1. Pick the values. Check the ratios before writing code:
+   `uv run python -c "from solise_domain import contrast_ratio as c; print(c('#4a5567', '#f1f4f8'))"`.
+2. Add the id to `ThemeId` and a `ThemeTokens` entry to `THEMES` in
+   `catalogue.py`. Fictional names only; a theme is named for its feel, not a
+   client.
+3. `make contracts`. The site file's `theme.id` enum, the TypeScript
+   `ThemeId`, the reference page and the parity cases all pick it up.
+4. Add the new id to the `toEqual(["bold", "clean", "warm"])` list in
+   `web/packages/site-types/src/index.test.ts`, and to `ORDER` in
+   `web/packages/sections/scripts/preview.ts` if it should not come last.
+5. `make theme-preview`, open `.preview/themes.html`, and look at it.
+6. `make check`.
+
+Removing or renaming a theme makes existing site files invalid: that needs a
+new `schema_version` and a migration (the `site-schema-change` skill).
+
+## Add a token
+
+A token is a promise every theme keeps and every section may rely on, so add
+one only when a section genuinely needs it, and propose it first.
+
+1. Add the field to the right model in `tokens.py`, with
+   `Field(description=...)` and bounds. Whole numbers are `StrictInt`.
+2. Give every theme in `catalogue.py` a value.
+3. Name its CSS property: `--<group>-<name>`, snake_case to kebab-case, in
+   line with the existing ones. Add the row to `CSS_PROPERTIES` in
+   `scripts/export_contracts.py` (or `DERIVED_PROPERTIES` for a choice that
+   becomes several properties), and the property to `themeVariables`.
+4. If it is a colour drawn on another colour, add its pair to
+   `CONTRAST_PAIRS`.
+5. `make contracts`. The sections test fails until `themeVariables` and the
+   generated reference page list the same properties.
+6. Use it in the preview if it is visible, and check the preview.
+7. If sections already exist, decide whether any should use it.
+
+Removing or renaming a token breaks every section that uses it: search
+`web/packages/sections` for its property first.
+
+## Checklist
+
+- [ ] Values chosen; every theme passes every pair in `CONTRAST_PAIRS`
+- [ ] New tokens have a description, bounds and a value in every theme
+- [ ] CSS name added to both `CSS_PROPERTIES` and `themeVariables`
+- [ ] Accent used only as a fill; focus uses primary
+- [ ] `make contracts` run and its output committed
+- [ ] `make theme-preview` looked at
+- [ ] `make check` and `make docs-build` pass

@@ -24,6 +24,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `python-package` | creating, renaming, splitting, or removing anything in `packages/` |
 | `frontend-package` | creating, renaming, or removing a package or app under `web/`, or adding a mockup |
 | `site-schema-change` | adding or changing a field, section type or layout in the site file, or touching `contracts/` |
+| `site-theme` | adding or changing a theme or a theme token, a colour, contrast, or a CSS custom property |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -80,7 +81,7 @@ solise-digitals/
 ├── AGENTS.md  CLAUDE.md  README.md  Makefile  pyproject.toml  uv.lock
 ├── .agents/skills/  .claude/  .github/
 ├── docs/                         mkdocs site by Diátaxis type, plus adr/
-├── contracts/                    GENERATED: site file JSON Schema and the API's OpenAPI spec
+├── contracts/                    GENERATED: site file and theme contracts, and the API's OpenAPI spec
 │
 ├── src/solise_digitals/          the deployable: FastAPI app. Routes, auth, wiring. Thin.
 ├── tests/                        unit/ and integration/ for the app
@@ -107,7 +108,8 @@ Python package, is created by the task that first needs it, following the
 `frontend-package` or `python-package` skill. The tree above is the destination,
 not the starting point. Today `web/` holds `packages/sections/`,
 `packages/site-types/` and `mockups/`, and `contracts/` holds the site file
-schema and its hand-written `examples/`.
+schema, the theme catalogue with its token schema and override cases, and the
+hand-written `examples/`.
 
 The repo holds one Python deployable and one TypeScript workspace, side by side.
 Why that departs from the template's one-deployable rule is recorded in
@@ -195,8 +197,9 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |
 | `make imports` | import-linter layer contracts |
-| `make contracts` | Regenerate the site file schema, its reference page and `@solise/site-types` |
+| `make contracts` | Regenerate the site file and theme contracts, their reference pages and `@solise/site-types` |
 | `make check-contracts` | Fail if a generated contract file is stale |
+| `make theme-preview` | Write `.preview/themes.html`: the themes side by side, for design review |
 | `make sync` | Reinstall both sides after dependency changes |
 | `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
 

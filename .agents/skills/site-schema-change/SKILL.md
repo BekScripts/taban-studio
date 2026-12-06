@@ -46,6 +46,12 @@ and names it.
    in `web/packages/site-types/src/index.test.ts` and in `DOCS_HEADER` in
    `scripts/export_contracts.py`.
 
+## Theme ids and colours
+
+`theme.id` is `ThemeId` from the theme catalogue, so its allowed values come
+from `THEMES`, not from the site file models. Adding, renaming or removing a
+theme, and the override contrast rule, follow the `site-theme` skill.
+
 ## Add a section type
 
 1. A class in `sections.py` extending `_Section`, with
