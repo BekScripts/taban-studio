@@ -30,7 +30,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `dependency-management` | adding, upgrading, or removing a dependency |
 | `config-and-secrets` | reading configuration, adding an env var, handling a credential |
 | `observability` | adding logging, metrics, or error handling |
-| `ci-cd` | changing anything in `.github/workflows/`, or CI is failing |
+| `ci-cd` | changing anything in `.github/workflows/` or the git hooks, running CI by hand, or a check failing |
 | `documentation` | writing docstrings, README, or anything under `docs/` |
 | `adr` | making a decision that is expensive to reverse |
 | `scripts` | adding a one-off or maintenance script |
@@ -100,7 +100,7 @@ solise-digitals/
     │   ├── services/             front-end services: API calls, data fetching, state
     │   ├── site-types/           GENERATED from contracts/. Never edited by hand.
     │   └── api-client/           GENERATED from contracts/. Never edited by hand.
-    └── mockups/                  design mockups and prototypes. Not shipped, not checked by CI.
+    └── mockups/                  design mockups and prototypes. Not shipped, not checked.
 ```
 
 **Nothing here is created ahead of need.** A web package or app, or a new
@@ -151,8 +151,8 @@ protocol); `solise_data_access` implements them. These rules are enforced by
 
 The two sides share no source code. The only things that cross are the
 generated files in `contracts/`, and the web packages generated from them. A
-change to the site file or the API is made in Python, then regenerated. CI fails
-if generated files are out of date.
+change to the site file or the API is made in Python, then regenerated.
+`make check` fails if generated files are out of date.
 
 ## Naming
 
@@ -189,8 +189,9 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 
 | Command | Purpose |
 | --- | --- |
-| `make setup` | First-time install of both sides, plus skill links and `.env` |
-| `make check` | Everything CI runs, both sides, plus `check-contracts`. Run this before saying you are done. |
+| `make setup` | First-time install of both sides, the git hooks, skill links and `.env` |
+| `make check` | The whole gate, both sides, plus `check-contracts`. The push hook runs it. |
+| `make signoff` | Run `make check` on the pushed, clean `HEAD` and post a green `local/make-check` status to GitHub |
 | `make check-python` | Ruff, mypy, import-linter, pytest |
 | `make check-web` | ESLint, Prettier check, type check, Vitest |
 | `make test` | pytest with coverage (fails under 80%) |
@@ -219,6 +220,8 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
   a package exports lives in `__all__`. Reaching into a package's submodules
   from outside is a bug.
 - **Docstrings are Google style** on every public module, class, and function.
+- **Never skip the git hooks.** No `--no-verify`, no `SKIP=`. If a hook is
+  wrong, fix the hook in its own commit.
 - **Ask before** deleting files, rewriting history, force-pushing, or changing
   anything under `.github/workflows/`.
 
@@ -260,6 +263,17 @@ Otherwise follow the `git-workflow` skill.
 State what you changed, what you ran, and what the result was. If `make check`
 did not pass, say that plainly and show the failure — do not describe work as
 finished when it is not. If you skipped part of a task, say which part and why.
+
+The gate is local (ADR 0009). GitHub Actions runs only when someone starts it
+by hand, so a green CI run is not the bar. **Done** means:
+
+- the commit and push hooks passed on every commit, without `--no-verify`;
+- the pull request is open, and `make signoff` posted a green
+  `local/make-check` status on its final commit.
+
+The report includes the `make check` summary (test counts, coverage,
+`contracts: up to date`) and the full hash of the commit the status was posted
+for.
 
 - When your task is done, tick it in `docs/reference/site-system-roadmap.md` and
   change nothing else in that file.
