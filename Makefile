@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
-        check-name clean contracts check-contracts theme-preview
+        check-name clean contracts check-contracts theme-preview signoff
 
 UV := uv
 
@@ -48,6 +48,9 @@ sync:  ## Reinstall the workspace after dependency changes
 	$(WEB) install --frozen-lockfile
 
 check: check-python check-web check-contracts  ## The whole gate, both sides; the push hook runs it
+
+signoff:  ## Run make check, then post a green local/make-check status on the pushed HEAD
+	$(UV) run scripts/signoff.py
 
 check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
 
