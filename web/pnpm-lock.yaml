@@ -30,7 +30,11 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4))
 
-  packages/sections: {}
+  packages/sections:
+    dependencies:
+      '@solise/site-types':
+        specifier: workspace:*
+        version: link:../site-types
 
   packages/site-types:
     devDependencies:
