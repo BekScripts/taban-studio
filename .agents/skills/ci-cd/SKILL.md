@@ -1,6 +1,6 @@
 ---
 name: ci-cd
-description: Change GitHub Actions workflows, debug a failing CI run, or set up release automation. Covers the workflow layout, action pinning, permissions, caching with uv, path-filtered matrix builds for the monorepo, and publishing. Use when the task mentions CI, GitHub Actions, a failing build, a workflow file, deployment, or releasing.
+description: Change the git hooks or GitHub Actions workflows, run CI by hand, debug a failing check, or set up release automation. Covers the local gate (hooks and make signoff), when manual CI is worth running, the workflow layout, action pinning, permissions, caching with uv, path-filtered jobs for the monorepo, and publishing. Use when the task mentions CI, GitHub Actions, a git hook, pre-commit, make signoff, a failing build, a workflow file, deployment, or releasing.
 ---
 
 # CI/CD
@@ -9,12 +9,64 @@ description: Change GitHub Actions workflows, debug a failing CI run, or set up 
 blocks every branch in the repo, and the failure often shows up on someone
 else's PR rather than yours.
 
+## The gate is local
+
+The git hooks and `make signoff` are the gate (ADR 0009). GitHub Actions runs
+only when someone starts it by hand, so it spends no minutes by default.
+
+| Stage | Runs | Defined in |
+| --- | --- | --- |
+| commit | Staged files only: file hygiene, `ruff check --fix`, `ruff format`, `uv-lock`, `gitleaks`, and the repo's Prettier under `web/` | `.pre-commit-config.yaml`, `default_stages: [pre-commit]` |
+| push | `make check`, `always_run`, no filenames | `.pre-commit-config.yaml`, `stages: [pre-push]` |
+| sign-off | `make signoff`: on a clean, pushed `HEAD`, runs `make check`, then posts the commit status `local/make-check` = `success` with `gh api` | `scripts/signoff.py` |
+
+`make setup` installs both hooks (`pre-commit install --install-hooks`).
+
+- **Never skip a hook** with `--no-verify` or `SKIP=`. If a hook is wrong, fix
+  the hook in its own commit.
+- **A commit hook must stay fast and file-scoped.** Anything that checks the
+  whole workspace (mypy, the test suite, `check-contracts`) belongs at push,
+  through `make check`, not at commit.
+- **A new hook is a new dependency.** Vet it as the `dependency-management`
+  skill describes, pin its `rev`, and prefer a `local` hook that runs a tool the
+  repo already pins over a second copy of it.
+- The push hook checks the working tree, not exactly the commits being pushed.
+  `make signoff` closes that gap: it refuses a dirty tree, so the status it
+  posts is for the commit it checked.
+- `local/make-check` is informational. This private repository's plan has no
+  branch protection, so GitHub cannot require it; the reviewer reads it.
+
+## Running CI by hand
+
+```bash
+gh workflow run ci.yml --ref <branch>     # lint, types, tests on 3.12 and 3.13, web, contracts
+gh workflow run docs.yml --ref main       # strict docs build
+gh run watch                               # follow the run you just started
+```
+
+Worth it when the local gate cannot tell you:
+
+- a dependency or toolchain change: `uv.lock`, `web/pnpm-lock.yaml`, the
+  Python, Node or pnpm version, a pinned action;
+- something that might differ on Linux: file name case, paths, line endings,
+  shell behaviour in the Makefile;
+- Python 3.12 compatibility. `make check` runs on the developer's Python (3.13,
+  from `.python-version`); only the CI matrix runs 3.12.
+
+Not worth it for an ordinary change that `make check` already passed.
+
+On a branch, the path filter compares against the merge-base with `main`, so
+the jobs that run match the branch's changes. Run on `main` itself, it sees
+only the last commit.
+
 ## Workflows
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | push, PR | Python jobs (lint, types, import-linter, tests) and the web job (`make check-web`), each when its side changed; the `contracts` job (`make check-contracts`, both runtimes) when either side or `contracts/` changed |
-| `docs.yml` | push to main | build and deploy the docs site |
+| `ci.yml` | `workflow_dispatch` only | Python jobs (lint, types, import-linter, tests on 3.12 and 3.13) and the web job (`make check-web`), each when its side changed; the `contracts` job (`make check-contracts`, both runtimes) when either side or `contracts/` changed |
+| `docs.yml` | `workflow_dispatch` only | build the docs site (deploy is commented out until Pages is enabled) |
+
+Both cancel an older run on the same ref when a newer one starts.
 
 There is no release workflow. Solise Digitals is a private app, not a published
 package, and every distribution carries `Private :: Do Not Upload`.
@@ -25,8 +77,9 @@ package, and every distribution carries `Private :: Do Not Upload`.
 you cannot reproduce with one command, you have built a debugging trap — someone
 will spend an hour pushing commits to find out what the runner does differently.
 
-`make check` is the contract. CI calls it; you call it before pushing. Adding a
-check to CI means adding it to the Makefile in the same change.
+`make check` is the contract. The push hook and `make signoff` call it; the
+manual CI workflow runs the same checks. Adding a check means adding it to the
+Makefile, and so to the push hook, in the same change.
 
 ## Security rules
 
@@ -86,18 +139,20 @@ keyed on something mutable, and never cache test results.
 
 ## Debugging a failure
 
-1. Read the actual error, not the summary — expand the failing step.
+1. Read the actual error, not the summary — expand the failing step, or
+   scroll up in the hook's output.
 2. Reproduce locally: `make check`. Most failures reproduce immediately.
-3. If it only fails in CI, the difference is environment: Python version, a
-   missing service, an env var, or filesystem case sensitivity (macOS is
-   case-insensitive, the runner is not).
+3. If it only fails in CI, the difference is environment: Python version
+   (CI also runs 3.12), a missing service, an env var, or filesystem case
+   sensitivity (macOS is case-insensitive, the runner is not).
 4. Fix the cause. **Never** disable a check, add `continue-on-error`, or mark a
    test skipped to get a green tick. If a check must be temporarily disabled,
    say so explicitly and open an issue.
 
 ## Checklist
 
-- [ ] Every CI check runs locally via `make`
+- [ ] Every CI check runs locally via `make`, and so in the push hook
+- [ ] Commit hooks stay fast and file-scoped; whole-workspace checks run at push
 - [ ] Third-party actions pinned to a full SHA with a version comment
 - [ ] `permissions:` is minimal
 - [ ] No secret literal; OIDC preferred over tokens

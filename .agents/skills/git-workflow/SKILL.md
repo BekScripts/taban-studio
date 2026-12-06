@@ -80,9 +80,17 @@ changes. Formatting mixed into a logic change hides the logic change.
 ## Before committing
 
 ```bash
-make check          # must pass
 git diff --staged   # read it — no debug prints, no secrets, no stray files
 ```
+
+The commit hook then checks the staged files, and the push hook runs
+`make check` (installed by `make setup`; see the `ci-cd` skill). If a hook
+fixes a file, the commit stops: read the change, stage it, commit again.
+
+**Never use `--no-verify`**, on commit or push, and never set `SKIP=` to dodge
+a hook. A failing hook is either right, and the change needs fixing, or wrong,
+and the hook needs fixing: in its own commit, with the reason in the body,
+before the change that tripped it.
 
 Never commit: `.env`, credentials, `.venv/`, editor config, commented-out code,
 or a file you did not intend to touch.
@@ -107,13 +115,16 @@ What you ran, and what a reviewer should check by hand.
 
 - Small PRs get real reviews; 2,000-line PRs get rubber-stamped.
 - Self-review the diff before requesting review.
-- CI green before asking anyone to look.
+- Before asking anyone to look: push the final commit, then run
+  `make signoff`, so the PR shows a green `local/make-check` status on it.
+  GitHub Actions does not run on its own.
 - Use the GitHub MCP server to open the PR and read review comments.
 
 ## Checklist
 
 - [ ] Not on `main`; branch named by convention
-- [ ] `make check` passes
+- [ ] Hooks passed; no `--no-verify`, no `SKIP=`
+- [ ] `make signoff` posted `local/make-check` on the PR's final commit
 - [ ] Staged diff read; no secrets, debug output, or stray files
 - [ ] Conventional Commit with correct type and scope
 - [ ] Subject imperative and under 72 chars; body explains why
