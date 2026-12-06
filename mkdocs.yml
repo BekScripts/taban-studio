@@ -68,3 +68,4 @@ nav:
       - 0006 solise- package prefix: adr/0006-solise-package-prefix.md
       - 0007 Site file format: adr/0007-site-file-format.md
       - 0008 Theme tokens: adr/0008-theme-tokens.md
+      - 0009 Local gate: adr/0009-local-gate.md
