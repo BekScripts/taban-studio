@@ -1,6 +1,14 @@
-# Install once per clone:  uv run pre-commit install
-# These hooks are the fast subset of `make check`. CI still runs the full gate —
-# hooks are a convenience, not the contract.
+# These hooks are the gate (ADR 0009). `make setup` installs them; GitHub
+# Actions runs only when someone starts it by hand.
+#
+#   commit: fast checks on the staged files only
+#   push:   the full `make check`, the same command CI would run
+#
+# Never skip them with --no-verify. If a hook is wrong, fix the hook in its own
+# commit. `make signoff` reruns `make check` and posts the result to the PR.
+
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -27,14 +35,32 @@ repos:
     hooks:
       - id: uv-lock
 
-  # mypy runs against the real workspace environment rather than an isolated
-  # hook venv, so it sees the same types CI does. Goes through `make` so the
-  # workspace member paths are resolved the same way everywhere.
+  # Scans the staged changes for secrets. pre-commit builds it with its own Go
+  # toolchain the first time, so nothing needs installing by hand.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
   - repo: local
     hooks:
-      - id: mypy
-        name: mypy
-        entry: make types
+      # The repo's own pinned Prettier, run from web/ so web/.prettierignore
+      # and web/.prettierrc.json apply. Writes fixes; the commit stops so you
+      # can stage them, as ruff-format does.
+      - id: prettier
+        name: prettier (web/)
+        entry: bash -c 'cd web && corepack pnpm exec prettier --write --ignore-unknown "${@#web/}"' --
         language: system
-        types: [python]
+        files: ^web/
+        exclude: ^web/mockups/
+        require_serial: true
+
+      # The whole gate, against the working tree. mypy lives here (through
+      # `make check`), not at commit: it checks the whole workspace.
+      - id: make-check
+        name: make check
+        entry: make check
+        language: system
+        stages: [pre-push]
+        always_run: true
         pass_filenames: false

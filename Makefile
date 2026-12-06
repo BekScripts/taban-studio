@@ -35,9 +35,10 @@ help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-setup:  ## First-time setup: install everything and wire up agent skills
+setup:  ## First-time setup: install everything, the git hooks, and the agent skills
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
+	$(UV) run pre-commit install --install-hooks
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
 	@echo "Ready. Run 'make check' to verify."
@@ -46,7 +47,7 @@ sync:  ## Reinstall the workspace after dependency changes
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
 
-check: check-python check-web check-contracts  ## Everything CI runs, both sides — the gate before you push
+check: check-python check-web check-contracts  ## The whole gate, both sides; the push hook runs it
 
 check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
 
