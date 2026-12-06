@@ -76,10 +76,12 @@ holds design work that is never shipped, never imported and never checked. The
 
 ## One gate
 
-`make check` runs every check on both sides, and CI runs the same command
-through path-filtered jobs. A change on one side runs that side's jobs, and a
-change to the shared plumbing runs both. A check that cannot run locally through
-`make` does not belong in CI.
+`make check` runs every check on both sides. The git hooks make it the gate:
+the commit hook runs the fast checks on staged files, the push hook runs
+`make check`, and `make signoff` posts the result to the pull request as a
+`local/make-check` status. GitHub Actions runs the same checks only when
+someone starts it by hand, on Linux and with Python 3.12 as well (ADR 0009).
+A check that cannot run locally through `make` does not belong in CI.
 
 ## Boundaries that matter
 
