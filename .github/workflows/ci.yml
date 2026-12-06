@@ -1,18 +1,20 @@
 name: CI
 
+# Manual only (ADR 0009). The git hooks and `make signoff` are the gate; run
+# this by hand for a dependency or toolchain change, or anything that might
+# behave differently on Linux or Python 3.12:
+#   gh workflow run ci.yml --ref <branch>
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 # Narrowest permissions that work. Widen per-job only if a job needs it.
 permissions:
   contents: read
 
+# A newer run on the same ref cancels the older one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 env:
   UV_FROZEN: "1"
