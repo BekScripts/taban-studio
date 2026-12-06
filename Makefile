@@ -22,11 +22,13 @@ WEB := cd web && $(PNPM)
 PACKAGE_SRC := $(wildcard $(patsubst %/pyproject.toml,%/src,$(wildcard packages/*/pyproject.toml)))
 EXTRA_SRC := $(PACKAGE_SRC) $(wildcard scripts/*.py)
 
-# Files generated from the site file models. `make contracts` writes them under
+# Files generated from the site file and theme models. `make contracts` writes them under
 # CONTRACTS_OUT (the repo by default); `make check-contracts` writes them to a
 # temporary folder and compares. The hand-written contracts/examples/ is not here.
 CONTRACTS_OUT ?= $(CURDIR)
 CONTRACT_PATHS := contracts/site-file.schema.json docs/reference/site-file.md \
+                  contracts/themes.json contracts/theme-tokens.schema.json \
+                  contracts/theme-override-cases.json docs/reference/themes.md \
                   web/packages/site-types/src/generated
 
 help:  ## Show this help
@@ -54,13 +56,20 @@ check-web:  ## Web: ESLint, Prettier check, type check, Vitest
 	$(WEB) --recursive --include-workspace-root --if-present run typecheck
 	$(WEB) run test
 
-contracts:  ## Regenerate the site file schema, its reference page and @solise/site-types
+contracts:  ## Regenerate the site file and theme contracts, their reference pages and @solise/site-types
 	$(UV) run scripts/export_contracts.py \
 	  --schema "$(CONTRACTS_OUT)/contracts/site-file.schema.json" \
-	  --docs "$(CONTRACTS_OUT)/docs/reference/site-file.md"
+	  --docs "$(CONTRACTS_OUT)/docs/reference/site-file.md" \
+	  --themes "$(CONTRACTS_OUT)/contracts/themes.json" \
+	  --theme-schema "$(CONTRACTS_OUT)/contracts/theme-tokens.schema.json" \
+	  --theme-cases "$(CONTRACTS_OUT)/contracts/theme-override-cases.json" \
+	  --theme-docs "$(CONTRACTS_OUT)/docs/reference/themes.md" \
+	  --examples "$(CURDIR)/contracts/examples/valid"
 	$(WEB) --filter @solise/site-types run generate \
 	  --schema "$(CONTRACTS_OUT)/contracts/site-file.schema.json" \
 	  --example "$(CURDIR)/contracts/examples/valid/full.json" \
+	  --themes "$(CONTRACTS_OUT)/contracts/themes.json" \
+	  --theme-schema "$(CONTRACTS_OUT)/contracts/theme-tokens.schema.json" \
 	  --out "$(CONTRACTS_OUT)/web/packages/site-types/src/generated"
 
 check-contracts:  ## Fail if a generated contract file is stale (does not touch your files)

@@ -1,0 +1,270 @@
+{
+  "$defs": {
+    "ThemeColours": {
+      "additionalProperties": false,
+      "description": "The colour roles. Every value is lowercase `#rrggbb`.",
+      "properties": {
+        "accent": {
+          "description": "A second brand colour, used only as a fill (badges, highlights), never as text or a thin line.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "background": {
+          "description": "The page background.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "border": {
+          "description": "Borders and dividers, including form fields.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "muted_text": {
+          "description": "Secondary text: captions, notes, small print.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "on_accent": {
+          "description": "Text and icons on an accent fill.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "on_primary": {
+          "description": "Text and icons on a primary fill.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "primary": {
+          "description": "The main brand colour: buttons, links, focus outlines. Also used as text, so it must read on the background and the surface.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "surface": {
+          "description": "Cards and bands that sit on the background.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "text": {
+          "description": "Body text and headings.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "background",
+        "surface",
+        "text",
+        "muted_text",
+        "border",
+        "primary",
+        "on_primary",
+        "accent",
+        "on_accent"
+      ],
+      "title": "ThemeColours",
+      "type": "object"
+    },
+    "ThemeLayout": {
+      "additionalProperties": false,
+      "description": "Page layout.",
+      "properties": {
+        "content_width": {
+          "description": "The maximum width of a section's content column, in rem.",
+          "maximum": 100,
+          "minimum": 30,
+          "type": "number"
+        }
+      },
+      "required": [
+        "content_width"
+      ],
+      "title": "ThemeLayout",
+      "type": "object"
+    },
+    "ThemeShape": {
+      "additionalProperties": false,
+      "description": "Corners, buttons and shadows.",
+      "properties": {
+        "button_style": {
+          "description": "solid: a primary fill; outline: a primary border and primary text; pill: a primary fill with fully rounded ends.",
+          "enum": [
+            "solid",
+            "outline",
+            "pill"
+          ],
+          "type": "string"
+        },
+        "radius_large": {
+          "description": "The corner radius of cards and images, in rem.",
+          "maximum": 5,
+          "minimum": 0,
+          "type": "number"
+        },
+        "radius_small": {
+          "description": "The corner radius of buttons, inputs and badges, in rem.",
+          "maximum": 5,
+          "minimum": 0,
+          "type": "number"
+        },
+        "shadow": {
+          "description": "none, or a soft shadow under cards.",
+          "enum": [
+            "none",
+            "soft"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "radius_small",
+        "radius_large",
+        "button_style",
+        "shadow"
+      ],
+      "title": "ThemeShape",
+      "type": "object"
+    },
+    "ThemeTypography": {
+      "additionalProperties": false,
+      "description": "Fonts, weights, line heights and the type scale. Fonts are system font stacks.",
+      "properties": {
+        "body_font": {
+          "description": "The CSS font stack for everything else.",
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        "body_line_height": {
+          "description": "The line height of body text, unitless.",
+          "maximum": 2,
+          "minimum": 1,
+          "type": "number"
+        },
+        "heading_font": {
+          "description": "The CSS font stack for headings.",
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        "heading_line_height": {
+          "description": "The line height of headings, unitless.",
+          "maximum": 2,
+          "minimum": 1,
+          "type": "number"
+        },
+        "heading_weight": {
+          "description": "The font weight of headings, 400 to 900.",
+          "maximum": 900,
+          "minimum": 400,
+          "multipleOf": 100,
+          "type": "integer"
+        },
+        "scale": {
+          "$ref": "#/$defs/TypeScale",
+          "description": "The font sizes."
+        }
+      },
+      "required": [
+        "heading_font",
+        "body_font",
+        "heading_weight",
+        "body_line_height",
+        "heading_line_height",
+        "scale"
+      ],
+      "title": "ThemeTypography",
+      "type": "object"
+    },
+    "TypeScale": {
+      "additionalProperties": false,
+      "description": "Six font sizes in rem, from small to display, each larger than the one before.",
+      "properties": {
+        "body": {
+          "description": "Body text, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        },
+        "display": {
+          "description": "The hero heading, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        },
+        "heading": {
+          "description": "Section headings, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        },
+        "lead": {
+          "description": "An introductory paragraph, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        },
+        "small": {
+          "description": "Small print, captions and labels, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        },
+        "subheading": {
+          "description": "Card and sub-section headings, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        }
+      },
+      "required": [
+        "small",
+        "body",
+        "lead",
+        "subheading",
+        "heading",
+        "display"
+      ],
+      "title": "TypeScale",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Every token one theme defines.",
+  "properties": {
+    "colours": {
+      "$ref": "#/$defs/ThemeColours",
+      "description": "The colour roles."
+    },
+    "layout": {
+      "$ref": "#/$defs/ThemeLayout"
+    },
+    "shape": {
+      "$ref": "#/$defs/ThemeShape"
+    },
+    "space": {
+      "description": "The spacing scale: seven steps in rem, each larger than the one before.",
+      "items": {
+        "exclusiveMinimum": 0,
+        "maximum": 20,
+        "type": "number"
+      },
+      "maxItems": 7,
+      "minItems": 7,
+      "type": "array"
+    },
+    "typography": {
+      "$ref": "#/$defs/ThemeTypography",
+      "description": "Fonts, line heights and sizes."
+    }
+  },
+  "required": [
+    "colours",
+    "typography",
+    "space",
+    "shape",
+    "layout"
+  ],
+  "title": "ThemeTokens",
+  "type": "object"
+}

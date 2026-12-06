@@ -1,5 +1,6 @@
 /**
- * Generates `src/generated/` from the site file JSON Schema in `contracts/`.
+ * Generates `src/generated/` from the site file and theme contracts in
+ * `contracts/`.
  *
  * Run by `make contracts` (and by `make check-contracts`, into a temporary
  * folder). The output is deterministic: json-schema-to-typescript and Prettier
@@ -7,7 +8,8 @@
  * by the exporter, and Prettier formats every file with a fixed config.
  *
  * Usage:
- *   node scripts/generate.ts --schema <schema.json> --example <full.json> --out <dir>
+ *   node scripts/generate.ts --schema <schema.json> --example <full.json> \
+ *     --themes <themes.json> --theme-schema <theme-tokens.schema.json> --out <dir>
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,15 +26,24 @@ const { values } = parseArgs({
   options: {
     schema: { type: "string" },
     example: { type: "string" },
+    themes: { type: "string" },
+    "theme-schema": { type: "string" },
     out: { type: "string" },
   },
   strict: true,
 });
 
-const { schema: schemaPath, example: examplePath, out } = values;
-if (!schemaPath || !examplePath || !out) {
+const {
+  schema: schemaPath,
+  example: examplePath,
+  themes: themesPath,
+  "theme-schema": themeSchemaPath,
+  out,
+} = values;
+if (!schemaPath || !examplePath || !themesPath || !themeSchemaPath || !out) {
   console.error(
-    "usage: node scripts/generate.ts --schema <schema.json> --example <full.json> --out <dir>",
+    "usage: node scripts/generate.ts --schema <schema.json> --example <full.json> " +
+      "--themes <themes.json> --theme-schema <theme-tokens.schema.json> --out <dir>",
   );
   process.exit(2);
 }
@@ -60,9 +71,59 @@ import type { SiteFile } from "./site-file";
 export const fullExample: SiteFile = ${JSON.stringify(example, null, 2)};
 `;
 
+const themeSchema = JSON.parse(
+  await readFile(themeSchemaPath, "utf8"),
+) as JSONSchema;
+const tokenTypes = await compile(themeSchema, "ThemeTokens", {
+  bannerComment: "",
+  format: false,
+  additionalProperties: false,
+  unreachableDefinitions: false,
+});
+
+interface CatalogueEntry {
+  tokens: unknown;
+  contrast: unknown[];
+}
+const catalogue = JSON.parse(await readFile(themesPath, "utf8")) as Record<
+  string,
+  CatalogueEntry
+>;
+const ids = Object.keys(catalogue);
+const tokensById = Object.fromEntries(
+  ids.map((id) => [id, catalogue[id]?.tokens]),
+);
+const contrastById = Object.fromEntries(
+  ids.map((id) => [id, catalogue[id]?.contrast]),
+);
+const themesModule = `${BANNER}
+// contracts/theme-tokens.schema.json as types, and contracts/themes.json as
+// typed constants.
+${tokenTypes}
+
+/** The id of a theme in the catalogue. */
+export type ThemeId = ${ids.map((id) => JSON.stringify(id)).join(" | ")};
+
+/** The name of one colour token. */
+export type ColourRole = keyof ThemeColours;
+
+/** One measured contrast pair. Ratios are rounded down to two decimal places. */
+export interface ContrastCheck {
+  foreground: ColourRole;
+  background: ColourRole;
+  ratio: number;
+  minimum: number;
+}
+
+/** Every theme's tokens, keyed by id. */
+export const themes: Readonly<Record<ThemeId, ThemeTokens>> = ${JSON.stringify(tokensById, null, 2)};
+
+/** Every theme's measured contrast, one entry per checked pair. */
+export const themeContrast: Readonly<Record<ThemeId, readonly ContrastCheck[]>> = ${JSON.stringify(contrastById, null, 2)};
+`;
+
 await mkdir(out, { recursive: true });
 await writeFile(join(out, "site-file.ts"), await tidy(types));
 await writeFile(join(out, "full-example.ts"), await tidy(fullExample));
-console.log(
-  `wrote ${join(out, "site-file.ts")} and ${join(out, "full-example.ts")}`,
-);
+await writeFile(join(out, "themes.ts"), await tidy(themesModule));
+console.log(`wrote site-file.ts, full-example.ts and themes.ts in ${out}`);

@@ -61,7 +61,7 @@ export const fullExample: SiteFile = {
     },
   },
   theme: {
-    id: "classic",
+    id: "clean",
     primary_colour: "#1a6fb5",
     accent_colour: "#F2A900",
   },

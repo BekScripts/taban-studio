@@ -625,15 +625,15 @@ export interface Seo {
  */
 export interface Theme {
   /**
-   * Overrides the theme's accent colour, as #rrggbb.
+   * Overrides the theme's accent colour, as #rrggbb. The accent is only ever a fill, so any colour is accepted.
    */
   accent_colour?: string | null;
   /**
-   * The theme's id. Task 1.2 restricts this to real themes.
+   * The theme's id: one of the themes in the catalogue.
    */
-  id: string;
+  id: "clean" | "warm" | "bold";
   /**
-   * Overrides the theme's primary colour, as #rrggbb.
+   * Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface.
    */
   primary_colour?: string | null;
 }
