@@ -1,0 +1,35 @@
+import type { ReactNode } from "react";
+
+export interface ButtonProps {
+  readonly href: string;
+  readonly children: ReactNode;
+  /**
+   * `primary` follows the theme's button style (solid, outline or pill);
+   * `secondary` is always an outline in the primary colour.
+   */
+  readonly variant?: "primary" | "secondary";
+}
+
+const SHARED =
+  "inline-flex min-h-tap items-center justify-center rounded-button border px-5 py-2 text-center no-underline";
+
+const VARIANTS = {
+  primary: `${SHARED} border-button-border bg-button-background text-button-text`,
+  secondary: `${SHARED} border-primary bg-transparent text-primary`,
+} as const;
+
+/**
+ * A link drawn as a button, from the theme's `--button-*` properties. At
+ * least 44px tall, with the focus outline every link has.
+ */
+export function Button({
+  href,
+  children,
+  variant = "primary",
+}: ButtonProps): ReactNode {
+  return (
+    <a href={href} className={VARIANTS[variant]}>
+      {children}
+    </a>
+  );
+}
