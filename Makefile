@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
-        check-name clean contracts check-contracts theme-preview signoff
+        check-name clean contracts check-contracts theme-preview sections-preview signoff
 
 UV := uv
 
@@ -97,6 +97,9 @@ check-contracts:  ## Fail if a generated contract file is stale (does not touch 
 
 theme-preview:  ## Write .preview/themes.html: the three themes side by side, for design review
 	$(WEB) --filter @solise/sections run preview --out "$(CURDIR)/.preview/themes.html"
+
+sections-preview:  ## Write .preview/sections.html: every sample page in every theme at 375px and 1280px
+	$(WEB) --filter @solise/sections run sections-preview --out "$(CURDIR)/.preview/sections.html"
 
 lint:  ## Ruff lint
 	$(UV) run ruff check .

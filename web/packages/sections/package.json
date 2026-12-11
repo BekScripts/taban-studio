@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "preview": "node scripts/preview.ts"
+    "preview": "node scripts/preview.ts",
+    "sections-preview": "node --import ./scripts/jsx-loader.ts scripts/sections-preview.ts"
   },
   "dependencies": {
     "@solise/site-types": "workspace:*",
