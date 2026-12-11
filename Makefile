@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
-        check-name clean contracts check-contracts theme-preview
+        check-name clean contracts check-contracts theme-preview signoff
 
 UV := uv
 
@@ -35,9 +35,10 @@ help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-setup:  ## First-time setup: install everything and wire up agent skills
+setup:  ## First-time setup: install everything, the git hooks, and the agent skills
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
+	$(UV) run pre-commit install --install-hooks
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
 	@echo "Ready. Run 'make check' to verify."
@@ -46,7 +47,10 @@ sync:  ## Reinstall the workspace after dependency changes
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
 
-check: check-python check-web check-contracts  ## Everything CI runs, both sides — the gate before you push
+check: check-python check-web check-contracts  ## The whole gate, both sides; the push hook runs it
+
+signoff:  ## Run make check, then post a green local/make-check status on the pushed HEAD
+	$(UV) run scripts/signoff.py
 
 check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
 

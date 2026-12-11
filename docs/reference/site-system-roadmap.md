@@ -118,6 +118,7 @@ solise-digitals/
 - [x] **0.0 Initialise the template** (Aziz, 2026-12-03). `init-project` run, four packages created, pushed to `main`.
 - [x] **0.1 Finish the scaffold** (M). Brief v0.5 issued 2026-12-03. FastAPI app with `/health`; packages renamed with the `solise-` prefix; package boundaries written and enforced by `import-linter`; `web/` pnpm workspace with `mockups/`; one root `make check`; CI for both sides; proprietary licence, no Atlassian, no release workflow; ADRs 0003 to 0006. **Skill shipped:** `frontend-package`. Done when: a fresh clone reaches a passing `make setup && make check` from the README alone, CI is green, and a deliberate bad import fails the build.
 - [x] **0.2 Setup verification and conventions** (S). A clean-machine pass over the README; fix anything the 0.1 report flagged; contributing note for the second developer. Done when: the second developer sets up the repo without asking a question.
+- [x] **0.3 Local gate instead of hosted CI** (S). Brief v0.9 issued 2026-12-06. `make setup` installs a commit hook (fast checks on staged files, including `gitleaks`) and a push hook (`make check`); `make signoff` posts a `local/make-check` status to the pull request; both workflows run only by hand; ADR 0009. Done when: a bad commit and a bad push are refused, and the pull request shows `local/make-check` green with no Actions run.
 
 ### Phase 1 — Site file and section library
 *Goal: a hand-written site file renders as a complete, fast website. No AI yet.*

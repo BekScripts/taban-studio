@@ -22,3 +22,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0006](0006-solise-package-prefix.md) | Prefix Python packages with solise- | Accepted |
 | [0007](0007-site-file-format.md) | The site file format, version 1 | Accepted |
 | [0008](0008-theme-tokens.md) | Theme tokens | Accepted |
+| [0009](0009-local-gate.md) | Local git hooks as the gate, hosted CI on demand | Accepted |

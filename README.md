@@ -30,8 +30,8 @@ through every step, how work flows here, and the most likely setup failures.
 ```bash
 git clone https://github.com/BekScripts/solise-digitals.git
 cd solise-digitals
-make setup               # install Python and web dependencies, link agent skills, create .env
-make check               # every check on both sides — what CI runs
+make setup               # install dependencies and git hooks, link agent skills, create .env
+make check               # every check on both sides — what the push hook runs
 ```
 
 Start the API and call it:
@@ -73,7 +73,8 @@ Their dependency direction is enforced by import-linter; see
 | Command | What it does |
 | --- | --- |
 | `make setup` | First-time install of both sides |
-| `make check` | Everything CI runs: `check-python` then `check-web` |
+| `make check` | The whole gate: `check-python`, `check-web`, then `check-contracts`. The push hook runs it |
+| `make signoff` | Run `make check` on the pushed `HEAD` and post a green `local/make-check` status to the PR |
 | `make check-python` | Ruff, format check, mypy, import-linter, pytest |
 | `make check-web` | ESLint, Prettier check, TypeScript type check, Vitest |
 | `make sync` | Reinstall both sides after dependency changes |

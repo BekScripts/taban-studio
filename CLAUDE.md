@@ -24,4 +24,5 @@ files one by one. Keep the main context for the change itself.
 ### Verifying
 
 `make check` is the gate. Run it before reporting a task complete — not the
-individual tools, since `check` is what CI runs.
+individual tools, since `check` is what the push hook and `make signoff` run.
+Finish with `make signoff` on the pushed final commit.

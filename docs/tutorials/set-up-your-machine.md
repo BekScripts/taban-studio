@@ -12,7 +12,7 @@ commands exactly as written.
 
 ## 1. Check your tools
 
-You need four tools. Open a terminal and check each one.
+You need five tools. Open a terminal and check each one.
 
 | Tool | Check with | You need |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ You need four tools. Open a terminal and check each one.
 | uv | `uv --version` | 0.11 or later |
 | Node.js | `node --version` | `v24`, any minor version |
 | corepack | `corepack --version` | any version (it comes with Node 24) |
+| GitHub CLI | `gh --version` | any recent version |
 
 You do not install Python yourself: uv reads `.python-version` and installs
 the right Python (3.12 or newer) on its own. You do not install pnpm either:
@@ -32,6 +33,7 @@ If a check fails, install the missing tool:
   terminal.
 - **Node.js 24**: install it from [nodejs.org](https://nodejs.org/), choosing
   version 24. Node 25 and later no longer include corepack.
+- **GitHub CLI** on macOS: `brew install gh`.
 
 If `corepack --version` still fails with Node 24 installed, see
 [corepack is missing](#corepack-is-missing) below before you go on.
@@ -54,9 +56,17 @@ Every command from here on runs in this `solise-digitals` folder.
 make setup
 ```
 
-This installs the Python packages and the web packages, links the agent skills
-into `.claude/skills/`, and creates your `.env` from `.env.example`. It ends
-with:
+This installs the Python packages and the web packages, installs the git
+hooks, links the agent skills into `.claude/skills/`, and creates your `.env`
+from `.env.example`. The first time, the hooks take up to a minute to install,
+because pre-commit builds the secret scanner. It prints:
+
+```
+pre-commit installed at .git/hooks/pre-commit
+pre-commit installed at .git/hooks/pre-push
+```
+
+and ends with:
 
 ```
 Ready. Run 'make check' to verify.
@@ -68,20 +78,37 @@ Ready. Run 'make check' to verify.
 make check
 ```
 
-This is exactly what CI runs on every pull request: Ruff, mypy, import-linter
-and pytest on the Python side, then ESLint, Prettier, the TypeScript type check
-and Vitest on the web side. It takes under a minute. Near the end, Vitest
-prints:
+This is the gate every change passes: Ruff, mypy, import-linter and pytest on
+the Python side, then ESLint, Prettier, the TypeScript type check and Vitest on
+the web side, then a check that the generated contract files are up to date.
+It takes under a minute. The last line it prints is:
 
 ```
- Test Files  1 passed (1)
-      Tests  1 passed (1)
+contracts: up to date
 ```
 
 If any step fails, `make` stops and prints `Error`. Check
 [When something goes wrong](#when-something-goes-wrong).
 
-## 5. Open the docs site
+## 5. Sign in to GitHub
+
+The last step of every task posts a green check to the pull request from your
+machine, with the GitHub CLI. Sign in once:
+
+```bash
+gh auth login
+```
+
+Choose **GitHub.com**, then **HTTPS**, and sign in with your browser. Then
+check it worked:
+
+```bash
+gh auth status
+```
+
+It prints `Logged in to github.com account <your name>`.
+
+## 6. Open the docs site
 
 ```bash
 make docs
@@ -91,7 +118,7 @@ Open <http://127.0.0.1:8000> in your browser. You are reading this page there
 now. When you have looked around, go back to the terminal and press `Ctrl+C`
 to stop the docs server. It uses port 8000, which the API needs next.
 
-## 6. Start the API and call it
+## 7. Start the API and call it
 
 ```bash
 uv run solise-digitals
@@ -127,14 +154,32 @@ Now that the repository runs, this is how a change gets into it.
 3. **One branch per task**, named `<type>/p<phase>-t<task>-short-name`, for
    example `chore/p0-t2-setup-conventions`. Commits follow Conventional
    Commits. The `git-workflow` skill has the details.
-4. **`make check` passes before you push.** CI runs the same gate on the pull
-   request.
+4. **The git hooks are the gate.** Every `git commit` runs the fast checks on
+   the files you staged: file hygiene, Ruff, the uv lockfile, a secret scan,
+   and Prettier for files under `web/`. If a hook fixes a file, the commit
+   stops; look at the change, `git add` it, and commit again. Every `git push`
+   runs the whole `make check` first, and the push stops if it fails. Never
+   skip a hook with `--no-verify`.
 5. **Open a pull request** and fill in the template. Never commit to `main`.
-6. **Tick the task** in the roadmap when it is done, and change nothing else in
+   GitHub Actions does not run on its own; the
+   [`ci-cd` skill](https://github.com/BekScripts/solise-digitals/blob/main/.agents/skills/ci-cd/SKILL.md)
+   says when to start it by hand.
+6. **Sign off the final commit.** When everything is committed and pushed, run:
+
+   ```bash
+   make signoff
+   ```
+
+   It checks that your working tree is clean and your last commit is on
+   GitHub, runs `make check` once more, and then posts a green
+   `local/make-check` check on that commit. The pull request shows it in its
+   checks list. If `gh` is missing or not signed in, it tells you how to fix
+   that and posts nothing.
+7. **Tick the task** in the roadmap when it is done, and change nothing else in
    that file.
-7. **Send the report.** Every task ends with the report in the format at the
+8. **Send the report.** Every task ends with the report in the format at the
    end of [AGENTS.md](https://github.com/BekScripts/solise-digitals/blob/main/AGENTS.md#reporting-back).
-8. **Only Aziz merges.**
+9. **Only Aziz merges.**
 
 Read `AGENTS.md` before your first task. It holds the rules every person and
 every AI agent in this repository follows.
@@ -146,7 +191,7 @@ every AI agent in this repository follows.
 **You see** `corepack: command not found`, or a corepack error such as
 `Cannot find matching keyid`, when you run `make setup`.
 
-**Fix:** install pnpm 11.29.0 directly, the same way CI does:
+**Fix:** install pnpm 11.29.0 directly:
 
 ```bash
 PNPM_VERSION=11.29.0 sh -c "$(curl -fsSL https://get.pnpm.io/install.sh)"
@@ -159,6 +204,9 @@ on, add `PNPM=pnpm` to every `make` command that touches the web side:
 make setup PNPM=pnpm
 make check PNPM=pnpm
 ```
+
+The push hook runs plain `make check`, so also make the setting permanent for
+your shell: add `export PNPM=pnpm` to `~/.zshrc` and open a new terminal.
 
 ### The wrong Node version
 

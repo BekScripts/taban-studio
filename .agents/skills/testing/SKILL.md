@@ -1,6 +1,6 @@
 ---
 name: testing
-description: Write, structure, and debug tests. Covers unit vs integration boundaries, pytest markers, naming, fixtures, parametrisation, what to mock and what not to, coverage expectations, and how to respond to a failing test. Use when writing any test, changing test setup, investigating a CI failure, or asked whether something is tested.
+description: Write, structure, and debug tests. Covers unit vs integration boundaries, pytest markers, naming, fixtures, parametrisation, what to mock and what not to, coverage expectations, which Python versions run the tests, and how to respond to a failing test. Use when writing any test, changing test setup, investigating a failing check, or asked whether something is tested.
 ---
 
 # Testing
@@ -100,6 +100,15 @@ evidence. Then, in order of preference:
 Never: loosen an assertion, add `@pytest.mark.skip`, widen an exception match,
 or delete the test to get green. If a test is genuinely obsolete, remove it in
 its own change with the reason stated.
+
+## Which Python runs them
+
+The push hook and `make signoff` run the tests on the developer's Python: 3.13,
+from `.python-version`. Python 3.12, the oldest the packages support, is
+checked only in the manual CI matrix (`gh workflow run ci.yml --ref <branch>`,
+see the `ci-cd` skill). Run it when a change uses newer syntax or standard
+library features, or touches the toolchain. Never assume a test passes on 3.12
+because it passed locally.
 
 ## Coverage
 

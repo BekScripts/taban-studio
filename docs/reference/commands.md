@@ -7,13 +7,14 @@ title: Commands
 
 Every `make` target. Python targets wrap `uv run`, so the workspace environment
 is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
-`corepack pnpm` and can be overridden (CI passes `PNPM=pnpm`).
+`corepack pnpm` and can be overridden (the manual CI workflow passes `PNPM=pnpm`).
 
 | Target | Runs |
 | --- | --- |
-| `make setup` | `uv sync --all-packages --all-groups`, `pnpm install --frozen-lockfile` in `web/`, links agent skills, creates `.env` |
+| `make setup` | `uv sync --all-packages --all-groups`, `pnpm install --frozen-lockfile` in `web/`, `pre-commit install --install-hooks` (the commit and push hooks, with their environments built), links agent skills, creates `.env` |
 | `make sync` | `uv sync --all-packages --all-groups`, then `pnpm install --frozen-lockfile` in `web/` |
 | `make check` | `check-python`, `check-web`, then `check-contracts`; fails if any fails |
+| `make signoff` | `scripts/signoff.py`: refuses unless `gh` is installed and signed in, the working tree is clean and `HEAD` is on `origin`; then runs `make check` and, if it passes, posts the commit status `local/make-check` = `success` ("make check passed locally") for `HEAD` with `gh api` |
 | `make check-python` | `lint`, `format-check`, `types`, `imports`, `test` |
 | `make check-web` | In `web/`: `pnpm run lint` (ESLint), `pnpm run format:check` (Prettier), `typecheck` (`tsc --noEmit`) in every workspace package and the root, `pnpm run test` (Vitest) |
 | `make lint` | `ruff check .` |
@@ -34,7 +35,17 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make check-name NAME=<name>` | Checks a package name against PyPI and the stdlib. Succeeds only if it is free and clashes with nothing; otherwise prints why |
 | `make clean` | Removes caches and build artifacts |
 
-`make check` is what CI runs. Every check in CI is reachable through it.
+`make check` is the gate: the push hook runs it, and so does `make signoff`.
+Every check in the manual CI workflow is reachable through it.
+
+## Git hooks
+
+`make setup` installs both, from `.pre-commit-config.yaml`.
+
+| Hook | Runs |
+| --- | --- |
+| commit | On staged files only: large files, merge conflicts, TOML and YAML syntax, end of file, trailing whitespace, line endings, private keys; `ruff check --fix` and `ruff format`; `uv lock` check; `gitleaks` on the staged changes; Prettier `--write` on staged files under `web/` (outside `web/mockups/`), with the repo's pinned Prettier |
+| push | `make check`, on the working tree, on every push |
 
 `web/mockups/` is outside the pnpm workspace and is excluded from every web
 check.

@@ -1,20 +1,16 @@
 name: Docs
 
+# Manual only (ADR 0009). `make docs-build` checks the same thing locally:
+#   gh workflow run docs.yml --ref main
 on:
-  push:
-    branches: [main]
-    paths:
-      - "docs/**"
-      - "mkdocs.yml"
-      - "src/**"
-      - "packages/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer run on the same ref cancels the older one.
 concurrency:
-  group: docs
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
