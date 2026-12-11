@@ -25,6 +25,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `frontend-package` | creating, renaming, or removing a package or app under `web/`, or adding a mockup |
 | `site-schema-change` | adding or changing a field, section type or layout in the site file, or touching `contracts/` |
 | `site-theme` | adding or changing a theme or a theme token, a colour, contrast, or a CSS custom property |
+| `site-section` | adding or changing a section, a layout, the header, footer or navigation, or a building block in `web/packages/sections` |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -201,6 +202,7 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make contracts` | Regenerate the site file and theme contracts, their reference pages and `@solise/site-types` |
 | `make check-contracts` | Fail if a generated contract file is stale |
 | `make theme-preview` | Write `.preview/themes.html`: the themes side by side, for design review |
+| `make sections-preview` | Write `.preview/sections.html`: every sample page in every theme at 375px and 1280px |
 | `make sync` | Reinstall both sides after dependency changes |
 | `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
 

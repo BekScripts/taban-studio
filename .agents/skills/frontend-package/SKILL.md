@@ -109,7 +109,9 @@ younger than its minimum release age; pick the previous release rather than
 adding a `minimumReleaseAgeExclude` entry.
 
 Do not add a framework (React, Next.js, Astro, Tailwind) before the task that
-needs it.
+needs it. React and Tailwind v4 arrived with `@solise/sections` in task 1.3a;
+anything that draws part of a client site is a section, and follows the
+`site-section` skill rather than this one.
 
 ## Public entry point
 
