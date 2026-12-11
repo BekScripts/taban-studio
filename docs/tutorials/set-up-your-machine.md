@@ -238,3 +238,17 @@ If it is the docs server or the API still running in another terminal, stop
 it with `Ctrl+C` in that terminal. If it is a different program, run the API
 on another port: change `API_PORT=8000` to `API_PORT=8001` in your `.env`,
 start the API again, and call `curl http://127.0.0.1:8001/health`.
+
+### A push or `make signoff` takes minutes
+
+**You see** `git push` or `make signoff` sit for several minutes, though
+`make check` on its own finishes in under a minute.
+
+**Fix:** your Mac most likely went to sleep while it ran. On battery, a Mac
+that sleeps only wakes for a few seconds at a time, and the checks run only
+in those seconds. Keep it plugged in and awake, or run the command with
+`caffeinate`, which keeps it awake until the command ends:
+
+```bash
+caffeinate -i make signoff
+```
