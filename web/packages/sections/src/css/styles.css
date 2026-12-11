@@ -1,0 +1,96 @@
+/*
+ * The section library's only stylesheet. `build.ts` compiles it with the
+ * classes a rendered page uses, and nothing else.
+ *
+ * Tailwind's default theme is deliberately not imported: with no default
+ * palette, sizes or spacing scale, a class outside the theme tokens (`text-lg`,
+ * `p-8`, `bg-red-500`) compiles to nothing. Every key below points at a CSS
+ * custom property that `themeVariables()` sets on <html>, so the theme, and a
+ * site's colour overrides, reach every utility (ADR 0010).
+ */
+@import "tailwindcss/preflight" layer(base);
+@import "tailwindcss/utilities" layer(utilities);
+
+/* `inline`: utilities use var(--…) directly. `reference`: Tailwind emits no
+   values of its own. */
+@theme inline reference {
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-text: var(--color-text);
+  --color-muted-text: var(--color-muted-text);
+  --color-border: var(--color-border);
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+  --color-accent: var(--color-accent);
+  --color-on-accent: var(--color-on-accent);
+  --color-button-background: var(--button-background);
+  --color-button-text: var(--button-text);
+  --color-button-border: var(--button-border);
+
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --default-font-family: var(--font-body);
+
+  --text-small: var(--text-small);
+  --text-body: var(--text-body);
+  --text-lead: var(--text-lead);
+  --text-subheading: var(--text-subheading);
+  --text-heading: var(--text-heading);
+  --text-display: var(--text-display);
+  --leading-body: var(--line-height-body);
+  --leading-heading: var(--line-height-heading);
+
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-5: var(--space-5);
+  --spacing-6: var(--space-6);
+  --spacing-7: var(--space-7);
+
+  --radius-small: var(--radius-small);
+  --radius-large: var(--radius-large);
+  --radius-button: var(--button-radius);
+  --container-content: var(--content-width);
+
+  /* The only fixed sizes. Not design tokens: the minimum tap target (44px)
+     and the width where the phone layout gives way to the wide one. */
+  --spacing-tap: 2.75rem;
+  --breakpoint-md: 48rem;
+}
+
+/* A plain utility rather than a theme key: Tailwind's shadow utilities add
+   their own colour machinery, with hex initial values, that a token-only
+   shadow does not need. */
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: var(--line-height-body);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: var(--font-heading-weight);
+    line-height: var(--line-height-heading);
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    color: var(--color-primary);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
