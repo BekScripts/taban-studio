@@ -9,9 +9,9 @@ description: Create, structure, rename, split, or remove a shared package under 
 
 Create one only when code has **two or more real consumers**, or must be
 deployable/testable on its own. One caller means it belongs in `src/solise_digitals/`.
-Extracting speculatively costs a pyproject, a test suite, and a CI matrix entry
-for no benefit. If unsure, leave it in `src/` and extract later — that refactor
-is cheap; an unnecessary package is not.
+Extracting speculatively costs a pyproject, a test suite, and its own entries in
+the `make check` targets for no benefit. If unsure, leave it in `src/` and
+extract later — that refactor is cheap; an unnecessary package is not.
 
 ## Naming — three forms, derived mechanically
 

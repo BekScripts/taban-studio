@@ -70,9 +70,9 @@ solise-digitals/
 **Principles**
 - **Four Python packages, fixed layers.** `solise_digitals` → `solise-services` → `solise-data-access` and `solise-api-clients` (independent siblings) → `solise-domain`. Enforced by `import-linter` from task 0.1.
 - **Nothing is created ahead of need.** Web apps and packages are created by the task that first needs them. New Python packages only when a brief says so.
-- **One line between the sides.** Only generated files in `contracts/` cross from back end to front end. CI fails if they are stale.
+- **One line between the sides.** Only generated files in `contracts/` cross from back end to front end. `make check` fails if they are stale, so the push hook refuses the push.
 - **Skills grow with the repo.** A task that introduces a new kind of thing ships the skill for adding the next one.
-- **One gate.** `make check` runs every check on both sides. CI runs the same command.
+- **One gate.** `make check` runs every check on both sides. The push hook and `make signoff` run it; GitHub Actions runs the same checks only when started by hand (ADR 0009).
 
 **Stack**
 - **Back end:** Python with FastAPI and Pydantic; uv, ruff, mypy strict, pytest, structlog, import-linter
@@ -81,7 +81,7 @@ solise-digitals/
 - **AI:** Claude API, called only from the back end
 - **Hosting for client sites:** Netlify Pro, one site per client. Publishing sits behind the `publish-target` skill so another host can be added later
 - **Media:** Pillow for images, ffmpeg for video
-- **CI:** GitHub Actions
+- **CI:** local git hooks and `make signoff` are the gate; GitHub Actions only when started by hand (ADR 0009)
 
 **Hosting cost estimate (2026-12-03).** Assumes a typical client site uses about 2 GB of bandwidth, 40,000 requests and 2 publishes a month. Netlify Pro: about $20 a month for up to roughly 38 clients, about $30 at 50 and about $60 at 100. Each production deploy costs 15 credits, so a bulk rebuild of 100 sites (task 5.3) costs about $10. Compared against AWS Amplify (about half the cost, more build work), Azure Static Web Apps (about $9 per site per month) and Hostinger (flat about $17 a month after the intro term, shared hosting, 48-month prepay).
 
@@ -116,15 +116,16 @@ solise-digitals/
 *Goal: a healthy two-language repo that the coding agent can work in.*
 
 - [x] **0.0 Initialise the template** (Aziz, 2026-12-03). `init-project` run, four packages created, pushed to `main`.
-- [x] **0.1 Finish the scaffold** (M). Brief v0.5 issued 2026-12-03. FastAPI app with `/health`; packages renamed with the `solise-` prefix; package boundaries written and enforced by `import-linter`; `web/` pnpm workspace with `mockups/`; one root `make check`; CI for both sides; proprietary licence, no Atlassian, no release workflow; ADRs 0003 to 0006. **Skill shipped:** `frontend-package`. Done when: a fresh clone reaches a passing `make setup && make check` from the README alone, CI is green, and a deliberate bad import fails the build.
+- [x] **0.1 Finish the scaffold** (M). Brief v0.5 issued 2026-12-03. FastAPI app with `/health`; packages renamed with the `solise-` prefix; package boundaries written and enforced by `import-linter`; `web/` pnpm workspace with `mockups/`; one root `make check`; CI for both sides (run only by hand since task 0.3); proprietary licence, no Atlassian, no release workflow; ADRs 0003 to 0006. **Skill shipped:** `frontend-package`. Done when: a fresh clone reaches a passing `make setup && make check` from the README alone, CI was green, and a deliberate bad import fails the build.
 - [x] **0.2 Setup verification and conventions** (S). A clean-machine pass over the README; fix anything the 0.1 report flagged; contributing note for the second developer. Done when: the second developer sets up the repo without asking a question.
 - [x] **0.3 Local gate instead of hosted CI** (S). Brief v0.9 issued 2026-12-06. `make setup` installs a commit hook (fast checks on staged files, including `gitleaks`) and a push hook (`make check`); `make signoff` posts a `local/make-check` status to the pull request; both workflows run only by hand; ADR 0009. Done when: a bad commit and a bad push are refused, and the pull request shows `local/make-check` green with no Actions run.
+- [x] **0.4 Finish the local-gate switch** (S). Brief v0.10 issued 2026-12-11. Skills and roadmap no longer describe CI as automatic; the slow push-hook and `make signoff` runs diagnosed (report only). Done when: the wording search finds nothing outside `docs/adr/`, the report gives timings and a likely cause, and the pull request shows `local/make-check` green with no Actions run.
 
 ### Phase 1 — Site file and section library
 *Goal: a hand-written site file renders as a complete, fast website. No AI yet.*
 *Milestone M1: "file in, site out".*
 
-- [x] **1.1 Site file schema v1** (M). In `solise-domain`: Pydantic models for business facts, contact, hours, service area, pages, ordered sections with a layout choice each, theme, media references, SEO fields, call-to-action type. Versioned. Exports JSON Schema to `contracts/`; generates `web/packages/site-types`; CI check that generated files are current. **Skill shipped:** `site-schema-change`. Done when: valid and invalid sample files are covered by tests on both sides.
+- [x] **1.1 Site file schema v1** (M). In `solise-domain`: Pydantic models for business facts, contact, hours, service area, pages, ordered sections with a layout choice each, theme, media references, SEO fields, call-to-action type. Versioned. Exports JSON Schema to `contracts/`; generates `web/packages/site-types`; a `make check` step (`check-contracts`) that fails when generated files are stale. **Skill shipped:** `site-schema-change`. Done when: valid and invalid sample files are covered by tests on both sides.
 - [x] **1.2 Theme system** (M). Tokens for color, type, spacing, corner style, button style. Three starter themes. Contrast checked automatically. **Skill shipped:** `site-theme`. Done when: switching theme changes every section with no per-section code.
 - [ ] **1.3 Section library v1** (L). In `web/packages/sections`: header, hero, services, about, reviews, gallery, service area and hours, call-to-action band, quote form, booking, FAQ, footer. Two layouts each to start. Mobile first, accessible. Designs may start as `web/mockups/`. **Skill shipped:** `site-section`. Done when: every section renders in every theme at phone and desktop widths.
 - [ ] **1.4 Static builder** (M). Creates `web/apps/builder`: site file to a static site folder with optimized images, per-page titles, sitemap, robots. Runs from one command so the back end can call it. Done when: a fixture site scores at least 95 mobile performance and 100 accessibility in Lighthouse.
@@ -230,7 +231,7 @@ Parked for later: ownership and agreements with the second developer.
 - **Invented content.** Fake reviews or claims on a client site are a serious problem. 3.2 and 4.8 exist to stop that and should not be cut.
 - **Breaking a client's email.** Connecting a domain changes its DNS. A careless change can take down the client's email. Task 4.4 reads, preserves and re-checks email records.
 - **Schema churn.** Changing the site file late is expensive. Version it from day one (1.1) and write migrations.
-- **Two languages, one format.** The generated contracts and the CI freshness check in 1.1 are what keep the two sides from drifting.
+- **Two languages, one format.** The generated contracts and the freshness check in `make check` (from 1.1) are what keep the two sides from drifting.
 - **`solise-services` growing into a catch-all.** Generation, media and publishing all land there. If it gets unwieldy, split it by a brief, not ad hoc.
 - **Package boundaries eroding.** `import-linter` from task 0.1 makes a violation fail the build.
 - **Editor scope creep.** Phase 6 stays section-level. No free-form canvas.

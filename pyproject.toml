@@ -187,7 +187,7 @@ forbidden_modules = ["solise_digitals"]
 # mypy — strict type checking
 #
 # To trial Astral's `ty` instead, add it to the lint group and run `uv run ty
-# check`. As of mid-2026 ty is still preview, so mypy remains the gate in CI.
+# check`. As of mid-2026 ty is still preview, so mypy stays in `make check`.
 # ----------------------------------------------------------------------------
 
 [tool.mypy]
