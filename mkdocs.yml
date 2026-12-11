@@ -69,3 +69,4 @@ nav:
       - 0007 Site file format: adr/0007-site-file-format.md
       - 0008 Theme tokens: adr/0008-theme-tokens.md
       - 0009 Local gate: adr/0009-local-gate.md
+      - 0010 Static section rendering: adr/0010-static-section-rendering.md
