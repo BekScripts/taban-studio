@@ -64,7 +64,8 @@ docstring, not in a comment, not in `.env.example`, not "temporarily".
   ```
 - Never log a credential, and never include one in an exception message. Log
   that authentication failed, not what was sent.
-- In CI, values come from `secrets.*` or OIDC — never a literal in a workflow.
+- In a GitHub Actions workflow (run only by hand, ADR 0009), values come from
+  `secrets.*` or OIDC — never a literal in a workflow.
 
 **If a secret is already committed, rotating it is the fix.** Removing it from
 the working tree does nothing; it stays in history and in every clone. Say so

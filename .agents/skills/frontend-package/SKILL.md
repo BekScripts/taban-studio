@@ -129,13 +129,14 @@ Fix the export instead of reaching in.
 `web/packages/site-types` and `web/packages/api-client` are **generated** from
 `contracts/` and never edited by hand. A change to the site file or the API is
 made in Python, then regenerated (the `site-schema-change` skill, from task
-1.1). CI fails if the generated files are out of date.
+1.1). `make check`, and so the push hook, fails if the generated files are out
+of date.
 
 ## Mockups
 
 `web/mockups/` is for design mockups and throwaway prototypes. It is not a
 workspace member and is excluded from ESLint, Prettier, the type check, Vitest
-and the CI path filter, so rough work is fine there.
+and the path filter of the manual CI workflow, so rough work is fine there.
 
 **Belongs:** static HTML, screenshots, exported design files, layout
 experiments that inform a section or theme before it is built.

@@ -18,8 +18,9 @@ Everything else is generated from them or tested against them:
 | `contracts/examples/` | **you, by hand** |
 
 **Never edit a generated file.** Change the model, run `make contracts`, commit
-both. `make check` (and CI's `contracts` job) fails if a generated file is stale
-and names it.
+both. `make check` fails if a generated file is stale and names it, so the push
+hook refuses the push and `make signoff` posts nothing. The manual CI workflow's
+`contracts` job runs the same check.
 
 ## Add or change a field
 
