@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { buildCss } from "./css/build.ts";
+import { UnpublishablePlaceholderError } from "./index.ts";
+import { loadSample, render, renderCases } from "./testing.tsx";
+
+const HEX = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i;
+
+function parse(html: string): Document {
+  return new DOMParser().parseFromString(html, "text/html");
+}
+
+function headings(doc: Document): string[] {
+  return [...doc.querySelectorAll("h1, h2, h3, h4, h5, h6")].map(
+    (heading) => heading.tagName,
+  );
+}
+
+const cases = renderCases();
+const rendered = new Map<string, string>();
+
+beforeAll(async () => {
+  for (const testCase of cases) {
+    rendered.set(
+      testCase.name,
+      await render(testCase.site, testCase.slug, testCase.mode),
+    );
+  }
+});
+
+function page(name: string): Document {
+  return parse(rendered.get(name) ?? "");
+}
+
+describe.each(cases.map((testCase) => [testCase.name]))("%s", (name) => {
+  it("has exactly one h1, and heading levels never skip", () => {
+    const levels = headings(page(name)).map((tag) => Number(tag.slice(1)));
+
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    expect(levels[0]).toBe(1);
+    for (const [index, level] of levels.entries()) {
+      expect(level).toBeLessThanOrEqual((levels[index - 1] ?? 0) + 1);
+    }
+  });
+
+  it("has the landmarks, and a skip link to the main content first", () => {
+    const doc = page(name);
+
+    for (const landmark of ["header", "nav", "main", "footer"]) {
+      expect(doc.querySelector(landmark), landmark).not.toBeNull();
+    }
+    expect(doc.body.firstElementChild?.getAttribute("href")).toBe("#main");
+    expect(doc.getElementById("main")?.tagName).toBe("MAIN");
+  });
+
+  it("styles only through theme properties: no hex colour, no inline style", () => {
+    const doc = page(name);
+
+    expect(doc.querySelector("style")?.textContent).not.toMatch(HEX);
+    for (const element of doc.querySelectorAll("[class]")) {
+      expect(element.getAttribute("class")).not.toMatch(HEX);
+      expect(element.getAttribute("class")).not.toContain("[");
+    }
+    const styled = [...doc.querySelectorAll("[style]")].map((element) =>
+      element.tagName.toLowerCase(),
+    );
+    expect(styled).toEqual(["html"]);
+  });
+
+  it("makes every link and control a 44px tap target", () => {
+    for (const element of page(name).querySelectorAll("a, summary, button")) {
+      expect(element.classList.contains("min-h-tap"), element.outerHTML).toBe(
+        true,
+      );
+    }
+  });
+
+  it("sends no script to the browser", () => {
+    expect(page(name).querySelectorAll("script")).toHaveLength(0);
+  });
+});
+
+describe("the classes a page uses", () => {
+  it("all produce CSS: none fall outside the theme tokens", async () => {
+    const used = new Set<string>();
+    for (const html of rendered.values()) {
+      for (const element of parse(html).querySelectorAll("[class]")) {
+        for (const name of element.classList) used.add(name);
+      }
+    }
+    const baseline = await buildCss([]);
+
+    for (const name of used) {
+      expect((await buildCss([name])).length, name).toBeGreaterThan(
+        baseline.length,
+      );
+    }
+  });
+
+  it("are in the page's CSS, and a class the page does not use is not", async () => {
+    // The badge's accent fill appears only where a placeholder is shown.
+    expect(await buildCss(["bg-accent"])).toContain(".bg-accent");
+    const plain = await render(loadSample("minimal"));
+    const marked = await render(loadSample("full"));
+
+    expect(plain).toContain('class="mx-auto max-w-content');
+    expect(plain).toContain(".max-w-content");
+    expect(plain).not.toContain("bg-accent");
+    expect(marked).toContain(".bg-accent");
+  });
+});
+
+describe("renderPage", () => {
+  it("refuses to publish the full sample, naming its first placeholder", async () => {
+    const site = loadSample("full");
+
+    await expect(render(site, "", "publish")).rejects.toThrow(
+      new UnpublishablePlaceholderError(
+        "business.service_areas[2]",
+        "Owner to confirm the third service area",
+      ),
+    );
+  });
+
+  it("renders a tagline containing a script tag as text", async () => {
+    const site = loadSample("minimal");
+    site.business.tagline = "<script>alert(1)</script>";
+
+    const html = await render(site);
+
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(parse(html).querySelectorAll("script")).toHaveLength(0);
+  });
+
+  it("builds the navigation from the pages, in order", async () => {
+    const site = loadSample("full");
+    const doc = parse(await render(site));
+
+    const labels = [...doc.querySelectorAll('nav[aria-label="Main"] a')].map(
+      (link) => link.textContent,
+    );
+
+    expect(labels).toEqual(site.pages.map((target) => target.nav_label));
+    expect(
+      doc.querySelector('nav[aria-label="Main"] [aria-current="page"]')
+        ?.textContent,
+    ).toBe("Home");
+  });
+
+  it("leaves a hidden section out", async () => {
+    const site = loadSample("full");
+    const services = site.pages[0].sections[1];
+    if (services) services.hidden = true;
+
+    const doc = parse(await render(site));
+
+    expect(doc.getElementById("services")).toBeNull();
+    expect(doc.getElementById("about")).not.toBeNull();
+  });
+
+  it("makes the first visible section's heading the h1 when the first is hidden", async () => {
+    const site = loadSample("full");
+    site.pages[0].sections[0].hidden = true;
+
+    const doc = parse(await render(site));
+
+    expect(doc.getElementById("hero")).toBeNull();
+    expect(doc.querySelectorAll("h1")).toHaveLength(1);
+    expect(doc.querySelector("h1")?.id).toBe("services-heading");
+    expect(doc.getElementById("about-heading")?.tagName).toBe("H2");
+  });
+
+  it("gives a heading-less section a heading for screen readers", async () => {
+    const site = loadSample("full");
+    const gallery = site.pages[0].sections.find(
+      (section) => section.type === "gallery",
+    );
+    if (gallery?.type === "gallery") gallery.heading = null;
+
+    const doc = parse(await render(site));
+
+    const heading = doc.getElementById("gallery-heading");
+    expect(heading?.textContent).toBe("Gallery");
+    expect(heading?.className).toBe("sr-only");
+  });
+
+  it("refuses an unknown page", async () => {
+    await expect(render(loadSample("minimal"), "nowhere")).rejects.toThrow(
+      'No page with slug "nowhere". The site\'s pages are "".',
+    );
+  });
+
+  it("shows the year from the render context in the footer", async () => {
+    const doc = parse(await render(loadSample("minimal")));
+
+    expect(doc.querySelector("footer")?.textContent).toContain(
+      "© 2026 Fictional Falls Plumbing",
+    );
+  });
+});
