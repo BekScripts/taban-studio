@@ -13,6 +13,7 @@ const html = await renderPage(site, "", {
   mode: "publish", // or "preview"
   resolveMedia, // image id → { src, width, height, alt, srcSet? }
   resolveVideo, // video id → { src, width, height }
+  resolveFont, // optional: font file → its address; without it, device fonts
 });
 ```
 
@@ -29,6 +30,8 @@ const html = await renderPage(site, "", {
 | `src/format.ts` | phone numbers, opening hours, page links |
 | `src/media.ts` | the still image for a media id (a video shows its poster) |
 | `src/layouts.ts` | each type's two layouts, and `withOtherLayouts` for tests and the preview |
+| `src/fonts.ts` | which font files a theme needs, and the `@font-face` rules (ADR 0012) |
+| `src/icons/generated.ts` | GENERATED: the icons' drawing data |
 | `src/catalog.tsx` | `renderCatalog`: the section catalog's pages (`make catalog`) |
 | `scripts/sections-preview.ts` | `make sections-preview` |
 
@@ -58,7 +61,8 @@ These are fixed. If a design cannot meet one, stop and ask.
   browser.
 - **Theme tokens only.** Style with the utilities in `styles.css`, which
   point at `themeVariables()`'s properties: `bg-surface`, `text-muted-text`,
-  `p-3` to `p-7` (`--space-1` to `--space-7`), `text-small` to
+  `p-3` to `p-7` (`--space-1` to `--space-7`), `py-section` for a section's
+  own top and bottom space, `max-w-text` for running text, `text-small` to
   `text-display`, `rounded-small`, `rounded-large`, `rounded-button`,
   `shadow-card`, `max-w-content`, `font-heading`. Tailwind's default theme is
   not loaded, so `text-lg`, `p-8` or `bg-red-500` build nothing, and a test
@@ -73,7 +77,8 @@ These are fixed. If a design cannot meet one, stop and ask.
   `inset-0` and `p-0` work because `--spacing-0` is defined. An opacity
   modifier (`bg-background/90`) builds the colour without its opacity, so
   never use one. `grid-cols-label` (labels as wide as the longest, values
-  beside them) and `marker-plus` (a `<summary>`'s plus and minus marker) are
+  beside them), `lift` (the hover state), `disclosure` and `disclosure-marker`
+  (a `<summary>` that draws its own marker) are
   plain utilities in `styles.css`, like `shadow-card`. The page test fails
   on any class that builds nothing. That includes marker classes such as
   `group`, so `group-open:` cannot be used: state that depends on a parent
@@ -118,6 +123,49 @@ These are fixed. If a design cannot meet one, stop and ask.
   `--color-primary`), and text that reflows at 320px (`make check-reflow`). Style the phone layout
   first and add `md:` for wider screens.
 
+### Type, spacing and depth
+
+- **Never set a font size, a line height or letter spacing by hand.**
+  `Heading` and `Text` pick the size; the base styles give each heading
+  level its line height, tracking and balanced wrapping. Sizes are fluid
+  (`clamp()`), so there is no `md:text-…`.
+- **Section space is `py-section`**, which the `Section` block already
+  applies. A section adds no vertical padding of its own; a `bleed` child
+  uses `py-section` itself. Gaps inside a section use the `--space-*` steps.
+- **Running text is `max-w-text`** (about 68 characters). `Text` as a
+  paragraph and `Paragraphs` apply it.
+- **A card is `rounded-large border border-border shadow-card`** on
+  `bg-background` or `bg-surface`. In `bold` the shadow is a ring that reads
+  on a dark page, so never draw a card with a shadow and no border colour of
+  its own.
+- **Hover is `lift`**: a deeper shadow and, unless the visitor asked for
+  less motion, a one-pixel rise. Buttons have it; a card that is a link, or
+  holds the one action, may take it. A hover state never changes a colour,
+  so it can never break a contrast pair. Text links thicken their
+  underline.
+- **Buttons.** `primary` is filled in every theme and is for the main
+  action. `secondary` is an outline, for a second, lesser action only.
+
+### Icons
+
+`Icon` draws a small line icon inline, in the colour and size of the text
+around it: `<Icon name="phone" />`. Icons are Lucide (ISC), copied into
+`src/icons/generated.ts`.
+
+- **An icon is decoration.** It is always `aria-hidden`, so the text beside
+  it must say the same thing. Never an icon alone as a link or button. A
+  page test fails on any `svg` that is not hidden.
+- **Use one only where the site file says what the thing is:** a phone
+  number, an address, opening hours, a service area, a rating, a link that
+  leaves the site, a list bullet, a disclosure marker. Not per service: the
+  schema has no field for that.
+- **Add one** by adding its Lucide name to `ICON_NAMES` in
+  `scripts/generate-icons.ts` and running
+  `pnpm --filter @solise/sections run icons` from `web/`. A test fails if
+  the generated file is out of date.
+- Colour it with a text colour utility (`text-primary`, `text-muted-text`),
+  size it with a text size utility (`text-subheading`).
+
 ### Reviews
 
 Reviews are where an invented claim does the most harm, so the component
@@ -128,7 +176,8 @@ adds nothing of its own.
   `truncate`, a maximum height or hidden overflow on a review.
 - No summary figure: no average rating, no review count, no "based on".
   A test renders four ratings and checks the page holds no other number.
-- Stars are decoration (`aria-hidden`), beside visually hidden text:
+- Stars are `star` icons, filled up to the rating and outlined after it:
+  decoration (`aria-hidden`), beside visually hidden text:
   "Rated 4 out of 5". A review without a rating has no stars and no gap.
 - The source is named from a fixed table (`google` is "Google";
   `client_provided` is "Provided by the business"). It links to
@@ -248,7 +297,7 @@ The panels in use, all solid:
 **Why no translucent dark overlay.** A dark overlay needs light text, and no
 theme colour is light in every theme: `bold` is a dark theme, where `text`
 is light and `on_primary` is dark. White text would be a hard-coded colour.
-An outline button (`bold`) also draws primary-coloured text straight onto
+A secondary (outline) button also draws primary-coloured text straight onto
 whatever is behind it. A solid panel in a theme colour reuses pairs every
 theme already passes. For reference, the arithmetic says a black overlay
 needs at least 54% opacity before white text reaches 4.5:1 over a white
@@ -271,6 +320,7 @@ Internal to the package (`src/blocks/index.ts`); they work only inside
 | `OpeningHoursList` | `hours` | Monday to Sunday as a two-column list, one line per period, then the note. Footer and service area and hours |
 | `ServiceAreaList` | `areas` | the service areas, in order. Footer and service area and hours |
 | `Paragraphs` | `value` | longer text where a blank line starts a new paragraph, or the placeholder badge. About body and FAQ answer |
+| `Icon` | `name`, `filled?`, `className?` | a small inline SVG icon, hidden from screen readers. Used across the shell and most sections |
 | `VisuallyHidden` | `children` | screen-reader-only text |
 | `Fill` | `value`, `children(value)` | for a fillable value that goes into an attribute, such as a `tel:` link |
 
@@ -353,7 +403,9 @@ compile JSX. The builder runs under the same loader.
 - [ ] Form fields labelled, typed, with `autocomplete`; names unchanged; no `action`
 - [ ] An embed has a title and the new-tab link under it
 - [ ] Text over an image only through `Backdrop`, on a panel in `PANELS`
-- [ ] Headings through `Heading`; no level chosen by hand
+- [ ] Headings through `Heading`; no level, size or line height chosen by hand
+- [ ] Icons through `Icon`, beside text that says the same thing
+- [ ] Cards, hover and section space from the utilities above
 - [ ] Links and controls `min-h-tap min-w-tap`
 - [ ] Anything that scrolls is `relative`; `make check-reflow` passes
 - [ ] Section tests for each layout and placeholder; `make check` passes

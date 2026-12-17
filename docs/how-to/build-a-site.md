@@ -63,6 +63,8 @@ can serve.
   800, 1200 and 1600 pixels, never wider than the original), and each video
   the pages use, copied as it is. Media that no visible section uses is left
   out. Image metadata, including GPS coordinates, is removed.
+- `fonts/`: the one or two font files the site's theme uses, loaded from
+  the site itself. See [Licences](../reference/licences.md).
 - `favicon.svg`: a default icon, a rounded square in the theme's primary
   colour with the first letter of the business name. Every page links it.
 - `robots.txt`, and in a publish build `sitemap.xml`.
