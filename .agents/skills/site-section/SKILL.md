@@ -29,6 +29,7 @@ const html = await renderPage(site, "", {
 | `src/format.ts` | phone numbers, opening hours, page links |
 | `src/media.ts` | the still image for a media id (a video shows its poster) |
 | `src/layouts.ts` | each type's two layouts, and `withOtherLayouts` for tests and the preview |
+| `src/catalog.tsx` | `renderCatalog`: the section catalog's pages (`make catalog`) |
 | `scripts/sections-preview.ts` | `make sections-preview` |
 
 ## Add a section type or a layout
@@ -303,6 +304,29 @@ Tests live beside the code, as `*.test.ts` or `*.test.tsx`.
 
   Blocks are tested with `renderBlock` from `src/testing.tsx`.
 
+## The catalog
+
+`make catalog` writes `build/catalog/`: every section type in both layouts
+and all three themes, drawn from the fixture sites, plus each fixture's home
+page in each theme. It is where design work on a section is judged, on a
+phone first (the how-to "View the section catalog" says how to open it on
+one). `src/catalog.tsx` draws it with the same components and CSS build as
+`renderPage`; `@solise/builder` validates the fixtures, prepares their media
+and writes the folder.
+
+- A section type shows up when a fixture has one. A layout no fixture uses
+  is drawn from a fixture's section switched to it.
+- **A new section type must be in a fixture**, or the catalog build throws
+  and names it, and `src/catalog.test.ts` fails. That test reads the types
+  and layouts from the schema.
+- Several themes share a catalog page, so each sample sits in a scope
+  (`.cat-scope` plus a class from `themeCss`) instead of under `:root`. A
+  section must take every colour and size from the theme's properties, as
+  the rules above already require, or it will look wrong there first.
+- The catalog's own bars and labels (`.cat…` classes, fixed CSS in
+  `catalog.tsx`) are not sections and follow none of the section rules.
+  They are never an ancestor of a sample.
+
 ## The preview
 
 `make sections-preview` writes `.preview/sections.html`: every page of both
@@ -312,7 +336,7 @@ samples shows up in both layouts with nothing to add. Look at it before opening 
 a screenshot in the description.
 
 The preview script runs under `scripts/jsx-loader.ts`, because Node cannot
-compile JSX. Nothing else uses the loader.
+compile JSX. The builder runs under the same loader.
 
 ## Checklist
 
@@ -333,4 +357,4 @@ compile JSX. Nothing else uses the loader.
 - [ ] Links and controls `min-h-tap min-w-tap`
 - [ ] Anything that scrolls is `relative`; `make check-reflow` passes
 - [ ] Section tests for each layout and placeholder; `make check` passes
-- [ ] `make sections-preview` looked at in every theme at both widths
+- [ ] `make catalog` looked at on a phone, in every theme and both layouts
