@@ -11,14 +11,15 @@ turns one page into a static HTML document (ADR 0010):
 ```ts
 const html = await renderPage(site, "", {
   mode: "publish", // or "preview"
-  resolveMedia, // media id → { src, width, height, alt }
+  resolveMedia, // image id → { src, width, height, alt }
+  resolveVideo, // video id → { src, width, height }
 });
 ```
 
 | File | Holds |
 | --- | --- |
 | `src/render.tsx` | `renderPage`: renders the document, then builds its CSS |
-| `src/sections.tsx` | `PageSections`: the page's visible sections, which one is first, and each type's component |
+| `src/sections.tsx` | `PageSections`: the page's visible sections, which one is first, and the switch from each type to its component |
 | `src/sections/` | one component per section type, `<type>.tsx` |
 | `src/blocks/` | the building blocks below |
 | `src/shell/` | the document, header, primary action and footer |
@@ -37,9 +38,12 @@ const html = await renderPage(site, "", {
    `valid/full.json`. A component never invents a field.
 2. **The component.** `src/sections/<type>.tsx`, one function per section
    type that switches on `section.layout`. Build it from the building blocks.
-   Add it to the switch in `src/sections.tsx`, in place of the stub, and its
-   name to `sectionNames` in `src/index.ts`. A new layout also goes in
-   `LAYOUTS` in `src/layouts.ts`; a test holds that table to the schema.
+   Add it to the switch in `src/sections.tsx` and its name to
+   `sectionNames` in `src/index.ts`. The switch is exhaustive: once the
+   schema has the new type, the type check fails until the switch has a case
+   for it, and a test holds `sectionNames` to the schema. A new layout also
+   goes in `LAYOUTS` in `src/layouts.ts`; a test holds that table to the
+   schema too.
 3. **Test it** (below), and look at it in the preview at both widths and in
    every theme.
 
@@ -59,7 +63,8 @@ These are fixed. If a design cannot meet one, stop and ask.
   not loaded, so `text-lg`, `p-8` or `bg-red-500` build nothing, and a test
   fails on them. Never write a hex colour, a `style` attribute or an
   arbitrary value (`p-[13px]`). The only fixed sizes are `min-h-tap` and
-  `min-w-tap` (44px) and the `md:` breakpoint.
+  `min-w-tap` (44px), `min-h-embed` (600px, the booking frame) and the
+  `md:` breakpoint.
 
   Not every Tailwind utility builds without its default theme. Bare numbers
   and fractions do: `grid-cols-2`, `col-span-2`, `w-2/3`, `aspect-2/1`,
@@ -67,8 +72,12 @@ These are fixed. If a design cannot meet one, stop and ask.
   `inset-0` and `p-0` work because `--spacing-0` is defined. An opacity
   modifier (`bg-background/90`) builds the colour without its opacity, so
   never use one. `grid-cols-label` (labels as wide as the longest, values
-  beside them) is a plain utility in `styles.css`, like `shadow-card`. The
-  page test fails on any class that builds nothing.
+  beside them) and `marker-plus` (a `<summary>`'s plus and minus marker) are
+  plain utilities in `styles.css`, like `shadow-card`. The page test fails
+  on any class that builds nothing. That includes marker classes such as
+  `group`, so `group-open:` cannot be used: state that depends on a parent
+  goes in a utility in `styles.css`. Scroll snap (`snap-x`, `snap-start`),
+  CSS columns (`columns-2`) and `whitespace-pre-line` build as they are.
 - **Accent is a fill.** Only `bg-accent` under `text-on-accent`: never text,
   a border or a thin line (the `site-theme` skill).
 - **Text is escaped.** Site file text reaches the page only as React
@@ -79,9 +88,12 @@ These are fixed. If a design cannot meet one, stop and ask.
   exception is the hero's picture when the hero is the first visible
   section: it is the page's largest first-screen element, so it passes
   `priority` and loads eagerly with `fetchpriority="high"`. No other image
-  sets `priority`, and a test checks the page has at most one. A video
-  shows its poster image (`stillImageId` in `src/media.ts`); playback is not
-  rendered.
+  sets `priority`, and a test checks the page has at most one. In the hero
+  a video shows its poster image only (`stillImageId` in `src/media.ts`).
+- **Videos play only in the gallery, and only when asked.** A gallery video
+  is a native `<video controls preload="none" playsinline>` whose source
+  comes from `resolveVideo`, with its poster through `resolveMedia` and its
+  `alt` as `aria-label`. Never `autoplay` or `loop`; a test checks both.
 - **Item images all or none.** In a layout of side-by-side cards (the
   services `grid`), item images show only when every item has one.
   Otherwise every card is text only, so a card without a picture is never
@@ -97,6 +109,81 @@ These are fixed. If a design cannot meet one, stop and ask.
   short label such as "Yelp" is still easy to tap), visible focus (the base styles draw it in
   `--color-primary`), and text that reflows at 320px. Style the phone layout
   first and add `md:` for wider screens.
+
+### Reviews
+
+Reviews are where an invented claim does the most harm, so the component
+adds nothing of its own.
+
+- The text is shown exactly as stored, whole, with its line breaks
+  (`whitespace-pre-line`). Never shorten it, and never use `line-clamp`,
+  `truncate`, a maximum height or hidden overflow on a review.
+- No summary figure: no average rating, no review count, no "based on".
+  A test renders four ratings and checks the page holds no other number.
+- Stars are decoration (`aria-hidden`), beside visually hidden text:
+  "Rated 4 out of 5". A review without a rating has no stars and no gap.
+- The source is named from a fixed table (`google` is "Google";
+  `client_provided` is "Provided by the business"). It links to
+  `source_url` when that is set, and is plain text otherwise.
+
+### The gallery
+
+- `grid`: uniform tiles, every one cropped to **4:3** (`aspect-4/3 w-full
+  object-cover`), two columns on phones and three from `md:` up. 4:3 is the
+  shape of most phone photos, so the crop loses little, and it matches the
+  about `split` image.
+- `masonry`: CSS columns (`columns-2 md:columns-3`), each tile at its own
+  shape (`h-auto w-full`) with `break-inside-avoid`. No script. Columns
+  fill top to bottom, then left to right.
+- The heading is optional; without one the section keeps "Gallery" for
+  screen readers only.
+
+### A carousel
+
+A carousel is one row that scrolls sideways: `overflow-x-auto snap-x
+snap-mandatory` on the container, `shrink-0 snap-start` on each card. On
+phones a card is `w-5/6`, so the next one shows at the edge and people see
+there is more. The container is `role="region"` with an `aria-label` that
+differs from the section's heading (two landmarks with one name fail
+axe-core) and `tabindex="0"`, so a keyboard can reach and scroll it; the
+base styles draw its focus outline. No script, no autoplay, no arrow
+buttons.
+
+### A form
+
+Only the quote form so far (`src/sections/quote-form.tsx`). Markup only:
+task 4.5 wires the submission.
+
+- `<form method="post" data-solise-form="quote">` with no `action`. Task 4.5
+  finds the form by that attribute and reads the fields by `name`: `name`,
+  `phone`, `email`, `message`. Do not rename them.
+- Every field has a visible `<label for>`, the right `type` and
+  `autocomplete`, and "(required)" or "(optional)" in words beside the
+  label. Validation is the browser's own (`required`, `type`); never
+  `novalidate`.
+- Fields are `min-h-tap min-w-tap` like every control. Their border is
+  `border-muted-text`, not `border-border`: a field is told apart from the
+  page by its border alone, which needs 3:1, and the theme's `border`
+  colour is below that in `clean` and `warm`. A test checks the colour in
+  every theme.
+- The honeypot (`referral_code`) sits in a wrapper with `hidden` and
+  `aria-hidden="true"`, and has `tabindex="-1"` and `autocomplete="off"`:
+  hidden from people, screen readers and the tab order.
+- The submit button is `Button` without an `href`.
+
+### An embed
+
+The booking `embed` layout frames a page we do not control.
+
+- The `<iframe>` has a `title`, `loading="lazy"` and `min-h-embed`. No
+  `sandbox`: a booking page needs its own scripts.
+- Under it, always, a visible link to the same address: "Open booking in a
+  new tab" (`target="_blank" rel="noopener noreferrer"`). A provider can
+  refuse to be framed, and a frame is cramped on a phone. A test checks the
+  link follows every frame.
+- axe-core runs with `iframes: false`: it cannot reach into a frame under
+  jsdom, and the frame's page is the provider's. The frame element itself is
+  still checked.
 
 ### The heading rule
 
@@ -151,11 +238,12 @@ Internal to the package (`src/blocks/index.ts`); they work only inside
 | `Section` | `section`, `tone?` (`background`, `surface`, `primary`), `bleed?`, `children` | `<section>` labelled by its heading; spacing, content width and colour. `primary` sets `on_primary` text. `bleed` leaves spacing and width to a child that fills the section edge to edge |
 | `Heading` | `text`, `id?`, `sub?`, `visuallyHidden?` | level from the section's position (the heading rule) |
 | `Text` | `value`, `tone?` (`body`, `lead`, `muted`), `as?` | escaped text, or the placeholder badge |
-| `Button` | `href`, `children`, `variant?` (`primary`, `secondary`, `inverse`) | a link drawn with the theme's `--button-*` properties. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
+| `Button` | `href?`, `children`, `variant?` (`primary`, `secondary`, `inverse`) | a link drawn with the theme's `--button-*` properties. Without `href` it is a form's submit `<button>`, drawn the same. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
 | `Image` | `mediaId`, `priority?`, `fit?` (`natural`, `cover`), `sizes?`, `className?` | an image through `resolveMedia`, lazy unless `priority`. `cover` fills the frame behind its content |
 | `Backdrop` | `mediaId`, `panel`, `belowOnPhones?`, `priority?`, `frameClassName?`, `panelClassName?`, `children` | content over a picture, on a solid panel from `PANELS`. `belowOnPhones` puts the picture under the content on phones. Hero and cta band |
 | `OpeningHoursList` | `hours` | Monday to Sunday as a two-column list, one line per period, then the note. Footer and service area and hours |
 | `ServiceAreaList` | `areas` | the service areas, in order. Footer and service area and hours |
+| `Paragraphs` | `value` | longer text where a blank line starts a new paragraph, or the placeholder badge. About body and FAQ answer |
 | `VisuallyHidden` | `children` | screen-reader-only text |
 | `Fill` | `value`, `children(value)` | for a fillable value that goes into an attribute, such as a `tel:` link |
 
@@ -181,7 +269,9 @@ Tests live beside the code, as `*.test.ts` or `*.test.tsx`.
   - `FILLABLE`: each fillable field as a placeholder (a badge in each
     layout in preview, a throw naming its location in publish);
   - hidden, and each optional field left empty;
-  - the image priority and text-over-image checks, if it shows pictures.
+  - the image priority and text-over-image checks, if it shows pictures;
+  - `OWN`: a selector only its component produces, for the test that every
+    schema type renders through its own component.
 
   Blocks are tested with `renderBlock` from `src/testing.tsx`.
 
@@ -205,6 +295,10 @@ compile JSX. Nothing else uses the loader.
 - [ ] Every fillable value through `Text`, `Heading` or `Fill`
 - [ ] Item images in a card grid: every item has one, or none show
 - [ ] Images through `Image`, lazy; only the first-section hero sets `priority`
+- [ ] Videos through `resolveVideo`: controls, `preload="none"`, never `autoplay` or `loop`
+- [ ] Reviews shown whole and unchanged; no average, count or other summary figure
+- [ ] Form fields labelled, typed, with `autocomplete`; names unchanged; no `action`
+- [ ] An embed has a title and the new-tab link under it
 - [ ] Text over an image only through `Backdrop`, on a panel in `PANELS`
 - [ ] Headings through `Heading`; no level chosen by hand
 - [ ] Links and controls `min-h-tap min-w-tap`; reflows at 320px
