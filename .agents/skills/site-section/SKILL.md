@@ -151,8 +151,9 @@ not count.
 
 - **A grid of cards** takes its classes from `cardGrid(count)`
   (`src/blocks/columns.ts`): one column on phones, two from `md:`, three
-  from `lg:` when there are three or more. A short last row is centred, so a
-  card is never left alone at the edge. Pass the counts that should stay at
+  from `lg:` when there are three or more. A short last row is centred, in
+  rows of two and in rows of three, so a card is never left alone at the
+  edge. Pass the counts that should stay at
   two columns (`cardGrid(count, [4])`: two rows of two).
 - The gallery is two columns on phones, three from `md:`, and four from
   `lg:` with eight items or more. The two-column FAQ stays at two.
@@ -180,7 +181,33 @@ Both are part of the shell (`src/shell/`), on every page.
   indicator (`env(safe-area-inset-bottom)`), and the footer is padded by
   its height (`pb-bar`). The page's `scroll-padding-bottom` stops a focused
   field or a link target from landing behind it.
+- **One height, `--bar-height`**, defined once on `:root` in `styles.css`.
+  The bar, the footer's padding and the scroll padding all read it, so they
+  cannot drift apart. It is built from fixed lengths only: a theme value
+  there would be undefined wherever the theme is scoped (the catalog).
+- `make check-reflow` scrolls every page to the bottom at 320, 375 and
+  414px and fails if the footer's last line of text reaches the bar. jsdom
+  cannot see this; only a browser can.
 - A section must not add anything else that is `fixed` or `sticky`.
+
+### Custom properties in `styles.css`
+
+**A theme key is not a custom property.** `--spacing-tap`,
+`--spacing-section`, `--container-text` and the rest of the `@theme` block
+exist only inside Tailwind's utilities (`min-h-tap`, `py-section`,
+`max-w-text`); Tailwind writes their values into the utility and never
+defines them on the page. Hand-written CSS that reads one
+(`calc(var(--spacing-tap) + …)`) is invalid, and the browser drops the
+whole declaration without a word. That is how the footer's padding for the
+action bar was once silently zero.
+
+- In hand-written CSS, read only the theme's real properties
+  (`--space-3`, `--color-primary`, …, the list in `docs/reference/themes.md`)
+  or a property `styles.css` defines itself on `:root` (`--tap`,
+  `--bar-height`).
+- A page test fails if a page reads a custom property it never defines
+  (`undefinedProperties` in `src/testing.tsx`). It runs on every sample,
+  fixture and catalog page.
 
 ### Type, spacing and depth
 
