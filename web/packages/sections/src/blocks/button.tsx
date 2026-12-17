@@ -9,14 +9,16 @@ export interface ButtonProps {
    * theme says: use it for the main action. `secondary` is an outline in
    * the primary colour, for a second, lesser action only; `inverse` is for
    * a primary-colour background: an `on_primary` fill with primary text, and
-   * a focus outline in `on_primary` so it stays visible there.
+   * a focus outline in `on_primary` so it stays visible there. `scrim` is
+   * for a cover photograph's scrim: filled with the scrim's text colour and
+   * lettered in the scrim's own, a pair no colour override can change.
    */
   readonly variant?: ButtonVariant;
   /** As wide as its container. */
   readonly full?: boolean;
 }
 
-export type ButtonVariant = "primary" | "secondary" | "inverse";
+export type ButtonVariant = "primary" | "secondary" | "inverse" | "scrim";
 
 const SHARED =
   "lift inline-flex min-h-tap min-w-tap items-center justify-center gap-2 rounded-button border px-5 py-2 text-center no-underline";
@@ -25,6 +27,7 @@ const VARIANTS: Readonly<Record<ButtonVariant, string>> = {
   primary: `${SHARED} border-button-border bg-button-background text-button-text`,
   secondary: `${SHARED} border-primary bg-transparent text-primary`,
   inverse: `${SHARED} border-on-primary bg-on-primary text-primary focus-visible:outline-on-primary`,
+  scrim: `${SHARED} border-on-scrim bg-on-scrim text-scrim-solid focus-visible:outline-on-scrim`,
 };
 
 /**

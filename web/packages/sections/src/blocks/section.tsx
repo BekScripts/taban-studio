@@ -35,6 +35,11 @@ export interface SectionProps {
    * fills the section edge to edge and sets its own (a full-width backdrop).
    */
   readonly bleed?: boolean;
+  /**
+   * Less space above and below than a full section: for a strip that sits
+   * between two sections and should not read as one of its own size.
+   */
+  readonly compact?: boolean;
   readonly children: ReactNode;
 }
 
@@ -64,6 +69,7 @@ export function Section({
   section,
   band,
   bleed = false,
+  compact = false,
   children,
 }: SectionProps): ReactNode {
   const tone = useTone();
@@ -73,7 +79,8 @@ export function Section({
       : band === "plain"
         ? ""
         : FILLS[tone];
-  const classes = [fill, bleed ? "" : "py-section"].filter(Boolean).join(" ");
+  const space = bleed ? "" : compact ? "py-5" : "py-section";
+  const classes = [fill, space].filter(Boolean).join(" ");
   return (
     <section
       id={section.id}

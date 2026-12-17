@@ -16,6 +16,7 @@ import type {
   FaqSection,
   GallerySection,
   HeroSection,
+  HighlightsSection,
   QuoteFormSection,
   ReviewsSection,
   Section,
@@ -148,8 +149,24 @@ const FAQ: FaqSection = {
     { question: "Is this a real business?", answer: "No. It is invented." },
   ],
 };
+const HIGHLIGHTS: HighlightsSection = {
+  id: "highlights",
+  type: "highlights",
+  layout: "strip",
+  heading: "Why people call us",
+  items: [
+    {
+      label: "Same-day visits",
+      detail: "Call before 10 AM and we come the same day.",
+      icon: "clock",
+    },
+    { label: "Prices agreed first", detail: "One price for the whole job." },
+    { label: "We tidy up after ourselves", icon: "sparkles" },
+  ],
+};
 const SECTIONS = [
   HERO,
+  HIGHLIGHTS,
   SERVICES,
   ABOUT,
   CTA,
@@ -207,6 +224,23 @@ const CONTENT: Readonly<Record<string, (section: Element) => void>> = {
     expect(section.querySelector("img")?.getAttribute("alt")).toBe(
       "A white van with a fictional plumbing logo",
     );
+  },
+  highlights(section) {
+    expect(
+      [...section.querySelectorAll("li")].map((item) =>
+        text(item.querySelector("span, h3")),
+      ),
+    ).toEqual([
+      "Same-day visits",
+      "Prices agreed first",
+      "We tidy up after ourselves",
+    ]);
+    // Each item's own icon, or a tick for one that names none.
+    expect(
+      [...section.querySelectorAll("li > svg")].map((icon) =>
+        icon.getAttribute("data-icon"),
+      ),
+    ).toEqual(["clock", "check", "sparkles"]);
   },
   services(section) {
     expect(text(section)).toContain("Every job priced before we start.");
@@ -326,6 +360,19 @@ const placeholder = (note: string) => ({ placeholder: true, note }) as const;
 const FILLABLE: readonly (readonly [string, Section, string])[] = [
   ["hero heading", { ...HERO, heading: placeholder("n") }, "heading"],
   ["hero subheading", { ...HERO, subheading: placeholder("n") }, "subheading"],
+  [
+    "highlights heading",
+    { ...HIGHLIGHTS, heading: placeholder("n") },
+    "heading",
+  ],
+  [
+    "a highlight's label",
+    {
+      ...HIGHLIGHTS,
+      items: [{ label: placeholder("n") }, ...HIGHLIGHTS.items.slice(1)],
+    } as HighlightsSection,
+    "items[0].label",
+  ],
   ["services heading", { ...SERVICES, heading: placeholder("n") }, "heading"],
   ["services intro", { ...SERVICES, intro: placeholder("n") }, "intro"],
   [
@@ -1146,6 +1193,7 @@ describe("every section type in the schema", () => {
   /** Markup only that type's component produces. */
   const OWN: Readonly<Record<Section["type"], string>> = {
     hero: "h1 ~ a, h1 ~ p",
+    highlights: 'li > svg[data-icon="clock"]',
     services: "li h3",
     about: "img",
     reviews: "figure blockquote",
@@ -1406,5 +1454,302 @@ describe("layouts that centre their content on wide screens", () => {
     expect(doc.querySelector("#about img")?.className).toContain(
       "aspect-4/3 w-full rounded-large object-cover md:aspect-3/2",
     );
+  });
+});
+
+describe("the cover hero", () => {
+  const COVER: HeroSection = { ...HERO, layout: "cover" };
+
+  it("puts the text over the picture, under a scrim that covers all of it", async () => {
+    const doc = await page(siteWith([COVER]));
+    const frame = doc.querySelector("#hero [data-hero-cover]");
+    const [picture, scrim, content] = [...(frame?.children ?? [])];
+
+    expect(frame?.className).toContain("relative isolate");
+    expect(frame?.className).toContain("min-h-cover");
+    // The picture fills the frame; the scrim lies over the whole of it.
+    expect(picture?.tagName).toBe("IMG");
+    expect(picture?.className).toContain("absolute inset-0 -z-10");
+    expect(picture?.className).toContain("object-cover");
+    expect(scrim?.className).toBe("absolute inset-0 -z-10 bg-scrim");
+    expect(scrim?.getAttribute("aria-hidden")).toBe("true");
+    expect(scrim?.children).toHaveLength(0);
+    // The text is in the scrim's text colour, left-aligned in the column.
+    const column = content?.querySelector(".text-on-scrim");
+    expect(content?.className).toContain("max-w-content");
+    expect(column?.className).toContain("items-start");
+    expect(column?.querySelector("h1")).not.toBeNull();
+    expect(text(column ?? null)).toContain(
+      "Same-day visits across the fictional valley.",
+    );
+  });
+
+  it("draws nothing on the picture outside the scrim's colours", async () => {
+    const doc = await page(siteWith([COVER]));
+    const frame = doc.querySelector("#hero [data-hero-cover]");
+
+    for (const element of frame?.querySelectorAll("*") ?? []) {
+      // No theme text colour or primary colour may reach the photograph.
+      expect(element.getAttribute("class") ?? "").not.toMatch(
+        /text-(text|muted-text|primary)\b|bg-(primary|button-background)|text-button-text/,
+      );
+    }
+    const button = frame?.querySelector("a");
+    expect(button?.className).toContain(
+      "border-on-scrim bg-on-scrim text-scrim-solid",
+    );
+    expect(button?.className).toContain("focus-visible:outline-on-scrim");
+  });
+
+  it("loads its picture eagerly, with high priority and the full width", async () => {
+    const doc = await page(siteWith([COVER, ABOUT]));
+    const eager = [...doc.querySelectorAll("img")].filter(
+      (image) => image.getAttribute("loading") === "eager",
+    );
+
+    expect(eager).toHaveLength(1);
+    expect(eager[0]?.closest("section")?.id).toBe("hero");
+    expect(eager[0]?.getAttribute("fetchpriority")).toBe("high");
+  });
+
+  it("without a picture is drawn as the centred layout, and publishes", async () => {
+    const cover = await page(
+      siteWith([{ ...COVER, media_id: null }]),
+      "publish",
+    );
+    const centred = await page(
+      siteWith([{ ...COVER, layout: "centered", media_id: null }]),
+      "publish",
+    );
+
+    expect(cover.querySelector("[data-hero-cover], [data-scrim]")).toBeNull();
+    expect(cover.getElementById("hero")?.outerHTML).toBe(
+      centred.getElementById("hero")?.outerHTML,
+    );
+    expect(cover.querySelector("#hero a")?.className).toContain(
+      "bg-button-background",
+    );
+  });
+
+  it("shows a video's poster only", async () => {
+    const doc = await page(siteWith([{ ...COVER, media_id: "van-tour" }]));
+
+    expect(doc.querySelector("#hero video")).toBeNull();
+    expect(doc.querySelector("#hero [data-hero-cover] img")).not.toBeNull();
+  });
+
+  it("is on the background tone, and the section after it on the surface", async () => {
+    const doc = await page(siteWith([COVER, HIGHLIGHTS, SERVICES]));
+
+    expect(
+      ["hero", "highlights", "services"].map((id) =>
+        doc.getElementById(id)?.getAttribute("data-tone"),
+      ),
+    ).toEqual(["background", "surface", "background"]);
+  });
+});
+
+describe("highlights", () => {
+  it("the strip is one compact row of icons and labels, with no detail", async () => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, HIGHLIGHTS]));
+    const section = doc.getElementById("highlights");
+
+    expect(section?.className).toContain("py-5");
+    expect(section?.className).not.toContain("py-section");
+    expect(section?.querySelector("ul")?.className).toContain(
+      "grid grid-cols-2 gap-4 md:flex md:flex-wrap md:justify-center",
+    );
+    expect(text(section)).not.toContain("Call before 10 AM");
+    expect(section?.querySelector("h3")).toBeNull();
+  });
+
+  it("the cards show each item's icon, label and detail, in the card grid", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        { ...HIGHLIGHTS, layout: "cards" },
+      ]),
+    );
+    const section = doc.getElementById("highlights");
+    const cards = [...(section?.querySelectorAll("li") ?? [])];
+
+    expect(section?.className).toContain("py-section");
+    expect(section?.querySelector("ul")?.className).toContain("lg:grid-cols-6");
+    expect(cards).toHaveLength(3);
+    expect(cards[0]?.className).toContain("shadow-card");
+    expect(cards[0]?.className).toContain("bg-background");
+    expect(text(cards[0]?.querySelector("h3") ?? null)).toBe("Same-day visits");
+    expect(text(cards[0]?.querySelector("p") ?? null)).toBe(
+      "Call before 10 AM and we come the same day.",
+    );
+    // An item with no detail is its icon and label alone.
+    expect(cards[2]?.querySelector("p")).toBeNull();
+  });
+
+  it.each(LAYOUTS.highlights)(
+    "without a heading keeps one for screen readers (%s)",
+    async (layout) => {
+      const doc = await page(
+        siteWith([
+          { ...HERO, media_id: null },
+          { ...HIGHLIGHTS, layout, heading: null },
+        ]),
+      );
+      const heading = doc.getElementById("highlights-heading");
+
+      expect(text(heading)).toBe("Highlights");
+      expect(heading?.className).toBe("sr-only");
+      expect(heading?.tagName).toBe("H2");
+    },
+  );
+
+  it("shows a placeholder detail as a badge in the cards, and stops a publish", async () => {
+    const section = {
+      ...HIGHLIGHTS,
+      layout: "cards",
+      items: [
+        { label: "Same-day visits", detail: placeholder("n") },
+        ...HIGHLIGHTS.items.slice(1),
+      ],
+    } as HighlightsSection;
+
+    const doc = await page(siteWith([section]));
+
+    expect(text(doc.querySelector("#highlights li [data-placeholder]"))).toBe(
+      "Needs: n",
+    );
+    await expect(render(siteWith([section]), "", "publish")).rejects.toThrow(
+      new UnpublishablePlaceholderError(
+        "pages[0].sections[0].items[0].detail",
+        "n",
+      ),
+    );
+  });
+
+  it.each([3, 4, 5, 6])(
+    "lays out %i cards with no card alone at the edge",
+    async (count) => {
+      const items = Array.from({ length: count }, (_, index) => ({
+        label: `Reason ${String(index + 1)}`,
+      })) as unknown as HighlightsSection["items"];
+      const doc = await page(
+        siteWith([{ ...HIGHLIGHTS, layout: "cards", items }]),
+      );
+
+      expect(doc.querySelectorAll("#highlights li")).toHaveLength(count);
+      expect(doc.querySelector("#highlights ul")?.className).toContain(
+        count === 4 ? "md:grid-cols-2" : "lg:grid-cols-6",
+      );
+    },
+  );
+
+  it("adds no text of its own: only the labels the site file holds", async () => {
+    const doc = await page(siteWith([{ ...HIGHLIGHTS, heading: null }]));
+    const section = doc.getElementById("highlights");
+
+    expect(
+      [...(section?.querySelectorAll("h1, h2, li") ?? [])].map((element) =>
+        text(element),
+      ),
+    ).toEqual([
+      "Highlights",
+      "Same-day visits",
+      "Prices agreed first",
+      "We tidy up after ourselves",
+    ]);
+    expect(section?.querySelectorAll("p, a, small, strong")).toHaveLength(0);
+  });
+});
+
+describe("service icons", () => {
+  const withIcons = (icons: readonly (string | undefined)[]) =>
+    icons.map((icon, index) => ({
+      name: `Service ${String(index + 1)}`,
+      ...(icon === undefined ? {} : { icon }),
+    })) as unknown as ServicesSection["items"];
+  const iconsIn = (doc: Document) =>
+    [...doc.querySelectorAll("#services li svg")].map((icon) =>
+      icon.getAttribute("data-icon"),
+    );
+
+  it("the grid shows each card's icon above its name when every item has one", async () => {
+    const items = withIcons(["wrench", "droplet", "flame"]);
+    const doc = await page(siteWith([{ ...SERVICES, items }]));
+
+    expect(iconsIn(doc)).toEqual(["wrench", "droplet", "flame"]);
+    for (const card of doc.querySelectorAll("#services li")) {
+      expect(card.firstElementChild?.tagName).toBe("svg");
+      expect(card.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+      expect(card.firstElementChild?.getAttribute("class")).toContain(
+        "text-primary",
+      );
+    }
+  });
+
+  it("the grid shows no icons when one item has none", async () => {
+    const items = withIcons(["wrench", undefined, "flame"]);
+    const doc = await page(siteWith([{ ...SERVICES, items }]));
+
+    expect(iconsIn(doc)).toEqual([]);
+  });
+
+  it("pictures win: with a picture on every item the grid shows pictures, not icons", async () => {
+    const items = withIcons(["wrench", "droplet"]).map((item) => ({
+      ...item,
+      image_id: "drain-photo",
+    })) as unknown as ServicesSection["items"];
+    const doc = await page(siteWith([{ ...SERVICES, items }]));
+
+    expect(iconsIn(doc)).toEqual([]);
+    expect(doc.querySelectorAll("#services li img")).toHaveLength(2);
+  });
+
+  it("pictures win even when only some items have one: neither pictures nor icons show", async () => {
+    const [first, second] = withIcons(["wrench", "droplet"]);
+    const items = [
+      { ...first, image_id: "drain-photo" },
+      second,
+    ] as unknown as ServicesSection["items"];
+    const doc = await page(siteWith([{ ...SERVICES, items }]));
+
+    expect(iconsIn(doc)).toEqual([]);
+    expect(doc.querySelector("#services li img")).toBeNull();
+  });
+
+  it("the list replaces the tick with each item's icon when every item has one", async () => {
+    const items = withIcons(["wrench", "droplet", "flame"]);
+    const doc = await page(siteWith([{ ...SERVICES, layout: "list", items }]));
+
+    expect(iconsIn(doc)).toEqual(["wrench", "droplet", "flame"]);
+  });
+
+  it("the list keeps the tick when one item has no icon", async () => {
+    const items = withIcons(["wrench", undefined]);
+    const doc = await page(siteWith([{ ...SERVICES, layout: "list", items }]));
+
+    expect(iconsIn(doc)).toEqual(["check", "check"]);
+  });
+});
+
+describe("the phone menu", () => {
+  it("opens below the whole header row, so the wordmark and button stay on one line", async () => {
+    const doc = await page(siteWith([HERO]));
+    const header = doc.querySelector("header");
+    const menu = header?.querySelector("details");
+    const links = menu?.querySelector("nav");
+
+    // The header is the links' positioning parent; the menu itself is not.
+    expect(header?.classList.contains("relative")).toBe(true);
+    expect(menu?.className).toBe("md:hidden");
+    expect(menu?.className).not.toMatch(/basis-full|relative/);
+    for (const expected of [
+      "absolute",
+      "inset-x-0",
+      "top-full",
+      "bg-background",
+    ]) {
+      expect(links?.classList.contains(expected), expected).toBe(true);
+    }
+    expect(menu?.hasAttribute("open")).toBe(false);
   });
 });

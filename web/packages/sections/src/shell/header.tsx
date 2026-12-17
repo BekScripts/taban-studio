@@ -40,14 +40,15 @@ function NavLinks({ column }: { readonly column: boolean }): ReactNode {
  *   with a border under it, and shows the navigation and the primary action.
  * - On phones it is the wordmark and a menu button on one line, and scrolls
  *   away with the page. The navigation folds into a `<details>` menu, which
- *   opens without JavaScript. The primary action is not here on phones: the
+ *   opens without JavaScript: its links drop down below the whole header
+ *   row, over the page, so the wordmark and the button stay on their line. The primary action is not here on phones: the
  *   action bar at the bottom of the screen holds it. A long business name
  *   wraps onto a second line beside the menu button; it is never cut short.
  */
 export function Header(): ReactNode {
   const { site } = useRenderState();
   return (
-    <header className="border-b border-border bg-background md:sticky md:top-0 md:z-10">
+    <header className="relative z-10 border-b border-border bg-background md:sticky md:top-0">
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-3 px-4 py-3">
         <a
           href={pageHref("")}
@@ -61,12 +62,15 @@ export function Header(): ReactNode {
         <div data-header-action="" className="hidden md:block">
           <PrimaryAction />
         </div>
-        <details className="open:basis-full md:hidden">
+        <details className="md:hidden">
           <summary className="disclosure inline-flex min-h-tap min-w-tap cursor-pointer items-center gap-2 px-3">
             <Icon name="menu" />
             Menu
           </summary>
-          <nav aria-label="Main menu">
+          <nav
+            aria-label="Main menu"
+            className="absolute inset-x-0 top-full border-b border-border bg-background px-4 shadow-card"
+          >
             <NavLinks column={true} />
           </nav>
         </details>

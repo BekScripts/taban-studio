@@ -38,6 +38,7 @@ export type { CssProperty, ThemeOverrides, ThemeVariables } from "./theme.ts";
  */
 export const sectionNames: readonly string[] = [
   "hero",
+  "highlights",
   "services",
   "about",
   "reviews",

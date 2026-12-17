@@ -337,7 +337,9 @@ describe("renderPage", () => {
 
   it("leaves a hidden section out", async () => {
     const site = loadSample("full");
-    const services = site.pages[0].sections[1];
+    const services = site.pages[0].sections.find(
+      (section) => section.id === "services",
+    );
     if (services) services.hidden = true;
 
     const doc = parse(await render(site));
@@ -354,7 +356,7 @@ describe("renderPage", () => {
 
     expect(doc.getElementById("hero")).toBeNull();
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
-    expect(doc.querySelector("h1")?.id).toBe("services-heading");
+    expect(doc.querySelector("h1")?.id).toBe("highlights-heading");
     expect(doc.getElementById("about-heading")?.tagName).toBe("H2");
   });
 

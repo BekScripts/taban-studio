@@ -14,7 +14,7 @@ import type { SiteFile, ThemeId } from "@solise/site-types";
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
 import type { RenderMode, SectionPosition } from "./context.tsx";
 import { fakeMediaResolver, fakeVideoResolver } from "./fake-media.ts";
-import { withOtherLayouts } from "./layouts.ts";
+import { withLayoutsShifted, withOtherLayouts } from "./layouts.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { renderPage } from "./render.tsx";
 
@@ -70,6 +70,8 @@ function samples(): (readonly [string, SiteFile, readonly RenderMode[]])[] {
     ["minimal", loadSample("minimal"), ["preview", "publish"]],
     ["full", full, ["preview"]],
     ["full (other layouts)", withOtherLayouts(full), ["preview"]],
+    // A type with three layouts needs a second step to show its third.
+    ["full (third layouts)", withLayoutsShifted(full, 2), ["preview"]],
     ...fixtureSlugs().map(
       (slug) =>
         [`fixture ${slug}`, loadFixture(slug), ["publish"]] as [

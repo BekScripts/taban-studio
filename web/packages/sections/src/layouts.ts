@@ -1,21 +1,22 @@
 /**
- * Each section type's two layouts, and a copy of a site file with every
- * section switched to its other one: how the tests and the preview reach
- * the second layout without a second sample file. Not exported by the
+ * Each section type's layouts, and copies of a site file with every section
+ * moved on to another of its layouts: how the tests, the preview and the
+ * catalog reach every layout without more sample files. Not exported by the
  * package.
  */
 import type { Section, SiteFile } from "@solise/site-types";
 
 type Layouts = {
-  readonly [T in Section["type"]]: readonly [
-    Extract<Section, { type: T }>["layout"],
-    Extract<Section, { type: T }>["layout"],
-  ];
+  readonly [T in Section["type"]]: readonly Extract<
+    Section,
+    { type: T }
+  >["layout"][];
 };
 
-/** The layouts the schema declares for each section type. */
+/** The layouts the schema declares for each section type, in its order. */
 export const LAYOUTS: Layouts = {
-  hero: ["centered", "split"],
+  hero: ["centered", "split", "cover"],
+  highlights: ["strip", "cards"],
   services: ["grid", "list"],
   about: ["split", "stacked"],
   reviews: ["carousel", "grid"],
@@ -27,18 +28,33 @@ export const LAYOUTS: Layouts = {
   faq: ["accordion", "two_column"],
 };
 
-/** A deep copy of the site file with every section in its other layout. */
-export function withOtherLayouts(site: SiteFile): SiteFile {
+/** The most layouts any section type has. */
+export const MOST_LAYOUTS = Math.max(
+  ...Object.values(LAYOUTS).map((layouts) => layouts.length),
+);
+
+/**
+ * A deep copy of the site file with every section moved `steps` layouts on
+ * in its type's list, wrapping round. One step gives each section its next
+ * layout; `MOST_LAYOUTS - 1` copies, one per step, reach every layout.
+ */
+export function withLayoutsShifted(site: SiteFile, steps: number): SiteFile {
   const copy = structuredClone(site);
   for (const page of copy.pages) {
     for (const section of page.sections) {
-      const [first, second]: readonly string[] = LAYOUTS[section.type];
+      const layouts: readonly string[] = LAYOUTS[section.type];
+      const at = layouts.indexOf(section.layout);
       // Assigning through Object.assign: TypeScript cannot narrow the
       // section union by a layout read from the table.
       Object.assign(section, {
-        layout: section.layout === first ? second : first,
+        layout: layouts[(at + steps) % layouts.length],
       });
     }
   }
   return copy;
+}
+
+/** A deep copy of the site file with every section in its next layout. */
+export function withOtherLayouts(site: SiteFile): SiteFile {
+  return withLayoutsShifted(site, 1);
 }

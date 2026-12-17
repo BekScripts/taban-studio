@@ -8,6 +8,7 @@ import { CtaBand } from "./sections/cta-band.tsx";
 import { Faq } from "./sections/faq.tsx";
 import { Gallery } from "./sections/gallery.tsx";
 import { Hero } from "./sections/hero.tsx";
+import { Highlights } from "./sections/highlights.tsx";
 import { QuoteForm } from "./sections/quote-form.tsx";
 import { Reviews } from "./sections/reviews.tsx";
 import { ServiceAreaHours } from "./sections/service-area-hours.tsx";
@@ -32,6 +33,8 @@ export function PageSection({
   switch (section.type) {
     case "hero":
       return <Hero section={section} />;
+    case "highlights":
+      return <Highlights section={section} />;
     case "services":
       return <Services section={section} />;
     case "about":

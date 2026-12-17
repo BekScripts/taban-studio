@@ -21,7 +21,7 @@ import type { MediaResolver, RenderState, VideoResolver } from "./context.tsx";
 import { buildCss, classNamesIn } from "./css/build.ts";
 import { fontCss } from "./fonts.ts";
 import type { FontResolver } from "./fonts.ts";
-import { LAYOUTS, withOtherLayouts } from "./layouts.ts";
+import { LAYOUTS, MOST_LAYOUTS, withLayoutsShifted } from "./layouts.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { PageSection } from "./sections.tsx";
 import { PageBody } from "./shell/document.tsx";
@@ -63,6 +63,7 @@ const SECTION_TYPES = Object.keys(LAYOUTS) as SectionType[];
 /** What each section type is called in the catalog. */
 const TITLES: Readonly<Record<SectionType, string>> = {
   hero: "Hero",
+  highlights: "Highlights",
   services: "Services",
   about: "About",
   reviews: "Reviews",
@@ -225,7 +226,12 @@ function sampleFor(
   layout: string,
 ): Sample {
   const candidates = sources.flatMap((source) =>
-    [source.site, withOtherLayouts(source.site)].flatMap((site) =>
+    [
+      source.site,
+      ...Array.from({ length: MOST_LAYOUTS - 1 }, (_, step) =>
+        withLayoutsShifted(source.site, step + 1),
+      ),
+    ].flatMap((site) =>
       site.pages.flatMap((page) =>
         page.sections
           .filter(

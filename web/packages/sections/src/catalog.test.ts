@@ -83,7 +83,7 @@ describe("the catalog's pages", () => {
   it("are an index, a page per section type, a frame per sample and the full pages", () => {
     const paths = pages.map((page) => page.path);
 
-    expect(declared).toHaveLength(10);
+    expect(declared).toHaveLength(11);
     expect(paths).toContain("index.html");
     expect(paths.filter((path) => path.startsWith("sections/")).sort()).toEqual(
       declared.map(({ type }) => `sections/${slug(type)}/index.html`).sort(),
@@ -171,7 +171,7 @@ describe("the catalog's pages", () => {
 });
 
 describe("the index", () => {
-  it("lists the ten section types and every full-page view, each with a link", () => {
+  it("lists every section type and every full-page view, each with a link", () => {
     const links = [...doc("index.html").querySelectorAll("a")].map((link) =>
       link.getAttribute("href"),
     );
