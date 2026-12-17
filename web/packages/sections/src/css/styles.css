@@ -5,7 +5,7 @@
  * Tailwind's default theme is deliberately not imported: with no default
  * palette, sizes or spacing scale, a class outside the theme tokens (`text-lg`,
  * `p-8`, `bg-red-500`) compiles to nothing. Every key below points at a CSS
- * custom property that `themeVariables()` sets on <html>, so the theme, and a
+ * custom property that the theme's `:root` rule in the head sets, so the theme, and a
  * site's colour overrides, reach every utility (ADR 0010).
  */
 @import "tailwindcss/preflight" layer(base);

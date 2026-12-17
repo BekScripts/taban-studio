@@ -2,28 +2,48 @@ import type { ReactNode } from "react";
 
 import { useRenderState } from "../context.tsx";
 import { PageSections } from "../sections.tsx";
-import { themeVariables } from "../theme.ts";
 import { Footer } from "./footer.tsx";
 import { Header } from "./header.tsx";
 
 /**
- * Where `renderPage` puts the page's CSS. The only markup inserted outside
- * React: the compiled CSS is the package's own, never site file text.
+ * Where `renderPage` puts the theme's custom properties and the page's CSS.
+ * The only markup inserted outside React, because React would escape the
+ * quotes in a font list. The compiled CSS is the package's own, and
+ * `themeCss` checks every theme value before it is written.
  */
+export const THEME_SLOT = '<style data-theme=""></style>';
 export const CSS_SLOT = '<style data-css=""></style>';
 
 /**
- * A whole page: the theme's custom properties on `<html>`, the head from the
- * page's SEO fields and the caller's icon, if it has one, then the skip link, header, sections and footer.
+ * Everything a visitor sees: the header, the page's sections and the footer.
+ * The catalog draws it inside its own document; `Document` draws it in a
+ * site's.
+ */
+export function PageBody(): ReactNode {
+  return (
+    <>
+      <Header />
+      <main id="main" tabIndex={-1} className="focus:outline-none">
+        <PageSections />
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+/**
+ * A whole page: the head, with `<meta charset>` first so it sits inside the
+ * first 1024 bytes where browsers look for it, then the theme's custom
+ * properties, the page's SEO fields and the caller's icon, if it has one, then the skip link, header, sections and footer.
  */
 export function Document(): ReactNode {
-  const { site, page, context } = useRenderState();
-  const variables = themeVariables(site.theme.id, site.theme);
+  const { page, context } = useRenderState();
   return (
-    <html lang="en" style={variables}>
+    <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style data-theme="" />
         <title>{page.seo.title}</title>
         <meta name="description" content={page.seo.description} />
         {context.faviconHref === undefined ? null : (
@@ -38,11 +58,7 @@ export function Document(): ReactNode {
         >
           Skip to content
         </a>
-        <Header />
-        <main id="main" tabIndex={-1} className="focus:outline-none">
-          <PageSections />
-        </main>
-        <Footer />
+        <PageBody />
       </body>
     </html>
   );

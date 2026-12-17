@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildCss } from "./css/build.ts";
-import { UnpublishablePlaceholderError } from "./index.ts";
+import { themeCss, UnpublishablePlaceholderError } from "./index.ts";
 import {
   hiddenTextEscapingScroll,
   loadSample,
@@ -38,64 +38,97 @@ function page(name: string): Document {
   return parse(rendered.get(name) ?? "");
 }
 
-describe.each(cases.map((testCase) => [testCase.name]))("%s", (name) => {
-  it("has exactly one h1, and heading levels never skip", () => {
-    const levels = headings(page(name)).map((tag) => Number(tag.slice(1)));
+describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
+  "%s",
+  (name, testCase) => {
+    it("has exactly one h1, and heading levels never skip", () => {
+      const levels = headings(page(name)).map((tag) => Number(tag.slice(1)));
 
-    expect(levels.filter((level) => level === 1)).toHaveLength(1);
-    expect(levels[0]).toBe(1);
-    for (const [index, level] of levels.entries()) {
-      expect(level).toBeLessThanOrEqual((levels[index - 1] ?? 0) + 1);
-    }
-  });
+      expect(levels.filter((level) => level === 1)).toHaveLength(1);
+      expect(levels[0]).toBe(1);
+      for (const [index, level] of levels.entries()) {
+        expect(level).toBeLessThanOrEqual((levels[index - 1] ?? 0) + 1);
+      }
+    });
 
-  it("has the landmarks, and a skip link to the main content first", () => {
-    const doc = page(name);
+    it("has the landmarks, and a skip link to the main content first", () => {
+      const doc = page(name);
 
-    for (const landmark of ["header", "nav", "main", "footer"]) {
-      expect(doc.querySelector(landmark), landmark).not.toBeNull();
-    }
-    expect(doc.body.firstElementChild?.getAttribute("href")).toBe("#main");
-    expect(doc.getElementById("main")?.tagName).toBe("MAIN");
-  });
+      for (const landmark of ["header", "nav", "main", "footer"]) {
+        expect(doc.querySelector(landmark), landmark).not.toBeNull();
+      }
+      expect(doc.body.firstElementChild?.getAttribute("href")).toBe("#main");
+      expect(doc.getElementById("main")?.tagName).toBe("MAIN");
+    });
 
-  it("styles only through theme properties: no hex colour, no inline style", () => {
-    const doc = page(name);
+    it("puts <meta charset> first in the head, within the page's first 200 bytes", () => {
+      const html = rendered.get(name) ?? "";
+      const first = page(name).head.firstElementChild;
 
-    expect(doc.querySelector("style")?.textContent).not.toMatch(HEX);
-    for (const element of doc.querySelectorAll("[class]")) {
-      expect(element.getAttribute("class")).not.toMatch(HEX);
-      expect(element.getAttribute("class")).not.toContain("[");
-    }
-    const styled = [...doc.querySelectorAll("[style]")].map((element) =>
-      element.tagName.toLowerCase(),
-    );
-    expect(styled).toEqual(["html"]);
-  });
+      expect(first?.tagName).toBe("META");
+      expect(first?.getAttribute("charset")).toBe("utf-8");
+      const offset = Buffer.from(html).indexOf("<meta charSet=");
+      expect(offset).toBeGreaterThan(0);
+      expect(offset).toBeLessThan(200);
+    });
 
-  it("makes every link and control a 44px tap target, tall and wide", () => {
-    // A field outside the tab order is the quote form's hidden honeypot.
-    const controls = page(name).querySelectorAll(
-      'a, summary, button, textarea, select, input:not([tabindex="-1"])',
-    );
-    for (const element of controls) {
-      expect(element.classList.contains("min-h-tap"), element.outerHTML).toBe(
-        true,
+    it("sets the theme's properties in a style block after the charset and viewport tags", () => {
+      const doc = page(name);
+      const head = [...doc.head.children];
+      const theme = doc.head.querySelector("style[data-theme]");
+      const viewport = doc.head.querySelector('meta[name="viewport"]');
+
+      // React may move the title or a preload link ahead of the style
+      // blocks, but never ahead of these two.
+      expect(head[0]?.hasAttribute("charset")).toBe(true);
+      expect(head[1]).toBe(viewport);
+      expect(theme === null ? -1 : head.indexOf(theme)).toBeGreaterThan(1);
+      expect(theme?.textContent).toBe(
+        themeCss(":root", testCase.site.theme.id, testCase.site.theme),
       );
-      expect(element.classList.contains("min-w-tap"), element.outerHTML).toBe(
-        true,
+      expect(doc.querySelectorAll("style")).toHaveLength(2);
+    });
+
+    it("styles only through theme properties: no hex colour, no inline style", () => {
+      const doc = page(name);
+
+      expect(doc.querySelector("style[data-css]")?.textContent).not.toMatch(
+        HEX,
       );
-    }
-  });
+      for (const element of doc.querySelectorAll("[class]")) {
+        expect(element.getAttribute("class")).not.toMatch(HEX);
+        expect(element.getAttribute("class")).not.toContain("[");
+      }
+      const styled = [...doc.querySelectorAll("[style]")].map((element) =>
+        element.tagName.toLowerCase(),
+      );
+      expect(styled).toEqual([]);
+    });
 
-  it("keeps visually hidden text inside any scroll container it sits in", () => {
-    expect(hiddenTextEscapingScroll(page(name))).toEqual([]);
-  });
+    it("makes every link and control a 44px tap target, tall and wide", () => {
+      // A field outside the tab order is the quote form's hidden honeypot.
+      const controls = page(name).querySelectorAll(
+        'a, summary, button, textarea, select, input:not([tabindex="-1"])',
+      );
+      for (const element of controls) {
+        expect(element.classList.contains("min-h-tap"), element.outerHTML).toBe(
+          true,
+        );
+        expect(element.classList.contains("min-w-tap"), element.outerHTML).toBe(
+          true,
+        );
+      }
+    });
 
-  it("sends no script to the browser", () => {
-    expect(page(name).querySelectorAll("script")).toHaveLength(0);
-  });
-});
+    it("keeps visually hidden text inside any scroll container it sits in", () => {
+      expect(hiddenTextEscapingScroll(page(name))).toEqual([]);
+    });
+
+    it("sends no script to the browser", () => {
+      expect(page(name).querySelectorAll("script")).toHaveLength(0);
+    });
+  },
+);
 
 describe("the classes a page uses", () => {
   it("all produce CSS: none fall outside the theme tokens", async () => {
@@ -124,6 +157,38 @@ describe("the classes a page uses", () => {
     expect(plain).toContain(".max-w-content");
     expect(plain).not.toContain("bg-accent");
     expect(marked).toContain(".bg-accent");
+  });
+});
+
+describe("a primary colour override", () => {
+  it.each(["clean", "warm", "bold"] as const)(
+    "reaches the %s theme's style block, and the charset tag still comes first",
+    async (id) => {
+      const site = loadSample("minimal");
+      site.theme = { id, primary_colour: "#0B5D1E" };
+
+      const html = await render(site, "", "publish");
+      const doc = parse(html);
+
+      expect(doc.querySelector("style[data-theme]")?.textContent).toContain(
+        "--color-primary:#0b5d1e;",
+      );
+      expect(doc.documentElement.hasAttribute("style")).toBe(false);
+      expect(doc.head.firstElementChild?.getAttribute("charset")).toBe("utf-8");
+      expect(Buffer.from(html).indexOf("<meta charSet=")).toBeLessThan(200);
+    },
+  );
+
+  it("is refused if it is not a hex colour, before it can reach the page", async () => {
+    const site = loadSample("minimal");
+    site.theme = {
+      id: "clean",
+      primary_colour: "red;}</style><script>alert(1)</script>",
+    };
+
+    await expect(render(site, "", "publish")).rejects.toThrow(
+      /must be written as #rrggbb/,
+    );
   });
 });
 

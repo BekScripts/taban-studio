@@ -33,7 +33,15 @@ styling, and Astro for the builder.
   `src/css/styles.css` imports Tailwind's preflight and utilities, but not its
   default theme.
   - Every theme key (`--color-surface`, `--spacing-3`, `--radius-button`, …)
-    points at a property that `themeVariables()` sets on `<html>`.
+    points at a property that the theme sets for the whole page.
+  - Since task 1.6 (2026-12-17) the properties are a `:root` rule in a
+    `<style>` element in the head, written by `themeCss()`. They were first
+    set in the `style` attribute of `<html>`, which pushed `<meta charset>`
+    past the first 1024 bytes of the page, where browsers stop looking for
+    it. `<meta charset>` is now the first element of the head. The rule is
+    inserted as text, like the compiled CSS, so `themeCss()` refuses a
+    colour override that is not `#rrggbb` and any value that could end the
+    rule.
   - With `@theme inline reference`, Tailwind emits none of the values itself.
   - A class outside the tokens builds nothing, and a test fails on it.
   - The only fixed sizes are the 44px tap target and the `md` breakpoint.

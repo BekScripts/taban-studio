@@ -175,3 +175,40 @@ export function themeVariables(
     "--content-width": rem(tokens.layout.content_width),
   };
 }
+
+/**
+ * A theme's custom properties as one CSS rule, for a `<style>` element:
+ * `:root{--color-background:#ffffff;…}`. `renderPage` puts it in the head.
+ *
+ * The text goes into the page outside React's escaping, so every value is
+ * checked first: a colour override must be a six-digit hex colour, and no
+ * value may hold a character that could end the declaration, the rule or
+ * the `<style>` element.
+ *
+ * @param selector - What the properties apply to: `:root` for a page.
+ * @throws Error if an override is not `#rrggbb`, or a value is unsafe.
+ */
+export function themeCss(
+  selector: string,
+  themeId: ThemeId,
+  overrides: ThemeOverrides = {},
+): string {
+  for (const colour of [overrides.primary_colour, overrides.accent_colour]) {
+    if (colour != null && !/^#[0-9a-fA-F]{6}$/.test(colour)) {
+      throw new Error(
+        `A theme colour override must be written as #rrggbb, not ${JSON.stringify(colour)}.`,
+      );
+    }
+  }
+  const declarations = Object.entries(themeVariables(themeId, overrides)).map(
+    ([property, value]) => {
+      if (/[<>{};\\]/.test(value)) {
+        throw new Error(
+          `The theme value for ${property} cannot be written into a stylesheet: ${JSON.stringify(value)}.`,
+        );
+      }
+      return `${property}:${value}`;
+    },
+  );
+  return `${selector}{${declarations.join(";")}}`;
+}

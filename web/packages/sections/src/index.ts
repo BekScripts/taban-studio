@@ -25,7 +25,7 @@ export {
 } from "./placeholders.ts";
 export type { Fillable, PlaceholderLocation } from "./placeholders.ts";
 export { pageHref } from "./format.ts";
-export { resolveColours, themeVariables } from "./theme.ts";
+export { resolveColours, themeCss, themeVariables } from "./theme.ts";
 export type { CssProperty, ThemeOverrides, ThemeVariables } from "./theme.ts";
 
 /**

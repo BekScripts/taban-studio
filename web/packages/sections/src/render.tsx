@@ -5,12 +5,14 @@ import { RenderStateContext } from "./context.tsx";
 import type { RenderContext, RenderState } from "./context.tsx";
 import { buildCss, classNamesIn } from "./css/build.ts";
 import { indexPlaceholders } from "./placeholders.ts";
-import { CSS_SLOT, Document } from "./shell/document.tsx";
+import { CSS_SLOT, Document, THEME_SLOT } from "./shell/document.tsx";
+import { themeCss } from "./theme.ts";
 
 /**
  * Renders one page of a site file as a complete, static HTML document: no
  * JavaScript, every style from the theme's custom properties, and the CSS for
- * exactly the classes the page uses inlined in the head.
+ * exactly the classes the page uses inlined in the head. The theme's
+ * properties are a `:root` rule in the head, after `<meta charset>`.
  *
  * @param site - A site file that has passed validation in solise-domain.
  * @param pageSlug - The page to render: `""` for the home page.
@@ -44,5 +46,9 @@ export async function renderPage(
     </RenderStateContext>,
   );
   const css = await buildCss(classNamesIn(markup));
-  return `<!doctype html>${markup.replace(CSS_SLOT, () => `<style>${css}</style>`)}`;
+  const theme = themeCss(":root", site.theme.id, site.theme);
+  const document = markup
+    .replace(THEME_SLOT, () => `<style data-theme="">${theme}</style>`)
+    .replace(CSS_SLOT, () => `<style data-css="">${css}</style>`);
+  return `<!doctype html>${document}`;
 }
