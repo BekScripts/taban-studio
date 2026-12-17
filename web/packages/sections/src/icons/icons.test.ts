@@ -43,7 +43,8 @@ describe("the generated icons", () => {
   it("hold every icon a site file may name on a service or a highlight", () => {
     const names = contentIconNames();
 
-    expect(names).toHaveLength(40);
+    expect(names.length).toBeGreaterThanOrEqual(60);
+    expect(new Set(names).size).toBe(names.length);
     for (const name of names) {
       expect(Object.keys(ICONS), name).toContain(name);
     }

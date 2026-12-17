@@ -55,8 +55,24 @@ def test_every_section_type_has_at_least_two_layouts() -> None:
     assert SECTION_LAYOUTS["highlights"] == ("strip", "cards")
 
 
-def test_icon_names_are_about_forty_plain_unique_words() -> None:
-    assert len(ICON_NAMES) == 40
+def test_icon_names_are_plain_unique_words_for_every_kind_of_local_business() -> None:
+    assert 60 <= len(ICON_NAMES) <= 80
+    # A few from each kind of business the tool serves.
+    assert {
+        "wrench",
+        "scissors",
+        "leaf",
+        "utensils",
+        "coffee",
+        "store",
+        "palette",
+        "paw-print",
+        "stethoscope",
+        "graduation-cap",
+        "credit-card",
+        "accessibility",
+        "parking-circle",
+    } <= set(ICON_NAMES)
     assert len(set(ICON_NAMES)) == len(ICON_NAMES)
     assert all(re.fullmatch(r"[a-z]+(-[a-z]+)*", name) for name in ICON_NAMES)
 

@@ -385,7 +385,7 @@ placeholder, never a plausible guess.
 | --- | --- | --- | --- | --- |
 | `label` | text, 1 to 60 characters | yes | yes | A few words, e.g. 'Same-day visits'. |
 | `detail` | text, 1 to 300 characters | no | yes | One sentence more. Shown in the cards layout only. |
-| `icon` | one of `wrench`, `droplet`, `flame`, `thermometer`, `zap`, `plug`, `hammer`, `paintbrush`, `key`, `car`, `truck`, `scissors`, `sparkles`, `leaf`, `trees`, `flower`, `sun`, `snowflake`, `home`, `building`, `shield-check`, `clock`, `calendar-check`, `phone`, `map-pin`, `star`, `heart`, `thumbs-up`, `badge-check`, `users`, `tag`, `receipt`, `recycle`, `bug`, `wind`, `camera`, `package`, `ruler`, `lightbulb`, `hand-coins` | no | no | An icon for the item. |
+| `icon` | one of `wrench`, `droplet`, `flame`, `thermometer`, `zap`, `plug`, `hammer`, `paintbrush`, `key`, `car`, `truck`, `scissors`, `sparkles`, `leaf`, `trees`, `flower`, `sun`, `snowflake`, `home`, `building`, `shield-check`, `clock`, `calendar-check`, `phone`, `map-pin`, `star`, `heart`, `thumbs-up`, `badge-check`, `users`, `tag`, `receipt`, `recycle`, `bug`, `wind`, `camera`, `package`, `ruler`, `lightbulb`, `hand-coins`, `utensils`, `coffee`, `pizza`, `cake`, `wine`, `chef-hat`, `soup`, `salad`, `ice-cream-cone`, `store`, `shopping-bag`, `gift`, `brush`, `palette`, `gem`, `hand`, `smile`, `bath`, `dumbbell`, `bike`, `paw-print`, `baby`, `stethoscope`, `graduation-cap`, `music`, `shirt`, `washing-machine`, `credit-card`, `wifi`, `accessibility`, `parking-circle` | no | no | An icon for the item. |
 
 ### ServiceItem
 
@@ -396,7 +396,7 @@ One service the business offers.
 | `name` | text, 1 to 120 characters | yes | yes | The service's name. |
 | `description` | text, 1 to 300 characters | no | yes | A sentence or two on what it covers. |
 | `image_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | An image of the service. |
-| `icon` | one of `wrench`, `droplet`, `flame`, `thermometer`, `zap`, `plug`, `hammer`, `paintbrush`, `key`, `car`, `truck`, `scissors`, `sparkles`, `leaf`, `trees`, `flower`, `sun`, `snowflake`, `home`, `building`, `shield-check`, `clock`, `calendar-check`, `phone`, `map-pin`, `star`, `heart`, `thumbs-up`, `badge-check`, `users`, `tag`, `receipt`, `recycle`, `bug`, `wind`, `camera`, `package`, `ruler`, `lightbulb`, `hand-coins` | no | no | An icon for the service. Shown only when every service in the section has one and none has an image. |
+| `icon` | one of `wrench`, `droplet`, `flame`, `thermometer`, `zap`, `plug`, `hammer`, `paintbrush`, `key`, `car`, `truck`, `scissors`, `sparkles`, `leaf`, `trees`, `flower`, `sun`, `snowflake`, `home`, `building`, `shield-check`, `clock`, `calendar-check`, `phone`, `map-pin`, `star`, `heart`, `thumbs-up`, `badge-check`, `users`, `tag`, `receipt`, `recycle`, `bug`, `wind`, `camera`, `package`, `ruler`, `lightbulb`, `hand-coins`, `utensils`, `coffee`, `pizza`, `cake`, `wine`, `chef-hat`, `soup`, `salad`, `ice-cream-cone`, `store`, `shopping-bag`, `gift`, `brush`, `palette`, `gem`, `hand`, `smile`, `bath`, `dumbbell`, `bike`, `paw-print`, `baby`, `stethoscope`, `graduation-cap`, `music`, `shirt`, `washing-machine`, `credit-card`, `wifi`, `accessibility`, `parking-circle` | no | no | An icon for the service. Shown only when every service in the section has one and none has an image. |
 
 ### Review
 

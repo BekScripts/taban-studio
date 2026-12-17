@@ -337,7 +337,9 @@ Three to six short reasons to choose the business (`highlights`), as a
 ### Icons from the site file
 
 A service item and a highlight item may name an `icon` from the fixed list in
-`solise-domain` (`ICON_NAMES`). `scripts/generate-icons.ts` reads that list
+`solise-domain` (`ICON_NAMES`): about 70 plain names covering trades, beauty,
+food and drink, shops, health, teaching, and practical facts such as parking
+and card payment. `scripts/generate-icons.ts` reads that list
 from the schema, so the generated module always holds every name; a test
 fails if it does not.
 
