@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "business": {
+    "name": "Fern & Fade Studio",
+    "trade": "hair salon",
+    "tagline": "Cuts and colour in a quiet four-chair studio.",
+    "about": "Fern & Fade Studio is a fictional hair salon, invented as test data for Solise Digitals.",
+    "phone": "+15555550122",
+    "lead_email": "hello@fern-and-fade.example",
+    "address": {
+      "street": "12 Thimble Row",
+      "city": "Brindlemere",
+      "region": "Example State",
+      "postal_code": "00000"
+    },
+    "service_areas": ["Brindlemere", "The Old Dyeworks Quarter"],
+    "hours": {
+      "periods": [
+        { "day": "tue", "opens": "10:00", "closes": "18:00" },
+        { "day": "wed", "opens": "10:00", "closes": "18:00" },
+        { "day": "thu", "opens": "12:00", "closes": "20:00" },
+        { "day": "fri", "opens": "10:00", "closes": "18:00" },
+        { "day": "sat", "opens": "09:00", "closes": "16:00" }
+      ],
+      "note": "Thursday evenings are kept for colour appointments."
+    },
+    "booking_url": "https://booking.example/fern-and-fade-studio",
+    "social": {
+      "instagram": "https://social.example/fernandfade",
+      "facebook": "https://social.example/fern-and-fade-studio"
+    }
+  },
+  "theme": { "id": "warm" },
+  "primary_action": "booking",
+  "media": [
+    {
+      "id": "studio",
+      "kind": "image",
+      "storage_key": "studio.jpg",
+      "alt": "Four salon chairs facing tall mirrors in a sunlit room",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "stylists",
+      "kind": "image",
+      "storage_key": "stylists.jpg",
+      "alt": "Three stylists standing at the front desk",
+      "width": 1600,
+      "height": 800
+    },
+    {
+      "id": "copper-bob",
+      "kind": "image",
+      "storage_key": "copper-bob.jpg",
+      "alt": "A chin-length bob coloured warm copper, seen from behind",
+      "width": 1067,
+      "height": 1600
+    },
+    {
+      "id": "soft-fade",
+      "kind": "image",
+      "storage_key": "soft-fade.jpg",
+      "alt": "A short cut with a soft fade at the sides",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "long-layers",
+      "kind": "image",
+      "storage_key": "long-layers.jpg",
+      "alt": "Long layered hair with light brown highlights",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "curls",
+      "kind": "image",
+      "storage_key": "curls.jpg",
+      "alt": "Shoulder-length curls, cut dry to keep their shape",
+      "width": 1067,
+      "height": 1600
+    },
+    {
+      "id": "colour-bar",
+      "kind": "image",
+      "storage_key": "colour-bar.jpg",
+      "alt": "Bowls of mixed colour lined up on a wooden shelf",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Fern & Fade Studio | Hair salon in Brindlemere",
+        "description": "Cuts, colour and curl care in a quiet four-chair studio on Thimble Row, Brindlemere. Book online or call (555) 555-0122."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Hair that still looks good when you do it yourself",
+          "subheading": "Cuts and colour planned around how you wear your hair on an ordinary day.",
+          "media_id": "studio"
+        },
+        {
+          "id": "services",
+          "type": "services",
+          "layout": "list",
+          "heading": "Services",
+          "intro": "Every first visit starts with ten minutes of talking before anyone picks up scissors.",
+          "items": [
+            {
+              "name": "Cut and finish",
+              "description": "A wash, a cut and a blow-dry. Allow an hour, or ninety minutes for a restyle."
+            },
+            {
+              "name": "Colour",
+              "description": "Full colour, highlights or a gloss. A patch test is needed 48 hours before a first colour appointment."
+            },
+            {
+              "name": "Curl cut",
+              "description": "Cut dry, curl by curl, then washed and set so you can see the shape before you leave."
+            },
+            {
+              "name": "Fringe trim",
+              "description": "Ten minutes between cuts, free for regular clients."
+            }
+          ]
+        },
+        {
+          "id": "about",
+          "type": "about",
+          "layout": "stacked",
+          "heading": "A small studio on purpose",
+          "body": "Fern & Fade has four chairs and three stylists: Imre, Sunniva and Tal. We book one client per stylist at a time, so nobody is left under a dryer while someone else is squeezed in.\n\nWe will tell you honestly if a colour will not suit the upkeep you want, or if your hair needs a rest before it is lightened again.",
+          "image_id": "stylists"
+        },
+        {
+          "id": "reviews",
+          "type": "reviews",
+          "layout": "grid",
+          "heading": "From our clients",
+          "items": [
+            {
+              "reviewer_name": "Calloway Brightwater",
+              "text": "Sunniva talked me out of going platinum and into something I can actually keep up. Six weeks on, it still looks deliberate.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Ines Hollowmere",
+              "text": "First curl cut where I was shown how to style it at home, with the products I already own.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Thaddeus Wrenfold",
+              "text": "Quiet, on time, and the cut grows out well. I book the next one before I leave.",
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Leocadia Fenn",
+              "text": "My appointment ran over because the colour needed longer. Tal explained why and did not charge for the extra time.",
+              "rating": 4,
+              "source": "client_provided"
+            }
+          ]
+        },
+        {
+          "id": "book",
+          "type": "booking",
+          "layout": "button",
+          "heading": "Book a visit",
+          "intro": "Choose a stylist and a time online. New clients, please book a first-visit slot so we have time to talk."
+        }
+      ]
+    },
+    {
+      "slug": "our-work",
+      "nav_label": "Our work",
+      "seo": {
+        "title": "Our work | Fern & Fade Studio",
+        "description": "Recent cuts and colour from Fern & Fade Studio in Brindlemere, with answers to the questions new clients ask most."
+      },
+      "sections": [
+        {
+          "id": "gallery",
+          "type": "gallery",
+          "layout": "masonry",
+          "heading": "Recent cuts and colour",
+          "media_ids": [
+            "copper-bob",
+            "soft-fade",
+            "long-layers",
+            "curls",
+            "colour-bar"
+          ]
+        },
+        {
+          "id": "faq",
+          "type": "faq",
+          "layout": "two_column",
+          "heading": "Before your first visit",
+          "items": [
+            {
+              "question": "Do I need a patch test?",
+              "answer": "Yes, before any first colour with us, at least 48 hours ahead. It takes five minutes and you do not need an appointment."
+            },
+            {
+              "question": "What if I need to cancel?",
+              "answer": "Tell us a day ahead and there is no charge. For a cancellation on the day we ask for half the price of the appointment."
+            },
+            {
+              "question": "Can I bring a photo?",
+              "answer": "Please do. A photo of what you like, and one of what you do not, tells us more than any description."
+            },
+            {
+              "question": "Do you cut children's hair?",
+              "answer": "From age eight, on weekday afternoons."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "visit",
+      "nav_label": "Visit",
+      "seo": {
+        "title": "Book and visit | Fern & Fade Studio",
+        "description": "Book an appointment at Fern & Fade Studio online. Opening hours and how to find us at 12 Thimble Row, Brindlemere."
+      },
+      "sections": [
+        {
+          "id": "book-online",
+          "type": "booking",
+          "layout": "embed",
+          "heading": "Book online",
+          "intro": "Pick a service, a stylist and a time. You get a confirmation by email."
+        },
+        {
+          "id": "hours",
+          "type": "service_area_hours",
+          "layout": "stacked",
+          "heading": "Opening hours and where we are"
+        }
+      ]
+    }
+  ]
+}
