@@ -55,6 +55,7 @@ nav:
       - Commands: reference/commands.md
       - Site file: reference/site-file.md
       - Themes: reference/themes.md
+      - Fixture sites: reference/fixtures.md
       - Roadmap: reference/site-system-roadmap.md
   - Explanation:
       - explanation/index.md

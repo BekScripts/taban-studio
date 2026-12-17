@@ -83,6 +83,7 @@ solise-digitals/
 ├── .agents/skills/  .claude/  .github/
 ├── docs/                         mkdocs site by Diátaxis type, plus adr/
 ├── contracts/                    GENERATED: site file and theme contracts, and the API's OpenAPI spec
+├── fixtures/sites/               three complete fictional sites with generated media, for tests
 │
 ├── src/solise_digitals/          the deployable: FastAPI app. Routes, auth, wiring. Thin.
 ├── tests/                        unit/ and integration/ for the app
@@ -204,6 +205,8 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make theme-preview` | Write `.preview/themes.html`: the themes side by side, for design review |
 | `make sections-preview` | Write `.preview/sections.html`: every sample page in every theme at 375px and 1280px |
 | `make build-site SITE=… MEDIA=… OUT=…` | Build a static site folder from a site file and a media folder |
+| `make build-fixtures` | Build the three fixture sites in publish mode into `build/fixtures/` |
+| `make fixtures-media` | Regenerate the fixture sites' media with ffmpeg |
 | `make sync` | Reinstall both sides after dependency changes |
 | `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
 

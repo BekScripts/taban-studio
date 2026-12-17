@@ -17,4 +17,5 @@ reference page, that sentence belongs in
 - [Commands](commands.md) — every `make` target
 - [Site file](site-file.md) — every field of the site file, generated from the models
 - [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue
+- [Fixture sites](fixtures.md) — the three complete fictional sites in `fixtures/sites/`, what each covers, and how to build them
 - [Roadmap](site-system-roadmap.md) — phases, tasks, and decisions for the project

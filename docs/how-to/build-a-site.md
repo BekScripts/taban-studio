@@ -63,6 +63,8 @@ can serve.
   800, 1200 and 1600 pixels, never wider than the original), and each video
   the pages use, copied as it is. Media that no visible section uses is left
   out. Image metadata, including GPS coordinates, is removed.
+- `favicon.svg`: a default icon, a rounded square in the theme's primary
+  colour with the first letter of the business name. Every page links it.
 - `robots.txt`, and in a publish build `sitemap.xml`.
 
 Building twice from the same input gives byte-identical files.
@@ -83,6 +85,8 @@ A stopped build writes nothing: the output folder is left as it was.
 
 ## See also
 
+- [Fixture sites](../reference/fixtures.md): three complete sites to build
+  with `make build-fixtures`.
 - [ADR 0011](../adr/0011-plain-node-static-builder.md): why the builder is a
   plain Node program.
 - [Commands](../reference/commands.md): every `make` target.
