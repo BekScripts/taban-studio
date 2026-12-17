@@ -1,0 +1,420 @@
+{
+  "schema_version": 2,
+  "business": {
+    "name": "Quillfeather Kitchen",
+    "trade": "neighbourhood restaurant",
+    "kind": "food",
+    "serves": "at_location",
+    "tagline": "Seasonal plates and a short wine list, five nights a week.",
+    "about": "Quillfeather Kitchen is a fictional neighbourhood restaurant, invented as test data for Solise Digitals.",
+    "phone": "+15555550144",
+    "lead_email": "hello@quillfeather-kitchen.example",
+    "address": {
+      "street": "12 Inkwell Lane",
+      "city": "Larkspur Hollow",
+      "region": "Example State",
+      "postal_code": "00000"
+    },
+    "hours": {
+      "periods": [
+        {
+          "day": "tue",
+          "opens": "17:00",
+          "closes": "22:00"
+        },
+        {
+          "day": "wed",
+          "opens": "17:00",
+          "closes": "22:00"
+        },
+        {
+          "day": "thu",
+          "opens": "17:00",
+          "closes": "22:00"
+        },
+        {
+          "day": "fri",
+          "opens": "12:00",
+          "closes": "14:30"
+        },
+        {
+          "day": "fri",
+          "opens": "17:00",
+          "closes": "23:00"
+        },
+        {
+          "day": "sat",
+          "opens": "12:00",
+          "closes": "23:00"
+        },
+        {
+          "day": "sun",
+          "opens": "12:00",
+          "closes": "16:00"
+        }
+      ],
+      "note": "The kitchen takes its last orders half an hour before closing."
+    },
+    "booking_url": "https://booking.example/quillfeather-kitchen",
+    "order_url": "https://order.example/quillfeather-kitchen",
+    "social": {
+      "instagram": "https://social.example/quillfeatherkitchen"
+    }
+  },
+  "theme": {
+    "id": "rich"
+  },
+  "primary_action": "order",
+  "media": [
+    {
+      "id": "dining-room",
+      "kind": "image",
+      "storage_key": "dining-room.jpg",
+      "alt": "A warm dining room with wooden tables set for dinner",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "storefront",
+      "kind": "image",
+      "storage_key": "storefront.jpg",
+      "alt": "The restaurant's front window with its name painted in gold",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "kitchen",
+      "kind": "image",
+      "storage_key": "kitchen.jpg",
+      "alt": "Two cooks plating dishes at the pass",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "dish-carrots",
+      "kind": "image",
+      "storage_key": "dish-carrots.jpg",
+      "alt": "Roasted carrots on a bed of whipped curd",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "dish-fish",
+      "kind": "image",
+      "storage_key": "dish-fish.jpg",
+      "alt": "A fillet of fish in a pale green sauce",
+      "width": 1067,
+      "height": 1600
+    },
+    {
+      "id": "dish-tart",
+      "kind": "image",
+      "storage_key": "dish-tart.jpg",
+      "alt": "A slice of dark chocolate tart with cream",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "dish-bread",
+      "kind": "image",
+      "storage_key": "dish-bread.jpg",
+      "alt": "A basket of bread with a dish of butter",
+      "width": 1200,
+      "height": 1200
+    }
+  ],
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Quillfeather Kitchen | Restaurant in Larkspur Hollow",
+        "description": "Seasonal plates, fresh bread and a short wine list on Inkwell Lane. Order online for collection, or book a table."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "cover",
+          "heading": "Seasonal food, cooked with care, a short walk from home",
+          "subheading": "Dinner from Tuesday to Sunday, and lunch at the weekend.",
+          "media_id": "dining-room"
+        },
+        {
+          "id": "why-quillfeather",
+          "type": "highlights",
+          "layout": "strip",
+          "items": [
+            {
+              "label": "Bread baked every morning",
+              "icon": "chef-hat"
+            },
+            {
+              "label": "A menu that changes with the season",
+              "icon": "leaf"
+            },
+            {
+              "label": "Step-free entrance",
+              "icon": "accessibility"
+            },
+            {
+              "label": "Order online for collection",
+              "icon": "package"
+            }
+          ]
+        },
+        {
+          "id": "about",
+          "type": "about",
+          "layout": "split",
+          "heading": "A small kitchen with a short menu",
+          "body": "We cook a handful of dishes well, and change them when the produce changes. Everything is made here, from the bread to the ice cream.\n\nThe dining room seats thirty, so on Friday and Saturday evenings it is best to book.",
+          "image_id": "kitchen"
+        },
+        {
+          "id": "reviews",
+          "type": "reviews",
+          "layout": "featured",
+          "heading": "What our guests say",
+          "items": [
+            {
+              "reviewer_name": "Wendeline Ashcombe",
+              "text": "We came for a quick dinner and stayed for dessert. The carrots were the best thing I ate all month.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Bertrand Oakhollow",
+              "text": "Friendly, unhurried service, and they were happy to change a dish for my daughter.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Ottilie Merriweather",
+              "text": "Ordered for collection on a Sunday. It was ready when they said it would be and still warm at home.",
+              "source": "client_provided"
+            }
+          ]
+        },
+        {
+          "id": "gallery",
+          "type": "gallery",
+          "layout": "masonry",
+          "heading": "From the kitchen",
+          "media_ids": [
+            "dish-carrots",
+            "dish-fish",
+            "dish-tart",
+            "dish-bread"
+          ]
+        },
+        {
+          "id": "find-us",
+          "type": "location",
+          "layout": "card",
+          "heading": "Find us",
+          "intro": "On the corner of Inkwell Lane, opposite the old print works."
+        },
+        {
+          "id": "order",
+          "type": "cta_band",
+          "layout": "split",
+          "heading": "Dinner at home tonight?",
+          "text": "Order online and collect from the side door."
+        }
+      ]
+    },
+    {
+      "slug": "menu",
+      "nav_label": "Menu",
+      "seo": {
+        "title": "Menu | Quillfeather Kitchen",
+        "description": "The dinner menu and drinks at Quillfeather Kitchen. Prices include tax. The menu changes with the season."
+      },
+      "sections": [
+        {
+          "id": "menu-hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Menu",
+          "subheading": "The menu changes with the season. Ask us about allergies before you order."
+        },
+        {
+          "id": "food",
+          "type": "price_list",
+          "layout": "columns",
+          "heading": "Food",
+          "intro": "Prices include tax.",
+          "groups": [
+            {
+              "name": "Starters",
+              "items": [
+                {
+                  "name": "Bread and butter",
+                  "description": "Today's loaf with cultured butter.",
+                  "price": "$6"
+                },
+                {
+                  "name": "Slow-roasted heritage carrots with brown butter, hazelnut crumb and whipped goat's curd",
+                  "price": "$14"
+                },
+                {
+                  "name": "Soup of the day",
+                  "description": "Ask your server.",
+                  "price": "$9"
+                }
+              ]
+            },
+            {
+              "name": "Mains",
+              "note": "Served with a green salad.",
+              "items": [
+                {
+                  "name": "Fish of the day",
+                  "description": "Whatever the boat brought in, with a herb sauce.",
+                  "price": "Market price"
+                },
+                {
+                  "name": "Braised beef shin",
+                  "description": "Slow-cooked for six hours, with mash.",
+                  "price": "$26"
+                },
+                {
+                  "name": "Mushroom and leek pie",
+                  "description": "Under a buttery crust.",
+                  "price": "$21"
+                }
+              ]
+            },
+            {
+              "name": "Sides",
+              "items": [
+                {
+                  "name": "Fries",
+                  "price": "$5"
+                },
+                {
+                  "name": "Greens",
+                  "description": "Whatever is good this week, with lemon.",
+                  "price": "$6"
+                }
+              ]
+            },
+            {
+              "name": "Desserts",
+              "items": [
+                {
+                  "name": "Dark chocolate tart",
+                  "description": "With whipped cream.",
+                  "price": "$10"
+                },
+                {
+                  "name": "Ice cream",
+                  "description": "Made here, by the scoop.",
+                  "price": "from $4"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "drinks",
+          "type": "price_list",
+          "layout": "cards",
+          "heading": "Drinks",
+          "groups": [
+            {
+              "name": "Wine by the glass",
+              "items": [
+                {
+                  "name": "House red",
+                  "price": "$9"
+                },
+                {
+                  "name": "House white",
+                  "price": "$9"
+                },
+                {
+                  "name": "Sparkling",
+                  "price": "$11"
+                }
+              ]
+            },
+            {
+              "name": "Beer and cider",
+              "items": [
+                {
+                  "name": "Draught lager",
+                  "price": "$7"
+                },
+                {
+                  "name": "Dry cider",
+                  "price": "$7"
+                }
+              ]
+            },
+            {
+              "name": "Soft drinks",
+              "items": [
+                {
+                  "name": "Lemonade, made here",
+                  "price": "$4"
+                },
+                {
+                  "name": "Sparkling water",
+                  "price": "$3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "visit",
+      "nav_label": "Visit",
+      "seo": {
+        "title": "Visit and book | Quillfeather Kitchen",
+        "description": "Where to find Quillfeather Kitchen on Inkwell Lane, opening hours, parking and how to book a table."
+      },
+      "sections": [
+        {
+          "id": "location",
+          "type": "location",
+          "layout": "split",
+          "heading": "Visit us",
+          "intro": "We are on the corner of Inkwell Lane.",
+          "notes": "There is street parking on Inkwell Lane after 6 PM. The entrance and the dining room are step-free.",
+          "image_id": "storefront"
+        },
+        {
+          "id": "book",
+          "type": "booking",
+          "layout": "button",
+          "heading": "Book a table",
+          "intro": "Tables of up to six can book online. For larger groups, please call."
+        },
+        {
+          "id": "faq",
+          "type": "faq",
+          "layout": "accordion",
+          "heading": "Good to know",
+          "items": [
+            {
+              "question": "Can you cater for allergies?",
+              "answer": "Tell us when you book and again when you order. Most dishes can be changed, and we will say so if one cannot."
+            },
+            {
+              "question": "Do you take walk-ins?",
+              "answer": "Yes, when there is a free table. On Friday and Saturday evenings it is best to book."
+            },
+            {
+              "question": "Can I order for collection?",
+              "answer": "Yes. Order online and collect from the side door on Inkwell Lane."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

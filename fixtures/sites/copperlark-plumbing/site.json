@@ -1,8 +1,10 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "business": {
     "name": "Copperlark Plumbing",
     "trade": "plumber",
+    "kind": "trade",
+    "serves": "on_site",
     "tagline": "Leaks, drains and boilers, fixed the same day where we can.",
     "about": "Copperlark Plumbing is a fictional two-van plumbing business, invented as test data for Solise Digitals.",
     "phone": "+15555550111",

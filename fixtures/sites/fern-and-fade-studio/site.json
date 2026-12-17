@@ -1,8 +1,10 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "business": {
     "name": "Fern & Fade Studio",
     "trade": "hair salon",
+    "kind": "beauty",
+    "serves": "at_location",
     "tagline": "Cuts and colour in a quiet four-chair studio.",
     "about": "Fern & Fade Studio is a fictional hair salon, invented as test data for Solise Digitals.",
     "phone": "+15555550122",
@@ -13,10 +15,6 @@
       "region": "Example State",
       "postal_code": "00000"
     },
-    "service_areas": [
-      "Brindlemere",
-      "The Old Dyeworks Quarter"
-    ],
     "hours": {
       "periods": [
         {
