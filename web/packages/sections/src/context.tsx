@@ -19,15 +19,32 @@ export interface ResolvedImage {
 }
 
 /**
- * Turns a media id from the site file into an image. Components never build
+ * Turns an image asset's id from the site file into an image. Components never build
  * image URLs themselves; the static builder (task 1.4) supplies the real one.
  */
 export type MediaResolver = (id: string) => ResolvedImage;
+
+/** A video ready for a `<video>`: what `resolveVideo` returns. */
+export interface ResolvedVideo {
+  readonly src: string;
+  /** Intrinsic width in pixels. */
+  readonly width: number;
+  /** Intrinsic height in pixels. */
+  readonly height: number;
+}
+
+/**
+ * Turns a video asset's id from the site file into a playable source. Like
+ * images, components never build the URL; the static builder supplies it.
+ * The poster and the description come from the site file.
+ */
+export type VideoResolver = (id: string) => ResolvedVideo;
 
 /** How to render: passed to `renderPage` by its caller. */
 export interface RenderContext {
   readonly mode: RenderMode;
   readonly resolveMedia: MediaResolver;
+  readonly resolveVideo: VideoResolver;
   /** The footer's copyright year. Defaults to the current year. */
   readonly year?: number;
 }

@@ -19,7 +19,7 @@ import { parseArgs } from "node:util";
 import { themes } from "@solise/site-types";
 import type { SiteFile, ThemeId } from "@solise/site-types";
 
-import { fakeMediaResolver } from "../src/fake-media.ts";
+import { fakeMediaResolver, fakeVideoResolver } from "../src/fake-media.ts";
 import { withOtherLayouts } from "../src/layouts.ts";
 import { renderPage } from "../src/index.ts";
 
@@ -73,6 +73,7 @@ async function frames(site: SiteFile, slug: string): Promise<string> {
     const html = await renderPage(themed, slug, {
       mode: "preview",
       resolveMedia: fakeMediaResolver(themed),
+      resolveVideo: fakeVideoResolver(themed),
     });
     const doc = escape(html);
     columns.push(`<div class="theme">
