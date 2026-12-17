@@ -14,6 +14,7 @@ import type { SiteFile, ThemeId } from "@solise/site-types";
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
 import type { RenderMode, SectionPosition } from "./context.tsx";
 import { fakeMediaResolver } from "./fake-media.ts";
+import { withOtherLayouts } from "./layouts.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { renderPage } from "./render.tsx";
 
@@ -44,22 +45,34 @@ export interface RenderCase {
 }
 
 /**
- * Every page of both samples in every theme in preview, and the minimal
- * sample in every theme in publish. The full sample holds placeholders, so
- * it cannot render in publish.
+ * The samples the page checks run over: both valid samples, and the full
+ * sample with every section switched to its other layout, so both layouts
+ * of every section type are covered.
+ */
+function samples(): (readonly [string, SiteFile, readonly RenderMode[]])[] {
+  const full = loadSample("full");
+  return [
+    ["minimal", loadSample("minimal"), ["preview", "publish"]],
+    ["full", full, ["preview"]],
+    ["full (other layouts)", withOtherLayouts(full), ["preview"]],
+  ];
+}
+
+/**
+ * Every page of every sample in every theme in preview, and the minimal
+ * sample in every theme in publish too. The full sample holds placeholders,
+ * so it cannot render in publish.
  */
 export function renderCases(): RenderCase[] {
   const cases: RenderCase[] = [];
-  for (const sample of ["minimal", "full"] as const) {
+  for (const [label, sample, modes] of samples()) {
     for (const id of THEME_IDS) {
-      const site = inTheme(loadSample(sample), id);
+      const site = inTheme(sample, id);
       for (const page of site.pages) {
-        const modes: RenderMode[] =
-          sample === "minimal" ? ["preview", "publish"] : ["preview"];
         for (const mode of modes) {
           const slug = page.slug || "home";
           cases.push({
-            name: `${sample} /${slug} in ${id}, ${mode}`,
+            name: `${label} /${slug} in ${id}, ${mode}`,
             site,
             slug: page.slug,
             mode,

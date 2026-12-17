@@ -3,14 +3,18 @@
  * package: they only work inside `renderPage`. The `site-section` skill says
  * when to add one.
  */
+export { Backdrop, PANELS } from "./backdrop.tsx";
+export type { BackdropProps, PanelSpec } from "./backdrop.tsx";
 export { Button } from "./button.tsx";
-export type { ButtonProps } from "./button.tsx";
+export type { ButtonProps, ButtonVariant } from "./button.tsx";
 export { Heading } from "./heading.tsx";
 export type { HeadingProps } from "./heading.tsx";
 export { Image } from "./image.tsx";
 export type { ImageProps } from "./image.tsx";
+export { OpeningHoursList } from "./opening-hours.tsx";
 export { headingId, Section } from "./section.tsx";
-export type { SectionProps } from "./section.tsx";
+export type { SectionProps, SectionTone } from "./section.tsx";
+export { ServiceAreaList } from "./service-areas.tsx";
 export { Text } from "./text.tsx";
 export type { TextProps } from "./text.tsx";
 export { VisuallyHidden } from "./visually-hidden.tsx";

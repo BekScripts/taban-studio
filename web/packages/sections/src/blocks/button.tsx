@@ -5,18 +5,23 @@ export interface ButtonProps {
   readonly children: ReactNode;
   /**
    * `primary` follows the theme's button style (solid, outline or pill);
-   * `secondary` is always an outline in the primary colour.
+   * `secondary` is always an outline in the primary colour; `inverse` is for
+   * a primary-colour background: an `on_primary` fill with primary text, and
+   * a focus outline in `on_primary` so it stays visible there.
    */
-  readonly variant?: "primary" | "secondary";
+  readonly variant?: ButtonVariant;
 }
 
-const SHARED =
-  "inline-flex min-h-tap items-center justify-center rounded-button border px-5 py-2 text-center no-underline";
+export type ButtonVariant = "primary" | "secondary" | "inverse";
 
-const VARIANTS = {
+const SHARED =
+  "inline-flex min-h-tap min-w-tap items-center justify-center rounded-button border px-5 py-2 text-center no-underline";
+
+const VARIANTS: Readonly<Record<ButtonVariant, string>> = {
   primary: `${SHARED} border-button-border bg-button-background text-button-text`,
   secondary: `${SHARED} border-primary bg-transparent text-primary`,
-} as const;
+  inverse: `${SHARED} border-on-primary bg-on-primary text-primary focus-visible:outline-on-primary`,
+};
 
 /**
  * A link drawn as a button, from the theme's `--button-*` properties. At

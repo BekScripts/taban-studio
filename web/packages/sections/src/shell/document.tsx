@@ -31,7 +31,7 @@ export function Document(): ReactNode {
       <body>
         <a
           href="#main"
-          className="sr-only min-h-tap focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:inline-flex focus:items-center focus:bg-background focus:px-3"
+          className="sr-only min-h-tap min-w-tap focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:inline-flex focus:items-center focus:bg-background focus:px-3"
         >
           Skip to content
         </a>

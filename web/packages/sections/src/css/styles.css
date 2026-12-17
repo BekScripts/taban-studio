@@ -40,6 +40,8 @@
   --leading-body: var(--line-height-body);
   --leading-heading: var(--line-height-heading);
 
+  /* Zero is not a size: it lets `inset-0` pin a backdrop image to its frame. */
+  --spacing-0: 0px;
   --spacing-1: var(--space-1);
   --spacing-2: var(--space-2);
   --spacing-3: var(--space-3);
@@ -64,6 +66,12 @@
    shadow does not need. */
 @utility shadow-card {
   box-shadow: var(--shadow-card);
+}
+
+/* A label and value list (opening hours): labels as wide as the longest, the
+   values lined up beside them. */
+@utility grid-cols-label {
+  grid-template-columns: max-content 1fr;
 }
 
 @layer base {
