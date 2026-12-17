@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  Backdrop,
   Button,
   Heading,
   Image,
+  OpeningHoursList,
   Section,
+  ServiceAreaList,
   Text,
   VisuallyHidden,
 } from "./blocks/index.ts";
@@ -21,7 +24,7 @@ const placeholder = {
 describe("Section", () => {
   it("is labelled by its heading and sits in the content width", () => {
     const html = renderBlock(
-      <Section section={{ id: "about" }} surface={true}>
+      <Section section={{ id: "about" }} tone="surface">
         x
       </Section>,
     );
@@ -31,6 +34,28 @@ describe("Section", () => {
     );
     expect(html).toContain("bg-surface");
     expect(html).toContain("max-w-content");
+  });
+
+  it("sets on_primary text on the primary tone", () => {
+    const html = renderBlock(
+      <Section section={{ id: "cta" }} tone="primary">
+        x
+      </Section>,
+    );
+
+    expect(html).toContain('class="bg-primary text-on-primary py-6 md:py-7"');
+  });
+
+  it("leaves spacing and width to its child when it bleeds", () => {
+    const html = renderBlock(
+      <Section section={{ id: "cta" }} bleed={true}>
+        x
+      </Section>,
+    );
+
+    expect(html).toBe(
+      '<section id="cta" aria-labelledby="cta-heading">x</section>',
+    );
   });
 });
 
@@ -115,6 +140,18 @@ describe("Button", () => {
 
     expect(html).toContain("border-primary bg-transparent text-primary");
   });
+
+  it("inverts on a primary background, focus outline included", () => {
+    const html = renderBlock(
+      <Button href="#" variant="inverse">
+        Call
+      </Button>,
+    );
+
+    expect(html).toContain(
+      "bg-on-primary text-primary focus-visible:outline-on-primary",
+    );
+  });
 });
 
 describe("Image", () => {
@@ -128,21 +165,93 @@ describe("Image", () => {
     expect(html).toMatch(/alt="[^"]+"/);
   });
 
-  it("loads lazily below the first screen", () => {
+  it("loads lazily, even in the first visible section", () => {
     const html = renderBlock(<Image mediaId="van-photo" />, {
-      position: LATER,
+      position: FIRST,
     });
 
     expect(html).toContain('loading="lazy"');
+    expect(html).not.toContain("fetchPriority");
   });
 
-  it("loads eagerly, with high priority, in the first visible section", () => {
-    const html = renderBlock(<Image mediaId="van-photo" />, {
+  it("loads eagerly, with high priority, as the priority image", () => {
+    const html = renderBlock(<Image mediaId="van-photo" priority={true} />, {
       position: FIRST,
     });
 
     expect(html).toContain('loading="eager"');
     expect(html).toContain('fetchPriority="high"');
+  });
+
+  it("fills its frame, behind its content, when it covers", () => {
+    const html = renderBlock(<Image mediaId="van-photo" fit="cover" />);
+
+    expect(html).toContain(
+      'class="absolute inset-0 -z-10 h-full w-full object-cover"',
+    );
+  });
+});
+
+describe("Backdrop", () => {
+  it("puts the image behind a solid panel that holds the content", () => {
+    const html = renderBlock(
+      <Backdrop mediaId="van-photo" panel="surface">
+        <p>Hello</p>
+      </Backdrop>,
+    );
+
+    expect(html).toMatch(
+      /^<div class="relative isolate overflow-hidden"><img [^>]*object-cover"\/><div data-panel="surface" class="bg-surface text-text"><p>Hello<\/p><\/div><\/div>$/,
+    );
+  });
+
+  it("can show the image below the content on phones, the panel from md up", () => {
+    const html = renderBlock(
+      <Backdrop mediaId="van-photo" panel="background" belowOnPhones={true}>
+        <p>Hello</p>
+      </Backdrop>,
+    );
+
+    expect(html).toContain(
+      '<div data-panel="background" class="md:bg-background md:text-text"><p>Hello</p></div><img ',
+    );
+    expect(html).toContain("md:absolute md:inset-0 md:-z-10");
+  });
+});
+
+describe("OpeningHoursList", () => {
+  it("lists every weekday, one line per period, then the note", () => {
+    const html = renderBlock(
+      <OpeningHoursList hours={loadSample("full").business.hours} />,
+    );
+
+    expect(html).toContain(
+      '<dt>Monday</dt><dd><span class="block">8:00 AM – 12:00 PM</span><span class="block">1:00 PM – 5:00 PM</span></dd>',
+    );
+    expect(html).toContain(
+      '<dt>Sunday</dt><dd><span class="block">Closed</span></dd>',
+    );
+    expect(html.match(/<dt>/g)).toHaveLength(7);
+    expect(html).toContain("Owner to confirm whether emergency call-outs");
+  });
+
+  it("throws in publish when the hours are a placeholder", () => {
+    expect(() =>
+      renderBlock(<OpeningHoursList hours={placeholder} />, {
+        mode: "publish",
+      }),
+    ).toThrow(UnpublishablePlaceholderError);
+  });
+});
+
+describe("ServiceAreaList", () => {
+  it("lists the areas in order, with a badge for a placeholder", () => {
+    const html = renderBlock(
+      <ServiceAreaList areas={["North Example", placeholder]} />,
+    );
+
+    expect(html).toMatch(/^<ul [^>]*><li><span [^>]*>North Example<\/span>/);
+    expect(html).toContain("Needs:");
   });
 });
 

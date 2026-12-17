@@ -1,14 +1,12 @@
 import type { ReactNode } from "react";
-import type {
-  OpeningHours,
-  PostalAddress,
-  SocialLinks,
-} from "@solise/site-types";
+import type { PostalAddress, SocialLinks } from "@solise/site-types";
 
+import { OpeningHoursList } from "../blocks/opening-hours.tsx";
+import { ServiceAreaList } from "../blocks/service-areas.tsx";
 import { Text } from "../blocks/text.tsx";
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
-import { formatDay, formatPhone, WEEKDAYS } from "../format.ts";
+import { formatPhone } from "../format.ts";
 
 const LINK = "inline-flex min-h-tap items-center";
 const TITLE = "font-heading text-subheading";
@@ -19,22 +17,6 @@ const SOCIAL: readonly (readonly [keyof SocialLinks, string])[] = [
   ["google_business_profile", "Google"],
   ["yelp", "Yelp"],
 ];
-
-function Hours({ hours }: { readonly hours: OpeningHours }): ReactNode {
-  return (
-    <>
-      <dl>
-        {WEEKDAYS.map(([day, name]) => (
-          <div key={day} className="flex flex-wrap gap-x-3">
-            <dt>{name}</dt>
-            <dd>{formatDay(hours.periods, day)}</dd>
-          </div>
-        ))}
-      </dl>
-      {hours.note == null ? null : <Text value={hours.note} tone="muted" />}
-    </>
-  );
-}
 
 function Address({ address }: { readonly address: PostalAddress }): ReactNode {
   return (
@@ -84,21 +66,12 @@ export function Footer(): ReactNode {
         {areas.length === 0 ? null : (
           <div className="flex flex-col gap-2">
             <h2 className={TITLE}>Service areas</h2>
-            <ul>
-              {areas.map((area, index) => (
-                // The list is fixed for a render, so the index is a stable key.
-                <li key={index}>
-                  <Text value={area} as="span" />
-                </li>
-              ))}
-            </ul>
+            <ServiceAreaList areas={areas} />
           </div>
         )}
         <div className="flex flex-col gap-2">
           <h2 className={TITLE}>Opening hours</h2>
-          <Fill value={business.hours}>
-            {(hours) => <Hours hours={hours} />}
-          </Fill>
+          <OpeningHoursList hours={business.hours} />
         </div>
       </div>
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-5 px-4 pb-6">

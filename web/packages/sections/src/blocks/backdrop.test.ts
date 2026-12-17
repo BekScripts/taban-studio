@@ -1,0 +1,135 @@
+/**
+ * The text-over-image rule, checked by arithmetic. axe-core cannot measure
+ * contrast against an image, so for every panel text can sit on over a
+ * picture, the panel is blended at its opacity over the two extreme pixels
+ * the picture could show there, pure white and pure black, and every colour
+ * drawn on the panel must reach its minimum against both results. This runs
+ * for every theme and every accepted colour override.
+ */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { themes } from "@solise/site-types";
+import type { ThemeColours, ThemeId } from "@solise/site-types";
+import { describe, expect, it } from "vitest";
+
+import { PANELS } from "./backdrop.tsx";
+
+type Rgb = readonly [number, number, number];
+
+const WHITE: Rgb = [255, 255, 255];
+const BLACK: Rgb = [0, 0, 0];
+
+function rgb(hex: string): Rgb {
+  return [1, 3, 5].map((start) =>
+    Number.parseInt(hex.slice(start, start + 2), 16),
+  ) as unknown as Rgb;
+}
+
+/** A colour at `opacity` composited over `under`, as the browser does. */
+function blend(over: Rgb, opacity: number, under: Rgb): Rgb {
+  return over.map(
+    (channel, index) => opacity * channel + (1 - opacity) * (under[index] ?? 0),
+  ) as unknown as Rgb;
+}
+
+/** WCAG 2.x relative luminance. */
+function luminance(colour: Rgb): number {
+  const [red, green, blue] = colour.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  }) as unknown as Rgb;
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(first: Rgb, second: Rgb): number {
+  const [lighter, darker] = [luminance(first), luminance(second)].sort(
+    (a, b) => b - a,
+  );
+  return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
+}
+
+interface OverrideCase {
+  readonly name: string;
+  readonly colours: ThemeColours;
+}
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../../../..");
+const overrideCases = JSON.parse(
+  readFileSync(join(root, "contracts/theme-override-cases.json"), "utf8"),
+) as OverrideCase[];
+
+/**
+ * A site file is only valid when its primary colour reaches 4.5:1 against
+ * the theme's background and surface (an accent override is always valid:
+ * accent is only a fill). The override cases include rejected ones, which
+ * can never be rendered, so they are left out.
+ */
+function accepted({ colours }: OverrideCase): boolean {
+  const primary = rgb(colours.primary);
+  return (
+    contrast(primary, rgb(colours.background)) >= 4.5 &&
+    contrast(primary, rgb(colours.surface)) >= 4.5
+  );
+}
+
+const palettes: (readonly [string, ThemeColours])[] = [
+  ...(Object.keys(themes) as ThemeId[]).map(
+    (id) => [`${id}, as designed`, themes[id].colours] as const,
+  ),
+  ...overrideCases
+    .filter(accepted)
+    .map((testCase) => [testCase.name, testCase.colours] as const),
+];
+
+describe("the override cases", () => {
+  it("include accepted primary overrides in every theme", () => {
+    expect(palettes.length).toBeGreaterThan(Object.keys(themes).length + 10);
+    expect(palettes.map(([name]) => name)).toContain("bold primary #ffcc00");
+    expect(palettes.map(([name]) => name)).not.toContain(
+      "clean primary #ffffff",
+    );
+  });
+});
+
+describe.each(Object.entries(PANELS))("the %s panel", (_name, panel) => {
+  it("is solid, unless a translucent fill has been checked here", () => {
+    expect(panel.opacity).toBeGreaterThan(0);
+    expect(panel.opacity).toBeLessThanOrEqual(1);
+  });
+
+  it.each(palettes)(
+    "keeps every colour on it readable over any picture: %s",
+    (_palette, colours) => {
+      const fill = rgb(colours[panel.fill]);
+      const extremes = [
+        blend(fill, panel.opacity, WHITE),
+        blend(fill, panel.opacity, BLACK),
+      ];
+      for (const [foreground, minimum] of panel.foregrounds) {
+        for (const under of extremes) {
+          const ratio = contrast(rgb(colours[foreground]), under);
+          expect(
+            ratio,
+            `${foreground} on ${panel.fill}`,
+          ).toBeGreaterThanOrEqual(minimum);
+        }
+      }
+    },
+  );
+});
+
+describe("the worst-case arithmetic", () => {
+  it("fails a translucent dark overlay too weak for white text", () => {
+    const overlay = blend(BLACK, 0.4, WHITE);
+
+    expect(contrast(WHITE, overlay)).toBeLessThan(4.5);
+  });
+
+  it("passes a dark overlay strong enough for white text", () => {
+    const overlay = blend(BLACK, 0.6, WHITE);
+
+    expect(contrast(WHITE, overlay)).toBeGreaterThanOrEqual(4.5);
+  });
+});

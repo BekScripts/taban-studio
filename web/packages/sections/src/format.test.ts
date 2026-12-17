@@ -39,18 +39,19 @@ describe("formatDay", () => {
     { day: "sat", opens: "22:00", closes: "06:00" },
   ] as const;
 
-  it("joins a split day's periods in order", () => {
-    expect(formatDay(periods, "mon")).toBe(
-      "8:00 AM – 12:00 PM, 1:00 PM – 5:00 PM",
-    );
+  it("gives a split day one line per period, in order", () => {
+    expect(formatDay(periods, "mon")).toEqual([
+      "8:00 AM – 12:00 PM",
+      "1:00 PM – 5:00 PM",
+    ]);
   });
 
   it("shows overnight hours as stored", () => {
-    expect(formatDay(periods, "sat")).toBe("10:00 PM – 6:00 AM");
+    expect(formatDay(periods, "sat")).toEqual(["10:00 PM – 6:00 AM"]);
   });
 
   it("shows a day with no period as closed", () => {
-    expect(formatDay(periods, "sun")).toBe("Closed");
+    expect(formatDay(periods, "sun")).toEqual(["Closed"]);
   });
 });
 

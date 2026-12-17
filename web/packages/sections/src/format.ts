@@ -24,7 +24,7 @@ export function formatTime(time: string): string {
   return `${String(clock)}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
-/** The weekdays, Monday first, with the names shown in the footer. */
+/** The weekdays, Monday first, with the names shown in opening hours. */
 export const WEEKDAYS = [
   ["mon", "Monday"],
   ["tue", "Tuesday"],
@@ -36,19 +36,20 @@ export const WEEKDAYS = [
 ] as const satisfies readonly (readonly [OpeningPeriod["day"], string])[];
 
 /**
- * One weekday's opening hours as a line: its periods in the order the site
- * file lists them, joined with commas, or `Closed` when it has none.
+ * One weekday's opening hours, one line for each period in the order the
+ * site file lists them (`8:00 AM – 12:00 PM`), or `["Closed"]` when it has
+ * none.
  */
 export function formatDay(
   periods: readonly OpeningPeriod[],
   day: OpeningPeriod["day"],
-): string {
+): readonly string[] {
   const spans = periods
     .filter((period) => period.day === day)
     .map(
       (period) => `${formatTime(period.opens)} – ${formatTime(period.closes)}`,
     );
-  return spans.length > 0 ? spans.join(", ") : "Closed";
+  return spans.length > 0 ? spans : ["Closed"];
 }
 
 /** A page's path: `/` for the home page, `/<slug>/` for the others. */
