@@ -16,6 +16,12 @@ export interface ResolvedImage {
   /** Intrinsic height in pixels. */
   readonly height: number;
   readonly alt: string;
+  /**
+   * The same image at several widths, as a `srcset` value with width
+   * descriptors ("/media/van-480.webp 480w, …"). `src`, `width` and `height`
+   * then describe the largest of them. Left out when there is one file only.
+   */
+  readonly srcSet?: string;
 }
 
 /**

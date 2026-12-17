@@ -1,9 +1,10 @@
 /**
- * Lets Node run this package's `.tsx` files, for the preview script only:
- * `node --import ./scripts/jsx-loader.ts scripts/sections-preview.ts`.
- * Node strips types from `.ts` itself but cannot compile JSX; this compiles
- * `.tsx` with the TypeScript the workspace already has. Vitest and the Astro
- * builder compile JSX themselves and never load it (ADR 0010).
+ * Lets Node run this package's `.tsx` files without a build step:
+ * `node --import @solise/sections/jsx-loader <script>`. The preview script
+ * and the static builder (`@solise/builder`) run under it. Node strips types
+ * from `.ts` itself but cannot compile JSX; this compiles `.tsx` with the
+ * TypeScript the workspace already has. Vitest compiles JSX itself and never
+ * loads it (ADR 0010, ADR 0011).
  */
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";

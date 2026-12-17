@@ -156,6 +156,13 @@ describe("Button", () => {
 });
 
 describe("Image", () => {
+  it("has no srcset or sizes when the resolver gives one file", () => {
+    const html = renderBlock(<Image mediaId="van-photo" sizes="50vw" />);
+
+    expect(html).not.toContain("srcset");
+    expect(html).not.toContain("sizes");
+  });
+
   it("resolves the media id and keeps its size and alt text", () => {
     const html = renderBlock(<Image mediaId="van-photo" />, {
       position: LATER,

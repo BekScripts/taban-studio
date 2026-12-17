@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ServiceItem, ServicesSection } from "@solise/site-types";
 
-import { Heading, Image, Section, Text } from "../blocks/index.ts";
+import { Heading, Image, Section, SIZES, Text } from "../blocks/index.ts";
 
 /**
  * What the business does: a heading, an optional intro, and the services in
@@ -39,6 +39,7 @@ export function Services({
               {!withImages || item.image_id == null ? null : (
                 <Image
                   mediaId={item.image_id}
+                  sizes={SIZES.half}
                   className="aspect-3/2 w-full rounded-small object-cover"
                 />
               )}
