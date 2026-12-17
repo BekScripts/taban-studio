@@ -8,7 +8,7 @@ import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
 import { formatPhone } from "../format.ts";
 
-const LINK = "inline-flex min-h-tap items-center";
+const LINK = "inline-flex min-h-tap min-w-tap items-center justify-center";
 const TITLE = "font-heading text-subheading";
 
 const SOCIAL: readonly (readonly [keyof SocialLinks, string])[] = [

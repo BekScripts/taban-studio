@@ -128,6 +128,7 @@ describe("Button", () => {
     const html = renderBlock(<Button href="/contact/">Get a quote</Button>);
 
     expect(html).toMatch(/^<a href="\/contact\/" class="[^"]*min-h-tap/);
+    expect(html).toMatch(/^<a href="\/contact\/" class="[^"]*min-w-tap/);
     expect(html).toContain("bg-button-background text-button-text");
   });
 

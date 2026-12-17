@@ -15,7 +15,7 @@ export interface ButtonProps {
 export type ButtonVariant = "primary" | "secondary" | "inverse";
 
 const SHARED =
-  "inline-flex min-h-tap items-center justify-center rounded-button border px-5 py-2 text-center no-underline";
+  "inline-flex min-h-tap min-w-tap items-center justify-center rounded-button border px-5 py-2 text-center no-underline";
 
 const VARIANTS: Readonly<Record<ButtonVariant, string>> = {
   primary: `${SHARED} border-button-border bg-button-background text-button-text`,

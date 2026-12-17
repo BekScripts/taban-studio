@@ -68,9 +68,12 @@ describe.each(cases.map((testCase) => [testCase.name]))("%s", (name) => {
     expect(styled).toEqual(["html"]);
   });
 
-  it("makes every link and control a 44px tap target", () => {
+  it("makes every link and control a 44px tap target, tall and wide", () => {
     for (const element of page(name).querySelectorAll("a, summary, button")) {
       expect(element.classList.contains("min-h-tap"), element.outerHTML).toBe(
+        true,
+      );
+      expect(element.classList.contains("min-w-tap"), element.outerHTML).toBe(
         true,
       );
     }
