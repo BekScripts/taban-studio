@@ -12,11 +12,16 @@ import { fileURLToPath } from "node:url";
 
 import { fontFilePath, themeFontFiles } from "@solise/sections";
 import type { SiteFile, ThemeId } from "@solise/site-types";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildSite } from "./build.ts";
 import { buildCatalog } from "./catalog.ts";
 import { prepareFonts } from "./fonts.ts";
+
+// These tests build whole sites: Python validation, image encoding and
+// dozens of pages. On a loaded or two-core machine one build can pass
+// Vitest's default five seconds, so they get room.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const FIXTURES = join(root, "fixtures/sites");

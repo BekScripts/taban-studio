@@ -20,12 +20,17 @@ import { fileURLToPath } from "node:url";
 
 import type { SiteFile } from "@solise/site-types";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildSite } from "./build.ts";
 import type { BuildOptions } from "./build.ts";
 import { BuildError } from "./errors.ts";
 import { validateWithPython } from "./validate.ts";
+
+// These tests build whole sites: Python validation, image encoding and
+// dozens of pages. On a loaded or two-core machine one build can pass
+// Vitest's default five seconds, so they get room.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const EXAMPLES = join(root, "contracts/examples");
