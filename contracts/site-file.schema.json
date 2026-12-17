@@ -56,10 +56,11 @@
           "description": "An image beside the text."
         },
         "layout": {
-          "description": "How text and image are arranged.",
+          "description": "How text and image are arranged. overlap: a large image with the text on a card overlapping its edge.",
           "enum": [
             "split",
-            "stacked"
+            "stacked",
+            "overlap"
           ],
           "type": "string"
         },
@@ -343,10 +344,11 @@
           "type": "string"
         },
         "layout": {
-          "description": "How wide the band is.",
+          "description": "How the band is arranged. split: the text on one side and the action on the other.",
           "enum": [
             "full_width",
-            "inset"
+            "inset",
+            "split"
           ],
           "type": "string"
         },
@@ -1284,10 +1286,11 @@
           "type": "array"
         },
         "layout": {
-          "description": "How the reviews are arranged.",
+          "description": "How the reviews are arranged. featured: the first review, in the order written here, shown large, and the rest below it. Never chosen by rating.",
           "enum": [
             "carousel",
-            "grid"
+            "grid",
+            "featured"
           ],
           "type": "string"
         },
@@ -1596,10 +1599,11 @@
           "type": "array"
         },
         "layout": {
-          "description": "How the services are arranged.",
+          "description": "How the services are arranged. tiles: compact icon-led tiles, for many short services.",
           "enum": [
             "grid",
-            "list"
+            "list",
+            "tiles"
           ],
           "type": "string"
         },
@@ -1704,7 +1708,9 @@
           "enum": [
             "clean",
             "warm",
-            "bold"
+            "bold",
+            "soft",
+            "rich"
           ],
           "type": "string"
         },

@@ -236,3 +236,34 @@ def test_scrim_opacity_has_a_floor() -> None:
 
     with pytest.raises(ValidationError, match=r"greater than or equal to 0\.5"):
         ThemeTokens.model_validate(data)
+
+
+ROOT_FONT_PX = 16
+SMALLEST_FINE_HEADING_PX = 20
+"""The smallest a heading set in a fine, small-lettered face may be on a phone."""
+
+
+@pytest.mark.parametrize("theme_id", get_args(ThemeId))
+def test_a_fine_heading_face_is_never_set_small(theme_id: ThemeId) -> None:
+    typography = THEMES[theme_id].typography
+    if typography.heading_face.file != "cormorant":
+        return
+
+    # Headings only: the body face is a different family.
+    assert typography.body_face.file != "cormorant"
+    # Every heading role, at its smallest (a 375px phone), is 20px or more.
+    scale = typography.scale
+    for role in (scale.subheading, scale.heading, scale.display):
+        assert role.at_phone * ROOT_FONT_PX >= SMALLEST_FINE_HEADING_PX
+
+
+def test_the_two_new_themes_suit_beauty_and_food() -> None:
+    soft, rich = THEMES["soft"], THEMES["rich"]
+
+    assert soft.typography.heading_face.family == "Cormorant"
+    assert soft.typography.body_face.family == "Jost"
+    assert rich.typography.heading_face.family == "Playfair Display"
+    assert rich.typography.body_face.family == "Figtree"
+    # rich is dark, like bold, but warm: its background is redder than it is blue.
+    background = rich.colours.background
+    assert int(background[1:3], 16) > int(background[5:7], 16)

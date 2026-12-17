@@ -135,7 +135,13 @@ describe("generated themes", () => {
     ) as ThemeId[];
     const fromThemes: ThemeId[] = fromSiteFile;
 
-    expect(fromThemes.sort()).toEqual(["bold", "clean", "warm"]);
+    expect(fromThemes.sort()).toEqual([
+      "bold",
+      "clean",
+      "rich",
+      "soft",
+      "warm",
+    ]);
   });
 
   it("pass every checked contrast pair in every theme", () => {

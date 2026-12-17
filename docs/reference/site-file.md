@@ -71,12 +71,12 @@ JSON Schema cannot express these, so only `parse_site_file` checks them.
 | --- | --- |
 | `hero` | `centered`, `split`, `cover` |
 | `highlights` | `strip`, `cards` |
-| `services` | `grid`, `list` |
-| `about` | `split`, `stacked` |
-| `reviews` | `carousel`, `grid` |
+| `services` | `grid`, `list`, `tiles` |
+| `about` | `split`, `stacked`, `overlap` |
+| `reviews` | `carousel`, `grid`, `featured` |
 | `gallery` | `grid`, `masonry` |
 | `service_area_hours` | `side_by_side`, `stacked` |
-| `cta_band` | `full_width`, `inset` |
+| `cta_band` | `full_width`, `inset`, `split` |
 | `quote_form` | `split`, `centered` |
 | `booking` | `embed`, `button` |
 | `faq` | `accordion`, `two_column` |
@@ -120,7 +120,7 @@ The theme the site is rendered with, and optional colour overrides.
 
 | Field | Type | Required | Placeholder | Description |
 | --- | --- | --- | --- | --- |
-| `id` | one of `clean`, `warm`, `bold` | yes | no | The theme's id: one of the themes in the catalogue. |
+| `id` | one of `clean`, `warm`, `bold`, `soft`, `rich` | yes | no | The theme's id: one of the themes in the catalogue. |
 | `primary_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface. |
 | `accent_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's accent colour, as #rrggbb. The accent is only ever a fill, so any colour is accepted. |
 
@@ -253,7 +253,7 @@ The services the business offers.
 | `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
 | `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
 | `type` | `"services"` | yes | no | Always `services`. |
-| `layout` | one of `grid`, `list` | yes | no | How the services are arranged. |
+| `layout` | one of `grid`, `list`, `tiles` | yes | no | How the services are arranged. tiles: compact icon-led tiles, for many short services. |
 | `heading` | text, 1 to 120 characters | yes | yes | The section heading. |
 | `intro` | text, 1 to 300 characters | no | yes | A line under the heading. |
 | `items` | list of [ServiceItem](#serviceitem), at least 1 | yes | no | The services, in display order. |
@@ -267,7 +267,7 @@ The business's story.
 | `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
 | `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
 | `type` | `"about"` | yes | no | Always `about`. |
-| `layout` | one of `split`, `stacked` | yes | no | How text and image are arranged. |
+| `layout` | one of `split`, `stacked`, `overlap` | yes | no | How text and image are arranged. overlap: a large image with the text on a card overlapping its edge. |
 | `heading` | text, 1 to 120 characters | yes | yes | The section heading. |
 | `body` | text, 1 to 2000 characters | yes | yes | The about text. |
 | `image_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | An image beside the text. |
@@ -281,7 +281,7 @@ Real reviews the business received. Leave the section out if there are none.
 | `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
 | `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
 | `type` | `"reviews"` | yes | no | Always `reviews`. |
-| `layout` | one of `carousel`, `grid` | yes | no | How the reviews are arranged. |
+| `layout` | one of `carousel`, `grid`, `featured` | yes | no | How the reviews are arranged. featured: the first review, in the order written here, shown large, and the rest below it. Never chosen by rating. |
 | `heading` | text, 1 to 120 characters | yes | yes | The section heading. |
 | `items` | list of [Review](#review), at least 1 | yes | no | The reviews, in display order. |
 
@@ -319,7 +319,7 @@ A strip prompting the visitor to take the site's primary action.
 | `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
 | `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
 | `type` | `"cta_band"` | yes | no | Always `cta_band`. |
-| `layout` | one of `full_width`, `inset` | yes | no | How wide the band is. |
+| `layout` | one of `full_width`, `inset`, `split` | yes | no | How the band is arranged. split: the text on one side and the action on the other. |
 | `heading` | text, 1 to 120 characters | yes | yes | The prompt. |
 | `text` | text, 1 to 300 characters | no | yes | A supporting line. |
 | `background_image_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | A background image. |

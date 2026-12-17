@@ -84,7 +84,10 @@ class ServicesSection(_Section):
     """The services the business offers."""
 
     type: Literal["services"]
-    layout: Literal["grid", "list"] = Field(description="How the services are arranged.")
+    layout: Literal["grid", "list", "tiles"] = Field(
+        description="How the services are arranged. tiles: compact icon-led tiles, for many "
+        "short services."
+    )
     heading: Fillable[Heading] = Field(description="The section heading.")
     intro: Fillable[ShortText] | None = Field(default=None, description="A line under the heading.")
     items: list[ServiceItem] = Field(min_length=1, description="The services, in display order.")
@@ -134,7 +137,10 @@ class AboutSection(_Section):
     """The business's story."""
 
     type: Literal["about"]
-    layout: Literal["split", "stacked"] = Field(description="How text and image are arranged.")
+    layout: Literal["split", "stacked", "overlap"] = Field(
+        description="How text and image are arranged. overlap: a large image with the text "
+        "on a card overlapping its edge."
+    )
     heading: Fillable[Heading] = Field(description="The section heading.")
     body: Fillable[LongText] = Field(description="The about text.")
     image_id: Slug | None = Field(default=None, description="An image beside the text.")
@@ -149,7 +155,10 @@ class ReviewsSection(_Section):
     """Real reviews the business received. Leave the section out if there are none."""
 
     type: Literal["reviews"]
-    layout: Literal["carousel", "grid"] = Field(description="How the reviews are arranged.")
+    layout: Literal["carousel", "grid", "featured"] = Field(
+        description="How the reviews are arranged. featured: the first review, in the order "
+        "written here, shown large, and the rest below it. Never chosen by rating."
+    )
     heading: Fillable[Heading] = Field(description="The section heading.")
     items: list[Review] = Field(min_length=1, description="The reviews, in display order.")
 
@@ -182,7 +191,10 @@ class CtaBandSection(_Section):
     """A strip prompting the visitor to take the site's primary action."""
 
     type: Literal["cta_band"]
-    layout: Literal["full_width", "inset"] = Field(description="How wide the band is.")
+    layout: Literal["full_width", "inset", "split"] = Field(
+        description="How the band is arranged. split: the text on one side and the action "
+        "on the other."
+    )
     heading: Fillable[Heading] = Field(description="The prompt.")
     text: Fillable[ShortText] | None = Field(default=None, description="A supporting line.")
     background_image_id: Slug | None = Field(default=None, description="A background image.")

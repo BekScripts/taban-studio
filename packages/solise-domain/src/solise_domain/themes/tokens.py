@@ -31,7 +31,16 @@ ColourRole = Literal[
 
 ButtonStyle = Literal["solid", "pill"]
 Shadow = Literal["subtle", "soft", "glow"]
-FontFile = Literal["inter", "fraunces", "source-sans-3", "archivo"]
+FontFile = Literal[
+    "inter",
+    "fraunces",
+    "source-sans-3",
+    "archivo",
+    "cormorant",
+    "jost",
+    "playfair-display",
+    "figtree",
+]
 """A font file the section library ships: a variable, Latin-subset woff2."""
 FallbackFont = Literal["Arial", "Georgia"]
 """A font every device has, shown until the real one arrives."""

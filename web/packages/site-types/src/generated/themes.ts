@@ -180,7 +180,15 @@ export interface FontFace {
   /**
    * Which shipped font file holds it.
    */
-  file: "inter" | "fraunces" | "source-sans-3" | "archivo";
+  file:
+    | "inter"
+    | "fraunces"
+    | "source-sans-3"
+    | "archivo"
+    | "cormorant"
+    | "jost"
+    | "playfair-display"
+    | "figtree";
   /**
    * The fallback's `line-gap-override`, in percent.
    */
@@ -221,7 +229,15 @@ export interface FontFace1 {
   /**
    * Which shipped font file holds it.
    */
-  file: "inter" | "fraunces" | "source-sans-3" | "archivo";
+  file:
+    | "inter"
+    | "fraunces"
+    | "source-sans-3"
+    | "archivo"
+    | "cormorant"
+    | "jost"
+    | "playfair-display"
+    | "figtree";
   /**
    * The fallback's `line-gap-override`, in percent.
    */
@@ -330,7 +346,7 @@ export interface FluidSize6 {
 }
 
 /** The id of a theme in the catalogue. */
-export type ThemeId = "bold" | "clean" | "warm";
+export type ThemeId = "bold" | "clean" | "rich" | "soft" | "warm";
 
 /** The name of one colour token. */
 export type ColourRole = keyof ThemeColours;
@@ -523,6 +539,188 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
         subheading: {
           at_desktop: 1.5,
           at_phone: 1.25,
+        },
+      },
+    },
+  },
+  rich: {
+    colours: {
+      accent: "#b84a28",
+      background: "#1b1310",
+      border: "#8b7362",
+      muted_text: "#cbb9a8",
+      on_accent: "#ffffff",
+      on_primary: "#1b1310",
+      primary: "#e8b45c",
+      surface: "#2a1c17",
+      text: "#f8f0e6",
+    },
+    layout: {
+      content_width: 72,
+      section_space: {
+        at_desktop: 5,
+        at_phone: 2.75,
+      },
+      text_width: 68,
+    },
+    scrim: {
+      colour: "#140d0a",
+      opacity: 0.62,
+      text: "#fff8ef",
+    },
+    shape: {
+      button_style: "solid",
+      radius_large: 0.75,
+      radius_small: 0.375,
+      shadow: "glow",
+    },
+    space: [0.25, 0.5, 0.75, 1, 1.5, 2.5, 4],
+    typography: {
+      body_face: {
+        ascent_override: 94.32,
+        descent_override: 24.82,
+        fallback_font: "Arial",
+        family: "Figtree",
+        file: "figtree",
+        line_gap_override: 0,
+        size_adjust: 100.72,
+        weight_max: 900,
+        weight_min: 300,
+      },
+      body_font:
+        'Figtree, "Figtree Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      body_line_height: 1.6,
+      heading_face: {
+        ascent_override: 106.72,
+        descent_override: 24.76,
+        fallback_font: "Georgia",
+        family: "Playfair Display",
+        file: "playfair-display",
+        line_gap_override: 0,
+        size_adjust: 101.39,
+        weight_max: 900,
+        weight_min: 400,
+      },
+      heading_font:
+        '"Playfair Display", "Playfair Display Fallback", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+      heading_letter_spacing: -0.01,
+      heading_line_height: 1.1,
+      heading_weight: 700,
+      scale: {
+        body: {
+          at_desktop: 1.0625,
+          at_phone: 1,
+        },
+        display: {
+          at_desktop: 3.375,
+          at_phone: 2.125,
+        },
+        heading: {
+          at_desktop: 2.375,
+          at_phone: 1.625,
+        },
+        lead: {
+          at_desktop: 1.25,
+          at_phone: 1.125,
+        },
+        small: {
+          at_desktop: 0.875,
+          at_phone: 0.875,
+        },
+        subheading: {
+          at_desktop: 1.5,
+          at_phone: 1.25,
+        },
+      },
+    },
+  },
+  soft: {
+    colours: {
+      accent: "#4f7a64",
+      background: "#fdfaf8",
+      border: "#978a90",
+      muted_text: "#5e5562",
+      on_accent: "#ffffff",
+      on_primary: "#ffffff",
+      primary: "#8a3f5c",
+      surface: "#f4ebe8",
+      text: "#2b2630",
+    },
+    layout: {
+      content_width: 68,
+      section_space: {
+        at_desktop: 5.5,
+        at_phone: 3,
+      },
+      text_width: 68,
+    },
+    scrim: {
+      colour: "#2b1f27",
+      opacity: 0.66,
+      text: "#ffffff",
+    },
+    shape: {
+      button_style: "pill",
+      radius_large: 1.5,
+      radius_small: 0.5,
+      shadow: "soft",
+    },
+    space: [0.25, 0.5, 1, 1.5, 2, 3, 5],
+    typography: {
+      body_face: {
+        ascent_override: 111.45,
+        descent_override: 39.06,
+        fallback_font: "Arial",
+        family: "Jost",
+        file: "jost",
+        line_gap_override: 0,
+        size_adjust: 96.01,
+        weight_max: 900,
+        weight_min: 100,
+      },
+      body_font:
+        'Jost, "Jost Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      body_line_height: 1.6,
+      heading_face: {
+        ascent_override: 104.81,
+        descent_override: 32.56,
+        fallback_font: "Georgia",
+        family: "Cormorant",
+        file: "cormorant",
+        line_gap_override: 0,
+        size_adjust: 88.16,
+        weight_max: 700,
+        weight_min: 300,
+      },
+      heading_font:
+        'Cormorant, "Cormorant Fallback", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+      heading_letter_spacing: 0,
+      heading_line_height: 1.1,
+      heading_weight: 600,
+      scale: {
+        body: {
+          at_desktop: 1.125,
+          at_phone: 1.0625,
+        },
+        display: {
+          at_desktop: 3.75,
+          at_phone: 2.375,
+        },
+        heading: {
+          at_desktop: 2.625,
+          at_phone: 1.75,
+        },
+        lead: {
+          at_desktop: 1.3125,
+          at_phone: 1.1875,
+        },
+        small: {
+          at_desktop: 0.9375,
+          at_phone: 0.875,
+        },
+        subheading: {
+          at_desktop: 1.75,
+          at_phone: 1.375,
         },
       },
     },
@@ -734,6 +932,118 @@ export const themeContrast: Readonly<
       foreground: "border",
       minimum: 3,
       ratio: 3.22,
+    },
+  ],
+  rich: [
+    {
+      background: "background",
+      foreground: "text",
+      minimum: 4.5,
+      ratio: 16.21,
+    },
+    {
+      background: "surface",
+      foreground: "text",
+      minimum: 4.5,
+      ratio: 14.56,
+    },
+    {
+      background: "background",
+      foreground: "muted_text",
+      minimum: 4.5,
+      ratio: 9.62,
+    },
+    {
+      background: "surface",
+      foreground: "muted_text",
+      minimum: 4.5,
+      ratio: 8.64,
+    },
+    {
+      background: "background",
+      foreground: "primary",
+      minimum: 4.5,
+      ratio: 9.68,
+    },
+    {
+      background: "surface",
+      foreground: "primary",
+      minimum: 4.5,
+      ratio: 8.7,
+    },
+    {
+      background: "primary",
+      foreground: "on_primary",
+      minimum: 4.5,
+      ratio: 9.68,
+    },
+    {
+      background: "accent",
+      foreground: "on_accent",
+      minimum: 4.5,
+      ratio: 5.18,
+    },
+    {
+      background: "background",
+      foreground: "border",
+      minimum: 3,
+      ratio: 4.11,
+    },
+  ],
+  soft: [
+    {
+      background: "background",
+      foreground: "text",
+      minimum: 4.5,
+      ratio: 14.2,
+    },
+    {
+      background: "surface",
+      foreground: "text",
+      minimum: 4.5,
+      ratio: 12.57,
+    },
+    {
+      background: "background",
+      foreground: "muted_text",
+      minimum: 4.5,
+      ratio: 6.84,
+    },
+    {
+      background: "surface",
+      foreground: "muted_text",
+      minimum: 4.5,
+      ratio: 6.06,
+    },
+    {
+      background: "background",
+      foreground: "primary",
+      minimum: 4.5,
+      ratio: 6.85,
+    },
+    {
+      background: "surface",
+      foreground: "primary",
+      minimum: 4.5,
+      ratio: 6.07,
+    },
+    {
+      background: "primary",
+      foreground: "on_primary",
+      minimum: 4.5,
+      ratio: 7.12,
+    },
+    {
+      background: "accent",
+      foreground: "on_accent",
+      minimum: 4.5,
+      ratio: 4.88,
+    },
+    {
+      background: "background",
+      foreground: "border",
+      minimum: 3,
+      ratio: 3.18,
     },
   ],
   warm: [

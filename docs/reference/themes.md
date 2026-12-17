@@ -271,3 +271,95 @@ are lowercased.
 | shadow | `glow` |
 | content width (rem) | 76 |
 | text width (ch) | 68 |
+
+### `soft`
+
+| Colour | Value |
+| --- | --- |
+| `background` | `#fdfaf8` |
+| `surface` | `#f4ebe8` |
+| `text` | `#2b2630` |
+| `muted_text` | `#5e5562` |
+| `border` | `#978a90` |
+| `primary` | `#8a3f5c` |
+| `on_primary` | `#ffffff` |
+| `accent` | `#4f7a64` |
+| `on_accent` | `#ffffff` |
+
+| Pair | Ratio | Minimum |
+| --- | --- | --- |
+| `text` on `background` | 14.20:1 | 4.5:1 |
+| `text` on `surface` | 12.57:1 | 4.5:1 |
+| `muted_text` on `background` | 6.84:1 | 4.5:1 |
+| `muted_text` on `surface` | 6.06:1 | 4.5:1 |
+| `primary` on `background` | 6.85:1 | 4.5:1 |
+| `primary` on `surface` | 6.07:1 | 4.5:1 |
+| `on_primary` on `primary` | 7.12:1 | 4.5:1 |
+| `on_accent` on `accent` | 4.88:1 | 4.5:1 |
+| `border` on `background` | 3.18:1 | 3:1 |
+
+| Token | Value |
+| --- | --- |
+| scrim | `#2b1f27` at 0.66, text `#ffffff`; contrast over white 5.16:1, over black 18.03:1 |
+| heading font | `Cormorant, "Cormorant Fallback", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif` |
+| body font | `Jost, "Jost Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading face | Cormorant (`cormorant`, weights 300 to 700); fallback Georgia at 88.16%, ascent 104.81%, descent 32.56%, line gap 0% |
+| body face | Jost (`jost`, weights 100 to 900); fallback Arial at 96.01%, ascent 111.45%, descent 39.06%, line gap 0% |
+| heading weight | 600 |
+| line height, body / heading | 1.6 / 1.1 |
+| heading letter spacing (em) | 0 |
+| type scale (rem) at 375px, small to display | 0.875, 1.0625, 1.1875, 1.375, 1.75, 2.375 |
+| type scale (rem) at 1280px, small to display | 0.9375, 1.125, 1.3125, 1.75, 2.625, 3.75 |
+| space (rem), 1 to 7 | 0.25, 0.5, 1, 1.5, 2, 3, 5 |
+| section space (rem) at 375px / 1280px | 3 / 5.5 |
+| radius small / large (rem) | 0.5 / 1.5 |
+| button style | `pill` |
+| shadow | `soft` |
+| content width (rem) | 68 |
+| text width (ch) | 68 |
+
+### `rich`
+
+| Colour | Value |
+| --- | --- |
+| `background` | `#1b1310` |
+| `surface` | `#2a1c17` |
+| `text` | `#f8f0e6` |
+| `muted_text` | `#cbb9a8` |
+| `border` | `#8b7362` |
+| `primary` | `#e8b45c` |
+| `on_primary` | `#1b1310` |
+| `accent` | `#b84a28` |
+| `on_accent` | `#ffffff` |
+
+| Pair | Ratio | Minimum |
+| --- | --- | --- |
+| `text` on `background` | 16.21:1 | 4.5:1 |
+| `text` on `surface` | 14.56:1 | 4.5:1 |
+| `muted_text` on `background` | 9.62:1 | 4.5:1 |
+| `muted_text` on `surface` | 8.64:1 | 4.5:1 |
+| `primary` on `background` | 9.68:1 | 4.5:1 |
+| `primary` on `surface` | 8.70:1 | 4.5:1 |
+| `on_primary` on `primary` | 9.68:1 | 4.5:1 |
+| `on_accent` on `accent` | 5.18:1 | 4.5:1 |
+| `border` on `background` | 4.11:1 | 3:1 |
+
+| Token | Value |
+| --- | --- |
+| scrim | `#140d0a` at 0.62, text `#fff8ef`; contrast over white 5.15:1, over black 18.92:1 |
+| heading font | `"Playfair Display", "Playfair Display Fallback", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif` |
+| body font | `Figtree, "Figtree Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading face | Playfair Display (`playfair-display`, weights 400 to 900); fallback Georgia at 101.39%, ascent 106.72%, descent 24.76%, line gap 0% |
+| body face | Figtree (`figtree`, weights 300 to 900); fallback Arial at 100.72%, ascent 94.32%, descent 24.82%, line gap 0% |
+| heading weight | 700 |
+| line height, body / heading | 1.6 / 1.1 |
+| heading letter spacing (em) | -0.01 |
+| type scale (rem) at 375px, small to display | 0.875, 1, 1.125, 1.25, 1.625, 2.125 |
+| type scale (rem) at 1280px, small to display | 0.875, 1.0625, 1.25, 1.5, 2.375, 3.375 |
+| space (rem), 1 to 7 | 0.25, 0.5, 0.75, 1, 1.5, 2.5, 4 |
+| section space (rem) at 375px / 1280px | 2.75 / 5 |
+| radius small / large (rem) | 0.375 / 0.75 |
+| button style | `solid` |
+| shadow | `glow` |
+| content width (rem) | 72 |
+| text width (ch) | 68 |
