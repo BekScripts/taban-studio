@@ -58,8 +58,8 @@ These are fixed. If a design cannot meet one, stop and ask.
   `shadow-card`, `max-w-content`, `font-heading`. Tailwind's default theme is
   not loaded, so `text-lg`, `p-8` or `bg-red-500` build nothing, and a test
   fails on them. Never write a hex colour, a `style` attribute or an
-  arbitrary value (`p-[13px]`). The only fixed sizes are `min-h-tap` (44px)
-  and the `md:` breakpoint.
+  arbitrary value (`p-[13px]`). The only fixed sizes are `min-h-tap` and
+  `min-w-tap` (44px) and the `md:` breakpoint.
 
   Not every Tailwind utility builds without its default theme. Bare numbers
   and fractions do: `grid-cols-2`, `col-span-2`, `w-2/3`, `aspect-2/1`,
@@ -82,13 +82,19 @@ These are fixed. If a design cannot meet one, stop and ask.
   sets `priority`, and a test checks the page has at most one. A video
   shows its poster image (`stillImageId` in `src/media.ts`); playback is not
   rendered.
+- **Item images all or none.** In a layout of side-by-side cards (the
+  services `grid`), item images show only when every item has one.
+  Otherwise every card is text only, so a card without a picture is never
+  stretched to the height of one with a picture and left mostly empty. A
+  section test covers the mixed case.
 - **Placeholders.** Any `Fillable` value goes through `Text`, `Heading` or
   `Fill`. In preview a placeholder shows as a "Needs: …" badge; in publish it
   throws `UnpublishablePlaceholderError` with its location. Never hide a
   placeholder, and never substitute a plausible guess.
 - **Hidden sections render nothing.** `PageSections` already skips them.
 - **Accessible, mobile first.** Landmarks, headings in order, every link and
-  control `min-h-tap`, visible focus (the base styles draw it in
+  control `min-h-tap min-w-tap` (at least 44px tall and 44px wide, so a
+  short label such as "Yelp" is still easy to tap), visible focus (the base styles draw it in
   `--color-primary`), and text that reflows at 320px. Style the phone layout
   first and add `md:` for wider screens.
 
@@ -197,9 +203,10 @@ compile JSX. Nothing else uses the loader.
 - [ ] Theme utilities only: no hex, `style` attribute or arbitrary value
 - [ ] Accent only as a fill under on-accent
 - [ ] Every fillable value through `Text`, `Heading` or `Fill`
+- [ ] Item images in a card grid: every item has one, or none show
 - [ ] Images through `Image`, lazy; only the first-section hero sets `priority`
 - [ ] Text over an image only through `Backdrop`, on a panel in `PANELS`
 - [ ] Headings through `Heading`; no level chosen by hand
-- [ ] Links and controls `min-h-tap`; reflows at 320px
+- [ ] Links and controls `min-h-tap min-w-tap`; reflows at 320px
 - [ ] Section tests for each layout and placeholder; `make check` passes
 - [ ] `make sections-preview` looked at in every theme at both widths
