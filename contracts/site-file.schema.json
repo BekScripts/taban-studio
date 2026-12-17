@@ -579,10 +579,11 @@
           "type": "string"
         },
         "layout": {
-          "description": "How the hero is arranged.",
+          "description": "How the hero is arranged. cover: the image fills the section, with the text over it; without an image it is drawn as centered.",
           "enum": [
             "centered",
-            "split"
+            "split",
+            "cover"
           ],
           "type": "string"
         },
@@ -633,6 +634,172 @@
         "heading"
       ],
       "title": "HeroSection",
+      "type": "object"
+    },
+    "HighlightItem": {
+      "additionalProperties": false,
+      "description": "One reason to choose the business: a fact the business supplied.\n\nNever a licence, an award, a statistic, a guarantee or a years-in-business\nclaim unless the intake states it. A fact that is missing is a\nplaceholder, never a plausible guess.",
+      "properties": {
+        "detail": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One sentence more. Shown in the cards layout only."
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "enum": [
+                "wrench",
+                "droplet",
+                "flame",
+                "thermometer",
+                "zap",
+                "plug",
+                "hammer",
+                "paintbrush",
+                "key",
+                "car",
+                "truck",
+                "scissors",
+                "sparkles",
+                "leaf",
+                "trees",
+                "flower",
+                "sun",
+                "snowflake",
+                "home",
+                "building",
+                "shield-check",
+                "clock",
+                "calendar-check",
+                "phone",
+                "map-pin",
+                "star",
+                "heart",
+                "thumbs-up",
+                "badge-check",
+                "users",
+                "tag",
+                "receipt",
+                "recycle",
+                "bug",
+                "wind",
+                "camera",
+                "package",
+                "ruler",
+                "lightbulb",
+                "hand-coins"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An icon for the item."
+        },
+        "label": {
+          "description": "A few words, e.g. 'Same-day visits'.",
+          "oneOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "title": "HighlightItem",
+      "type": "object"
+    },
+    "HighlightsSection": {
+      "additionalProperties": false,
+      "description": "Three to six short reasons to choose the business.\n\nEvery item is a fact supplied by the business. An item must never be a\nlicence, an award, a statistic, a guarantee or a years-in-business claim\nunless the intake states it.",
+      "properties": {
+        "heading": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The section heading."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "items": {
+          "description": "The highlights, in display order: three to six.",
+          "items": {
+            "$ref": "#/$defs/HighlightItem"
+          },
+          "maxItems": 6,
+          "minItems": 3,
+          "type": "array"
+        },
+        "layout": {
+          "description": "strip: one compact row of icons and labels. cards: a card per item, with its detail.",
+          "enum": [
+            "strip",
+            "cards"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "highlights",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "items"
+      ],
+      "title": "HighlightsSection",
       "type": "object"
     },
     "ImageAsset": {
@@ -780,6 +947,7 @@
                 "faq": "#/$defs/FaqSection",
                 "gallery": "#/$defs/GallerySection",
                 "hero": "#/$defs/HeroSection",
+                "highlights": "#/$defs/HighlightsSection",
                 "quote_form": "#/$defs/QuoteFormSection",
                 "reviews": "#/$defs/ReviewsSection",
                 "service_area_hours": "#/$defs/ServiceAreaHoursSection",
@@ -790,6 +958,9 @@
             "oneOf": [
               {
                 "$ref": "#/$defs/HeroSection"
+              },
+              {
+                "$ref": "#/$defs/HighlightsSection"
               },
               {
                 "$ref": "#/$defs/ServicesSection"
@@ -1216,6 +1387,60 @@
           ],
           "default": null,
           "description": "A sentence or two on what it covers."
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "enum": [
+                "wrench",
+                "droplet",
+                "flame",
+                "thermometer",
+                "zap",
+                "plug",
+                "hammer",
+                "paintbrush",
+                "key",
+                "car",
+                "truck",
+                "scissors",
+                "sparkles",
+                "leaf",
+                "trees",
+                "flower",
+                "sun",
+                "snowflake",
+                "home",
+                "building",
+                "shield-check",
+                "clock",
+                "calendar-check",
+                "phone",
+                "map-pin",
+                "star",
+                "heart",
+                "thumbs-up",
+                "badge-check",
+                "users",
+                "tag",
+                "receipt",
+                "recycle",
+                "bug",
+                "wind",
+                "camera",
+                "package",
+                "ruler",
+                "lightbulb",
+                "hand-coins"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An icon for the service. Shown only when every service in the section has one and none has an image."
         },
         "image_id": {
           "anyOf": [

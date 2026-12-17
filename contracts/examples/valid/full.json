@@ -17,13 +17,28 @@
     "service_areas": [
       "Fictional Falls",
       "North Example",
-      { "placeholder": true, "note": "Owner to confirm the third service area" }
+      {
+        "placeholder": true,
+        "note": "Owner to confirm the third service area"
+      }
     ],
     "hours": {
       "periods": [
-        { "day": "mon", "opens": "08:00", "closes": "12:00" },
-        { "day": "mon", "opens": "13:00", "closes": "17:00" },
-        { "day": "sat", "opens": "22:00", "closes": "06:00" }
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "12:00"
+        },
+        {
+          "day": "mon",
+          "opens": "13:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "sat",
+          "opens": "22:00",
+          "closes": "06:00"
+        }
       ],
       "note": {
         "placeholder": true,
@@ -64,6 +79,26 @@
           "media_id": "van-tour"
         },
         {
+          "id": "highlights",
+          "type": "highlights",
+          "layout": "strip",
+          "heading": "Why people call us",
+          "items": [
+            {
+              "label": "Same-day visits",
+              "detail": "Call before 10 AM and we come the same day.",
+              "icon": "clock"
+            },
+            {
+              "label": "Prices agreed first",
+              "icon": "receipt"
+            },
+            {
+              "label": "We tidy up after ourselves"
+            }
+          ]
+        },
+        {
           "id": "services",
           "type": "services",
           "layout": "grid",
@@ -75,7 +110,10 @@
               "description": "Blocked sinks, showers and outside drains.",
               "image_id": "drain-photo"
             },
-            { "name": "Leak repair" }
+            {
+              "name": "Leak repair",
+              "icon": "droplet"
+            }
           ]
         },
         {
@@ -111,7 +149,10 @@
           "type": "gallery",
           "layout": "masonry",
           "heading": "Recent work",
-          "media_ids": ["drain-photo", "van-tour"]
+          "media_ids": [
+            "drain-photo",
+            "van-tour"
+          ]
         },
         {
           "id": "cta",

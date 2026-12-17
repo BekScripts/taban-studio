@@ -28,6 +28,8 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
     "duplicate-media-id": ("media[1].id", "more than one asset"),
     "duplicate-page-slug": ("pages[2].slug", "already used"),
     "duplicate-section-id": ("pages[0].sections[1].id", "unique across the whole site"),
+    "highlights-too-few": ("pages[0].sections[1].items", "at least 3 items"),
+    "highlights-too-many": ("pages[0].sections[1].items", "at most 6 items"),
     "image-without-alt": ("media[0].alt", "required"),
     "media-key-absolute-url": ("media[0].storage_key", "relative storage key"),
     "media-key-traversal": ("media[0].storage_key", "no '.' or '..' segment"),
@@ -37,6 +39,7 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
     "rating-not-integer": ("pages[0].sections[1].items[0].rating", "true is not a whole number"),
     "rating-out-of-range": ("pages[0].sections[1].items[0].rating", "less than or equal to 5"),
     "unknown-field": ("business.fax", "Unknown field"),
+    "unknown-icon": ("pages[0].sections[1].items[0].icon", "'unicorn' is not allowed here"),
     "unknown-media-in-page": ("pages[0].seo.image_id", "not in media"),
     "unknown-media-in-section": ("pages[0].sections[0].media_id", "not in media"),
     "unknown-poster-in-video": ("media[0].poster_id", "not in media"),
@@ -111,4 +114,4 @@ def test_full_sample_uses_every_section_type() -> None:
 
     types = {section["type"] for page in data["pages"] for section in page["sections"]}
 
-    assert len(types) == 10
+    assert len(types) == 11

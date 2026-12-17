@@ -54,7 +54,7 @@ describe.each(slugs)("the %s fixture", (slug) => {
 });
 
 describe("the fixtures together", () => {
-  it("use every section type in both of its layouts", () => {
+  it("use every section type in every one of its layouts", () => {
     const declared = Object.values(schema.$defs)
       .flatMap((definition) => {
         const type = definition.properties?.type?.const;
@@ -72,7 +72,7 @@ describe("the fixtures together", () => {
       ),
     );
 
-    expect(declared).toHaveLength(20);
+    expect(declared).toHaveLength(23);
     expect([...used].sort()).toEqual(declared);
   });
 });

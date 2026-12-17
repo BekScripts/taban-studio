@@ -30,6 +30,8 @@ const validate = ajv.compile(readJson("site-file.schema.json") as object);
 const SCHEMA_RULES = [
   "bad-colour.json",
   "booking-url-not-https.json",
+  "highlights-too-few.json",
+  "highlights-too-many.json",
   "image-without-alt.json",
   "layout-not-allowed.json",
   "media-key-absolute-url.json",
@@ -37,6 +39,7 @@ const SCHEMA_RULES = [
   "rating-not-integer.json",
   "rating-out-of-range.json",
   "unknown-field.json",
+  "unknown-icon.json",
   "unknown-schema-version.json",
   "unknown-theme.json",
 ];
@@ -107,7 +110,7 @@ describe("generated types", () => {
 
     const types = new Set(sections.map((section) => section.type));
 
-    expect(types.size).toBe(10);
+    expect(types.size).toBe(11);
   });
 });
 

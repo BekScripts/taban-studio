@@ -22,6 +22,8 @@ export type {
   FaqSection,
   GallerySection,
   HeroSection,
+  HighlightItem,
+  HighlightsSection,
   ImageAsset,
   OpeningHours,
   OpeningPeriod,
@@ -43,6 +45,11 @@ export type {
 
 /** Any section, told apart by its `type`. Derived from the generated types. */
 export type Section = SiteFile["pages"][number]["sections"][number];
+
+/** An icon a service or a highlight may show: a name from the fixed list. */
+export type IconName = NonNullable<
+  import("./generated/site-file").HighlightItem["icon"]
+>;
 
 /** Any media asset, told apart by its `kind`. Derived from the generated types. */
 export type MediaAsset = NonNullable<SiteFile["media"]>[number];

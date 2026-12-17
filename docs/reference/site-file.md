@@ -69,7 +69,8 @@ JSON Schema cannot express these, so only `parse_site_file` checks them.
 
 | Section `type` | Allowed `layout` values |
 | --- | --- |
-| `hero` | `centered`, `split` |
+| `hero` | `centered`, `split`, `cover` |
+| `highlights` | `strip`, `cards` |
 | `services` | `grid`, `list` |
 | `about` | `split`, `stacked` |
 | `reviews` | `carousel`, `grid` |
@@ -132,7 +133,7 @@ One page of the site.
 | `slug` | text, matching `^([a-z0-9]+(-[a-z0-9]+)*)?$`, at most 60 characters | yes | no | The page's path: empty for the home page, e.g. 'services' otherwise. Never a placeholder. |
 | `nav_label` | text, 1 to 30 characters | yes | no | The page's name in the navigation. |
 | `seo` | [Seo](#seo) | yes | no | Search and link-preview fields. |
-| `sections` | list of one of [HeroSection](#herosection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), at least 1 | yes | no | The page's sections, in order. |
+| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), at least 1 | yes | no | The page's sections, in order. |
 
 ### ImageAsset
 
@@ -221,10 +222,27 @@ The opening banner of a page.
 | `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
 | `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
 | `type` | `"hero"` | yes | no | Always `hero`. |
-| `layout` | one of `centered`, `split` | yes | no | How the hero is arranged. |
+| `layout` | one of `centered`, `split`, `cover` | yes | no | How the hero is arranged. cover: the image fills the section, with the text over it; without an image it is drawn as centered. |
 | `heading` | text, 1 to 120 characters | yes | yes | The main headline. |
 | `subheading` | text, 1 to 300 characters | no | yes | A supporting line. |
 | `media_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | A background image or video. |
+
+### HighlightsSection
+
+Three to six short reasons to choose the business.
+
+Every item is a fact supplied by the business. An item must never be a
+licence, an award, a statistic, a guarantee or a years-in-business claim
+unless the intake states it.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
+| `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
+| `type` | `"highlights"` | yes | no | Always `highlights`. |
+| `layout` | one of `strip`, `cards` | yes | no | strip: one compact row of icons and labels. cards: a card per item, with its detail. |
+| `heading` | text, 1 to 120 characters | no | yes | The section heading. |
+| `items` | list of [HighlightItem](#highlightitem), at least 3 | yes | no | The highlights, in display order: three to six. |
 
 ### ServicesSection
 
@@ -355,6 +373,20 @@ One span of opening time on one weekday.
 | `opens` | text, matching `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | yes | no | Opening time, 24-hour HH:MM. |
 | `closes` | text, matching `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | yes | no | Closing time, 24-hour HH:MM. May be earlier than `opens` for overnight hours. |
 
+### HighlightItem
+
+One reason to choose the business: a fact the business supplied.
+
+Never a licence, an award, a statistic, a guarantee or a years-in-business
+claim unless the intake states it. A fact that is missing is a
+placeholder, never a plausible guess.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `label` | text, 1 to 60 characters | yes | yes | A few words, e.g. 'Same-day visits'. |
+| `detail` | text, 1 to 300 characters | no | yes | One sentence more. Shown in the cards layout only. |
+| `icon` | one of `wrench`, `droplet`, `flame`, `thermometer`, `zap`, `plug`, `hammer`, `paintbrush`, `key`, `car`, `truck`, `scissors`, `sparkles`, `leaf`, `trees`, `flower`, `sun`, `snowflake`, `home`, `building`, `shield-check`, `clock`, `calendar-check`, `phone`, `map-pin`, `star`, `heart`, `thumbs-up`, `badge-check`, `users`, `tag`, `receipt`, `recycle`, `bug`, `wind`, `camera`, `package`, `ruler`, `lightbulb`, `hand-coins` | no | no | An icon for the item. |
+
 ### ServiceItem
 
 One service the business offers.
@@ -364,6 +396,7 @@ One service the business offers.
 | `name` | text, 1 to 120 characters | yes | yes | The service's name. |
 | `description` | text, 1 to 300 characters | no | yes | A sentence or two on what it covers. |
 | `image_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | An image of the service. |
+| `icon` | one of `wrench`, `droplet`, `flame`, `thermometer`, `zap`, `plug`, `hammer`, `paintbrush`, `key`, `car`, `truck`, `scissors`, `sparkles`, `leaf`, `trees`, `flower`, `sun`, `snowflake`, `home`, `building`, `shield-check`, `clock`, `calendar-check`, `phone`, `map-pin`, `star`, `heart`, `thumbs-up`, `badge-check`, `users`, `tag`, `receipt`, `recycle`, `bug`, `wind`, `camera`, `package`, `ruler`, `lightbulb`, `hand-coins` | no | no | An icon for the service. Shown only when every service in the section has one and none has an image. |
 
 ### Review
 

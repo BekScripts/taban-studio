@@ -29,6 +29,7 @@ from solise_domain import (
     contrast_checks,
     floor_ratio,
     parse_site_file,
+    scrim_contrast,
     site_file_json_schema,
     theme_tokens_json_schema,
 )
@@ -366,6 +367,16 @@ DERIVED_PROPERTIES: tuple[tuple[str, str], ...] = (
         "`subtle`: a faint shadow. `soft`: a wider, softer one. "
         "`glow`: a one-pixel ring in the border colour and a deep shadow.",
     ),
+    (
+        "--color-scrim",
+        "`scrim.colour` at `scrim.opacity`, written as `rgb(r g b / a)`: the veil over a "
+        "cover photograph.",
+    ),
+    ("--color-on-scrim", "`scrim.text`: text, icons and the button's fill on the scrim."),
+    (
+        "--color-scrim-solid",
+        "`scrim.colour` with no transparency: the button's text on the scrim.",
+    ),
     ("--shadow-card-hover", "The same shadow, deeper: for a card or button under the pointer."),
 )
 """Properties computed from `shape.button_style` and `shape.shadow`, which are
@@ -562,6 +573,12 @@ def _theme_section(theme_id: ThemeId) -> list[str]:
         "",
         "| Token | Value |",
         "| --- | --- |",
+        _row(
+            "scrim",
+            f"`{tokens.scrim.colour}` at {tokens.scrim.opacity:g}, text `{tokens.scrim.text}`; "
+            f"contrast over white {floor_ratio(scrim_contrast(tokens)[0]):.2f}:1, "
+            f"over black {floor_ratio(scrim_contrast(tokens)[1]):.2f}:1",
+        ),
         _row("heading font", f"`{typography.heading_font}`"),
         _row("body font", f"`{typography.body_font}`"),
         _row("heading face", _face(typography.heading_face)),

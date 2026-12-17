@@ -198,6 +198,35 @@
       "title": "ThemeLayout",
       "type": "object"
     },
+    "ThemeScrim": {
+      "additionalProperties": false,
+      "description": "The dark veil drawn over a photograph so text can sit on it, and its text colour.\n\nThe one place text is drawn on a picture without a solid panel (ADR 0013).\nThe scrim covers the whole picture. A test blends it, at its opacity, over\na pure white and a pure black pixel, the two extremes a photo can show,\nand `text` must reach 4.5:1 against both results. A site file's colour\noverrides never change it.",
+      "properties": {
+        "colour": {
+          "description": "The scrim's colour: a dark one.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        },
+        "opacity": {
+          "description": "How much of the picture the scrim hides, from 0.5 to 1.",
+          "maximum": 1,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "text": {
+          "description": "Text, icons and the button's fill on the scrim: near white.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "colour",
+        "opacity",
+        "text"
+      ],
+      "title": "ThemeScrim",
+      "type": "object"
+    },
     "ThemeShape": {
       "additionalProperties": false,
       "description": "Corners, buttons and shadows.",
@@ -361,6 +390,10 @@
     "layout": {
       "$ref": "#/$defs/ThemeLayout"
     },
+    "scrim": {
+      "$ref": "#/$defs/ThemeScrim",
+      "description": "The veil over a cover photograph, and its text."
+    },
     "shape": {
       "$ref": "#/$defs/ThemeShape"
     },
@@ -382,6 +415,7 @@
   },
   "required": [
     "colours",
+    "scrim",
     "typography",
     "space",
     "shape",

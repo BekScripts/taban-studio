@@ -91,6 +91,9 @@ theme, and an override that does not is rejected.
 | `--button-border` | primary, in every style. |
 | `--button-radius` | `solid`: `radius_small`. `pill`: `999px`. |
 | `--shadow-card` | `subtle`: a faint shadow. `soft`: a wider, softer one. `glow`: a one-pixel ring in the border colour and a deep shadow. |
+| `--color-scrim` | `scrim.colour` at `scrim.opacity`, written as `rgb(r g b / a)`: the veil over a cover photograph. |
+| `--color-on-scrim` | `scrim.text`: text, icons and the button's fill on the scrim. |
+| `--color-scrim-solid` | `scrim.colour` with no transparency: the button's text on the scrim. |
 | `--shadow-card-hover` | The same shadow, deeper: for a card or button under the pointer. |
 
 ## Contrast
@@ -159,6 +162,7 @@ are lowercased.
 
 | Token | Value |
 | --- | --- |
+| scrim | `#0f172a` at 0.62, text `#ffffff`; contrast over white 5.03:1, over black 19.27:1 |
 | heading font | `Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
 | body font | `Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
 | heading face | Inter (`inter`, weights 100 to 900); fallback Arial at 107.12%, ascent 90.44%, descent 22.52%, line gap 0% |
@@ -204,6 +208,7 @@ are lowercased.
 
 | Token | Value |
 | --- | --- |
+| scrim | `#2a1a12` at 0.64, text `#fffaf3`; contrast over white 4.90:1, over black 17.86:1 |
 | heading font | `Fraunces, "Fraunces Fallback", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif` |
 | body font | `"Source Sans 3", "Source Sans 3 Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
 | heading face | Fraunces (`fraunces`, weights 100 to 900); fallback Georgia at 105.2%, ascent 92.96%, descent 24.24%, line gap 0% |
@@ -249,6 +254,7 @@ are lowercased.
 
 | Token | Value |
 | --- | --- |
+| scrim | `#0b0d11` at 0.6, text `#ffffff`; contrast over white 5.10:1, over black 20.03:1 |
 | heading font | `Archivo, "Archivo Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
 | body font | `Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
 | heading face | Archivo (`archivo`, weights 100 to 900); fallback Arial at 98.7%, ascent 88.96%, descent 21.28%, line gap 0% |

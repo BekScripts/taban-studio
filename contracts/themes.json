@@ -76,6 +76,11 @@
         },
         "text_width": 68
       },
+      "scrim": {
+        "colour": "#0b0d11",
+        "opacity": 0.6,
+        "text": "#ffffff"
+      },
       "shape": {
         "button_style": "solid",
         "radius_large": 0.25,
@@ -226,6 +231,11 @@
         },
         "text_width": 68
       },
+      "scrim": {
+        "colour": "#0f172a",
+        "opacity": 0.62,
+        "text": "#ffffff"
+      },
       "shape": {
         "button_style": "solid",
         "radius_large": 0.5,
@@ -375,6 +385,11 @@
           "at_phone": 3.0
         },
         "text_width": 68
+      },
+      "scrim": {
+        "colour": "#2a1a12",
+        "opacity": 0.64,
+        "text": "#fffaf3"
       },
       "shape": {
         "button_style": "pill",

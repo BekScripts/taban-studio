@@ -8,6 +8,7 @@
 export interface ThemeTokens {
   colours: ThemeColours;
   layout: ThemeLayout;
+  scrim: ThemeScrim;
   shape: ThemeShape;
   /**
    * The spacing scale: seven steps in rem, each larger than the one before.
@@ -85,6 +86,23 @@ export interface FluidSize {
    * The size on a 375px screen and narrower, in rem.
    */
   at_phone: number;
+}
+/**
+ * The veil over a cover photograph, and its text.
+ */
+export interface ThemeScrim {
+  /**
+   * The scrim's colour: a dark one.
+   */
+  colour: string;
+  /**
+   * How much of the picture the scrim hides, from 0.5 to 1.
+   */
+  opacity: number;
+  /**
+   * Text, icons and the button's fill on the scrim: near white.
+   */
+  text: string;
 }
 /**
  * Corners, buttons and shadows.
@@ -347,6 +365,11 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
       },
       text_width: 68,
     },
+    scrim: {
+      colour: "#0b0d11",
+      opacity: 0.6,
+      text: "#ffffff",
+    },
     shape: {
       button_style: "solid",
       radius_large: 0.25,
@@ -433,6 +456,11 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
       },
       text_width: 68,
     },
+    scrim: {
+      colour: "#0f172a",
+      opacity: 0.62,
+      text: "#ffffff",
+    },
     shape: {
       button_style: "solid",
       radius_large: 0.5,
@@ -518,6 +546,11 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
         at_phone: 3,
       },
       text_width: 68,
+    },
+    scrim: {
+      colour: "#2a1a12",
+      opacity: 0.64,
+      text: "#fffaf3",
     },
     shape: {
       button_style: "pill",

@@ -1,9 +1,10 @@
+import re
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 
-from solise_domain import SECTION_LAYOUTS, SiteFileIssue, site_file_json_schema
+from solise_domain import ICON_NAMES, SECTION_LAYOUTS, SiteFileIssue, site_file_json_schema
 from solise_domain.site_file.parsing import format_location
 
 pytestmark = pytest.mark.unit
@@ -47,14 +48,32 @@ def test_schema_pins_the_schema_version() -> None:
     assert properties["schema_version"]["const"] == 1
 
 
-def test_every_section_type_has_exactly_two_layouts() -> None:
-    assert len(SECTION_LAYOUTS) == 10
-    assert all(len(set(layouts)) == 2 for layouts in SECTION_LAYOUTS.values())
+def test_every_section_type_has_at_least_two_layouts() -> None:
+    assert len(SECTION_LAYOUTS) == 11
+    assert all(len(set(layouts)) == len(layouts) >= 2 for layouts in SECTION_LAYOUTS.values())
+    assert SECTION_LAYOUTS["hero"] == ("centered", "split", "cover")
+    assert SECTION_LAYOUTS["highlights"] == ("strip", "cards")
+
+
+def test_icon_names_are_about_forty_plain_unique_words() -> None:
+    assert len(ICON_NAMES) == 40
+    assert len(set(ICON_NAMES)) == len(ICON_NAMES)
+    assert all(re.fullmatch(r"[a-z]+(-[a-z]+)*", name) for name in ICON_NAMES)
+
+
+def test_the_schema_lists_the_icon_names_for_services_and_highlights() -> None:
+    defs: Any = site_file_json_schema()["$defs"]
+
+    for model in ("ServiceItem", "HighlightItem"):
+        icon = defs[model]["properties"]["icon"]
+        names = next(option["enum"] for option in icon["anyOf"] if "enum" in option)
+        assert tuple(names) == ICON_NAMES
 
 
 def test_section_layouts_name_the_brief_section_types() -> None:
     assert set(SECTION_LAYOUTS) == {
         "hero",
+        "highlights",
         "services",
         "about",
         "reviews",
