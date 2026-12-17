@@ -10,6 +10,8 @@ from types import MappingProxyType
 from typing import Literal
 
 from solise_domain.themes.tokens import (
+    FluidSize,
+    FontFace,
     ThemeColours,
     ThemeLayout,
     ThemeShape,
@@ -24,6 +26,64 @@ ThemeId = Literal["clean", "warm", "bold"]
 SYSTEM_SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 SYSTEM_SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif'
 
+# The fallback numbers are computed from the fonts' published metrics
+# (`@capsizecss/metrics`); a test in `@solise/sections` recomputes them.
+INTER = FontFace(
+    family="Inter",
+    file="inter",
+    weight_min=100,
+    weight_max=900,
+    fallback_font="Arial",
+    size_adjust=107.12,
+    ascent_override=90.44,
+    descent_override=22.52,
+    line_gap_override=0,
+)
+FRAUNCES = FontFace(
+    family="Fraunces",
+    file="fraunces",
+    weight_min=100,
+    weight_max=900,
+    fallback_font="Georgia",
+    size_adjust=105.2,
+    ascent_override=92.96,
+    descent_override=24.24,
+    line_gap_override=0,
+)
+SOURCE_SANS = FontFace(
+    family="Source Sans 3",
+    file="source-sans-3",
+    weight_min=200,
+    weight_max=900,
+    fallback_font="Arial",
+    size_adjust=93.76,
+    ascent_override=109.21,
+    descent_override=42.66,
+    line_gap_override=0,
+)
+ARCHIVO = FontFace(
+    family="Archivo",
+    file="archivo",
+    weight_min=100,
+    weight_max=900,
+    fallback_font="Arial",
+    size_adjust=98.7,
+    ascent_override=88.96,
+    descent_override=21.28,
+    line_gap_override=0,
+)
+
+
+def _stack(face: FontFace, system: str) -> str:
+    """A font stack: the web font, its metric-matched fallback, then device fonts."""
+    name = f'"{face.family}"' if " " in face.family else face.family
+    return f'{name}, "{face.family} Fallback", {system}'
+
+
+def _size(at_phone: float, at_desktop: float) -> FluidSize:
+    return FluidSize(at_phone=at_phone, at_desktop=at_desktop)
+
+
 _CLEAN = ThemeTokens(
     colours=ThemeColours(
         background="#ffffff",
@@ -37,16 +97,26 @@ _CLEAN = ThemeTokens(
         on_accent="#ffffff",
     ),
     typography=ThemeTypography(
-        heading_font=SYSTEM_SANS,
-        body_font=SYSTEM_SANS,
+        heading_font=_stack(INTER, SYSTEM_SANS),
+        body_font=_stack(INTER, SYSTEM_SANS),
+        heading_face=INTER,
+        body_face=INTER,
         heading_weight=700,
         body_line_height=1.6,
-        heading_line_height=1.2,
-        scale=TypeScale(small=0.875, body=1, lead=1.25, subheading=1.5, heading=2, display=3),
+        heading_line_height=1.1,
+        heading_letter_spacing=-0.02,
+        scale=TypeScale(
+            small=_size(0.875, 0.875),
+            body=_size(1, 1.0625),
+            lead=_size(1.125, 1.25),
+            subheading=_size(1.25, 1.5),
+            heading=_size(1.625, 2.375),
+            display=_size(2.125, 3.375),
+        ),
     ),
     space=(0.25, 0.5, 0.75, 1, 1.5, 2.5, 4),
-    shape=ThemeShape(radius_small=0.25, radius_large=0.5, button_style="solid", shadow="none"),
-    layout=ThemeLayout(content_width=72),
+    shape=ThemeShape(radius_small=0.25, radius_large=0.5, button_style="solid", shadow="subtle"),
+    layout=ThemeLayout(content_width=72, section_space=_size(2.5, 5), text_width=68),
 )
 
 _WARM = ThemeTokens(
@@ -62,18 +132,26 @@ _WARM = ThemeTokens(
         on_accent="#ffffff",
     ),
     typography=ThemeTypography(
-        heading_font=SYSTEM_SERIF,
-        body_font=SYSTEM_SANS,
+        heading_font=_stack(FRAUNCES, SYSTEM_SERIF),
+        body_font=_stack(SOURCE_SANS, SYSTEM_SANS),
+        heading_face=FRAUNCES,
+        body_face=SOURCE_SANS,
         heading_weight=600,
-        body_line_height=1.65,
-        heading_line_height=1.25,
+        body_line_height=1.6,
+        heading_line_height=1.1,
+        heading_letter_spacing=-0.01,
         scale=TypeScale(
-            small=0.875, body=1.0625, lead=1.25, subheading=1.5, heading=2.125, display=3.25
+            small=_size(0.875, 0.9375),
+            body=_size(1.0625, 1.125),
+            lead=_size(1.125, 1.3125),
+            subheading=_size(1.25, 1.5),
+            heading=_size(1.625, 2.375),
+            display=_size(2.125, 3.375),
         ),
     ),
     space=(0.25, 0.5, 1, 1.5, 2, 3, 5),
     shape=ThemeShape(radius_small=0.75, radius_large=1.5, button_style="pill", shadow="soft"),
-    layout=ThemeLayout(content_width=68),
+    layout=ThemeLayout(content_width=68, section_space=_size(3, 5.5), text_width=68),
 )
 
 _BOLD = ThemeTokens(
@@ -89,18 +167,26 @@ _BOLD = ThemeTokens(
         on_accent="#111318",
     ),
     typography=ThemeTypography(
-        heading_font=SYSTEM_SANS,
-        body_font=SYSTEM_SANS,
+        heading_font=_stack(ARCHIVO, SYSTEM_SANS),
+        body_font=_stack(INTER, SYSTEM_SANS),
+        heading_face=ARCHIVO,
+        body_face=INTER,
         heading_weight=800,
         body_line_height=1.55,
         heading_line_height=1.1,
+        heading_letter_spacing=-0.02,
         scale=TypeScale(
-            small=0.875, body=1, lead=1.25, subheading=1.625, heading=2.25, display=3.5
+            small=_size(0.875, 0.875),
+            body=_size(1, 1.0625),
+            lead=_size(1.125, 1.25),
+            subheading=_size(1.25, 1.625),
+            heading=_size(1.75, 2.5),
+            display=_size(2.25, 3.5),
         ),
     ),
     space=(0.25, 0.5, 0.75, 1, 1.5, 2, 3.5),
-    shape=ThemeShape(radius_small=0.125, radius_large=0.25, button_style="outline", shadow="none"),
-    layout=ThemeLayout(content_width=76),
+    shape=ThemeShape(radius_small=0.125, radius_large=0.25, button_style="solid", shadow="glow"),
+    layout=ThemeLayout(content_width=76, section_space=_size(2.5, 4.5), text_width=68),
 )
 
 THEMES: Mapping[ThemeId, ThemeTokens] = MappingProxyType(

@@ -1,5 +1,110 @@
 {
   "$defs": {
+    "FluidSize": {
+      "additionalProperties": false,
+      "description": "A size in rem that grows with the screen, from a phone to a desktop.\n\nIt becomes a CSS `clamp()`: `at_phone` on screens up to 375px wide,\n`at_desktop` from 1280px, and a straight line between. No breakpoint.",
+      "properties": {
+        "at_desktop": {
+          "description": "The size on a 1280px screen and wider, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        },
+        "at_phone": {
+          "description": "The size on a 375px screen and narrower, in rem.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
+        }
+      },
+      "required": [
+        "at_phone",
+        "at_desktop"
+      ],
+      "title": "FluidSize",
+      "type": "object"
+    },
+    "FontFace": {
+      "additionalProperties": false,
+      "description": "A web font a theme uses, and the device font that stands in while it loads.\n\nThe font is shown with `font-display: swap`. Until it arrives the page\nuses `fallback_font`, resized and shifted by the four override numbers so\nthat its lines take the same room and nothing moves when the swap happens.\nThe numbers come from the two fonts' published metrics; a test recomputes\nthem.",
+      "properties": {
+        "ascent_override": {
+          "description": "The fallback's `ascent-override`, in percent.",
+          "maximum": 200,
+          "minimum": 0,
+          "type": "number"
+        },
+        "descent_override": {
+          "description": "The fallback's `descent-override`, in percent.",
+          "maximum": 200,
+          "minimum": 0,
+          "type": "number"
+        },
+        "fallback_font": {
+          "description": "The device font shown until the web font arrives.",
+          "enum": [
+            "Arial",
+            "Georgia"
+          ],
+          "type": "string"
+        },
+        "family": {
+          "description": "The font's family name, as CSS uses it, e.g. `Inter`.",
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        "file": {
+          "description": "Which shipped font file holds it.",
+          "enum": [
+            "inter",
+            "fraunces",
+            "source-sans-3",
+            "archivo"
+          ],
+          "type": "string"
+        },
+        "line_gap_override": {
+          "description": "The fallback's `line-gap-override`, in percent.",
+          "maximum": 200,
+          "minimum": 0,
+          "type": "number"
+        },
+        "size_adjust": {
+          "description": "The fallback's `size-adjust`, in percent.",
+          "maximum": 200,
+          "minimum": 0,
+          "type": "number"
+        },
+        "weight_max": {
+          "description": "The heaviest weight the file holds.",
+          "maximum": 900,
+          "minimum": 100,
+          "multipleOf": 100,
+          "type": "integer"
+        },
+        "weight_min": {
+          "description": "The lightest weight the file holds.",
+          "maximum": 900,
+          "minimum": 100,
+          "multipleOf": 100,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "family",
+        "file",
+        "weight_min",
+        "weight_max",
+        "fallback_font",
+        "size_adjust",
+        "ascent_override",
+        "descent_override",
+        "line_gap_override"
+      ],
+      "title": "FontFace",
+      "type": "object"
+    },
     "ThemeColours": {
       "additionalProperties": false,
       "description": "The colour roles. Every value is lowercase `#rrggbb`.",
@@ -73,10 +178,22 @@
           "maximum": 100,
           "minimum": 30,
           "type": "number"
+        },
+        "section_space": {
+          "$ref": "#/$defs/FluidSize",
+          "description": "The space above and below a section's content, tighter on phones."
+        },
+        "text_width": {
+          "description": "The longest line of running text, in characters (`ch`).",
+          "maximum": 90,
+          "minimum": 45,
+          "type": "integer"
         }
       },
       "required": [
-        "content_width"
+        "content_width",
+        "section_space",
+        "text_width"
       ],
       "title": "ThemeLayout",
       "type": "object"
@@ -86,10 +203,9 @@
       "description": "Corners, buttons and shadows.",
       "properties": {
         "button_style": {
-          "description": "solid: a primary fill; outline: a primary border and primary text; pill: a primary fill with fully rounded ends.",
+          "description": "solid: a primary fill; pill: a primary fill with fully rounded ends. The primary button is filled in every theme.",
           "enum": [
             "solid",
-            "outline",
             "pill"
           ],
           "type": "string"
@@ -107,10 +223,11 @@
           "type": "number"
         },
         "shadow": {
-          "description": "none, or a soft shadow under cards.",
+          "description": "How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; glow: a thin ring and a deep shadow, for a dark background.",
           "enum": [
-            "none",
-            "soft"
+            "subtle",
+            "soft",
+            "glow"
           ],
           "type": "string"
         }
@@ -126,10 +243,14 @@
     },
     "ThemeTypography": {
       "additionalProperties": false,
-      "description": "Fonts, weights, line heights and the type scale. Fonts are system font stacks.",
+      "description": "Fonts, weights, line heights, letter spacing and the type scale.",
       "properties": {
+        "body_face": {
+          "$ref": "#/$defs/FontFace",
+          "description": "The web font for everything else."
+        },
         "body_font": {
-          "description": "The CSS font stack for everything else.",
+          "description": "The CSS font stack for everything else, built the same way.",
           "maxLength": 300,
           "minLength": 1,
           "type": "string"
@@ -140,14 +261,24 @@
           "minimum": 1,
           "type": "number"
         },
+        "heading_face": {
+          "$ref": "#/$defs/FontFace",
+          "description": "The web font for headings."
+        },
         "heading_font": {
-          "description": "The CSS font stack for headings.",
+          "description": "The CSS font stack for headings: the heading face's family, its fallback face, then device fonts.",
           "maxLength": 300,
           "minLength": 1,
           "type": "string"
         },
+        "heading_letter_spacing": {
+          "description": "The letter spacing of the page's main heading, in em. Negative tightens. Smaller headings take less.",
+          "maximum": 0.05,
+          "minimum": -0.05,
+          "type": "number"
+        },
         "heading_line_height": {
-          "description": "The line height of headings, unitless.",
+          "description": "The line height of the page's main heading, unitless. Smaller headings are set a little looser.",
           "maximum": 2,
           "minimum": 1,
           "type": "number"
@@ -167,9 +298,12 @@
       "required": [
         "heading_font",
         "body_font",
+        "heading_face",
+        "body_face",
         "heading_weight",
         "body_line_height",
         "heading_line_height",
+        "heading_letter_spacing",
         "scale"
       ],
       "title": "ThemeTypography",
@@ -177,43 +311,31 @@
     },
     "TypeScale": {
       "additionalProperties": false,
-      "description": "Six font sizes in rem, from small to display, each larger than the one before.",
+      "description": "Six fluid font sizes, from small to display, each larger than the one before.",
       "properties": {
         "body": {
-          "description": "Body text, in rem.",
-          "exclusiveMinimum": 0,
-          "maximum": 20,
-          "type": "number"
+          "$ref": "#/$defs/FluidSize",
+          "description": "Body text."
         },
         "display": {
-          "description": "The hero heading, in rem.",
-          "exclusiveMinimum": 0,
-          "maximum": 20,
-          "type": "number"
+          "$ref": "#/$defs/FluidSize",
+          "description": "The page's main heading."
         },
         "heading": {
-          "description": "Section headings, in rem.",
-          "exclusiveMinimum": 0,
-          "maximum": 20,
-          "type": "number"
+          "$ref": "#/$defs/FluidSize",
+          "description": "Section headings."
         },
         "lead": {
-          "description": "An introductory paragraph, in rem.",
-          "exclusiveMinimum": 0,
-          "maximum": 20,
-          "type": "number"
+          "$ref": "#/$defs/FluidSize",
+          "description": "An introductory paragraph."
         },
         "small": {
-          "description": "Small print, captions and labels, in rem.",
-          "exclusiveMinimum": 0,
-          "maximum": 20,
-          "type": "number"
+          "$ref": "#/$defs/FluidSize",
+          "description": "Small print, captions and labels."
         },
         "subheading": {
-          "description": "Card and sub-section headings, in rem.",
-          "exclusiveMinimum": 0,
-          "maximum": 20,
-          "type": "number"
+          "$ref": "#/$defs/FluidSize",
+          "description": "Card and sub-section headings."
         }
       },
       "required": [

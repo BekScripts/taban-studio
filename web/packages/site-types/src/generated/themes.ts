@@ -67,15 +67,33 @@ export interface ThemeLayout {
    * The maximum width of a section's content column, in rem.
    */
   content_width: number;
+  section_space: FluidSize;
+  /**
+   * The longest line of running text, in characters (`ch`).
+   */
+  text_width: number;
+}
+/**
+ * The space above and below a section's content, tighter on phones.
+ */
+export interface FluidSize {
+  /**
+   * The size on a 1280px screen and wider, in rem.
+   */
+  at_desktop: number;
+  /**
+   * The size on a 375px screen and narrower, in rem.
+   */
+  at_phone: number;
 }
 /**
  * Corners, buttons and shadows.
  */
 export interface ThemeShape {
   /**
-   * solid: a primary fill; outline: a primary border and primary text; pill: a primary fill with fully rounded ends.
+   * solid: a primary fill; pill: a primary fill with fully rounded ends. The primary button is filled in every theme.
    */
-  button_style: "solid" | "outline" | "pill";
+  button_style: "solid" | "pill";
   /**
    * The corner radius of cards and images, in rem.
    */
@@ -85,28 +103,34 @@ export interface ThemeShape {
    */
   radius_small: number;
   /**
-   * none, or a soft shadow under cards.
+   * How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; glow: a thin ring and a deep shadow, for a dark background.
    */
-  shadow: "none" | "soft";
+  shadow: "subtle" | "soft" | "glow";
 }
 /**
  * Fonts, line heights and sizes.
  */
 export interface ThemeTypography {
+  body_face: FontFace;
   /**
-   * The CSS font stack for everything else.
+   * The CSS font stack for everything else, built the same way.
    */
   body_font: string;
   /**
    * The line height of body text, unitless.
    */
   body_line_height: number;
+  heading_face: FontFace1;
   /**
-   * The CSS font stack for headings.
+   * The CSS font stack for headings: the heading face's family, its fallback face, then device fonts.
    */
   heading_font: string;
   /**
-   * The line height of headings, unitless.
+   * The letter spacing of the page's main heading, in em. Negative tightens. Smaller headings take less.
+   */
+  heading_letter_spacing: number;
+  /**
+   * The line height of the page's main heading, unitless. Smaller headings are set a little looser.
    */
   heading_line_height: number;
   /**
@@ -116,33 +140,175 @@ export interface ThemeTypography {
   scale: TypeScale;
 }
 /**
+ * The web font for everything else.
+ */
+export interface FontFace {
+  /**
+   * The fallback's `ascent-override`, in percent.
+   */
+  ascent_override: number;
+  /**
+   * The fallback's `descent-override`, in percent.
+   */
+  descent_override: number;
+  /**
+   * The device font shown until the web font arrives.
+   */
+  fallback_font: "Arial" | "Georgia";
+  /**
+   * The font's family name, as CSS uses it, e.g. `Inter`.
+   */
+  family: string;
+  /**
+   * Which shipped font file holds it.
+   */
+  file: "inter" | "fraunces" | "source-sans-3" | "archivo";
+  /**
+   * The fallback's `line-gap-override`, in percent.
+   */
+  line_gap_override: number;
+  /**
+   * The fallback's `size-adjust`, in percent.
+   */
+  size_adjust: number;
+  /**
+   * The heaviest weight the file holds.
+   */
+  weight_max: number;
+  /**
+   * The lightest weight the file holds.
+   */
+  weight_min: number;
+}
+/**
+ * The web font for headings.
+ */
+export interface FontFace1 {
+  /**
+   * The fallback's `ascent-override`, in percent.
+   */
+  ascent_override: number;
+  /**
+   * The fallback's `descent-override`, in percent.
+   */
+  descent_override: number;
+  /**
+   * The device font shown until the web font arrives.
+   */
+  fallback_font: "Arial" | "Georgia";
+  /**
+   * The font's family name, as CSS uses it, e.g. `Inter`.
+   */
+  family: string;
+  /**
+   * Which shipped font file holds it.
+   */
+  file: "inter" | "fraunces" | "source-sans-3" | "archivo";
+  /**
+   * The fallback's `line-gap-override`, in percent.
+   */
+  line_gap_override: number;
+  /**
+   * The fallback's `size-adjust`, in percent.
+   */
+  size_adjust: number;
+  /**
+   * The heaviest weight the file holds.
+   */
+  weight_max: number;
+  /**
+   * The lightest weight the file holds.
+   */
+  weight_min: number;
+}
+/**
  * The font sizes.
  */
 export interface TypeScale {
+  body: FluidSize1;
+  display: FluidSize2;
+  heading: FluidSize3;
+  lead: FluidSize4;
+  small: FluidSize5;
+  subheading: FluidSize6;
+}
+/**
+ * Body text.
+ */
+export interface FluidSize1 {
   /**
-   * Body text, in rem.
+   * The size on a 1280px screen and wider, in rem.
    */
-  body: number;
+  at_desktop: number;
   /**
-   * The hero heading, in rem.
+   * The size on a 375px screen and narrower, in rem.
    */
-  display: number;
+  at_phone: number;
+}
+/**
+ * The page's main heading.
+ */
+export interface FluidSize2 {
   /**
-   * Section headings, in rem.
+   * The size on a 1280px screen and wider, in rem.
    */
-  heading: number;
+  at_desktop: number;
   /**
-   * An introductory paragraph, in rem.
+   * The size on a 375px screen and narrower, in rem.
    */
-  lead: number;
+  at_phone: number;
+}
+/**
+ * Section headings.
+ */
+export interface FluidSize3 {
   /**
-   * Small print, captions and labels, in rem.
+   * The size on a 1280px screen and wider, in rem.
    */
-  small: number;
+  at_desktop: number;
   /**
-   * Card and sub-section headings, in rem.
+   * The size on a 375px screen and narrower, in rem.
    */
-  subheading: number;
+  at_phone: number;
+}
+/**
+ * An introductory paragraph.
+ */
+export interface FluidSize4 {
+  /**
+   * The size on a 1280px screen and wider, in rem.
+   */
+  at_desktop: number;
+  /**
+   * The size on a 375px screen and narrower, in rem.
+   */
+  at_phone: number;
+}
+/**
+ * Small print, captions and labels.
+ */
+export interface FluidSize5 {
+  /**
+   * The size on a 1280px screen and wider, in rem.
+   */
+  at_desktop: number;
+  /**
+   * The size on a 375px screen and narrower, in rem.
+   */
+  at_phone: number;
+}
+/**
+ * Card and sub-section headings.
+ */
+export interface FluidSize6 {
+  /**
+   * The size on a 1280px screen and wider, in rem.
+   */
+  at_desktop: number;
+  /**
+   * The size on a 375px screen and narrower, in rem.
+   */
+  at_phone: number;
 }
 
 /** The id of a theme in the catalogue. */
@@ -175,29 +341,75 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
     },
     layout: {
       content_width: 76,
+      section_space: {
+        at_desktop: 4.5,
+        at_phone: 2.5,
+      },
+      text_width: 68,
     },
     shape: {
-      button_style: "outline",
+      button_style: "solid",
       radius_large: 0.25,
       radius_small: 0.125,
-      shadow: "none",
+      shadow: "glow",
     },
     space: [0.25, 0.5, 0.75, 1, 1.5, 2, 3.5],
     typography: {
+      body_face: {
+        ascent_override: 90.44,
+        descent_override: 22.52,
+        fallback_font: "Arial",
+        family: "Inter",
+        file: "inter",
+        line_gap_override: 0,
+        size_adjust: 107.12,
+        weight_max: 900,
+        weight_min: 100,
+      },
       body_font:
-        'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        'Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
       body_line_height: 1.55,
+      heading_face: {
+        ascent_override: 88.96,
+        descent_override: 21.28,
+        fallback_font: "Arial",
+        family: "Archivo",
+        file: "archivo",
+        line_gap_override: 0,
+        size_adjust: 98.7,
+        weight_max: 900,
+        weight_min: 100,
+      },
       heading_font:
-        'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        'Archivo, "Archivo Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      heading_letter_spacing: -0.02,
       heading_line_height: 1.1,
       heading_weight: 800,
       scale: {
-        body: 1,
-        display: 3.5,
-        heading: 2.25,
-        lead: 1.25,
-        small: 0.875,
-        subheading: 1.625,
+        body: {
+          at_desktop: 1.0625,
+          at_phone: 1,
+        },
+        display: {
+          at_desktop: 3.5,
+          at_phone: 2.25,
+        },
+        heading: {
+          at_desktop: 2.5,
+          at_phone: 1.75,
+        },
+        lead: {
+          at_desktop: 1.25,
+          at_phone: 1.125,
+        },
+        small: {
+          at_desktop: 0.875,
+          at_phone: 0.875,
+        },
+        subheading: {
+          at_desktop: 1.625,
+          at_phone: 1.25,
+        },
       },
     },
   },
@@ -215,29 +427,75 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
     },
     layout: {
       content_width: 72,
+      section_space: {
+        at_desktop: 5,
+        at_phone: 2.5,
+      },
+      text_width: 68,
     },
     shape: {
       button_style: "solid",
       radius_large: 0.5,
       radius_small: 0.25,
-      shadow: "none",
+      shadow: "subtle",
     },
     space: [0.25, 0.5, 0.75, 1, 1.5, 2.5, 4],
     typography: {
+      body_face: {
+        ascent_override: 90.44,
+        descent_override: 22.52,
+        fallback_font: "Arial",
+        family: "Inter",
+        file: "inter",
+        line_gap_override: 0,
+        size_adjust: 107.12,
+        weight_max: 900,
+        weight_min: 100,
+      },
       body_font:
-        'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        'Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
       body_line_height: 1.6,
+      heading_face: {
+        ascent_override: 90.44,
+        descent_override: 22.52,
+        fallback_font: "Arial",
+        family: "Inter",
+        file: "inter",
+        line_gap_override: 0,
+        size_adjust: 107.12,
+        weight_max: 900,
+        weight_min: 100,
+      },
       heading_font:
-        'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-      heading_line_height: 1.2,
+        'Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      heading_letter_spacing: -0.02,
+      heading_line_height: 1.1,
       heading_weight: 700,
       scale: {
-        body: 1,
-        display: 3,
-        heading: 2,
-        lead: 1.25,
-        small: 0.875,
-        subheading: 1.5,
+        body: {
+          at_desktop: 1.0625,
+          at_phone: 1,
+        },
+        display: {
+          at_desktop: 3.375,
+          at_phone: 2.125,
+        },
+        heading: {
+          at_desktop: 2.375,
+          at_phone: 1.625,
+        },
+        lead: {
+          at_desktop: 1.25,
+          at_phone: 1.125,
+        },
+        small: {
+          at_desktop: 0.875,
+          at_phone: 0.875,
+        },
+        subheading: {
+          at_desktop: 1.5,
+          at_phone: 1.25,
+        },
       },
     },
   },
@@ -255,6 +513,11 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
     },
     layout: {
       content_width: 68,
+      section_space: {
+        at_desktop: 5.5,
+        at_phone: 3,
+      },
+      text_width: 68,
     },
     shape: {
       button_style: "pill",
@@ -264,20 +527,61 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
     },
     space: [0.25, 0.5, 1, 1.5, 2, 3, 5],
     typography: {
+      body_face: {
+        ascent_override: 109.21,
+        descent_override: 42.66,
+        fallback_font: "Arial",
+        family: "Source Sans 3",
+        file: "source-sans-3",
+        line_gap_override: 0,
+        size_adjust: 93.76,
+        weight_max: 900,
+        weight_min: 200,
+      },
       body_font:
-        'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-      body_line_height: 1.65,
+        '"Source Sans 3", "Source Sans 3 Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      body_line_height: 1.6,
+      heading_face: {
+        ascent_override: 92.96,
+        descent_override: 24.24,
+        fallback_font: "Georgia",
+        family: "Fraunces",
+        file: "fraunces",
+        line_gap_override: 0,
+        size_adjust: 105.2,
+        weight_max: 900,
+        weight_min: 100,
+      },
       heading_font:
-        '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-      heading_line_height: 1.25,
+        'Fraunces, "Fraunces Fallback", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+      heading_letter_spacing: -0.01,
+      heading_line_height: 1.1,
       heading_weight: 600,
       scale: {
-        body: 1.0625,
-        display: 3.25,
-        heading: 2.125,
-        lead: 1.25,
-        small: 0.875,
-        subheading: 1.5,
+        body: {
+          at_desktop: 1.125,
+          at_phone: 1.0625,
+        },
+        display: {
+          at_desktop: 3.375,
+          at_phone: 2.125,
+        },
+        heading: {
+          at_desktop: 2.375,
+          at_phone: 1.625,
+        },
+        lead: {
+          at_desktop: 1.3125,
+          at_phone: 1.125,
+        },
+        small: {
+          at_desktop: 0.9375,
+          at_phone: 0.875,
+        },
+        subheading: {
+          at_desktop: 1.5,
+          at_phone: 1.25,
+        },
       },
     },
   },

@@ -22,6 +22,7 @@ from pathlib import Path
 from solise_domain import (
     CONTRAST_PAIRS,
     THEMES,
+    FontFace,
     Theme,
     ThemeId,
     apply_overrides,
@@ -337,6 +338,7 @@ CSS_PROPERTIES: tuple[tuple[str, str], ...] = (
     ("typography.heading_weight", "--font-heading-weight"),
     ("typography.body_line_height", "--line-height-body"),
     ("typography.heading_line_height", "--line-height-heading"),
+    ("typography.heading_letter_spacing", "--tracking-heading"),
     ("typography.scale.small", "--text-small"),
     ("typography.scale.body", "--text-body"),
     ("typography.scale.lead", "--text-lead"),
@@ -347,20 +349,24 @@ CSS_PROPERTIES: tuple[tuple[str, str], ...] = (
     ("shape.radius_small", "--radius-small"),
     ("shape.radius_large", "--radius-large"),
     ("layout.content_width", "--content-width"),
+    ("layout.section_space", "--space-section"),
+    ("layout.text_width", "--text-width"),
 )
 """Every token that becomes one CSS custom property, by its path in ThemeTokens.
 `themeVariables` in `@solise/sections` implements the same table; its test
 reads the generated page, so the two cannot drift."""
 
 DERIVED_PROPERTIES: tuple[tuple[str, str], ...] = (
-    ("--button-background", "`solid`, `pill`: primary. `outline`: `transparent`."),
-    ("--button-text", "`solid`, `pill`: on_primary. `outline`: primary."),
+    ("--button-background", "primary, in every style: the primary button is always filled."),
+    ("--button-text", "on_primary, in every style."),
     ("--button-border", "primary, in every style."),
-    ("--button-radius", "`solid`, `outline`: `radius_small`. `pill`: `999px`."),
+    ("--button-radius", "`solid`: `radius_small`. `pill`: `999px`."),
     (
         "--shadow-card",
-        "`none`: `none`. `soft`: `0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08)`.",
+        "`subtle`: a faint shadow. `soft`: a wider, softer one. "
+        "`glow`: a one-pixel ring in the border colour and a deep shadow.",
     ),
+    ("--shadow-card-hover", "The same shadow, deeper: for a card or button under the pointer."),
 )
 """Properties computed from `shape.button_style` and `shape.shadow`, which are
 choices rather than values."""
@@ -396,7 +402,17 @@ scale is `--text-<step>`; spacing is numbered from `--space-1` (smallest);
 radii are `--radius-…`; the content column is `--content-width`. Values are
 final: a colour override changes the properties that use it, including the
 derived ones. Sizes in rem are written with the `rem` unit; line heights and
-the heading weight are unitless.
+the heading weight are unitless; letter spacing is in `em` and the text width
+in `ch`.
+
+A fluid size has two values, for a 375px screen and a 1280px one. Its
+property is a `clamp()`: the first value up to 375px, the second from 1280px,
+and a straight line between, with no breakpoint.
+
+`typography.heading_face` and `typography.body_face` are not properties.
+They name the web font files a theme uses and the numbers for each font's
+fallback face; the section library writes `@font-face` rules from them
+([ADR 0012](../adr/0012-self-hosted-fonts.md)).
 
 Focus outlines use `--color-primary`. There is no separate focus token:
 primary already reaches 4.5:1 against the background and the surface in every
@@ -413,7 +429,7 @@ page are rounded down to two decimal places.
 
 {pairs}
 
-`primary` is checked as text because links and outline buttons draw text in
+`primary` is checked as text because links and secondary buttons draw text in
 it. `accent` is only ever a fill, with `on_accent` on top; it is never used for
 text or a thin line, so it is not checked against the background.
 
@@ -540,30 +556,52 @@ def _theme_section(theme_id: ThemeId) -> list[str]:
         )
         for check in contrast_checks(tokens)
     ]
-    sizes = ", ".join(
-        f"{value:g}"
-        for value in (scale.small, scale.body, scale.lead, scale.subheading, scale.heading)
-    )
+    steps = (scale.small, scale.body, scale.lead, scale.subheading, scale.heading, scale.display)
+    layout = tokens.layout
     lines += [
         "",
         "| Token | Value |",
         "| --- | --- |",
         _row("heading font", f"`{typography.heading_font}`"),
         _row("body font", f"`{typography.body_font}`"),
+        _row("heading face", _face(typography.heading_face)),
+        _row("body face", _face(typography.body_face)),
         _row("heading weight", str(typography.heading_weight)),
         _row(
             "line height, body / heading",
             f"{typography.body_line_height:g} / {typography.heading_line_height:g}",
         ),
-        _row("type scale (rem), small to display", f"{sizes}, {scale.display:g}"),
+        _row("heading letter spacing (em)", f"{typography.heading_letter_spacing:g}"),
+        _row(
+            "type scale (rem) at 375px, small to display",
+            ", ".join(f"{step.at_phone:g}" for step in steps),
+        ),
+        _row(
+            "type scale (rem) at 1280px, small to display",
+            ", ".join(f"{step.at_desktop:g}" for step in steps),
+        ),
         _row("space (rem), 1 to 7", ", ".join(f"{value:g}" for value in tokens.space)),
+        _row(
+            "section space (rem) at 375px / 1280px",
+            f"{layout.section_space.at_phone:g} / {layout.section_space.at_desktop:g}",
+        ),
         _row("radius small / large (rem)", f"{shape.radius_small:g} / {shape.radius_large:g}"),
         _row("button style", f"`{shape.button_style}`"),
         _row("shadow", f"`{shape.shadow}`"),
-        _row("content width (rem)", f"{tokens.layout.content_width:g}"),
+        _row("content width (rem)", f"{layout.content_width:g}"),
+        _row("text width (ch)", str(layout.text_width)),
         "",
     ]
     return lines
+
+
+def _face(face: FontFace) -> str:
+    return (
+        f"{face.family} (`{face.file}`, weights {face.weight_min} to {face.weight_max}); "
+        f"fallback {face.fallback_font} at {face.size_adjust:g}%, "
+        f"ascent {face.ascent_override:g}%, descent {face.descent_override:g}%, "
+        f"line gap {face.line_gap_override:g}%"
+    )
 
 
 def _token_field(schema: JsonObject, path: str) -> tuple[str, str]:
@@ -581,7 +619,13 @@ def _token_field(schema: JsonObject, path: str) -> tuple[str, str]:
     description = str(node.get("description", ""))
     if path.startswith("space["):
         return "rem", "One step of the spacing scale, smallest first."
+    if "$ref" in node and str(node["$ref"]).endswith("/FluidSize"):
+        return "fluid rem", description
     kind = node.get("type")
+    if path.endswith("letter_spacing"):
+        return "em", description
+    if path.endswith("text_width"):
+        return "ch", description
     if "pattern" in node:
         return "`#rrggbb`", description
     if kind == "integer":
