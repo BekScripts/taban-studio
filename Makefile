@@ -2,7 +2,7 @@
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
-        build-site build-fixtures fixtures-media
+        build-site build-fixtures fixtures-media check-reflow
 
 UV := uv
 
@@ -119,6 +119,9 @@ build-fixtures:  ## Build every fixture site in publish mode into build/fixtures
 	    SITE="fixtures/sites/$$slug/site.json" MEDIA="fixtures/sites/$$slug/media" \
 	    OUT="build/fixtures/$$slug" BASE_URL="https://$$slug.example" CLEAN=1 || exit 1; \
 	done
+
+check-reflow: build-fixtures  ## Build the fixtures, then fail if any page scrolls sideways at 320, 375 or 414px (needs Chrome)
+	@$(WEB) --silent --filter @solise/builder run check-reflow --root "$(CURDIR)/build/fixtures"
 
 fixtures-media:  ## Regenerate the fixture sites' media with ffmpeg (the files are committed)
 	$(UV) run scripts/generate_fixture_media.py
