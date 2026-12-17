@@ -510,7 +510,7 @@ Tests live beside the code, as `*.test.ts` or `*.test.tsx`.
   heading order, landmarks, no hex colour or arbitrary value, every class
   inside the theme tokens, tap targets, hidden text held inside scroll
   containers, no script, and no axe-core violations. A new section
-  in `valid/full.json` is covered in both layouts by adding it there.
+  in `valid/full.json` is covered in every layout by adding it there.
 - **Section behaviour** goes in `src/sections/sections.test.ts`, which
   renders pages built from small fixtures. Add the type to its tables:
   - `CONTENT`: what it must show, checked in each layout and theme, in
@@ -526,7 +526,7 @@ Tests live beside the code, as `*.test.ts` or `*.test.tsx`.
 
 ## The catalog
 
-`make catalog` writes `build/catalog/`: every section type in both layouts
+`make catalog` writes `build/catalog/`: every section type in every layout
 and all five themes, drawn from the fixture sites, plus each fixture's home
 page in each theme. It is where design work on a section is judged, on a
 phone first (the how-to "View the section catalog" says how to open it on
@@ -552,7 +552,7 @@ and writes the folder.
 `make sections-preview` writes `.preview/sections.html`: every page of both
 samples, and the full sample in its other layouts, in every theme at 375px
 and 1280px. Each row lists its sections and layouts. A section in the
-samples shows up in both layouts with nothing to add. Look at it before opening the pull request, and put
+samples shows up in every layout with nothing to add. Look at it before opening the pull request, and put
 a screenshot in the description.
 
 The preview script runs under `scripts/jsx-loader.ts`, because Node cannot
@@ -583,4 +583,4 @@ compile JSX. The builder runs under the same loader.
 - [ ] Links and controls `min-h-tap min-w-tap`
 - [ ] Anything that scrolls is `relative`; `make check-reflow` passes
 - [ ] Section tests for each layout and placeholder; `make check` passes
-- [ ] `make catalog` looked at on a phone, in every theme and both layouts
+- [ ] `make catalog` looked at on a phone, in every theme and every layout
