@@ -1,7 +1,8 @@
 .DEFAULT_GOAL := help
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
-        check-name clean contracts check-contracts theme-preview sections-preview signoff
+        check-name clean contracts check-contracts theme-preview sections-preview signoff \
+        build-site
 
 UV := uv
 
@@ -100,6 +101,14 @@ theme-preview:  ## Write .preview/themes.html: the three themes side by side, fo
 
 sections-preview:  ## Write .preview/sections.html: every sample page in every theme at 375px and 1280px
 	$(WEB) --filter @solise/sections run sections-preview --out "$(CURDIR)/.preview/sections.html"
+
+build-site:  ## Build a static site: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1] [YEAR=yyyy] [CLEAN=1]
+	@test -n "$(SITE)" -a -n "$(MEDIA)" -a -n "$(OUT)" || \
+	  { echo "usage: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1] [YEAR=yyyy] [CLEAN=1]"; exit 2; }
+	@$(WEB) --silent --filter @solise/builder run build \
+	  --site "$(abspath $(SITE))" --media "$(abspath $(MEDIA))" --out "$(abspath $(OUT))" \
+	  $(if $(BASE_URL),--base-url "$(BASE_URL)") $(if $(PREVIEW),--preview) \
+	  $(if $(YEAR),--year "$(YEAR)") $(if $(CLEAN),--clean)
 
 lint:  ## Ruff lint
 	$(UV) run ruff check .
