@@ -29,7 +29,13 @@ describe.each(renderCases().map((testCase) => [testCase.name, testCase]))(
         document.documentElement,
       );
 
-      const results = await axe.run(document, { resultTypes: ["violations"] });
+      // `iframes: false`: axe cannot reach into a frame under jsdom, and the
+      // booking embed's frame holds the provider's page, not ours. The
+      // frame element itself (its title) is still checked.
+      const results = await axe.run(document, {
+        resultTypes: ["violations"],
+        iframes: false,
+      });
 
       const violations = results.violations.map(
         (violation) =>

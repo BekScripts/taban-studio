@@ -2,21 +2,29 @@
 /**
  * Section behaviour: each section type in both layouts and every theme,
  * placeholders in each fillable field, hidden sections, empty optional
- * fields, which image loads first, and how text sits over an image. The
+ * fields, which image loads first, how text sits over an image, and the
+ * rules particular to reviews, gallery videos, the quote form, the booking
+ * embed and the FAQ accordion. The
  * page-wide rules (one h1, heading order, tokens only, tap targets, no
  * script, axe-core) run over both layouts in `render.test.ts` and
  * `a11y.test.ts`.
  */
 import type {
   AboutSection,
+  BookingSection,
   CtaBandSection,
+  FaqSection,
+  GallerySection,
   HeroSection,
+  QuoteFormSection,
+  ReviewsSection,
   Section,
   ServiceAreaHoursSection,
   ServicesSection,
   SiteFile,
   ThemeId,
 } from "@solise/site-types";
+import { themes } from "@solise/site-types";
 import { describe, expect, it } from "vitest";
 
 import { PANELS } from "../blocks/backdrop.tsx";
@@ -24,6 +32,12 @@ import { LAYOUTS, withOtherLayouts } from "../layouts.ts";
 import { UnpublishablePlaceholderError } from "../placeholders.ts";
 import type { RenderMode } from "../context.tsx";
 import { loadSample, render, THEME_IDS } from "../testing.tsx";
+import { FIELD_BORDER } from "./quote-form.tsx";
+
+const BOOKING_URL = "https://booking.example/fictional-falls-plumbing";
+const LONG_REVIEW =
+  "They came the same day.\nFixed the leak, cleaned up, and charged what they quoted: not a penny more. " +
+  "I have never written a review this long, but 10 out of 10 would be too low.";
 
 const HERO: HeroSection = {
   id: "hero",
@@ -75,11 +89,77 @@ const AREAS: ServiceAreaHoursSection = {
   layout: "side_by_side",
   heading: "Where and when we work",
 };
-const SECTIONS = [HERO, SERVICES, ABOUT, CTA, AREAS] as const;
+const REVIEWS: ReviewsSection = {
+  id: "reviews",
+  type: "reviews",
+  layout: "carousel",
+  heading: "What customers say",
+  items: [
+    {
+      reviewer_name: "Alex Example",
+      text: LONG_REVIEW,
+      rating: 4,
+      source: "google",
+      source_url: "https://reviews.example/fictional-falls-plumbing/1",
+    },
+    {
+      reviewer_name: "Jordan Example",
+      text: "A fictional review, supplied by the client.",
+      source: "client_provided",
+    },
+  ],
+};
+const GALLERY: GallerySection = {
+  id: "gallery",
+  type: "gallery",
+  layout: "grid",
+  heading: "Recent work",
+  media_ids: ["drain-photo", "van-tour"],
+};
+const QUOTE: QuoteFormSection = {
+  id: "quote",
+  type: "quote_form",
+  layout: "split",
+  heading: "Ask for a quote",
+  intro: "We reply within one working day.",
+};
+const BOOKING: BookingSection = {
+  id: "booking",
+  type: "booking",
+  layout: "embed",
+  heading: "Book a visit",
+  intro: "Pick a time that suits you.",
+};
+const FAQ: FaqSection = {
+  id: "faq",
+  type: "faq",
+  layout: "accordion",
+  heading: "Questions",
+  items: [
+    {
+      question: "Do you charge a call-out fee?",
+      answer: "No.\n\nEvery job is priced before it starts.",
+    },
+    { question: "Is this a real business?", answer: "No. It is invented." },
+  ],
+};
+const SECTIONS = [
+  HERO,
+  SERVICES,
+  ABOUT,
+  CTA,
+  AREAS,
+  REVIEWS,
+  GALLERY,
+  QUOTE,
+  BOOKING,
+  FAQ,
+] as const;
 
 /**
  * The minimal sample, which holds no placeholders, with the full sample's
- * media, two service areas and the given sections on its home page.
+ * media, two service areas, a booking URL and the given sections on its
+ * home page.
  */
 function siteWith(
   sections: readonly Section[],
@@ -88,6 +168,7 @@ function siteWith(
   const site = loadSample("minimal");
   site.media = loadSample("full").media ?? [];
   site.business.service_areas = ["Fictional Falls", "North Example"];
+  site.business.booking_url = BOOKING_URL;
   site.theme = { id: theme };
   site.pages[0].sections = structuredClone([
     ...sections,
@@ -149,6 +230,54 @@ const CONTENT: Readonly<Record<string, (section: Element) => void>> = {
       [...section.querySelectorAll("li")].map((item) => text(item)),
     ).toEqual(["Fictional Falls", "North Example"]);
     expect(section.querySelectorAll("dt")).toHaveLength(7);
+  },
+  reviews(section) {
+    expect(
+      [...section.querySelectorAll("blockquote")].map(
+        (quote) => quote.textContent,
+      ),
+    ).toEqual([LONG_REVIEW, "A fictional review, supplied by the client."]);
+    expect(text(section)).toContain("Alex Example");
+    expect(text(section)).toContain("Rated 4 out of 5");
+    expect(
+      section.querySelector(
+        'a[href="https://reviews.example/fictional-falls-plumbing/1"]',
+      )?.textContent,
+    ).toContain("Google");
+    expect(text(section)).toContain("Provided by the business");
+  },
+  gallery(section) {
+    expect(section.querySelector("li img")?.getAttribute("alt")).toBe(
+      "A cleared outdoor drain",
+    );
+    expect(section.querySelector("li video")?.getAttribute("aria-label")).toBe(
+      "A short tour of the fully stocked van",
+    );
+  },
+  quote_form(section) {
+    expect(text(section)).toContain("We reply within one working day.");
+    expect(
+      section.querySelector('form[data-solise-form="quote"]'),
+    ).not.toBeNull();
+    expect(text(section.querySelector("button[type=submit]"))).toBe(
+      "Send request",
+    );
+  },
+  booking(section) {
+    expect(text(section)).toContain("Pick a time that suits you.");
+    expect(section.querySelector(`a[href="${BOOKING_URL}"]`)).not.toBeNull();
+  },
+  faq(section) {
+    expect(
+      [...section.querySelectorAll("h3")].map((heading) => text(heading)),
+    ).toEqual(["Do you charge a call-out fee?", "Is this a real business?"]);
+    expect(
+      [...section.querySelectorAll("p")].map((paragraph) => text(paragraph)),
+    ).toEqual([
+      "No.",
+      "Every job is priced before it starts.",
+      "No. It is invented.",
+    ]);
   },
 };
 
@@ -218,6 +347,35 @@ const FILLABLE: readonly (readonly [string, Section, string])[] = [
   ["cta heading", { ...CTA, heading: placeholder("n") }, "heading"],
   ["cta text", { ...CTA, text: placeholder("n") }, "text"],
   ["areas heading", { ...AREAS, heading: placeholder("n") }, "heading"],
+  ["reviews heading", { ...REVIEWS, heading: placeholder("n") }, "heading"],
+  ["gallery heading", { ...GALLERY, heading: placeholder("n") }, "heading"],
+  ["quote form heading", { ...QUOTE, heading: placeholder("n") }, "heading"],
+  ["quote form intro", { ...QUOTE, intro: placeholder("n") }, "intro"],
+  ["booking heading", { ...BOOKING, heading: placeholder("n") }, "heading"],
+  ["booking intro", { ...BOOKING, intro: placeholder("n") }, "intro"],
+  ["faq heading", { ...FAQ, heading: placeholder("n") }, "heading"],
+  [
+    "a faq question",
+    {
+      ...FAQ,
+      items: [
+        { question: placeholder("n"), answer: "No." },
+        ...FAQ.items.slice(1),
+      ],
+    },
+    "items[0].question",
+  ],
+  [
+    "a faq answer",
+    {
+      ...FAQ,
+      items: [
+        FAQ.items[0],
+        { question: "Is this a real business?", answer: placeholder("n") },
+      ],
+    },
+    "items[1].answer",
+  ],
 ];
 
 describe.each(FILLABLE)("a placeholder in the %s", (_label, section, field) => {
@@ -521,4 +679,456 @@ describe("the footer", () => {
       [...(hours?.querySelectorAll("dd") ?? [])][0]?.querySelectorAll("span"),
     ).toHaveLength(2);
   });
+});
+
+describe("a placeholder booking URL", () => {
+  it.each(LAYOUTS.booking)(
+    "shows a badge in place of the booking link in preview (%s)",
+    async (layout) => {
+      const site = siteWith([{ ...BOOKING, layout }]);
+      site.business.booking_url = placeholder("n");
+
+      const booking = (await page(site)).getElementById("booking");
+
+      expect(text(booking?.querySelector("[data-placeholder]") ?? null)).toBe(
+        "Needs: n",
+      );
+      expect(booking?.querySelector("a, iframe")).toBeNull();
+    },
+  );
+
+  it("stops a publish, naming its location", async () => {
+    const site = siteWith([BOOKING]);
+    site.business.booking_url = placeholder("n");
+
+    await expect(render(site, "", "publish")).rejects.toThrow(
+      new UnpublishablePlaceholderError("business.booking_url", "n"),
+    );
+  });
+});
+
+describe("reviews", () => {
+  it.each(LAYOUTS.reviews)(
+    "shows each review's text in full and unchanged (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([{ ...REVIEWS, layout }]));
+      const quotes = [...doc.querySelectorAll("#reviews blockquote")];
+
+      expect(quotes.map((quote) => quote.textContent)).toEqual(
+        REVIEWS.items.map((review) => review.text),
+      );
+      // Nothing may clamp, clip or shorten the text.
+      for (const element of doc.querySelectorAll("#reviews *")) {
+        expect(element.className).not.toMatch(
+          /line-clamp|truncate|text-ellipsis|overflow-hidden|max-h-/,
+        );
+      }
+    },
+  );
+
+  it.each(LAYOUTS.reviews)(
+    "shows no summary figure: no average, count or total (%s)",
+    async (layout) => {
+      const ratings = [5, 4, 4, 2];
+      const items = ratings.map((rating, index) => ({
+        reviewer_name: `Reviewer ${"ABCD".charAt(index)}`,
+        text: "An invented review.",
+        rating,
+        source: "google" as const,
+      })) as unknown as ReviewsSection["items"];
+      const doc = await page(siteWith([{ ...REVIEWS, layout, items }]));
+
+      // The only figures on the page's main part are each review's own
+      // rating; the average (3.75, 3.8), the count (4) as a figure of
+      // reviews, and the total (15) appear nowhere.
+      const main = text(doc.querySelector("main"));
+      const figures = main.match(/\d+(\.\d+)?/g) ?? [];
+      expect(figures).toEqual(
+        ratings.flatMap((rating) => [String(rating), "5"]),
+      );
+      expect(main).not.toMatch(/average|reviews? in total|based on/i);
+    },
+  );
+
+  it.each(LAYOUTS.reviews)(
+    "hides the stars from screen readers and says the rating in words (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([{ ...REVIEWS, layout }]));
+      const first = doc.querySelector("#reviews li");
+      const stars = first?.querySelector('[aria-hidden="true"]');
+
+      expect(stars?.textContent).toBe("★★★★☆");
+      expect(text(first?.querySelector(".sr-only") ?? null)).toBe(
+        "Rated 4 out of 5",
+      );
+    },
+  );
+
+  it.each(LAYOUTS.reviews)(
+    "a review without a rating has no stars and no gap for them (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([{ ...REVIEWS, layout }]));
+      const unrated = doc.querySelectorAll("#reviews li")[1];
+
+      expect(unrated?.textContent).not.toMatch(/[★☆]|Rated/);
+      expect(unrated?.querySelector('[aria-hidden="true"]')).toBeNull();
+      expect(unrated?.querySelector("figure")?.firstElementChild?.tagName).toBe(
+        "BLOCKQUOTE",
+      );
+    },
+  );
+
+  it("links the source to the original review only when its address is set", async () => {
+    const doc = await page(siteWith([REVIEWS]));
+    const [linked, plain] = [...doc.querySelectorAll("#reviews figcaption")];
+
+    expect(linked?.querySelector("a")?.getAttribute("href")).toBe(
+      "https://reviews.example/fictional-falls-plumbing/1",
+    );
+    expect(plain?.querySelector("a")).toBeNull();
+    expect(
+      [...(plain?.children ?? [])].map((element) => element.textContent),
+    ).toEqual(["Jordan Example", "Provided by the business"]);
+  });
+
+  it("the carousel is a focusable, named region that scrolls and snaps, with no buttons", async () => {
+    const doc = await page(siteWith([REVIEWS]));
+    const region = doc.querySelector("#reviews [role=region]");
+
+    expect(region?.getAttribute("tabindex")).toBe("0");
+    expect(region?.getAttribute("aria-label")).toBe(
+      "Customer reviews: scroll sideways for more",
+    );
+    expect(region?.className).toContain("snap-x");
+    expect(region?.className).toContain("overflow-x-auto");
+    expect(region?.className).not.toMatch(/outline-none|outline-0/);
+    for (const card of region?.querySelectorAll("li") ?? []) {
+      expect(card.className).toContain("w-5/6 shrink-0 snap-start");
+    }
+    expect(doc.querySelector("#reviews button")).toBeNull();
+  });
+
+  it("the grid is not a scrolling region", async () => {
+    const doc = await page(siteWith([{ ...REVIEWS, layout: "grid" }]));
+
+    expect(doc.querySelector("#reviews [role=region]")).toBeNull();
+    expect(doc.querySelector("#reviews ul")?.className).toContain(
+      "md:grid-cols-2",
+    );
+  });
+});
+
+describe("gallery", () => {
+  it.each(LAYOUTS.gallery)(
+    "a video has controls and a poster, loads nothing, and never plays or repeats by itself (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([{ ...GALLERY, layout }]));
+      const videos = [...doc.querySelectorAll("video")];
+
+      expect(videos).toHaveLength(1);
+      for (const video of videos) {
+        expect(video.hasAttribute("controls")).toBe(true);
+        expect(video.getAttribute("preload")).toBe("none");
+        expect(video.hasAttribute("playsinline")).toBe(true);
+        expect(video.hasAttribute("autoplay")).toBe(false);
+        expect(video.hasAttribute("loop")).toBe(false);
+        expect(video.getAttribute("poster")).toMatch(/^data:image/);
+        expect(video.getAttribute("width")).toBe("1920");
+        expect(video.getAttribute("height")).toBe("1080");
+      }
+    },
+  );
+
+  it("no video on either sample page plays or repeats by itself", async () => {
+    const full = loadSample("full");
+    for (const site of [full, withOtherLayouts(full)]) {
+      for (const { slug } of site.pages) {
+        const doc = await page(site, "preview", slug);
+        expect(doc.querySelector("video[autoplay], video[loop]")).toBeNull();
+      }
+    }
+  });
+
+  it("a video without a poster or description has neither attribute", async () => {
+    const site = siteWith([GALLERY]);
+    site.media = (site.media ?? []).map((asset) =>
+      asset.kind === "video" ? { ...asset, poster_id: null, alt: null } : asset,
+    );
+
+    const video = (await page(site)).querySelector("video");
+
+    expect(video?.hasAttribute("poster")).toBe(false);
+    expect(video?.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it.each(LAYOUTS.gallery)("images are lazy (%s)", async (layout) => {
+    const doc = await page(siteWith([{ ...GALLERY, layout }]));
+
+    expect(doc.querySelector("#gallery img")?.getAttribute("loading")).toBe(
+      "lazy",
+    );
+  });
+
+  it("the grid crops every tile to 4:3; masonry keeps each shape", async () => {
+    const grid = await page(siteWith([GALLERY]));
+    const masonry = await page(siteWith([{ ...GALLERY, layout: "masonry" }]));
+
+    for (const tile of grid.querySelectorAll("#gallery li > *")) {
+      expect(tile.className).toContain("aspect-4/3 w-full");
+      expect(tile.className).toContain("object-cover");
+    }
+    expect(masonry.querySelector("#gallery ul")?.className).toContain(
+      "columns-2",
+    );
+    for (const tile of masonry.querySelectorAll("#gallery li > *")) {
+      expect(tile.className).not.toMatch(/aspect-|object-cover/);
+    }
+  });
+
+  it.each(LAYOUTS.gallery)(
+    "without a heading keeps one for screen readers (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([{ ...GALLERY, layout, heading: null }]));
+      const heading = doc.getElementById("gallery-heading");
+
+      expect(text(heading)).toBe("Gallery");
+      expect(heading?.className).toBe("sr-only");
+    },
+  );
+});
+
+describe("quote form", () => {
+  const FIELDS = [
+    ["name", "INPUT", "text", "name", true, "Name (required)"],
+    ["phone", "INPUT", "tel", "tel", true, "Phone (required)"],
+    ["email", "INPUT", "email", "email", false, "Email (optional)"],
+    [
+      "message",
+      "TEXTAREA",
+      null,
+      null,
+      true,
+      "What do you need help with? (required)",
+    ],
+  ] as const;
+
+  describe.each(LAYOUTS.quote_form)("%s", (layout) => {
+    it.each(FIELDS)(
+      "the %s field has a visible label, the right type and autocomplete",
+      async (name, tag, type, autocomplete, required, label) => {
+        const doc = await page(siteWith([{ ...QUOTE, layout }]));
+        const field = doc.querySelector(`#quote [name="${name}"]`);
+
+        expect(field?.tagName).toBe(tag);
+        expect(field?.getAttribute("type")).toBe(type);
+        expect(field?.getAttribute("autocomplete")).toBe(autocomplete);
+        expect(field?.hasAttribute("required")).toBe(required);
+        const labelElement = doc.querySelector(
+          `#quote label[for="${field?.id ?? ""}"]`,
+        );
+        expect(text(labelElement)).toBe(label);
+        expect(labelElement?.className).not.toContain("sr-only");
+        expect(field?.className).toContain("min-h-tap min-w-tap");
+      },
+    );
+
+    it("posts nowhere yet, and carries the hook task 4.5 wires", async () => {
+      const doc = await page(siteWith([{ ...QUOTE, layout }]));
+      const form = doc.querySelector("#quote form");
+
+      expect(form?.getAttribute("method")).toBe("post");
+      expect(form?.hasAttribute("action")).toBe(false);
+      expect(form?.getAttribute("data-solise-form")).toBe("quote");
+      expect(form?.hasAttribute("novalidate")).toBe(false);
+    });
+
+    it("has exactly the four fields, the honeypot and the submit button", async () => {
+      const doc = await page(siteWith([{ ...QUOTE, layout }]));
+      const controls = [
+        ...doc.querySelectorAll("#quote input, #quote textarea, #quote button"),
+      ].map((control) => control.getAttribute("name") ?? control.tagName);
+
+      expect(controls).toEqual([
+        "name",
+        "phone",
+        "email",
+        "message",
+        "referral_code",
+        "BUTTON",
+      ]);
+    });
+
+    it("hides the honeypot from people, screen readers and the tab order", async () => {
+      const doc = await page(siteWith([{ ...QUOTE, layout }]));
+      const honeypot = doc.querySelector('#quote [name="referral_code"]');
+      const wrapper = honeypot?.parentElement;
+
+      expect(wrapper?.hasAttribute("hidden")).toBe(true);
+      expect(wrapper?.getAttribute("aria-hidden")).toBe("true");
+      expect(honeypot?.getAttribute("tabindex")).toBe("-1");
+      expect(honeypot?.getAttribute("autocomplete")).toBe("off");
+      expect(honeypot?.hasAttribute("required")).toBe(false);
+    });
+  });
+
+  it("gives two forms on one page different field ids", async () => {
+    const doc = await page(
+      siteWith([QUOTE, { ...QUOTE, id: "quote-2", layout: "centered" }]),
+    );
+    const ids = [...doc.querySelectorAll("form [id]")].map(
+      (element) => element.id,
+    );
+
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(10);
+  });
+
+  it("draws field borders in a colour with 3:1 against the page, in every theme", () => {
+    function luminance(hex: string): number {
+      const channels = [1, 3, 5].map((start) => {
+        const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+        return value <= 0.03928
+          ? value / 12.92
+          : ((value + 0.055) / 1.055) ** 2.4;
+      }) as [number, number, number];
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    }
+    function contrast(first: string, second: string): number {
+      const [light, dark] = [luminance(first), luminance(second)].sort(
+        (a, b) => b - a,
+      ) as [number, number];
+      return (light + 0.05) / (dark + 0.05);
+    }
+
+    for (const id of THEME_IDS) {
+      const { colours } = themes[id];
+      expect(
+        contrast(colours[FIELD_BORDER], colours.background),
+        id,
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("uses that colour for every field's border", async () => {
+    const doc = await page(siteWith([QUOTE]));
+
+    for (const field of doc.querySelectorAll(
+      "#quote input:not([tabindex]), #quote textarea",
+    )) {
+      expect(field.className).toContain(
+        `border-${FIELD_BORDER.replace("_", "-")} bg-background`,
+      );
+    }
+  });
+});
+
+describe("booking", () => {
+  it("the embed is a titled, lazy frame, never sandboxed, with the new-tab link under it", async () => {
+    const doc = await page(siteWith([BOOKING]));
+    const frame = doc.querySelector("#booking iframe");
+    const link = frame?.nextElementSibling;
+
+    expect(frame?.getAttribute("src")).toBe(BOOKING_URL);
+    expect(frame?.getAttribute("title")).toBe(
+      "Online booking for Fictional Falls Plumbing Co.",
+    );
+    expect(frame?.getAttribute("loading")).toBe("lazy");
+    expect(frame?.hasAttribute("sandbox")).toBe(false);
+    expect(frame?.className).toContain("min-h-embed");
+    expect(link?.tagName).toBe("A");
+    expect(text(link ?? null)).toBe("Open booking in a new tab");
+    expect(link?.getAttribute("href")).toBe(BOOKING_URL);
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link?.className).not.toContain("sr-only");
+  });
+
+  it("every embed on the sample pages has the fallback link", async () => {
+    const site = withOtherLayouts(loadSample("full"));
+    const doc = await page(site, "preview", "contact");
+    const frames = [...doc.querySelectorAll("iframe")];
+
+    expect(frames).toHaveLength(1);
+    for (const frame of frames) {
+      expect(text(frame.nextElementSibling)).toBe("Open booking in a new tab");
+    }
+  });
+
+  it("the button layout is one button to the booking page, with no frame", async () => {
+    const doc = await page(siteWith([{ ...BOOKING, layout: "button" }]));
+    const booking = doc.getElementById("booking");
+
+    expect(booking?.querySelector("iframe")).toBeNull();
+    const link = booking?.querySelector("a");
+    expect(link?.getAttribute("href")).toBe(BOOKING_URL);
+    expect(link?.className).toContain("bg-button-background");
+    expect(text(link ?? null)).toBe("Book online");
+  });
+});
+
+describe("faq", () => {
+  it("accordion items are closed by default, with the question in the summary", async () => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, FAQ]));
+    const items = [...doc.querySelectorAll("#faq details")];
+
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      expect(item.hasAttribute("open")).toBe(false);
+      const summary = item.firstElementChild;
+      expect(summary?.tagName).toBe("SUMMARY");
+      expect(summary?.firstElementChild?.tagName).toBe("H3");
+      expect(summary?.className).toContain("marker-plus");
+      expect(summary?.className).toContain("min-h-tap min-w-tap");
+      expect(item.querySelector(":scope > div > p")).not.toBeNull();
+    }
+  });
+
+  it("two columns show every answer, with no accordion", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        { ...FAQ, layout: "two_column" },
+      ]),
+    );
+
+    expect(doc.querySelector("#faq details")).toBeNull();
+    expect(doc.querySelector("#faq ul")?.className).toContain("md:grid-cols-2");
+    expect(doc.querySelectorAll("#faq li h3")).toHaveLength(2);
+    expect(doc.querySelectorAll("#faq li p")).toHaveLength(3);
+  });
+});
+
+describe("every section type in the schema", () => {
+  /** Markup only that type's component produces. */
+  const OWN: Readonly<Record<Section["type"], string>> = {
+    hero: "h1 ~ a, h1 ~ p",
+    services: "li h3",
+    about: "img",
+    reviews: "figure blockquote",
+    gallery: "li video",
+    service_area_hours: "dl",
+    cta_band: "h2 ~ a",
+    quote_form: "form[data-solise-form]",
+    booking: "iframe",
+    faq: "details",
+  };
+
+  it.each(Object.keys(LAYOUTS) as Section["type"][])(
+    "%s renders through its own component",
+    async (type) => {
+      const section = SECTIONS.find((candidate) => candidate.type === type);
+      expect(section, `no fixture for ${type}`).toBeDefined();
+      const sections: Section[] =
+        type === "hero" || section === undefined
+          ? [HERO]
+          : [{ ...HERO, media_id: null }, section];
+
+      const doc = await page(siteWith(sections), "publish");
+
+      expect(
+        doc.getElementById(section?.id ?? "")?.querySelector(OWN[type]),
+        type,
+      ).not.toBeNull();
+    },
+  );
 });
