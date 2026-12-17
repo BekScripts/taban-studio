@@ -113,8 +113,8 @@ from these fixtures. See
 make check-reflow
 ```
 
-Builds the fixtures, opens every page in headless Chrome at 320, 375 and
-414px, and fails if any page is wider than the screen. It needs Chrome on
+Builds the fixtures, opens every page in headless Chrome at 320, 375, 414,
+768 and 1024px, and fails if any page is wider than the screen. It needs Chrome on
 the machine, so it is not part of `make check`. Run it after any change to a
 section.
 

@@ -18,6 +18,7 @@ import { fakeMediaResolver, fakeVideoResolver } from "./fake-media.ts";
 import {
   fixtureSlugs,
   hiddenTextEscapingScroll,
+  undefinedProperties,
   loadFixture,
 } from "./testing.tsx";
 
@@ -154,6 +155,12 @@ describe("the catalog's pages", () => {
 
   it("are the same on every run", async () => {
     expect(await renderCatalog(sources(), { year: 2026 })).toEqual(pages);
+  });
+
+  it("define every custom property they read", () => {
+    for (const page of pages) {
+      expect(undefinedProperties(doc(page.path)), page.path).toEqual([]);
+    }
   });
 
   it("keep visually hidden text inside scroll containers", () => {

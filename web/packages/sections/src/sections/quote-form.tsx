@@ -126,7 +126,7 @@ function Form({ id }: { readonly id: string }): ReactNode {
  * - `split`: the heading and intro beside the form from `md:` up; on
  *   phones, above it.
  * - `centered`: one centred column, two thirds of the content width from
- *   `md:` up.
+ *   `md:` and half from `lg:`.
  */
 export function QuoteForm({
   section,
@@ -149,7 +149,7 @@ export function QuoteForm({
           <Form id={section.id} />
         </div>
       ) : (
-        <div className="mx-auto flex flex-col gap-6 md:w-2/3">
+        <div className="mx-auto flex flex-col gap-6 md:w-2/3 lg:w-1/2">
           {text}
           <Form id={section.id} />
         </div>

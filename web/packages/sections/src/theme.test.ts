@@ -253,7 +253,7 @@ describe("themeCss", () => {
   );
 });
 
-describe("the primary button's contrast", () => {
+describe("contrast on both tones, and on the primary button", () => {
   function luminance(hex: string): number {
     const [red, green, blue] = [1, 3, 5].map((start) => {
       const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
@@ -278,6 +278,37 @@ describe("the primary button's contrast", () => {
       contrast(entry.colours.primary, surface) >= 4.5
     );
   });
+
+  it.each(accepted.map((entry) => [entry.name, entry] as const))(
+    "%s: text, muted text, the primary and icons read on both tones",
+    (_name, entry) => {
+      // Sections alternate between the two tones and cards take the other
+      // one, so every text colour meets every tone.
+      for (const tone of [entry.colours.background, entry.colours.surface]) {
+        for (const colour of [
+          entry.colours.text,
+          entry.colours.muted_text,
+          entry.colours.primary,
+        ]) {
+          expect(
+            contrast(colour, tone),
+            `${colour} on ${tone}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+
+  it.each(themeIds)(
+    "%s: a field's border reads on both tones, at 3:1 or more",
+    (id) => {
+      const { colours } = themes[id];
+
+      for (const tone of [colours.background, colours.surface]) {
+        expect(contrast(colours.muted_text, tone)).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
 
   it("has accepted override cases in every theme to check", () => {
     expect(accepted.length).toBeGreaterThan(themeIds.length);

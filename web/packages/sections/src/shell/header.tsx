@@ -32,26 +32,35 @@ function NavLinks({ column }: { readonly column: boolean }): ReactNode {
 }
 
 /**
- * The top of every page: the business name as a text wordmark, the pages in
- * navigation order, and the primary action. On phones the navigation folds
- * into a `<details>` menu, which opens without JavaScript; the primary action
- * stays outside it, always one tap away.
+ * The top of every page: the business name as a text wordmark in the
+ * theme's heading font, the pages in navigation order, and the primary
+ * action.
+ *
+ * - From `md:` up it sticks to the top of the screen, on a solid background
+ *   with a border under it, and shows the navigation and the primary action.
+ * - On phones it is the wordmark and a menu button on one line, and scrolls
+ *   away with the page. The navigation folds into a `<details>` menu, which
+ *   opens without JavaScript. The primary action is not here on phones: the
+ *   action bar at the bottom of the screen holds it. A long business name
+ *   wraps onto a second line beside the menu button; it is never cut short.
  */
 export function Header(): ReactNode {
   const { site } = useRenderState();
   return (
-    <header className="border-b border-border">
-      <div className="mx-auto flex max-w-content flex-wrap items-center gap-3 px-4 py-3">
+    <header className="border-b border-border bg-background md:sticky md:top-0 md:z-10">
+      <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-3 px-4 py-3">
         <a
           href={pageHref("")}
-          className="mr-auto inline-flex min-h-tap min-w-tap items-center font-heading text-subheading text-text no-underline hover:underline"
+          className="heading-weight mr-auto inline-flex min-h-tap min-w-tap flex-1 items-center font-heading text-subheading text-text no-underline hover:underline"
         >
           {site.business.name}
         </a>
         <nav aria-label="Main" className="hidden md:block">
           <NavLinks column={false} />
         </nav>
-        <PrimaryAction />
+        <div data-header-action="" className="hidden md:block">
+          <PrimaryAction />
+        </div>
         <details className="open:basis-full md:hidden">
           <summary className="disclosure inline-flex min-h-tap min-w-tap cursor-pointer items-center gap-2 px-3">
             <Icon name="menu" />

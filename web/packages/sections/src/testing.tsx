@@ -155,6 +155,31 @@ export function hiddenTextEscapingScroll(doc: Document): string[] {
   return escaping;
 }
 
+/**
+ * Custom properties a page reads but never defines. A declaration that
+ * reads an undefined property is invalid and silently dropped by the
+ * browser, so the rule simply does nothing: the bug shows only in a real
+ * layout. A `var()` with a fallback is left out, since it still resolves.
+ * Returns the names, sorted; empty when all is well.
+ */
+export function undefinedProperties(doc: Document): string[] {
+  const css = [...doc.querySelectorAll("style")]
+    .map((style) => style.textContent)
+    .join("\n");
+  const defined = new Set(
+    [...css.matchAll(/(?:^|[{;\s])(--[A-Za-z0-9_-]+)\s*:/g)].map(
+      (match) => match[1],
+    ),
+  );
+  for (const match of css.matchAll(/@property\s+(--[A-Za-z0-9_-]+)/g)) {
+    defined.add(match[1]);
+  }
+  const used = [...css.matchAll(/var\(\s*(--[A-Za-z0-9_-]+)\s*\)/g)].map(
+    (match) => match[1] ?? "",
+  );
+  return [...new Set(used)].filter((name) => !defined.has(name)).sort();
+}
+
 export interface BlockOptions {
   readonly site?: SiteFile;
   readonly mode?: RenderMode;

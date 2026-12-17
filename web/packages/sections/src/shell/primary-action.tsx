@@ -11,14 +11,18 @@ import { formatPhone, quoteHref } from "../format.ts";
  * The site's main call to action, from `primary_action`: call (a `tel:`
  * link), quote (the first quote form, or `#quote`), or booking (the booking
  * URL). A phone number or booking URL that is still a placeholder shows its
- * badge in preview and stops a publish. The header, the hero and the call to
- * action band all show it, so they always go to the same place.
+ * badge in preview and stops a publish. The header, the hero, the call to
+ * action band and the action bar on phones all show it, so they always go to
+ * the same place.
  */
 export function PrimaryAction({
   variant = "primary",
+  full = false,
 }: {
   /** `inverse` on a primary-colour background. */
   readonly variant?: ButtonVariant;
+  /** As wide as its container: the action bar on phones. */
+  readonly full?: boolean;
 }): ReactNode {
   const { site, page } = useRenderState();
   const { business } = site;
@@ -27,7 +31,7 @@ export function PrimaryAction({
       return (
         <Fill value={business.phone}>
           {(phone) => (
-            <Button href={`tel:${phone}`} variant={variant}>
+            <Button href={`tel:${phone}`} variant={variant} full={full}>
               <Icon name="phone" />
               Call {formatPhone(phone)}
             </Button>
@@ -36,7 +40,7 @@ export function PrimaryAction({
       );
     case "quote":
       return (
-        <Button href={quoteHref(site, page)} variant={variant}>
+        <Button href={quoteHref(site, page)} variant={variant} full={full}>
           Get a quote
         </Button>
       );
@@ -46,7 +50,7 @@ export function PrimaryAction({
       return business.booking_url == null ? null : (
         <Fill value={business.booking_url}>
           {(url) => (
-            <Button href={url} variant={variant}>
+            <Button href={url} variant={variant} full={full}>
               Book online
             </Button>
           )}

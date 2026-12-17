@@ -5,6 +5,7 @@ import { buildCss } from "./css/build.ts";
 import { themeCss, UnpublishablePlaceholderError } from "./index.ts";
 import {
   hiddenTextEscapingScroll,
+  undefinedProperties,
   loadSample,
   render,
   renderCases,
@@ -122,6 +123,101 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
 
     it("keeps visually hidden text inside any scroll container it sits in", () => {
       expect(hiddenTextEscapingScroll(page(name))).toEqual([]);
+    });
+
+    it("never draws two neighbouring sections on the same tone", () => {
+      const tones = [...page(name).querySelectorAll("main > section")].map(
+        (section) => section.getAttribute("data-tone"),
+      );
+      // A call to action band keeps its own treatment and does not count.
+      const counted = tones.filter((tone) => tone !== "band");
+
+      expect(tones.every((tone) => tone !== null)).toBe(true);
+      expect(counted[0] ?? "background").toBe("background");
+      for (const [index, tone] of counted.entries()) {
+        expect(["background", "surface"]).toContain(tone);
+        if (index > 0) expect(tone, String(index)).not.toBe(counted[index - 1]);
+      }
+    });
+
+    it("holds the primary action once in a bar for phones, and not in the phone header", () => {
+      const doc = page(name);
+      const bars = doc.querySelectorAll("[data-action-bar]");
+      const bar = bars[0];
+      const inHeader = doc.querySelector("header [data-header-action]");
+
+      expect(bars).toHaveLength(1);
+      // Fixed to the bottom on phones only; gone from md up and in print.
+      for (const expected of [
+        "fixed",
+        "bottom-0",
+        "inset-x-0",
+        "bg-background",
+        "border-t",
+        "action-bar",
+        "md:hidden",
+        "print:hidden",
+      ]) {
+        expect(bar?.classList.contains(expected), expected).toBe(true);
+      }
+      expect(bar?.closest("footer")).not.toBeNull();
+      expect(doc.querySelector("footer")?.classList.contains("pb-bar")).toBe(
+        true,
+      );
+      // One action: a full-width button, or its placeholder badge in preview.
+      const action = bar?.querySelector("a, [data-placeholder]");
+      expect(bar?.children).toHaveLength(1);
+      expect(action).not.toBeNull();
+      if (action?.tagName === "A") {
+        expect(action.classList.contains("w-full")).toBe(true);
+        expect(action.classList.contains("bg-button-background")).toBe(true);
+        // The same target as the header's button.
+        expect(action.getAttribute("href")).toBe(
+          inHeader?.querySelector("a")?.getAttribute("href"),
+        );
+      }
+      // The header keeps its button from md up only.
+      expect(inHeader?.className).toBe("hidden md:block");
+      expect(
+        [...doc.querySelectorAll("header a")].filter(
+          (link) =>
+            link.classList.contains("bg-button-background") &&
+            link.closest("[data-header-action]") === null,
+        ),
+      ).toEqual([]);
+    });
+
+    it("sticks the header to the top from md up, on a solid background", () => {
+      const header = page(name).querySelector("header");
+      const wordmark = header?.querySelector("a");
+
+      for (const expected of [
+        "md:sticky",
+        "md:top-0",
+        "bg-background",
+        "border-b",
+      ]) {
+        expect(header?.classList.contains(expected), expected).toBe(true);
+      }
+      expect(header?.classList.contains("sticky")).toBe(false);
+      expect(wordmark?.classList.contains("font-heading")).toBe(true);
+      expect(wordmark?.classList.contains("heading-weight")).toBe(true);
+      expect(wordmark?.className).not.toMatch(/truncate|overflow-hidden/);
+    });
+
+    it("defines every custom property it reads", () => {
+      expect(undefinedProperties(page(name))).toEqual([]);
+    });
+
+    it("gives the action bar, the footer's padding and the scroll padding one height", () => {
+      const css =
+        page(name).querySelector("style[data-css]")?.textContent ?? "";
+
+      expect(css).toMatch(/--bar-height:\s*calc\(/);
+      expect(css).toMatch(/\.action-bar\{[^}]*height:var\(--bar-height\)/);
+      expect(css).toMatch(/\.pb-bar\{[^}]*padding-bottom:var\(--bar-height\)/);
+      expect(css).toMatch(/scroll-padding-bottom:var\(--bar-height\)/);
+      expect(css).not.toContain("--spacing-");
     });
 
     it("hides every icon from screen readers", () => {

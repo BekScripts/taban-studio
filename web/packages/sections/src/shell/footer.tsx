@@ -8,6 +8,7 @@ import { Text } from "../blocks/text.tsx";
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
 import { formatPhone } from "../format.ts";
+import { PrimaryAction } from "./primary-action.tsx";
 
 const LINK =
   "inline-flex min-h-tap min-w-tap items-center justify-center gap-2";
@@ -35,6 +36,29 @@ function Address({ address }: { readonly address: PostalAddress }): ReactNode {
 }
 
 /**
+ * The action bar: on phones, the site's primary action as one full-width
+ * button fixed to the bottom of the screen, so it is always in reach. CSS
+ * only. It has a solid background and a border above it, keeps clear of the
+ * phone's home indicator, and is hidden from `md:` up and in print. The
+ * footer is padded by the bar's height (`pb-bar`), so its last line is
+ * never covered, and the page's `scroll-padding-bottom` keeps a focused
+ * element from landing behind it.
+ *
+ * It is inside the footer so that it sits in a landmark and comes last in
+ * the page's order.
+ */
+function ActionBar(): ReactNode {
+  return (
+    <div
+      data-action-bar=""
+      className="action-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 md:hidden print:hidden"
+    >
+      <PrimaryAction full={true} />
+    </div>
+  );
+}
+
+/**
  * The foot of every page: the name and tagline, contact details, service
  * areas, opening hours, the address if the business publishes one, social
  * links, and the year. No "powered by" line.
@@ -49,7 +73,7 @@ export function Footer(): ReactNode {
   });
   const year = context.year ?? new Date().getFullYear();
   return (
-    <footer className="border-t border-border bg-surface">
+    <footer className="border-t border-border bg-surface pb-bar md:pb-0">
       <div className="mx-auto grid max-w-content gap-5 px-4 py-6 md:grid-cols-3">
         <div className="flex flex-col gap-2">
           <h2 className={TITLE}>{business.name}</h2>
@@ -104,6 +128,7 @@ export function Footer(): ReactNode {
           © {year} {business.name}
         </p>
       </div>
+      <ActionBar />
     </footer>
   );
 }

@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import type { Review, ReviewsSection } from "@solise/site-types";
 
-import { Heading, Icon, Section, VisuallyHidden } from "../blocks/index.ts";
+import {
+  cardGrid,
+  Heading,
+  Icon,
+  Section,
+  useCardClasses,
+  VisuallyHidden,
+} from "../blocks/index.ts";
 
 /** How each review source is named on the page. */
 const SOURCES: Readonly<Record<Review["source"], string>> = {
@@ -44,8 +51,9 @@ function Stars({ rating }: { readonly rating: number }): ReactNode {
  */
 function ReviewCard({ review }: { readonly review: Review }): ReactNode {
   const source = SOURCES[review.source];
+  const card = useCardClasses();
   return (
-    <figure className="flex h-full flex-col gap-3 rounded-large border border-border bg-surface p-5 shadow-card">
+    <figure className={`flex h-full flex-col gap-3 p-5 ${card}`}>
       {review.rating == null ? null : <Stars rating={review.rating} />}
       <blockquote>
         <p className="whitespace-pre-line">{review.text}</p>
@@ -72,21 +80,37 @@ function ReviewCard({ review }: { readonly review: Review }): ReactNode {
 }
 
 /**
+ * A carousel card's width from `md:` up, by how many cards there are. When
+ * every card fits, they share the row and nothing scrolls. When they do not,
+ * widths are chosen so the row ends part-way through a card (two and a
+ * half, or three and a half), which shows there is more to scroll to.
+ */
+function carouselWidth(count: number): string {
+  if (count <= 2) return "md:shrink md:flex-1";
+  if (count === 3) return "md:w-2/5 lg:w-auto lg:shrink lg:flex-1";
+  return "md:w-2/5 lg:w-2/7";
+}
+
+/**
  * What customers said: a heading, then each review in the site file's
  * order. Nothing is summed up: no average rating and no review count.
  *
  * - `carousel`: one row that scrolls sideways and snaps to each card, with
  *   no script, autoplay or arrow buttons. On phones a card is five sixths
- *   of the width, so the next one shows at the edge. The row can be focused
- *   and scrolled with the keyboard.
- * - `grid`: cards of equal height, one column on phones and two from `md:`
- *   up.
+ *   of the width, so the next one shows at the edge. On wider screens the
+ *   cards fill the row if they all fit, and otherwise the row ends half-way
+ *   through a card. The row can be focused and scrolled with the keyboard.
+ * - `grid`: cards of equal height: one column on phones, two from `md:`,
+ *   and three from `lg:` when there are three or more.
  */
 export function Reviews({
   section,
 }: {
   readonly section: ReviewsSection;
 }): ReactNode {
+  const count = section.items.length;
+  const columns = cardGrid(count);
+  const wide = carouselWidth(count);
   return (
     <Section section={section}>
       <Heading text={section.heading} />
@@ -104,16 +128,16 @@ export function Reviews({
           <ul className="flex gap-5">
             {section.items.map((review, index) => (
               // The list is fixed for a render, so the index is a stable key.
-              <li key={index} className="w-5/6 shrink-0 snap-start md:w-2/5">
+              <li key={index} className={`w-5/6 shrink-0 snap-start ${wide}`}>
                 <ReviewCard review={review} />
               </li>
             ))}
           </ul>
         </div>
       ) : (
-        <ul className="mt-6 grid gap-5 md:grid-cols-2">
+        <ul className={`mt-6 ${columns.list}`}>
           {section.items.map((review, index) => (
-            <li key={index}>
+            <li key={index} className={columns.item(index) || undefined}>
               <ReviewCard review={review} />
             </li>
           ))}

@@ -41,13 +41,13 @@ export function CtaBand({
 
   if (section.layout === "full_width") {
     return image == null ? (
-      <Section section={section} tone="primary">
+      <Section section={section} band="primary">
         <div className="mx-auto md:w-2/3">
           <Prompt section={section} button="inverse" />
         </div>
       </Section>
     ) : (
-      <Section section={section} tone="primary" bleed={true}>
+      <Section section={section} band="primary" bleed={true}>
         <Backdrop
           mediaId={image}
           panel="primary"
@@ -61,7 +61,7 @@ export function CtaBand({
   }
 
   return (
-    <Section section={section}>
+    <Section section={section} band="plain">
       {image == null ? (
         <div className="rounded-large bg-surface p-5 shadow-card md:p-7">
           <div className="mx-auto md:w-2/3">

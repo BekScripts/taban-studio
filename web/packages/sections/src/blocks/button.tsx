@@ -12,6 +12,8 @@ export interface ButtonProps {
    * a focus outline in `on_primary` so it stays visible there.
    */
   readonly variant?: ButtonVariant;
+  /** As wide as its container. */
+  readonly full?: boolean;
 }
 
 export type ButtonVariant = "primary" | "secondary" | "inverse";
@@ -34,16 +36,18 @@ export function Button({
   href,
   children,
   variant = "primary",
+  full = false,
 }: ButtonProps): ReactNode {
+  const classes = full ? `${VARIANTS[variant]} w-full` : VARIANTS[variant];
   if (href === undefined) {
     return (
-      <button type="submit" className={`${VARIANTS[variant]} cursor-pointer`}>
+      <button type="submit" className={`${classes} cursor-pointer`}>
         {children}
       </button>
     );
   }
   return (
-    <a href={href} className={VARIANTS[variant]}>
+    <a href={href} className={classes}>
       {children}
     </a>
   );
