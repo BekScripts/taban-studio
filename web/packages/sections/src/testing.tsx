@@ -2,7 +2,7 @@
  * Shared test helpers: the sample site files, the theme and mode matrix,
  * and rendering a block outside `renderPage`. Not exported by the package.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,6 +37,20 @@ export function inTheme(site: SiteFile, id: ThemeId): SiteFile {
   return { ...site, theme: site.theme.id === id ? site.theme : { id } };
 }
 
+/** The fixture sites' folder names, from `fixtures/sites/`. */
+export function fixtureSlugs(): string[] {
+  return readdirSync(join(root, "fixtures/sites"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/** A fresh copy of a fixture site: complete, with no placeholders. */
+export function loadFixture(slug: string): SiteFile {
+  const path = join(root, "fixtures/sites", slug, "site.json");
+  return JSON.parse(readFileSync(path, "utf8")) as SiteFile;
+}
+
 export interface RenderCase {
   readonly name: string;
   readonly site: SiteFile;
@@ -45,9 +59,10 @@ export interface RenderCase {
 }
 
 /**
- * The samples the page checks run over: both valid samples, and the full
+ * The samples the page checks run over: both valid samples, the full
  * sample with every section switched to its other layout, so both layouts
- * of every section type are covered.
+ * of every section type are covered, and the three fixture sites, which
+ * hold realistic amounts of content (a carousel with more cards than fit).
  */
 function samples(): (readonly [string, SiteFile, readonly RenderMode[]])[] {
   const full = loadSample("full");
@@ -55,12 +70,20 @@ function samples(): (readonly [string, SiteFile, readonly RenderMode[]])[] {
     ["minimal", loadSample("minimal"), ["preview", "publish"]],
     ["full", full, ["preview"]],
     ["full (other layouts)", withOtherLayouts(full), ["preview"]],
+    ...fixtureSlugs().map(
+      (slug) =>
+        [`fixture ${slug}`, loadFixture(slug), ["publish"]] as [
+          string,
+          SiteFile,
+          RenderMode[],
+        ],
+    ),
   ];
 }
 
 /**
  * Every page of every sample in every theme in preview, and the minimal
- * sample in every theme in publish too. The full sample holds placeholders,
+ * sample and the fixtures in every theme in publish. The full sample holds placeholders,
  * so it cannot render in publish.
  */
 export function renderCases(): RenderCase[] {
@@ -96,6 +119,40 @@ export function render(
     resolveVideo: fakeVideoResolver(site),
     year: 2026,
   });
+}
+
+/** Classes that make an element a containing block for absolute children. */
+const POSITIONED = ["relative", "absolute", "fixed", "sticky"];
+
+/**
+ * Visually hidden elements that would escape a scroll container. Hidden
+ * text (`sr-only`) is absolutely positioned, so inside a container that
+ * scrolls sideways it needs a positioned ancestor at or inside that
+ * container; otherwise the hidden text of off-screen items is laid out
+ * against the page and widens it. jsdom has no layout, so this checks the
+ * structure. Returns a description of each offender; empty when all is well.
+ */
+export function hiddenTextEscapingScroll(doc: Document): string[] {
+  const escaping: string[] = [];
+  for (const container of doc.querySelectorAll(
+    ".overflow-x-auto, .overflow-x-scroll, .overflow-auto, .overflow-scroll",
+  )) {
+    for (const hidden of container.querySelectorAll(".sr-only")) {
+      let ancestor: Element | null = hidden.parentElement;
+      let held = false;
+      while (ancestor !== null && !held) {
+        held = POSITIONED.some((name) => ancestor?.classList.contains(name));
+        if (ancestor === container) break;
+        ancestor = ancestor.parentElement;
+      }
+      if (!held) {
+        escaping.push(
+          `"${hidden.textContent}" in <${container.tagName.toLowerCase()} class="${container.className}">`,
+        );
+      }
+    }
+  }
+  return escaping;
 }
 
 export interface BlockOptions {

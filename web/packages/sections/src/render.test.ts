@@ -3,7 +3,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildCss } from "./css/build.ts";
 import { UnpublishablePlaceholderError } from "./index.ts";
-import { loadSample, render, renderCases } from "./testing.tsx";
+import {
+  hiddenTextEscapingScroll,
+  loadSample,
+  render,
+  renderCases,
+} from "./testing.tsx";
 
 const HEX = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i;
 
@@ -81,6 +86,10 @@ describe.each(cases.map((testCase) => [testCase.name]))("%s", (name) => {
         true,
       );
     }
+  });
+
+  it("keeps visually hidden text inside any scroll container it sits in", () => {
+    expect(hiddenTextEscapingScroll(page(name))).toEqual([]);
   });
 
   it("sends no script to the browser", () => {

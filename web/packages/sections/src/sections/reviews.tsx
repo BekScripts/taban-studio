@@ -89,7 +89,11 @@ export function Reviews({
           role="region"
           aria-label="Customer reviews: scroll sideways for more"
           tabIndex={0}
-          className="mt-6 snap-x snap-mandatory overflow-x-auto p-1"
+          // `relative`: the cards hold visually hidden text, which is
+          // absolutely positioned. Without a positioned ancestor in here,
+          // the hidden text of off-screen cards escapes the row's overflow
+          // and widens the whole page.
+          className="relative mt-6 snap-x snap-mandatory overflow-x-auto p-1"
         >
           <ul className="flex gap-5">
             {section.items.map((review, index) => (
