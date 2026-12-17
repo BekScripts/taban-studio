@@ -7,7 +7,7 @@
  * run it after any change to a section.
  *
  *   node scripts/check-reflow.ts [--root <folder of built sites>] \
- *     [--site <one built site>]... [--widths 320,375,414] \
+ *     [--site <one built site>]... [--widths 320,375,414,768,1024] \
  *     [--chrome <path to Chrome>]
  *
  * Each folder inside `--root`, and each `--site` folder (the catalog), is
@@ -35,7 +35,7 @@ const CHROME_CANDIDATES = [
   "/usr/bin/chromium",
   "/usr/bin/chromium-browser",
 ];
-const DEFAULT_WIDTHS = [320, 375, 414];
+const DEFAULT_WIDTHS = [320, 375, 414, 768, 1024];
 /** The most lines a page's main heading may take, by screen width. */
 const HEADLINE_LIMITS: readonly (readonly [number, number])[] = [
   [375, 4],
