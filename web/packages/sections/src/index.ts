@@ -9,6 +9,8 @@
  * `@solise/sections` only. Value imports carry their `.ts` or `.tsx`
  * extension so that Node scripts can run the package without a build step.
  */
+export { renderCatalog } from "./catalog.tsx";
+export type { CatalogOptions, CatalogPage, CatalogSource } from "./catalog.tsx";
 export { renderPage } from "./render.tsx";
 export type {
   MediaResolver,
