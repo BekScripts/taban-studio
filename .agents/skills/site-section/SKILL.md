@@ -11,7 +11,7 @@ turns one page into a static HTML document (ADR 0010):
 ```ts
 const html = await renderPage(site, "", {
   mode: "publish", // or "preview"
-  resolveMedia, // image id → { src, width, height, alt }
+  resolveMedia, // image id → { src, width, height, alt, srcSet? }
   resolveVideo, // video id → { src, width, height }
 });
 ```
@@ -90,6 +90,13 @@ These are fixed. If a design cannot meet one, stop and ask.
   `priority` and loads eagerly with `fetchpriority="high"`. No other image
   sets `priority`, and a test checks the page has at most one. In the hero
   a video shows its poster image only (`stillImageId` in `src/media.ts`).
+- **Say how wide an image is drawn.** The builder's resolver returns each
+  image at several widths (`srcSet`), and the browser picks one from the
+  `sizes` value. `Image` defaults to the full screen width; an image drawn
+  narrower passes one of `SIZES` (`src/blocks/image.tsx`): `half` for a
+  two-column layout, `twoThirds`, or `tile` for gallery tiles. A wrong value
+  never breaks the page, it only downloads a larger file than needed. `width`
+  and `height` are always written, so nothing shifts while the image loads.
 - **Videos play only in the gallery, and only when asked.** A gallery video
   is a native `<video controls preload="none" playsinline>` whose source
   comes from `resolveVideo`, with its poster through `resolveMedia` and its
@@ -239,7 +246,7 @@ Internal to the package (`src/blocks/index.ts`); they work only inside
 | `Heading` | `text`, `id?`, `sub?`, `visuallyHidden?` | level from the section's position (the heading rule) |
 | `Text` | `value`, `tone?` (`body`, `lead`, `muted`), `as?` | escaped text, or the placeholder badge |
 | `Button` | `href?`, `children`, `variant?` (`primary`, `secondary`, `inverse`) | a link drawn with the theme's `--button-*` properties. Without `href` it is a form's submit `<button>`, drawn the same. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
-| `Image` | `mediaId`, `priority?`, `fit?` (`natural`, `cover`), `sizes?`, `className?` | an image through `resolveMedia`, lazy unless `priority`. `cover` fills the frame behind its content |
+| `Image` | `mediaId`, `priority?`, `fit?` (`natural`, `cover`), `sizes?`, `className?` | an image through `resolveMedia`, lazy unless `priority`, with `srcset` and `sizes` when the resolver gives several widths. `cover` fills the frame behind its content |
 | `Backdrop` | `mediaId`, `panel`, `belowOnPhones?`, `priority?`, `frameClassName?`, `panelClassName?`, `children` | content over a picture, on a solid panel from `PANELS`. `belowOnPhones` puts the picture under the content on phones. Hero and cta band |
 | `OpeningHoursList` | `hours` | Monday to Sunday as a two-column list, one line per period, then the note. Footer and service area and hours |
 | `ServiceAreaList` | `areas` | the service areas, in order. Footer and service area and hours |
@@ -295,6 +302,7 @@ compile JSX. Nothing else uses the loader.
 - [ ] Every fillable value through `Text`, `Heading` or `Fill`
 - [ ] Item images in a card grid: every item has one, or none show
 - [ ] Images through `Image`, lazy; only the first-section hero sets `priority`
+- [ ] An image drawn narrower than the screen passes a `SIZES` value
 - [ ] Videos through `resolveVideo`: controls, `preload="none"`, never `autoplay` or `loop`
 - [ ] Reviews shown whole and unchanged; no average, count or other summary figure
 - [ ] Form fields labelled, typed, with `autocomplete`; names unchanged; no `action`

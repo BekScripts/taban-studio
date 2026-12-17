@@ -24,3 +24,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0008](0008-theme-tokens.md) | Theme tokens | Accepted |
 | [0009](0009-local-gate.md) | Local git hooks as the gate, hosted CI on demand | Accepted |
 | [0010](0010-static-section-rendering.md) | Static section rendering, styled through theme properties | Accepted |
+| [0011](0011-plain-node-static-builder.md) | A plain Node static builder, not Astro | Accepted |

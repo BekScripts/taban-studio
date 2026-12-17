@@ -1,0 +1,626 @@
+// @vitest-environment jsdom
+/**
+ * The build, end to end: a sample site file and a small fictional media set
+ * (flat-colour images made here, and a few bytes standing in for a video)
+ * into an output folder. jsdom is here only to parse the output.
+ */
+import { readFileSync } from "node:fs";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import type { SiteFile } from "@solise/site-types";
+import sharp from "sharp";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { buildSite } from "./build.ts";
+import type { BuildOptions } from "./build.ts";
+import { BuildError } from "./errors.ts";
+import { validateWithPython } from "./validate.ts";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const EXAMPLES = join(root, "contracts/examples");
+const FULL = join(EXAMPLES, "valid/full.json");
+const MINIMAL = join(EXAMPLES, "valid/minimal.json");
+const BASE_URL = "https://fictional-falls.example";
+
+let work: string;
+let media: string;
+let count = 0;
+
+/** A fresh output path that does not exist yet. */
+function freshOut(): string {
+  count += 1;
+  return join(work, `out-${String(count)}`);
+}
+
+async function flatImage(
+  path: string,
+  width: number,
+  height: number,
+  background: string,
+): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await sharp({ create: { width, height, channels: 3, background } })
+    .jpeg()
+    .toFile(path);
+}
+
+/** Reads the sample as it is: for tests that are not about validation. */
+const readAsIs = (path: string): Promise<SiteFile> =>
+  readFile(path, "utf8").then((text) => JSON.parse(text) as SiteFile);
+
+/** A site file changed in the test, in place of validating a file. */
+function siteFrom(
+  path: string,
+  change: (site: SiteFile) => void,
+): () => Promise<SiteFile> {
+  return async () => {
+    const site = await readAsIs(path);
+    change(site);
+    return site;
+  };
+}
+
+function preview(overrides: Partial<BuildOptions> = {}): BuildOptions {
+  return {
+    sitePath: FULL,
+    mediaDir: media,
+    outDir: freshOut(),
+    mode: "preview",
+    year: 2026,
+    validate: readAsIs,
+    ...overrides,
+  };
+}
+
+async function listFiles(folder: string, prefix = ""): Promise<string[]> {
+  const entries = await readdir(folder, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      files.push(...(await listFiles(join(folder, entry.name), path)));
+    } else {
+      files.push(path);
+    }
+  }
+  return files.sort();
+}
+
+function parse(file: string): Document {
+  return new DOMParser().parseFromString(
+    readFileSync(file, "utf8"),
+    "text/html",
+  );
+}
+
+/** What is in the work folder besides the media: no build may leave more. */
+async function leftovers(): Promise<string[]> {
+  return (await readdir(work)).filter(
+    (name) => name !== "media" && name !== "outside" && !/^out-\d+$/.test(name),
+  );
+}
+
+beforeAll(async () => {
+  work = await mkdtemp(join(tmpdir(), "solise-builder-"));
+  media = join(work, "media");
+  const folder = join(media, "examples/fictional-falls");
+  await flatImage(join(folder, "van.jpg"), 1600, 1067, "#7a8ca8");
+  await flatImage(join(folder, "drain.jpg"), 1200, 800, "#6f9a68");
+  await flatImage(join(folder, "team.jpg"), 1200, 1200, "#b98a6c");
+  await writeFile(
+    join(folder, "van-tour.mp4"),
+    "fictional test media, not a video\n",
+  );
+});
+
+afterAll(async () => {
+  await rm(work, { recursive: true, force: true });
+});
+
+describe("a preview build of the full sample", () => {
+  let out: string;
+  let files: readonly string[];
+
+  beforeAll(async () => {
+    const result = await buildSite(preview());
+    out = result.outDir;
+    files = result.files;
+  });
+
+  it("writes every page, the media it uses and robots.txt, and no sitemap", async () => {
+    expect(await listFiles(out)).toEqual(files);
+    expect(files.filter((file) => !file.startsWith("media/"))).toEqual([
+      "contact/index.html",
+      "index.html",
+      "robots.txt",
+    ]);
+    expect(
+      files
+        .filter((file) => file.startsWith("media/"))
+        .map((file) => file.replace(/-[0-9a-f]{8}\./, "-HASH.")),
+    ).toEqual([
+      "media/drain-photo-1200-HASH.webp",
+      "media/drain-photo-480-HASH.webp",
+      "media/drain-photo-800-HASH.webp",
+      "media/team-photo-1200-HASH.webp",
+      "media/team-photo-480-HASH.webp",
+      "media/team-photo-800-HASH.webp",
+      "media/van-photo-1200-HASH.webp",
+      "media/van-photo-1600-HASH.webp",
+      "media/van-photo-480-HASH.webp",
+      "media/van-photo-800-HASH.webp",
+      "media/van-tour-HASH.mp4",
+    ]);
+  });
+
+  it("tells every crawler to stay out", async () => {
+    expect(await readFile(join(out, "robots.txt"), "utf8")).toBe(
+      "User-agent: *\nDisallow: /\n",
+    );
+  });
+
+  it("shows placeholders as badges", () => {
+    expect(
+      parse(join(out, "index.html")).querySelector("[data-placeholder]"),
+    ).not.toBeNull();
+  });
+
+  it("gives each page its own title and description", () => {
+    const site = JSON.parse(readFileSync(FULL, "utf8")) as SiteFile;
+    for (const page of site.pages) {
+      const doc = parse(join(out, page.slug, "index.html"));
+      expect(doc.title).toBe(page.seo.title);
+      expect(
+        doc.querySelector('meta[name="description"]')?.getAttribute("content"),
+      ).toBe(page.seo.description);
+    }
+  });
+
+  it("has no script in any file", async () => {
+    for (const file of files.filter((name) => name.endsWith(".html"))) {
+      const html = await readFile(join(out, file), "utf8");
+      expect(html).not.toMatch(/<script/i);
+      expect(parse(join(out, file)).querySelector("script")).toBeNull();
+    }
+    expect(files.filter((file) => /\.(m?js|json)$/.test(file))).toEqual([]);
+  });
+
+  it("gives every image width, height, alt and files that exist", () => {
+    let images = 0;
+    for (const file of files.filter((name) => name.endsWith(".html"))) {
+      for (const image of parse(join(out, file)).querySelectorAll("img")) {
+        images += 1;
+        expect(Number(image.getAttribute("width"))).toBeGreaterThan(0);
+        expect(Number(image.getAttribute("height"))).toBeGreaterThan(0);
+        expect(image.hasAttribute("alt")).toBe(true);
+        expect(image.getAttribute("sizes")).toBeTruthy();
+        const sources = (image.getAttribute("srcset") ?? "")
+          .split(", ")
+          .map((source) => source.split(" ")[0] ?? "");
+        expect(sources.length).toBeGreaterThan(1);
+        for (const source of [image.getAttribute("src") ?? "", ...sources]) {
+          expect(source).toMatch(/^\/media\/[a-z0-9-]+\.webp$/);
+          expect(files).toContain(source.slice(1));
+        }
+      }
+    }
+    expect(images).toBeGreaterThan(0);
+  });
+
+  it("keeps the image's shape in its width and height", () => {
+    const hero = parse(join(out, "index.html")).querySelector("#hero img");
+
+    // The hero is split in the sample: half the screen from md up.
+    expect(hero?.getAttribute("sizes")).toBe("(min-width: 48rem) 50vw, 100vw");
+    expect(hero?.getAttribute("width")).toBe("1600");
+    expect(hero?.getAttribute("height")).toBe("1067");
+    expect(hero?.getAttribute("srcset")).toMatch(
+      /^\/media\/van-photo-480-\w+\.webp 480w, \/media\/van-photo-800-\w+\.webp 800w, \/media\/van-photo-1200-\w+\.webp 1200w, \/media\/van-photo-1600-\w+\.webp 1600w$/,
+    );
+  });
+
+  it("keeps the hero image eager with high priority, and every other lazy", () => {
+    const images = [...parse(join(out, "index.html")).querySelectorAll("img")];
+    const eager = images.filter(
+      (image) => image.getAttribute("loading") === "eager",
+    );
+
+    expect(eager).toHaveLength(1);
+    expect(eager[0]?.closest("section")?.id).toBe("hero");
+    expect(eager[0]?.getAttribute("fetchpriority")).toBe("high");
+    expect(images.length).toBeGreaterThan(1);
+  });
+
+  it("copies the video byte for byte and resolves its poster", async () => {
+    const video = parse(join(out, "index.html")).querySelector("video");
+    const src = video?.getAttribute("src") ?? "";
+
+    expect(src).toMatch(/^\/media\/van-tour-[0-9a-f]{8}\.mp4$/);
+    expect(await readFile(join(out, src), "utf8")).toBe(
+      "fictional test media, not a video\n",
+    );
+    expect(video?.getAttribute("poster")).toMatch(
+      /^\/media\/van-photo-1600-\w+\.webp$/,
+    );
+    expect(files).toContain((video?.getAttribute("poster") ?? "").slice(1));
+  });
+
+  it("writes WebP with no metadata", async () => {
+    const image = files.find((file) => file.endsWith(".webp")) ?? "";
+    const metadata = await sharp(join(out, image)).metadata();
+
+    expect(metadata.format).toBe("webp");
+    expect(metadata.exif).toBeUndefined();
+    expect(metadata.icc).toBeUndefined();
+  });
+
+  it("is byte-identical when built again from the same input", async () => {
+    const again = await buildSite(preview());
+
+    expect(again.files).toEqual(files);
+    for (const file of files) {
+      const [first, second] = await Promise.all([
+        readFile(join(out, file)),
+        readFile(join(again.outDir, file)),
+      ]);
+      expect(first.equals(second), file).toBe(true);
+    }
+  });
+});
+
+describe("a publish build", () => {
+  it("of the minimal sample writes its pages, the sitemap and robots.txt", async () => {
+    const { outDir, files } = await buildSite({
+      sitePath: MINIMAL,
+      mediaDir: media,
+      outDir: freshOut(),
+      baseUrl: `${BASE_URL}/`,
+      year: 2026,
+      validate: readAsIs,
+    });
+
+    expect(files).toEqual(["index.html", "robots.txt", "sitemap.xml"]);
+    expect(await readFile(join(outDir, "robots.txt"), "utf8")).toBe(
+      `User-agent: *\nAllow: /\n\nSitemap: ${BASE_URL}/sitemap.xml\n`,
+    );
+    expect(await readFile(join(outDir, "sitemap.xml"), "utf8")).toContain(
+      `<url><loc>${BASE_URL}/</loc></url>`,
+    );
+    expect(
+      parse(join(outDir, "index.html")).querySelector("[data-placeholder]"),
+    ).toBeNull();
+  });
+
+  it("lists every page in the sitemap, at its address", async () => {
+    // The full sample with its placeholders filled in, so it can publish.
+    const validate = siteFrom(FULL, (site) => {
+      const text = JSON.stringify(site).replaceAll(
+        /\{"placeholder":true,"note":"[^"]*"\}/g,
+        '"Filled in for the test"',
+      );
+      Object.assign(site, JSON.parse(text) as SiteFile);
+    });
+    const { outDir, files } = await buildSite({
+      sitePath: FULL,
+      mediaDir: media,
+      outDir: freshOut(),
+      baseUrl: BASE_URL,
+      year: 2026,
+      validate,
+    });
+
+    expect(files).toContain("contact/index.html");
+    const sitemap = await readFile(join(outDir, "sitemap.xml"), "utf8");
+    expect(sitemap.match(/<loc>[^<]+<\/loc>/g)).toEqual([
+      `<loc>${BASE_URL}/</loc>`,
+      `<loc>${BASE_URL}/contact/</loc>`,
+    ]);
+    expect(sitemap).not.toMatch(/lastmod/);
+  });
+
+  it("stops on a placeholder and names its location; preview allows it", async () => {
+    const outDir = freshOut();
+
+    await expect(
+      buildSite({
+        sitePath: FULL,
+        mediaDir: media,
+        outDir,
+        baseUrl: BASE_URL,
+        validate: readAsIs,
+      }),
+    ).rejects.toThrow(
+      new BuildError(
+        "Cannot publish: business.service_areas[2] is a placeholder (Owner to confirm the third service area). Fill it in, or pass --preview to build with placeholders shown.",
+      ),
+    );
+    expect(await listFiles(work)).not.toContain(outDir);
+    await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+    await expect(buildSite(preview())).resolves.toBeDefined();
+  });
+
+  it("needs a base URL", async () => {
+    await expect(
+      buildSite({
+        sitePath: MINIMAL,
+        mediaDir: media,
+        outDir: freshOut(),
+        validate: readAsIs,
+      }),
+    ).rejects.toThrow(/A publish build needs --base-url/);
+  });
+
+  it.each([
+    "fictional-falls.example",
+    "ftp://fictional-falls.example",
+    `${BASE_URL}/?a=1`,
+  ])("refuses the base URL %s", async (baseUrl) => {
+    await expect(
+      buildSite({
+        sitePath: MINIMAL,
+        mediaDir: media,
+        outDir: freshOut(),
+        baseUrl,
+        validate: readAsIs,
+      }),
+    ).rejects.toThrow(BuildError);
+  });
+});
+
+describe("the copyright year", () => {
+  it("comes from the option", async () => {
+    const { outDir } = await buildSite(preview({ year: 1999 }));
+
+    expect(
+      parse(join(outDir, "index.html")).querySelector("footer")?.textContent,
+    ).toContain("© 1999");
+  });
+
+  it("must be a four-digit year", async () => {
+    await expect(buildSite(preview({ year: Number.NaN }))).rejects.toThrow(
+      /is not a four-digit year/,
+    );
+  });
+});
+
+describe("media files", () => {
+  /** The full sample with the hero image's storage key changed. */
+  const withKey = (key: string) =>
+    siteFrom(FULL, (site) => {
+      const asset = site.media?.find(({ id }) => id === "van-photo");
+      if (asset) asset.storage_key = key;
+    });
+
+  beforeAll(async () => {
+    // A file and a folder outside the media folder, and links to them inside.
+    await flatImage(join(work, "outside/secret.jpg"), 1600, 1067, "#000000");
+    await symlink(join(work, "outside/secret.jpg"), join(media, "linked.jpg"));
+    await symlink(join(work, "outside"), join(media, "linked-folder"));
+  });
+
+  it.each([
+    ["..", "../outside/secret.jpg", /climbs out of the folder with "\.\."/],
+    ["an absolute path", "/etc/hosts", /is an absolute path/],
+    [
+      "a symlink to a file",
+      "linked.jpg",
+      /leads outside the folder through a link/,
+    ],
+    [
+      "a symlink to a folder",
+      "linked-folder/secret.jpg",
+      /leads outside the folder through a link/,
+    ],
+  ])(
+    "refuses a storage key that escapes through %s",
+    async (_label, key, message) => {
+      const outDir = freshOut();
+      const build = buildSite(preview({ outDir, validate: withKey(key) }));
+
+      await expect(build).rejects.toThrow(BuildError);
+      await expect(build).rejects.toThrow(message);
+      await expect(build).rejects.toThrow(/Media "van-photo"/);
+      await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+      expect(await leftovers()).toEqual([]);
+    },
+  );
+
+  it("refuses an absolute path that the test media folder itself holds", async () => {
+    const key = join(media, "examples/fictional-falls/van.jpg");
+
+    await expect(
+      buildSite(preview({ validate: withKey(key) })),
+    ).rejects.toThrow(/is an absolute path/);
+  });
+
+  it("names the media id of a missing file", async () => {
+    const outDir = freshOut();
+    const build = buildSite(
+      preview({
+        outDir,
+        validate: withKey("examples/fictional-falls/gone.jpg"),
+      }),
+    );
+
+    await expect(build).rejects.toThrow(
+      new BuildError(
+        'Media "van-photo": no file at "examples/fictional-falls/gone.jpg" in the media folder.',
+      ),
+    );
+    await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("refuses a file whose shape is not the site file's", async () => {
+    await expect(
+      buildSite(
+        preview({ validate: withKey("examples/fictional-falls/team.jpg") }),
+      ),
+    ).rejects.toThrow(
+      /Media "van-photo": the file is 1200×1200, but the site file says 1600×1067/,
+    );
+  });
+
+  it("refuses a file that is not an image", async () => {
+    await expect(
+      buildSite(
+        preview({ validate: withKey("examples/fictional-falls/van-tour.mp4") }),
+      ),
+    ).rejects.toThrow(
+      /Media "van-photo": .* is not an image this build can read/,
+    );
+  });
+
+  it("never writes media no visible section uses", async () => {
+    const validate = siteFrom(FULL, (site) => {
+      for (const page of site.pages) {
+        for (const section of page.sections) {
+          if (section.type === "gallery") section.hidden = true;
+        }
+      }
+    });
+
+    const { files } = await buildSite(preview({ validate }));
+
+    expect(files.some((file) => file.includes("van-tour"))).toBe(false);
+    expect(files.some((file) => file.includes("van-photo"))).toBe(true);
+  });
+
+  it("never widens a small image, and gives one file no srcset", async () => {
+    await flatImage(join(media, "small.jpg"), 300, 200, "#336699");
+    const validate = siteFrom(FULL, (site) => {
+      const asset = site.media?.find(({ id }) => id === "van-photo");
+      if (asset) {
+        Object.assign(asset, {
+          storage_key: "small.jpg",
+          width: 300,
+          height: 200,
+        });
+      }
+    });
+
+    const { outDir, files } = await buildSite(preview({ validate }));
+    const hero = parse(join(outDir, "index.html")).querySelector("#hero img");
+
+    expect(
+      files.filter((file) => file.startsWith("media/van-photo-")),
+    ).toHaveLength(1);
+    expect(hero?.getAttribute("width")).toBe("300");
+    expect(hero?.getAttribute("height")).toBe("200");
+    expect(hero?.hasAttribute("srcset")).toBe(false);
+    expect(hero?.hasAttribute("sizes")).toBe(false);
+  });
+});
+
+describe("the output folder", () => {
+  it("is refused when it is not empty, and left as it was", async () => {
+    const outDir = freshOut();
+    await mkdir(outDir);
+    await writeFile(join(outDir, "keep.txt"), "mine");
+
+    await expect(buildSite(preview({ outDir }))).rejects.toThrow(
+      /is not empty\. Choose another folder, or pass --clean/,
+    );
+    expect(await listFiles(outDir)).toEqual(["keep.txt"]);
+  });
+
+  it("is replaced whole with --clean", async () => {
+    const outDir = freshOut();
+    await mkdir(outDir);
+    await writeFile(join(outDir, "stale.html"), "old");
+
+    const { files } = await buildSite(preview({ outDir, clean: true }));
+
+    expect(await listFiles(outDir)).toEqual(files);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("is kept when a --clean build fails", async () => {
+    const outDir = freshOut();
+    await mkdir(outDir);
+    await writeFile(join(outDir, "keep.txt"), "mine");
+
+    await expect(
+      buildSite(
+        preview({ outDir, clean: true, mode: "publish", baseUrl: BASE_URL }),
+      ),
+    ).rejects.toThrow(/Cannot publish/);
+    expect(await listFiles(outDir)).toEqual(["keep.txt"]);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("may exist already if it is empty", async () => {
+    const outDir = freshOut();
+    await mkdir(outDir);
+
+    const { files } = await buildSite(preview({ outDir }));
+
+    expect(await listFiles(outDir)).toEqual(files);
+  });
+});
+
+describe("validation by the Python parser", () => {
+  it("accepts the full sample and renders what the parser returns", async () => {
+    const site = await validateWithPython(FULL);
+
+    expect(site.pages.map((page) => page.slug)).toEqual(["", "contact"]);
+    const { files } = await buildSite(
+      preview({ validate: validateWithPython }),
+    );
+    expect(files).toContain("contact/index.html");
+  });
+
+  it("refuses an invalid site file before anything is rendered", async () => {
+    const outDir = freshOut();
+    const build = buildSite({
+      sitePath: join(EXAMPLES, "invalid/booking-without-url.json"),
+      // A media folder that does not exist: the build never gets that far.
+      mediaDir: join(work, "no-such-folder"),
+      outDir,
+      mode: "preview",
+    });
+
+    await expect(build).rejects.toThrow(BuildError);
+    await expect(build).rejects.toThrow(/^The site file is invalid:\n- /);
+    await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("refuses a storage key with .. in Python too, before the builder's own check", async () => {
+    const path = join(work, "dotdot.json");
+    const site = await readAsIs(MINIMAL);
+    site.media = [
+      {
+        id: "escape",
+        kind: "image",
+        storage_key: "../outside/secret.jpg",
+        alt: "An invented image",
+        width: 10,
+        height: 10,
+      },
+    ];
+    await writeFile(path, JSON.stringify(site));
+
+    await expect(validateWithPython(path)).rejects.toThrow(
+      /^The site file is invalid:\n- media\[0\]/,
+    );
+    await rm(path);
+  });
+
+  it("refuses a site file that is not there", async () => {
+    await expect(validateWithPython(join(work, "absent.json"))).rejects.toThrow(
+      /Cannot read the site file/,
+    );
+  });
+});

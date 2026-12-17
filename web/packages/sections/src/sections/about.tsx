@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { AboutSection } from "@solise/site-types";
 
-import { Heading, Image, Paragraphs, Section } from "../blocks/index.ts";
+import { Heading, Image, Paragraphs, Section, SIZES } from "../blocks/index.ts";
 
 /**
  * The business's story: a heading, the body text, and an image if set.
@@ -38,6 +38,7 @@ export function About({
         <div className="grid gap-6 md:grid-cols-2 md:items-center">
           <Image
             mediaId={section.image_id}
+            sizes={SIZES.half}
             className="aspect-4/3 w-full rounded-large object-cover"
           />
           {text}
@@ -51,6 +52,7 @@ export function About({
       <div className="flex flex-col gap-5 md:w-2/3">
         <Image
           mediaId={section.image_id}
+          sizes={SIZES.twoThirds}
           className="aspect-2/1 w-full rounded-large object-cover"
         />
         {text}

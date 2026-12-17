@@ -17,11 +17,27 @@ export interface ImageProps {
    * to fit: for an image behind a panel (`Backdrop`).
    */
   readonly fit?: "natural" | "cover";
-  /** The `sizes` attribute, for when the builder adds responsive sources. */
+  /**
+   * How wide the image is drawn, as a `sizes` value, so the browser can pick
+   * from the resolver's `srcSet`. Defaults to the full width of the screen;
+   * a layout that draws it narrower says so (see `SIZES`).
+   */
   readonly sizes?: string;
   /** Extra classes, for example a radius or `md:` overrides. */
   readonly className?: string;
 }
+
+/**
+ * `sizes` values for the widths layouts draw images at. From `md:` (48rem)
+ * up a column is a share of the screen; on phones every image but a gallery
+ * tile is full width.
+ */
+export const SIZES = {
+  full: "100vw",
+  half: "(min-width: 48rem) 50vw, 100vw",
+  twoThirds: "(min-width: 48rem) 67vw, 100vw",
+  tile: "(min-width: 48rem) 33vw, 50vw",
+} as const;
 
 const FITS = {
   natural: "h-auto max-w-full",
@@ -31,13 +47,14 @@ const FITS = {
 /**
  * An image, resolved through the render context's `resolveMedia`: never a
  * URL built here. Always has width, height and alt. Loads lazily unless it
- * is the page's priority image.
+ * is the page's priority image. When the resolver gives several widths, it
+ * also has `srcset` and `sizes`.
  */
 export function Image({
   mediaId,
   priority = false,
   fit = "natural",
-  sizes,
+  sizes = SIZES.full,
   className,
 }: ImageProps): ReactNode {
   const { context } = useRenderState();
@@ -48,7 +65,8 @@ export function Image({
       width={image.width}
       height={image.height}
       alt={image.alt}
-      sizes={sizes}
+      srcSet={image.srcSet}
+      sizes={image.srcSet === undefined ? undefined : sizes}
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
       decoding="async"

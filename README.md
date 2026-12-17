@@ -85,6 +85,7 @@ Their dependency direction is enforced by import-linter; see
 | `make contracts` | Regenerate the site file and theme contracts, reference pages and TypeScript types |
 | `make theme-preview` | Write `.preview/themes.html`, the themes side by side |
 | `make sections-preview` | Write `.preview/sections.html`, every sample page in every theme |
+| `make build-site SITE=… MEDIA=… OUT=…` | Build a static site folder from a site file and a media folder |
 | `make docs` | Serve the docs site locally |
 | `make sync-skills` | Re-link `.agents/skills/` into `.claude/skills/` |
 

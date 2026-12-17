@@ -48,6 +48,7 @@ nav:
       - how-to/index.md
       - Add a shared package: how-to/add-a-shared-package.md
       - Add a configuration setting: how-to/add-a-setting.md
+      - Build a static site: how-to/build-a-site.md
   - Reference:
       - reference/index.md
       - Configuration: reference/configuration.md
@@ -70,3 +71,4 @@ nav:
       - 0008 Theme tokens: adr/0008-theme-tokens.md
       - 0009 Local gate: adr/0009-local-gate.md
       - 0010 Static section rendering: adr/0010-static-section-rendering.md
+      - 0011 Plain Node static builder: adr/0011-plain-node-static-builder.md

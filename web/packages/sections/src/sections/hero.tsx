@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import type { HeroSection } from "@solise/site-types";
 
-import { Backdrop, Heading, Image, Section, Text } from "../blocks/index.ts";
+import {
+  Backdrop,
+  Heading,
+  Image,
+  Section,
+  SIZES,
+  Text,
+} from "../blocks/index.ts";
 import { useRenderState, useSectionPosition } from "../context.tsx";
 import { stillImageId } from "../media.ts";
 import { PrimaryAction } from "../shell/primary-action.tsx";
@@ -72,6 +79,7 @@ export function Hero({
           <Image
             mediaId={imageId}
             priority={priority}
+            sizes={SIZES.half}
             className="rounded-large"
           />
         </div>

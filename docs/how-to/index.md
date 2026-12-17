@@ -15,3 +15,4 @@ does not explain why the design is the way it is; that belongs in
 
 - [Add a shared package](add-a-shared-package.md)
 - [Add a configuration setting](add-a-setting.md)
+- [Build a static site](build-a-site.md)

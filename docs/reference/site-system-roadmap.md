@@ -131,7 +131,7 @@ solise-digitals/
     - [x] **1.3a Section library foundation** (M). Brief v0.11 issued 2026-12-11. `renderPage` to static HTML with no client JavaScript; Tailwind v4 mapped onto the theme's custom properties, CSS built per page; the header, navigation and footer; the shared building blocks; placeholders as badges in preview and refused in publish; `make sections-preview`; ADR 0010. **Skill shipped:** `site-section`. Done when: every sample page passes axe-core with no violations in every theme and mode.
     - [x] **1.3b First five sections.** `hero`, `services`, `about`, `cta_band`, `service_area_hours`, two layouts each.
     - [x] **1.3c Last five sections.** `reviews`, `gallery`, `quote_form`, `booking`, `faq`, two layouts each.
-- [ ] **1.4 Static builder** (M). Creates `web/apps/builder`: site file to a static site folder with optimized images, per-page titles, sitemap, robots. Runs from one command so the back end can call it. Done when: a fixture site scores at least 95 mobile performance and 100 accessibility in Lighthouse.
+- [x] **1.4 Static builder** (M). Creates `web/apps/builder`: site file to a static site folder with optimized images, per-page titles, sitemap, robots. Runs from one command so the back end can call it. Done when: a fixture site scores at least 95 mobile performance and 100 accessibility in Lighthouse.
 - [ ] **1.5 Fixture sites** (S). Three fictional businesses (plumber, salon, lawn care) as site files, used as test data from here on. Done when: all three build cleanly.
 - [ ] **1.6 Section catalog** (S). A page showing every section, layout and theme combination, for design review. Done when: Aziz can review the whole library on a phone.
 

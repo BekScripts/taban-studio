@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { GallerySection, VideoAsset } from "@solise/site-types";
 
-import { Heading, Image, Section } from "../blocks/index.ts";
+import { Heading, Image, Section, SIZES } from "../blocks/index.ts";
 import { useRenderState } from "../context.tsx";
 
 /** How a tile is shaped: cropped to 4:3, or at the media's own shape. */
@@ -63,7 +63,7 @@ export function Gallery({
     return asset?.kind === "video" ? (
       <Video asset={asset} className={shape} />
     ) : (
-      <Image mediaId={id} className={shape} />
+      <Image mediaId={id} sizes={SIZES.tile} className={shape} />
     );
   });
   return (

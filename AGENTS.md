@@ -95,7 +95,7 @@ solise-digitals/
 └── web/                          the front end. TypeScript, one pnpm workspace.
     ├── apps/
     │   ├── studio/               the team app (Next.js)
-    │   └── builder/              site file to static site (Astro)
+    │   └── builder/              site file to static site (plain Node, ADR 0011)
     ├── packages/
     │   ├── sections/             section components and themes
     │   ├── services/             front-end services: API calls, data fetching, state
@@ -107,7 +107,7 @@ solise-digitals/
 **Nothing here is created ahead of need.** A web package or app, or a new
 Python package, is created by the task that first needs it, following the
 `frontend-package` or `python-package` skill. The tree above is the destination,
-not the starting point. Today `web/` holds `packages/sections/`,
+not the starting point. Today `web/` holds `apps/builder/`, `packages/sections/`,
 `packages/site-types/` and `mockups/`, and `contracts/` holds the site file
 schema, the theme catalogue with its token schema and override cases, and the
 hand-written `examples/`.
@@ -203,6 +203,7 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make check-contracts` | Fail if a generated contract file is stale |
 | `make theme-preview` | Write `.preview/themes.html`: the themes side by side, for design review |
 | `make sections-preview` | Write `.preview/sections.html`: every sample page in every theme at 375px and 1280px |
+| `make build-site SITE=… MEDIA=… OUT=…` | Build a static site folder from a site file and a media folder |
 | `make sync` | Reinstall both sides after dependency changes |
 | `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
 

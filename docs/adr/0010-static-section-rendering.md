@@ -50,7 +50,8 @@ styling, and Astro for the builder.
     so the CSS holds no hex colour.
 - **Images through a resolver.** Components never build a URL.
   - They pass a media id to `context.resolveMedia(id)`, which returns `src`,
-    `width`, `height` and `alt`.
+    `width`, `height` and `alt`, and since task 1.4 an optional `srcSet`
+    (ADR 0011).
   - The static builder (task 1.4) supplies the real resolver; tests and the
     preview use a fake one.
   - Images below the first screen load lazily.
@@ -73,7 +74,10 @@ styling, and Astro for the builder.
     script therefore runs under `scripts/jsx-loader.ts`, a Node load hook
     that compiles `.tsx` with the TypeScript the workspace already has.
   - Vitest compiles JSX itself.
-  - The Astro builder (task 1.4) will too, and **will not need the loader**.
+  - The static builder (task 1.4) was expected to compile JSX itself.
+    ADR 0011 (2026-12-17) changed that: the builder is a plain Node program
+    and runs under the same loader, exported as
+    `@solise/sections/jsx-loader`.
 
 ## Alternatives considered
 
