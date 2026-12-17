@@ -49,17 +49,41 @@ function Stars({ rating }: { readonly rating: number }): ReactNode {
  * shortened or clamped. The source links to the original review when the
  * site file has its address.
  */
-function ReviewCard({ review }: { readonly review: Review }): ReactNode {
+function ReviewCard({
+  review,
+  featured = false,
+}: {
+  readonly review: Review;
+  /** Shown large: the first review in the featured layout. */
+  readonly featured?: boolean;
+}): ReactNode {
   const source = SOURCES[review.source];
   const card = useCardClasses();
   return (
-    <figure className={`flex h-full flex-col gap-3 p-5 ${card}`}>
+    <figure
+      data-featured={featured ? "" : undefined}
+      className={`flex h-full flex-col gap-3 ${featured ? "p-6 md:p-7" : "p-5"} ${card}`}
+    >
+      {featured ? (
+        <span
+          aria-hidden="true"
+          className="font-heading text-display leading-none text-primary"
+        >
+          &ldquo;
+        </span>
+      ) : null}
       {review.rating == null ? null : <Stars rating={review.rating} />}
       <blockquote>
-        <p className="whitespace-pre-line">{review.text}</p>
+        <p
+          className={
+            featured ? "whitespace-pre-line text-lead" : "whitespace-pre-line"
+          }
+        >
+          {review.text}
+        </p>
       </blockquote>
       <figcaption className="mt-auto flex flex-wrap items-center gap-x-3">
-        <span className="font-heading">{review.reviewer_name}</span>
+        <strong>{review.reviewer_name}</strong>
         {review.source_url == null ? (
           <span className="text-small text-muted-text">{source}</span>
         ) : (
@@ -76,6 +100,39 @@ function ReviewCard({ review }: { readonly review: Review }): ReactNode {
         )}
       </figcaption>
     </figure>
+  );
+}
+
+/**
+ * The featured layout: the first review in the site file's order, large,
+ * then the rest below it in the card grid. Never chosen by rating. With one
+ * review, only the large card.
+ */
+function Featured({
+  items,
+}: {
+  readonly items: ReviewsSection["items"];
+}): ReactNode {
+  const [first, ...rest] = items;
+  const columns = cardGrid(rest.length);
+  return (
+    <>
+      <div className="mt-6">
+        <div className="mx-auto md:w-2/3">
+          <ReviewCard review={first} featured={true} />
+        </div>
+      </div>
+      {rest.length === 0 ? null : (
+        <ul className={`mt-5 ${columns.list}`}>
+          {rest.map((review, index) => (
+            // The list is fixed for a render, so the index is a stable key.
+            <li key={index} className={columns.item(index) || undefined}>
+              <ReviewCard review={review} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -102,6 +159,9 @@ function carouselWidth(count: number): string {
  *   through a card. The row can be focused and scrolled with the keyboard.
  * - `grid`: cards of equal height: one column on phones, two from `md:`,
  *   and three from `lg:` when there are three or more.
+ * - `featured`: the first review, as written in the site file, shown large
+ *   with a quote mark; the rest below it in the card grid. Never chosen by
+ *   rating, and its text is in full like every review.
  */
 export function Reviews({
   section,
@@ -134,6 +194,8 @@ export function Reviews({
             ))}
           </ul>
         </div>
+      ) : section.layout === "featured" ? (
+        <Featured items={section.items} />
       ) : (
         <ul className={`mt-6 ${columns.list}`}>
           {section.items.map((review, index) => (

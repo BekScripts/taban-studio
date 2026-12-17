@@ -103,6 +103,35 @@
   }
 }
 
+/* A row of tiles: equal-width tiles that wrap, a short last row centred,
+   and every tile in a row as tall as the tallest. The count per row is a
+   custom property the tiles-N utilities change. */
+@utility tiles {
+  --tiles-per-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+@utility tiles-3 {
+  --tiles-per-row: 3;
+}
+
+@utility tiles-4 {
+  --tiles-per-row: 4;
+}
+
+@utility tile {
+  flex: 0 0
+    calc(
+      (100% - (var(--tiles-per-row) - 1) * var(--space-4)) /
+        var(--tiles-per-row)
+    );
+  min-width: 0;
+}
+
 /* A cover hero's height: about two thirds of the screen, never so short
    that it stops feeling like a cover nor so tall that it fills a big
    monitor. Its content always fits: the box grows if the text needs more. */

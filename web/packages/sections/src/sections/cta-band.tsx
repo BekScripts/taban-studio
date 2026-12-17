@@ -5,6 +5,29 @@ import { Backdrop, Heading, Section, Text } from "../blocks/index.ts";
 import type { ButtonVariant } from "../blocks/index.ts";
 import { PrimaryAction } from "../shell/primary-action.tsx";
 
+/**
+ * The split layout's content: the heading and text on one side and the
+ * action on the other from `md:` up; stacked and left-aligned on phones.
+ */
+function Split({ section }: { readonly section: CtaBandSection }): ReactNode {
+  return (
+    <div
+      data-cta-split=""
+      className="flex flex-col items-start gap-5 md:flex-row md:items-center md:justify-between"
+    >
+      <div className="flex flex-col gap-3 md:w-2/3">
+        <Heading text={section.heading} />
+        {section.text == null ? null : (
+          <Text value={section.text} tone="lead" />
+        )}
+      </div>
+      <div className="shrink-0">
+        <PrimaryAction variant="inverse" />
+      </div>
+    </div>
+  );
+}
+
 function Prompt({
   section,
   button,
@@ -31,6 +54,10 @@ function Prompt({
  * - `inset`: a rounded panel inside the content width, on the surface
  *   colour. A background image fills the panel's frame, with the text on a
  *   solid surface panel.
+ * - `split`: a primary-colour band with the heading and text on one side
+ *   and the button on the other from `md:` up, stacked on phones. A
+ *   background image fills the band, with the split on a solid primary
+ *   panel.
  */
 export function CtaBand({
   section,
@@ -38,6 +65,25 @@ export function CtaBand({
   readonly section: CtaBandSection;
 }): ReactNode {
   const image = section.background_image_id;
+
+  if (section.layout === "split") {
+    return image == null ? (
+      <Section section={section} band="primary">
+        <Split section={section} />
+      </Section>
+    ) : (
+      <Section section={section} band="primary" bleed={true}>
+        <Backdrop
+          mediaId={image}
+          panel="primary"
+          frameClassName="px-4 py-section"
+          panelClassName="mx-auto max-w-content rounded-large p-5 md:p-7"
+        >
+          <Split section={section} />
+        </Backdrop>
+      </Section>
+    );
+  }
 
   if (section.layout === "full_width") {
     return image == null ? (

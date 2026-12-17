@@ -23,9 +23,18 @@ import {
  * - `list`: a list with dividers and a tick beside each service, or each
  *   service's own icon when every one has one. No pictures.
  *
+ * - `tiles`: compact cards for many short services, each with its icon (or
+ *   a tick, unless every service has one), its name and its description in
+ *   small text, shown in full. Two to a row on phones, three from `md:`,
+ *   four from `lg:` with eight or more; a short last row is centred and the
+ *   tiles in a row are all as tall as the tallest. No pictures.
+ *
  * In the grid, a card shows its service's icon above the name when every
  * service has an icon and none has a picture.
  */
+/** From this many services, tiles take a fourth column on wide screens. */
+const MANY_TILES = 8;
+
 export function Services({
   section,
 }: {
@@ -44,14 +53,33 @@ export function Services({
     listIcons && section.items.every((item) => item.image_id == null);
   return (
     <Section section={section}>
-      <div className={grid ? undefined : "mx-auto md:w-2/3"}>
+      <div
+        className={section.layout === "list" ? "mx-auto md:w-2/3" : undefined}
+      >
         <div className="flex flex-col gap-3 md:w-2/3">
           <Heading text={section.heading} />
           {section.intro == null ? null : (
             <Text value={section.intro} tone="lead" />
           )}
         </div>
-        {grid ? (
+        {section.layout === "tiles" ? (
+          <ul
+            className={`mt-6 tiles md:tiles-3${section.items.length >= MANY_TILES ? " lg:tiles-4" : ""}`}
+          >
+            {section.items.map((item, index) => (
+              <li
+                key={index}
+                className={`tile flex flex-col items-center gap-2 p-4 text-center ${card}`}
+              >
+                <Icon
+                  name={listIcons && item.icon != null ? item.icon : "check"}
+                  className="text-heading text-primary"
+                />
+                <ServiceText item={item} small={true} />
+              </li>
+            ))}
+          </ul>
+        ) : grid ? (
           <ul className={`mt-6 ${columns.list}`}>
             {section.items.map((item, index) => (
               // The list is fixed for a render, so the index is a stable key.
@@ -96,11 +124,20 @@ export function Services({
   );
 }
 
-function ServiceText({ item }: { readonly item: ServiceItem }): ReactNode {
+function ServiceText({
+  item,
+  small = false,
+}: {
+  readonly item: ServiceItem;
+  /** The tiles layout: the description in small text, shown in full. */
+  readonly small?: boolean;
+}): ReactNode {
   return (
     <>
       <Heading text={item.name} sub={true} />
-      {item.description == null ? null : <Text value={item.description} />}
+      {item.description == null ? null : (
+        <Text value={item.description} tone={small ? "muted" : "body"} />
+      )}
     </>
   );
 }

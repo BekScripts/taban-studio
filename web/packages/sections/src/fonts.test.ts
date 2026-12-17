@@ -106,6 +106,10 @@ describe("the fallback numbers in the catalogue", () => {
     Fraunces: "fraunces",
     "Source Sans 3": "sourceSans3",
     Archivo: "archivo",
+    Cormorant: "cormorant",
+    Jost: "jost",
+    "Playfair Display": "playfairDisplay",
+    Figtree: "figtree",
     Arial: "arial",
     Georgia: "georgia",
   };
