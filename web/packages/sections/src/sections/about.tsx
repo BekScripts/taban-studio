@@ -16,7 +16,8 @@ function paragraphs(body: string): string[] {
  * The business's story: a heading, the body text, and an image if set.
  * Without an image, both layouts are the text alone.
  *
- * - `split`: the image beside the text from `md:` up; on phones, above it.
+ * - `split`: the image, cropped to 4:3, beside the text from `md:` up; on
+ *   phones, above it.
  * - `stacked`: a wide crop of the image above the text, in one column two
  *   thirds of the content width from `md:` up.
  */
@@ -51,7 +52,10 @@ export function About({
     return (
       <Section section={section}>
         <div className="grid gap-6 md:grid-cols-2 md:items-center">
-          <Image mediaId={section.image_id} className="rounded-large" />
+          <Image
+            mediaId={section.image_id}
+            className="aspect-4/3 w-full rounded-large object-cover"
+          />
           {text}
         </div>
       </Section>
