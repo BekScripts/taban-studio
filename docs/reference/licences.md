@@ -12,7 +12,7 @@ lockfiles.
 ## Fonts
 
 Every font is self-hosted: the builder copies the file into the site's own
-`fonts/` folder ([ADR 0012](../adr/0012-self-hosted-fonts.md)). All four are
+`fonts/` folder ([ADR 0012](../adr/0012-self-hosted-fonts.md)). All eight are
 under the SIL Open Font License 1.1, which allows use, embedding and
 redistribution, including on commercial sites, and asks that the fonts are
 not sold by themselves.
@@ -23,6 +23,10 @@ not sold by themselves.
 | Fraunces | `warm` (headings) | `@fontsource-variable/fraunces` | 5.3.2 | `fraunces-latin-wght-normal.woff2` | 36.4 KB | SIL OFL 1.1 |
 | Source Sans 3 | `warm` (body) | `@fontsource-variable/source-sans-3` | 5.3.2 | `source-sans-3-latin-wght-normal.woff2` | 28.9 KB | SIL OFL 1.1 |
 | Archivo | `bold` (headings) | `@fontsource-variable/archivo` | 5.3.1 | `archivo-latin-wght-normal.woff2` | 34.9 KB | SIL OFL 1.1 |
+| Cormorant | `soft` (headings only) | `@fontsource-variable/cormorant` | 5.3.1 | `cormorant-latin-wght-normal.woff2` | 35.3 KB | SIL OFL 1.1 |
+| Jost | `soft` (body) | `@fontsource-variable/jost` | 5.3.1 | `jost-latin-wght-normal.woff2` | 26.6 KB | SIL OFL 1.1 |
+| Playfair Display | `rich` (headings) | `@fontsource-variable/playfair-display` | 5.3.1 | `playfair-display-latin-wght-normal.woff2` | 38.4 KB | SIL OFL 1.1 |
+| Figtree | `rich` (body) | `@fontsource-variable/figtree` | 5.3.1 | `figtree-latin-wght-normal.woff2` | 20.2 KB | SIL OFL 1.1 |
 
 Each package carries its licence text in its `LICENSE` file. The files are
 used as published: not renamed inside, subset or modified.
@@ -34,6 +38,8 @@ Font bytes per page:
 | `clean` | Inter | 48 KB |
 | `warm` | Fraunces, Source Sans 3 | 65 KB |
 | `bold` | Archivo, Inter | 83 KB |
+| `soft` | Cormorant, Jost | 62 KB |
+| `rich` | Playfair Display, Figtree | 59 KB |
 
 ## Icons
 

@@ -37,17 +37,21 @@ test fails if a layout loses its last fixture.
 | `highlights` | `strip` | yes, no heading | | yes, with a heading |
 | `highlights` | `cards` | | yes | |
 | `services` | `grid` | yes, an icon on every card | | yes, an image on every card |
-| `services` | `list` | yes, with icons | yes, with icons | |
+| `services` | `list` | yes, with icons (Services page) | | |
+| `services` | `tiles` | | yes | |
 | `about` | `split` | yes | | |
 | `about` | `stacked` | | yes | |
-| `reviews` | `carousel` | yes | | yes |
+| `about` | `overlap` | | | yes |
+| `reviews` | `carousel` | yes | | |
 | `reviews` | `grid` | | yes | |
+| `reviews` | `featured` | | | yes |
 | `gallery` | `grid` | | | yes, with a video and no heading |
 | `gallery` | `masonry` | | yes | |
 | `service_area_hours` | `side_by_side` | yes | | yes |
 | `service_area_hours` | `stacked` | | yes | |
 | `cta_band` | `full_width` | yes | | |
-| `cta_band` | `inset` | yes, no image | | yes, over an image |
+| `cta_band` | `inset` | yes, no image | | |
+| `cta_band` | `split` | | | yes, over an image |
 | `quote_form` | `split` | yes | | |
 | `quote_form` | `centered` | | | yes |
 | `booking` | `button` | | yes | |
@@ -110,7 +114,7 @@ three cannot be served from one folder.
 
 ## The section catalog
 
-`make catalog` draws every section type in both layouts and all three themes
+`make catalog` draws every section type in every layout and all five themes
 from these fixtures. See
 [View the section catalog](../how-to/view-the-section-catalog.md).
 

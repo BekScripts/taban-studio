@@ -321,6 +321,29 @@ The `cover` hero draws its text straight over the photograph, on a scrim
 - Without a picture a cover is drawn as `centered`. A video shows its
   poster.
 
+### Third layouts
+
+Since task 1.7d four more section types have three layouts:
+
+- **`services: tiles`**: compact icon-led cards for many short services.
+  `tiles md:tiles-3` (and `lg:tiles-4` from eight services) on the list,
+  `tile` on each item: a wrapping flex row, short last row centred, every
+  tile in a row stretched to the tallest. Descriptions are shown in full in
+  small text: never clamped, truncated or given a fixed height. A tick on
+  every tile unless every service has an icon. No pictures.
+- **`reviews: featured`**: the **first review as written in the site file**
+  shown large (a decorative quote mark, `aria-hidden`, and lead-size text),
+  the rest below in the card grid. Never chosen by rating. With one review,
+  the large card alone and nothing below it.
+- **`cta_band: split`**: a primary band with the heading and text on one
+  side and the button on the other from `md:`; stacked on phones. With an
+  image, the same on the solid `primary` panel.
+- **`about: overlap`**: a large image with the text on a solid card in the
+  other tone. From `md:` it is a twelve-column grid, the card overlapping
+  the image by one column. On phones the card sits below the image, pulled
+  up a little (`-mt-6`) and inset (`mx-4`), so nothing extends past the
+  column. Never a negative side margin.
+
 ### Highlights
 
 Three to six short reasons to choose the business (`highlights`), as a
@@ -504,7 +527,7 @@ Tests live beside the code, as `*.test.ts` or `*.test.tsx`.
 ## The catalog
 
 `make catalog` writes `build/catalog/`: every section type in both layouts
-and all three themes, drawn from the fixture sites, plus each fixture's home
+and all five themes, drawn from the fixture sites, plus each fixture's home
 page in each theme. It is where design work on a section is judged, on a
 phone first (the how-to "View the section catalog" says how to open it on
 one). `src/catalog.tsx` draws it with the same components and CSS build as

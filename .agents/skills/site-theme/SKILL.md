@@ -22,6 +22,28 @@ everything else is generated from them or tested against them (ADR 0008):
 **Never edit a generated file.** Change the catalogue, run `make contracts`,
 commit both.
 
+## The five themes
+
+| Theme | Feel | Suits | Fonts |
+| --- | --- | --- | --- |
+| `clean` | Crisp, neutral, light | Trades, practical services | Inter |
+| `warm` | Friendly, cream and brick | Home and personal services | Fraunces, Source Sans 3 |
+| `bold` | Strong, dark, square | Trades that want impact | Archivo, Inter |
+| `soft` | Light, calm, elegant: blush and plum, pill buttons | Beauty and wellness: salons, spas, refined barbers | Cormorant (headings only), Jost |
+| `rich` | Warm, deep, dark espresso with gold | Food and hospitality: restaurants, cafes, bakeries | Playfair Display, Figtree |
+
+A new theme must look different from all of these, not be a recolour: a
+different font pairing, shape or depth, judged in the catalog
+(`make catalog`) across every section.
+
+**A fine heading face is never set small.** Cormorant has small, fine
+letters: it is used for headings only, never body, small or label text, and
+no heading set in it is under 20px on a 375px phone. `soft`'s heading sizes
+are about a tenth larger than the other themes' for that reason. A test on
+each side holds it (`test_a_fine_heading_face_is_never_set_small`, and
+"a fine heading face" in the sections tests). Text that is not a heading,
+such as a reviewer's name, never uses `font-heading`.
+
 ## The rules a theme must meet
 
 Every pair in `CONTRAST_PAIRS` passes, by the WCAG 2.x contrast ratio:
@@ -33,6 +55,10 @@ Every pair in `CONTRAST_PAIRS` passes, by the WCAG 2.x contrast ratio:
 | `on_primary` | `primary` | 4.5:1 |
 | `on_accent` | `accent` | 4.5:1 |
 | `border` | `background` | 3:1 |
+
+`border` draws card edges and dividers. Form fields draw their border in
+`muted_text`, which reaches 3:1 against both section tones in every theme
+(a test checks it); `soft`'s `border` is 3.18:1, accepted for cards only.
 
 `test_theme_passes_every_contrast_pair[<id>]` fails, naming the pair, its
 ratio and the minimum, if a theme breaks one.
