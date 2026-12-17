@@ -28,6 +28,7 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make sections-preview` | `sections-preview` in `@solise/sections` writes `.preview/sections.html` (gitignored): every page of both valid samples in every theme, in preview mode, in frames 375px and 1280px wide |
 | `make build-site SITE=… MEDIA=… OUT=…` | `build` in `@solise/builder`: validates the site file with `scripts/validate_site_file.py`, then writes a static site folder. Optional `BASE_URL=` (needed unless `PREVIEW=1`), `PREVIEW=1`, `YEAR=`, `CLEAN=1`. See [Build a static site](../how-to/build-a-site.md) |
 | `make build-fixtures` | Runs `build-site` in publish mode for every `fixtures/sites/<slug>/`, into `build/fixtures/<slug>/` (gitignored), with `https://<slug>.example` as the base URL. See [Fixture sites](fixtures.md) |
+| `make check-reflow` | Runs `build-fixtures`, then `check-reflow` in `@solise/builder`: serves each built fixture, opens every page in headless Chrome at 320, 375 and 414px, prints each page's scroll width, and fails if any page is wider than the screen. Needs Chrome on the machine; not part of `make check` |
 | `make fixtures-media` | `scripts/generate_fixture_media.py` regenerates every fixture's media with `ffmpeg`, which must already be installed. The files are committed |
 | `make test` | `pytest --cov --cov-report=term-missing` |
 | `make test-ci` | `pytest` with terminal and XML coverage reports |

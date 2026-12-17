@@ -101,10 +101,22 @@ uv run python -m http.server 8765 --directory build/fixtures/copperlark-plumbing
 Serve one site per port: pages use addresses from the site's root, so the
 three cannot be served from one folder.
 
+## Reflow check
+
+```bash
+make check-reflow
+```
+
+Builds the fixtures, opens every page in headless Chrome at 320, 375 and
+414px, and fails if any page is wider than the screen. It needs Chrome on
+the machine, so it is not part of `make check`. Run it after any change to a
+section.
+
 ## Tests
 
 | Test | Checks |
 | --- | --- |
 | `tests/integration/test_fixture_sites.py` | each parses with `parse_site_file`, `find_placeholders` is empty, the fictional rules above, media files present and small |
 | `web/packages/site-types/src/fixtures.test.ts` | each is valid against the JSON Schema; together they cover all twenty layouts |
+| `web/packages/sections/src/render.test.ts`, `a11y.test.ts` | every page of each fixture, in every theme, passes the page rules and axe-core |
 | `web/apps/builder/src/fixtures.test.ts` | each builds in publish mode: every page, no script, sitemap, robots, the icon, and every local link, image and video leads to a file |
