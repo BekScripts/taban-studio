@@ -86,7 +86,7 @@ const CHROME_CSS = [
   ".cat a{color:#0b4f9c;text-decoration:underline;display:inline-flex;align-items:center;min-height:44px;min-width:44px}",
   ".cat-bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding:4px 12px;background:#1f2933;color:#fff}",
   ".cat-bar a{color:#fff}",
-  ".cat-title{font-size:15px;font-weight:700;padding:10px 0;margin-right:auto}",
+  ".cat-title{font:inherit;font-size:15px;font-weight:700;letter-spacing:0;padding:10px 0;margin-right:auto}",
   ".cat-group{padding:20px 12px 8px;font-size:15px;font-weight:700;border-top:4px solid #1f2933}",
   ".cat-label{padding:8px 12px;background:#d5dce4;border-top:1px solid #1f2933;border-bottom:1px solid #1f2933}",
   ".cat-list{padding:4px 12px 16px}",
@@ -97,6 +97,9 @@ const CHROME_CSS = [
   "@media (min-width:48rem){.cat-frame{display:block;padding:12px}.cat-frame iframe{display:block;width:375px;height:640px;border:1px solid #1f2933;background:#fff}}",
   ".cat-scope{background-color:var(--color-background);color:var(--color-text);font-family:var(--font-body);font-size:var(--text-body);line-height:var(--line-height-body)}",
 ].join("");
+
+/** The theme a catalog page has outside its samples. Chrome overrides it. */
+const ROOT_THEME: ThemeId = "clean";
 
 const THEME_SLOT = '<style data-theme=""></style>';
 const CHROME_SLOT = '<style data-catalog=""></style>';
@@ -157,8 +160,13 @@ async function document(
       <body className={bodyClassName}>{body}</body>
     </html>,
   );
+  // The library's base styles read the theme's properties on every element.
+  // Outside a sample there is no scope, so the page itself takes a theme:
+  // otherwise those rules would read properties nothing defines.
   const themeRules =
-    fontRules + [...new Set(scopes.map((scope) => scope.css))].join("");
+    fontRules +
+    themeCss(":root", ROOT_THEME) +
+    [...new Set(scopes.map((scope) => scope.css))].join("");
   const css = await buildCss(classNamesIn(markup));
   const html = markup
     .replace(THEME_SLOT, () => `<style data-theme="">${themeRules}</style>`)

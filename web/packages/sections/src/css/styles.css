@@ -107,20 +107,20 @@
   letter-spacing: var(--tracking-heading);
 }
 
-/* The action bar on phones: its bottom padding keeps the button clear of
-   the phone's home indicator. */
+/* The action bar on phones: exactly `--bar-height` tall, with the button in
+   the middle of it and room below for the phone's home indicator. */
 @utility action-bar {
-  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: var(--bar-height);
+  padding-block: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Room for the action bar under the last thing on the page: the button's
-   height, the bar's padding above and below it, its border, and the safe
-   area. */
+/* Room for the action bar under the last thing on the page. */
 @utility pb-bar {
-  padding-bottom: calc(
-    var(--spacing-tap) + 2 * var(--space-3) + 1px +
-      env(safe-area-inset-bottom, 0px)
-  );
+  padding-bottom: var(--bar-height);
 }
 
 /* A <summary> that draws its own marker (the FAQ accordion's chevron) in
@@ -149,21 +149,32 @@
 }
 
 @layer base {
+  /* The action bar's height, defined once: the tap target, the space above
+     and below the button, the bar's border, and the phone's safe area. The
+     bar, the footer's padding and the page's scroll padding all read it, so
+     they cannot drift apart. Fixed lengths only, set on the root: a theme
+     value here would be undefined wherever the theme is scoped to part of a
+     page (the catalog). Theme keys such as --spacing-tap exist only inside
+     Tailwind's utilities and are never custom properties on the page. */
+  :root {
+    --tap: 2.75rem;
+    --bar-height: calc(
+      var(--tap) + 1.5rem + 1px + env(safe-area-inset-bottom, 0px)
+    );
+  }
+
   /* On phones the action bar covers the bottom of the screen: scrolling to
      a link or a focused field stops short of it. From md up the header
      sticks to the top instead: a link's target stops below it. */
   @media (width < 48rem) {
     html {
-      scroll-padding-bottom: calc(
-        var(--spacing-tap) + 2 * var(--space-3) + 1px +
-          env(safe-area-inset-bottom, 0px)
-      );
+      scroll-padding-bottom: var(--bar-height);
     }
   }
 
   @media (width >= 48rem) {
     [id] {
-      scroll-margin-top: calc(var(--spacing-tap) + 3 * var(--space-3));
+      scroll-margin-top: calc(var(--tap) + 2.25rem);
     }
   }
 

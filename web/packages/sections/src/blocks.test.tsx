@@ -352,34 +352,67 @@ describe("cards", () => {
 });
 
 describe("cardGrid", () => {
-  /** The cards on each row from `lg:` up, as the classes lay them out. */
-  function rows(count: number, twoColumns: readonly number[] = []): number[] {
+  /**
+   * How many cards sit on each row at a breakpoint, and the track each row
+   * starts on, as the classes lay them out. Every card spans two tracks.
+   */
+  function rows(
+    count: number,
+    at: "md" | "lg",
+    twoColumns: readonly number[] = [],
+  ): { readonly cards: number; readonly start: number }[] {
     const grid = cardGrid(count, twoColumns);
-    const tracks = grid.columns === 3 ? 6 : grid.columns;
-    const span = grid.columns === 3 ? 2 : 1;
-    const filled: number[] = [];
-    let track = 0;
+    const tracks = Number(
+      new RegExp(`${at}:grid-cols-(\\d)`).exec(grid.list)?.[1] ??
+        /md:grid-cols-(\d)/.exec(grid.list)?.[1] ??
+        1,
+    );
+    const span = tracks === 2 ? 1 : 2;
+    const laid: { cards: number; start: number }[] = [];
+    let track = tracks;
     for (let index = 0; index < count; index += 1) {
-      const start = /lg:col-start-(\d)/.exec(grid.item(index));
-      if (start) track = Number(start[1]) - 1;
-      if (track + span > tracks) track = 0;
-      if (track === 0 || start) filled.push(0);
-      filled[filled.length - 1] = (filled.at(-1) ?? 0) + 1;
+      const classes = grid.item(index).split(" ");
+      // The widest breakpoint that applies wins, as in the built CSS.
+      const prefixes = at === "lg" ? ["lg", "md"] : ["md"];
+      let start: number | null = null;
+      for (const prefix of prefixes) {
+        const found = classes.find((name) =>
+          name.startsWith(`${prefix}:col-start-`),
+        );
+        if (found !== undefined) {
+          const value = found.split("-").at(-1) ?? "auto";
+          start = value === "auto" ? null : Number(value) - 1;
+          break;
+        }
+      }
+      if (start !== null || track + span > tracks) {
+        track = start ?? 0;
+        laid.push({ cards: 0, start: track });
+      }
+      const row = laid.at(-1);
+      if (row !== undefined) row.cards += 1;
       track += span;
-      if (track >= tracks) track = 0;
     }
-    return filled;
+    return laid;
+  }
+
+  /** Whether a row is centred: as much room before it as after it. */
+  function centred(
+    row: { readonly cards: number; readonly start: number } | undefined,
+    tracks: number,
+  ): boolean {
+    return row !== undefined && row.start * 2 + row.cards * 2 === tracks;
   }
 
   it.each([
     [1, 1, "grid gap-5 md:mx-auto md:w-1/2"],
     [2, 2, "grid gap-5 md:grid-cols-2"],
-    [3, 3, "grid gap-5 md:grid-cols-2 lg:grid-cols-6"],
-    [4, 3, "grid gap-5 md:grid-cols-2 lg:grid-cols-6"],
-    [5, 3, "grid gap-5 md:grid-cols-2 lg:grid-cols-6"],
-    [6, 3, "grid gap-5 md:grid-cols-2 lg:grid-cols-6"],
-    [7, 3, "grid gap-5 md:grid-cols-2 lg:grid-cols-6"],
-    [9, 3, "grid gap-5 md:grid-cols-2 lg:grid-cols-6"],
+    [3, 3, "grid gap-5 md:grid-cols-4 lg:grid-cols-6"],
+    [4, 3, "grid gap-5 md:grid-cols-4 lg:grid-cols-6"],
+    [5, 3, "grid gap-5 md:grid-cols-4 lg:grid-cols-6"],
+    [6, 3, "grid gap-5 md:grid-cols-4 lg:grid-cols-6"],
+    [7, 3, "grid gap-5 md:grid-cols-4 lg:grid-cols-6"],
+    [9, 3, "grid gap-5 md:grid-cols-4 lg:grid-cols-6"],
   ])("gives %i cards %i columns on wide screens", (count, columns, list) => {
     const grid = cardGrid(count);
 
@@ -400,41 +433,73 @@ describe("cardGrid", () => {
     ]);
   });
 
-  it("spans every card two of six tracks in a three-column grid", () => {
+  it("spans every card two tracks, with no start, when the rows are full", () => {
     const grid = cardGrid(6);
 
     expect([0, 1, 2, 3, 4, 5].map((index) => grid.item(index))).toEqual(
-      Array.from({ length: 6 }, () => "lg:col-span-2"),
+      Array.from({ length: 6 }, () => "md:col-span-2"),
     );
   });
 
-  it("centres a last row of one", () => {
+  it("centres a last row of one, in rows of three", () => {
     const grid = cardGrid(7);
 
-    expect(grid.item(5)).toBe("lg:col-span-2");
-    expect(grid.item(6)).toBe("lg:col-span-2 lg:col-start-3");
-    expect(rows(7)).toEqual([3, 3, 1]);
+    expect(grid.item(5)).toBe("md:col-span-2");
+    expect(grid.item(6)).toBe("md:col-span-2 md:col-start-2 lg:col-start-3");
+    expect(rows(7, "lg").map((row) => row.cards)).toEqual([3, 3, 1]);
+    expect(centred(rows(7, "lg").at(-1), 6)).toBe(true);
   });
 
-  it("centres a last row of two", () => {
+  it("centres a last row of two, in rows of three", () => {
     const grid = cardGrid(5);
 
-    expect(grid.item(3)).toBe("lg:col-span-2 lg:col-start-2");
-    expect(grid.item(4)).toBe("lg:col-span-2");
-    expect(rows(5)).toEqual([3, 2]);
+    expect(grid.item(3)).toBe("md:col-span-2 lg:col-start-2");
+    expect(rows(5, "lg").map((row) => row.cards)).toEqual([3, 2]);
+    expect(centred(rows(5, "lg").at(-1), 6)).toBe(true);
   });
 
-  it.each([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
-    "never leaves %i cards with a short last row that starts at the edge",
-    (count) => {
-      const grid = cardGrid(count);
-      const left = count % 3;
-      const starts = Array.from({ length: count }, (_, index) =>
-        grid.item(index),
-      ).filter((classes) => classes.includes("col-start"));
+  it("centres a single last card between md and lg, then lets go of it", () => {
+    // Three cards: two and one centred from md; one full row of three from lg.
+    const grid = cardGrid(3);
 
-      expect(starts).toHaveLength(left === 0 ? 0 : 1);
-      expect(rows(count).at(-1)).toBe(left === 0 ? 3 : left);
+    expect(grid.item(2)).toBe("md:col-span-2 md:col-start-2 lg:col-start-auto");
+    expect(rows(3, "md")).toEqual([
+      { cards: 2, start: 0 },
+      { cards: 1, start: 1 },
+    ]);
+    expect(rows(3, "lg")).toEqual([{ cards: 3, start: 0 }]);
+  });
+
+  it("centres a single last card in a grid kept at two columns", () => {
+    const grid = cardGrid(5, [5]);
+
+    expect(grid.list).toBe("grid gap-5 md:grid-cols-4");
+    expect(grid.item(4)).toBe("md:col-span-2 md:col-start-2");
+    expect(rows(5, "md", [5]).at(-1)).toEqual({ cards: 1, start: 1 });
+    expect(rows(5, "lg", [5]).at(-1)).toEqual({ cards: 1, start: 1 });
+  });
+
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])(
+    "never leaves %i cards with a short last row at the edge, from md or from lg",
+    (count) => {
+      const medium = rows(count, "md");
+      const large = rows(count, "lg");
+
+      // Rows of two from md: a lone last card is centred.
+      expect(medium.slice(0, -1).every((row) => row.cards === 2)).toBe(true);
+      if (count % 2 === 1) expect(centred(medium.at(-1), 4)).toBe(true);
+      // Rows of three from lg (two cards stay a row of two).
+      if (count > 2) {
+        expect(large.slice(0, -1).every((row) => row.cards === 3)).toBe(true);
+        expect(large.at(-1)?.cards).toBe(count % 3 === 0 ? 3 : count % 3);
+        expect(centred(large.at(-1), 6) || large.at(-1)?.cards === 3).toBe(
+          true,
+        );
+      }
+      // Every row but a centred last one starts at the edge.
+      for (const laid of [medium, large]) {
+        expect(laid.slice(0, -1).every((row) => row.start === 0)).toBe(true);
+      }
     },
   );
 });

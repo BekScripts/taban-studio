@@ -1188,17 +1188,17 @@ describe("grids on wide screens", () => {
     Array.from({ length: count }, (_, index) => make(index));
 
   it.each([
-    [1, "md:w-1/2", 0],
-    [2, "md:grid-cols-2", 0],
-    [3, "lg:grid-cols-6", 0],
-    [4, "md:grid-cols-2", 0],
-    [5, "lg:grid-cols-6", 1],
-    [6, "lg:grid-cols-6", 0],
-    [7, "lg:grid-cols-6", 1],
-    [9, "lg:grid-cols-6", 0],
+    [1, "md:w-1/2", 0, 0],
+    [2, "md:grid-cols-2", 0, 0],
+    [3, "lg:grid-cols-6", 1, 0],
+    [4, "md:grid-cols-2", 0, 0],
+    [5, "lg:grid-cols-6", 1, 1],
+    [6, "lg:grid-cols-6", 0, 0],
+    [7, "lg:grid-cols-6", 1, 1],
+    [9, "lg:grid-cols-6", 1, 0],
   ])(
     "the services grid with %i items uses %s",
-    async (count, expected, centred) => {
+    async (count, expected, centredFromMd, centredFromLg) => {
       const items = many(count, service) as unknown as ServicesSection["items"];
       const doc = await page(siteWith([{ ...SERVICES, items }]));
       const list = doc.querySelector("#services ul");
@@ -1210,9 +1210,16 @@ describe("grids on wide screens", () => {
       );
       expect(list?.querySelectorAll(":scope > li")).toHaveLength(count);
       // A short last row starts part-way in, which centres it.
+      // The same between md and lg, in rows of two, for a lone last card.
       expect(
-        list?.querySelectorAll(':scope > li[class*="lg:col-start-"]'),
-      ).toHaveLength(centred);
+        list?.querySelectorAll(':scope > li[class*="md:col-start-2"]'),
+      ).toHaveLength(centredFromMd);
+      expect(
+        [
+          ...(list?.querySelectorAll(':scope > li[class*="lg:col-start-"]') ??
+            []),
+        ].filter((card) => !card.className.includes("lg:col-start-auto")),
+      ).toHaveLength(centredFromLg);
     },
   );
 
@@ -1229,7 +1236,9 @@ describe("grids on wide screens", () => {
       const list = doc.querySelector("#reviews ul");
 
       expect(list?.className.includes("lg:grid-cols-6")).toBe(three);
-      expect(list?.className).toContain("md:grid-cols-2");
+      expect(list?.className).toContain(
+        three ? "md:grid-cols-4" : "md:grid-cols-2",
+      );
     },
   );
 

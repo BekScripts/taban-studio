@@ -51,7 +51,7 @@ function ActionBar(): ReactNode {
   return (
     <div
       data-action-bar=""
-      className="action-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 pt-3 md:hidden print:hidden"
+      className="action-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 md:hidden print:hidden"
     >
       <PrimaryAction full={true} />
     </div>

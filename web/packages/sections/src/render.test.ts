@@ -5,6 +5,7 @@ import { buildCss } from "./css/build.ts";
 import { themeCss, UnpublishablePlaceholderError } from "./index.ts";
 import {
   hiddenTextEscapingScroll,
+  undefinedProperties,
   loadSample,
   render,
   renderCases,
@@ -202,6 +203,21 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
       expect(wordmark?.classList.contains("font-heading")).toBe(true);
       expect(wordmark?.classList.contains("heading-weight")).toBe(true);
       expect(wordmark?.className).not.toMatch(/truncate|overflow-hidden/);
+    });
+
+    it("defines every custom property it reads", () => {
+      expect(undefinedProperties(page(name))).toEqual([]);
+    });
+
+    it("gives the action bar, the footer's padding and the scroll padding one height", () => {
+      const css =
+        page(name).querySelector("style[data-css]")?.textContent ?? "";
+
+      expect(css).toMatch(/--bar-height:\s*calc\(/);
+      expect(css).toMatch(/\.action-bar\{[^}]*height:var\(--bar-height\)/);
+      expect(css).toMatch(/\.pb-bar\{[^}]*padding-bottom:var\(--bar-height\)/);
+      expect(css).toMatch(/scroll-padding-bottom:var\(--bar-height\)/);
+      expect(css).not.toContain("--spacing-");
     });
 
     it("hides every icon from screen readers", () => {
