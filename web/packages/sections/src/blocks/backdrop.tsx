@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import type { ThemeColours } from "@solise/site-types";
 
 import { Image } from "./image.tsx";
-import type { SectionTone } from "./section.tsx";
+/** The solid panels text may sit on over a picture. */
+export type PanelName = "background" | "surface" | "primary";
 
 /**
  * A panel that text sits on when it is drawn over an image. axe-core cannot
@@ -25,7 +26,7 @@ export interface PanelSpec {
 }
 
 /** The panels, by the colour they are filled with. */
-export const PANELS: Readonly<Record<SectionTone, PanelSpec>> = {
+export const PANELS: Readonly<Record<PanelName, PanelSpec>> = {
   // Headings and body text, muted text, and links and outline buttons in the
   // primary colour.
   background: {
@@ -61,7 +62,7 @@ export interface BackdropProps {
   /** An image asset's id: the picture behind the panel. */
   readonly mediaId: string;
   /** The panel the content sits on. */
-  readonly panel: SectionTone;
+  readonly panel: PanelName;
   /**
    * On phones, show the image below the content instead of behind it; the
    * panel is drawn from the `md:` width up. Content first, then the picture.

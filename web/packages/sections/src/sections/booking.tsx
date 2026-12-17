@@ -10,7 +10,8 @@ import { Fill } from "../fill.tsx";
  * intro, and the way in. A booking URL that is still a placeholder shows
  * its badge in preview and stops a publish.
  *
- * - `button`: a button that goes to the booking page.
+ * - `button`: a centred heading, intro and button that goes to the booking
+ *   page.
  * - `embed`: the booking page in a frame at least 600px tall, and under it,
  *   always, a link that opens the booking page in a new tab. A provider can
  *   refuse to be framed, and a frame is cramped on a phone, so the link is
@@ -23,10 +24,23 @@ export function Booking({
   readonly section: BookingSection;
 }): ReactNode {
   const { business } = useRenderState().site;
+  const button = section.layout === "button";
   return (
-    <Section section={section} tone="surface">
-      <div className="flex flex-col items-start gap-4">
-        <div className="flex flex-col gap-3 md:w-2/3">
+    <Section section={section}>
+      <div
+        className={
+          button
+            ? "mx-auto flex flex-col items-center gap-4 text-center md:w-2/3"
+            : "flex flex-col items-start gap-4"
+        }
+      >
+        <div
+          className={
+            button
+              ? "flex flex-col items-center gap-3"
+              : "flex flex-col gap-3 md:w-2/3"
+          }
+        >
           <Heading text={section.heading} />
           {section.intro == null ? null : (
             <Text value={section.intro} tone="lead" />
@@ -37,7 +51,7 @@ export function Booking({
         {business.booking_url == null ? null : (
           <Fill value={business.booking_url}>
             {(url) =>
-              section.layout === "button" ? (
+              button ? (
                 <Button href={url}>Book online</Button>
               ) : (
                 <>

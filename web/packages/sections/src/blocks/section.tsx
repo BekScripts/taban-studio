@@ -1,27 +1,35 @@
 import type { ReactNode } from "react";
 
+import { useSectionPosition } from "../context.tsx";
+import { otherTone } from "../tones.ts";
+import type { Tone } from "../tones.ts";
+
 /** The id a section's main heading carries, and its `aria-labelledby`. */
 export function headingId(sectionId: string): string {
   return `${sectionId}-heading`;
 }
 
 /**
- * The colour a section is drawn on. `primary` sets its text to `on_primary`,
- * the only checked pair on the primary colour.
+ * A band's own treatment, for the one section type that does not take its
+ * tone from its position (the call to action band). `primary` fills it with
+ * the primary colour and sets its text to `on_primary`, the only checked
+ * pair on that colour; `plain` leaves it on the page background.
  */
-export type SectionTone = "background" | "surface" | "primary";
+export type SectionBand = "primary" | "plain";
 
-const TONES: Readonly<Record<SectionTone, string>> = {
-  background: "",
+const FILLS: Readonly<Record<Tone, string>> = {
+  background: "bg-background",
   surface: "bg-surface",
-  primary: "bg-primary text-on-primary",
 };
 
 export interface SectionProps {
   /** The section from the site file; its id becomes the element's id. */
   readonly section: { readonly id: string };
-  /** The section's colour. Defaults to the page background. */
-  readonly tone?: SectionTone;
+  /**
+   * Only for a band that keeps its own treatment. Every other section
+   * leaves this out and is drawn on the tone its position gives it.
+   */
+  readonly band?: SectionBand;
   /**
    * Leave out the vertical spacing and the content width, for a child that
    * fills the section edge to edge and sets its own (a full-width backdrop).
@@ -31,22 +39,46 @@ export interface SectionProps {
 }
 
 /**
+ * The tone of the section being drawn: the background or the surface, by
+ * its position on the page. Outside a section it is the background.
+ */
+export function useTone(): Tone {
+  return useSectionPosition()?.tone ?? "background";
+}
+
+/**
+ * The classes of a card in the section being drawn: rounded, bordered,
+ * lifted by the theme's shadow, and filled with the tone its section is not
+ * on, so it always reads as a card.
+ */
+export function useCardClasses(): string {
+  return `rounded-large border border-border shadow-card ${FILLS[otherTone(useTone())]}`;
+}
+
+/**
  * The outer wrapper of every section: vertical spacing, the theme's content
- * width, and its tone. Labelled by its heading.
+ * width, and its tone. Labelled by its heading. The tone comes from where
+ * the section sits on the page, never from the section.
  */
 export function Section({
   section,
-  tone = "background",
+  band,
   bleed = false,
   children,
 }: SectionProps): ReactNode {
-  const classes = [TONES[tone], bleed ? "" : "py-section"]
-    .filter(Boolean)
-    .join(" ");
+  const tone = useTone();
+  const fill =
+    band === "primary"
+      ? "bg-primary text-on-primary"
+      : band === "plain"
+        ? ""
+        : FILLS[tone];
+  const classes = [fill, bleed ? "" : "py-section"].filter(Boolean).join(" ");
   return (
     <section
       id={section.id}
       aria-labelledby={headingId(section.id)}
+      data-tone={band === undefined ? tone : "band"}
       className={classes || undefined}
     >
       {bleed ? (

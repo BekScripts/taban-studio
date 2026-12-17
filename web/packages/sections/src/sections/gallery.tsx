@@ -4,6 +4,9 @@ import type { GallerySection, VideoAsset } from "@solise/site-types";
 import { Heading, Image, Section, SIZES } from "../blocks/index.ts";
 import { useRenderState } from "../context.tsx";
 
+/** From this many items, a gallery takes a fourth column on wide screens. */
+const MANY = 8;
+
 /** How a tile is shaped: cropped to 4:3, or at the media's own shape. */
 const SHAPES = {
   grid: "aspect-4/3 w-full rounded-small object-cover",
@@ -46,10 +49,11 @@ function Video({
  * heading is optional; without one the section keeps a heading for screen
  * readers only.
  *
- * - `grid`: uniform tiles, each cropped to 4:3, two columns on phones and
- *   three from `md:` up.
- * - `masonry`: CSS columns, each tile at its media's own shape, two columns
- *   on phones and three from `md:` up.
+ * - `grid`: uniform tiles, each cropped to 4:3.
+ * - `masonry`: CSS columns, each tile at its media's own shape.
+ *
+ * Both are two columns on phones and three from `md:`, and four from `lg:`
+ * when there are eight items or more.
  */
 export function Gallery({
   section,
@@ -58,6 +62,8 @@ export function Gallery({
 }): ReactNode {
   const { site } = useRenderState();
   const shape = SHAPES[section.layout];
+  // Four columns from `lg:` once there is enough to fill two rows of them.
+  const many = section.media_ids.length >= MANY;
   const tiles = section.media_ids.map((id) => {
     const asset = site.media?.find((candidate) => candidate.id === id);
     return asset?.kind === "video" ? (
@@ -74,14 +80,18 @@ export function Gallery({
         <Heading text={section.heading} />
       )}
       {section.layout === "grid" ? (
-        <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">
+        <ul
+          className={`mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 ${many ? "lg:grid-cols-4" : ""}`.trim()}
+        >
           {tiles.map((tile, index) => (
             // The list is fixed for a render, so the index is a stable key.
             <li key={index}>{tile}</li>
           ))}
         </ul>
       ) : (
-        <ul className="mt-6 columns-2 gap-3 md:columns-3">
+        <ul
+          className={`mt-6 columns-2 gap-3 md:columns-3 ${many ? "lg:columns-4" : ""}`.trim()}
+        >
           {tiles.map((tile, index) => (
             <li key={index} className="mb-3 break-inside-avoid">
               {tile}

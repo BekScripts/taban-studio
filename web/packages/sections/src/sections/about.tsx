@@ -7,10 +7,10 @@ import { Heading, Image, Paragraphs, Section, SIZES } from "../blocks/index.ts";
  * The business's story: a heading, the body text, and an image if set.
  * Without an image, both layouts are the text alone.
  *
- * - `split`: the image, cropped to 4:3, beside the text from `md:` up; on
- *   phones, above it.
- * - `stacked`: a wide crop of the image above the text, in one column two
- *   thirds of the content width from `md:` up.
+ * - `split`: the image beside the text from `md:` up, cropped to 3:2 there
+ *   so a short text is not dwarfed; on phones, above it at 4:3.
+ * - `stacked`: a wide crop of the image above the text, in one centred
+ *   column two thirds of the content width from `md:` up.
  */
 export function About({
   section,
@@ -27,7 +27,7 @@ export function About({
   if (section.image_id == null) {
     return (
       <Section section={section}>
-        <div className="md:w-2/3">{text}</div>
+        <div className="mx-auto md:w-2/3">{text}</div>
       </Section>
     );
   }
@@ -39,7 +39,7 @@ export function About({
           <Image
             mediaId={section.image_id}
             sizes={SIZES.half}
-            className="aspect-4/3 w-full rounded-large object-cover"
+            className="aspect-4/3 w-full rounded-large object-cover md:aspect-3/2"
           />
           {text}
         </div>
@@ -49,7 +49,7 @@ export function About({
 
   return (
     <Section section={section}>
-      <div className="flex flex-col gap-5 md:w-2/3">
+      <div className="mx-auto flex flex-col gap-5 md:w-2/3">
         <Image
           mediaId={section.image_id}
           sizes={SIZES.twoThirds}

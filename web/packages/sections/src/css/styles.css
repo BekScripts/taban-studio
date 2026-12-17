@@ -59,6 +59,9 @@
      the least height a booking embed needs to be usable (600px), and the
      width where the phone layout gives way to the wide one. */
   --spacing-tap: 2.75rem;
+  /* The width where a grid of cards may take a third column. Column counts
+     only: type and spacing are fluid and never use it. */
+  --breakpoint-lg: 64rem;
 
   /* A section's own top and bottom space: fluid, tighter on phones. */
   --spacing-section: var(--space-section);
@@ -97,6 +100,29 @@
   }
 }
 
+/* The wordmark: the theme's heading weight, which has no utility because
+   it is a theme value, not a fixed one. */
+@utility heading-weight {
+  font-weight: var(--font-heading-weight);
+  letter-spacing: var(--tracking-heading);
+}
+
+/* The action bar on phones: its bottom padding keeps the button clear of
+   the phone's home indicator. */
+@utility action-bar {
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+}
+
+/* Room for the action bar under the last thing on the page: the button's
+   height, the bar's padding above and below it, its border, and the safe
+   area. */
+@utility pb-bar {
+  padding-bottom: calc(
+    var(--spacing-tap) + 2 * var(--space-3) + 1px +
+      env(safe-area-inset-bottom, 0px)
+  );
+}
+
 /* A <summary> that draws its own marker (the FAQ accordion's chevron) in
    place of the browser's disclosure triangle. */
 @utility disclosure {
@@ -123,6 +149,24 @@
 }
 
 @layer base {
+  /* On phones the action bar covers the bottom of the screen: scrolling to
+     a link or a focused field stops short of it. From md up the header
+     sticks to the top instead: a link's target stops below it. */
+  @media (width < 48rem) {
+    html {
+      scroll-padding-bottom: calc(
+        var(--spacing-tap) + 2 * var(--space-3) + 1px +
+          env(safe-area-inset-bottom, 0px)
+      );
+    }
+  }
+
+  @media (width >= 48rem) {
+    [id] {
+      scroll-margin-top: calc(var(--spacing-tap) + 3 * var(--space-3));
+    }
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-text);

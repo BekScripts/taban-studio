@@ -25,31 +25,34 @@ export function ServiceAreaHours({
 }): ReactNode {
   const { business } = useRenderState().site;
   const areas = business.service_areas ?? [];
+  const sideBySide = section.layout === "side_by_side";
   return (
     <Section section={section}>
-      <Heading text={section.heading} />
-      <div
-        className={
-          section.layout === "side_by_side"
-            ? "mt-5 grid gap-6 md:grid-cols-2"
-            : "mt-5 flex flex-col gap-6"
-        }
-      >
-        {areas.length === 0 ? null : (
+      <div className={sideBySide ? undefined : "mx-auto md:w-1/2"}>
+        <Heading text={section.heading} />
+        <div
+          className={
+            sideBySide
+              ? "mt-5 grid gap-6 md:grid-cols-2"
+              : "mt-5 flex flex-col gap-6"
+          }
+        >
+          {areas.length === 0 ? null : (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <Icon name="map-pin" className="text-subheading text-primary" />
+                <Heading text="Service areas" sub={true} />
+              </div>
+              <ServiceAreaList areas={areas} />
+            </div>
+          )}
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <Icon name="map-pin" className="text-subheading text-primary" />
-              <Heading text="Service areas" sub={true} />
+              <Icon name="clock" className="text-subheading text-primary" />
+              <Heading text="Opening hours" sub={true} />
             </div>
-            <ServiceAreaList areas={areas} />
+            <OpeningHoursList hours={business.hours} />
           </div>
-        )}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Icon name="clock" className="text-subheading text-primary" />
-            <Heading text="Opening hours" sub={true} />
-          </div>
-          <OpeningHoursList hours={business.hours} />
         </div>
       </div>
     </Section>

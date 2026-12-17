@@ -72,7 +72,9 @@ export function Hero({
   return (
     <Section section={section}>
       {imageId === null ? (
-        <div className="flex flex-col items-start gap-4 md:w-2/3">{text}</div>
+        <div className="mx-auto flex flex-col items-start gap-4 md:w-2/3">
+          {text}
+        </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 md:items-center">
           <div className="flex flex-col items-start gap-4">{text}</div>

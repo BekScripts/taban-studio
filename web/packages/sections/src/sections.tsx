@@ -12,6 +12,7 @@ import { QuoteForm } from "./sections/quote-form.tsx";
 import { Reviews } from "./sections/reviews.tsx";
 import { ServiceAreaHours } from "./sections/service-area-hours.tsx";
 import { Services } from "./sections/services.tsx";
+import { sectionTones } from "./tones.ts";
 
 /** Unreachable while the switch below covers every section type. */
 function unknownSection(section: never): never {
@@ -57,15 +58,21 @@ export function PageSection({
 /**
  * The page's visible sections, in order. A hidden section renders nothing.
  * The first visible one is marked as first, which makes its heading the
- * page's `h1`, and lets a hero there load its picture eagerly.
+ * page's `h1`, and lets a hero there load its picture eagerly. Each is told
+ * its tone, so neighbours alternate between the background and the surface.
  */
 export function PageSections(): ReactNode {
   const { page } = useRenderState();
   const visible = page.sections.filter((section) => section.hidden !== true);
+  const tones = sectionTones(page);
   return visible.map((section, index) => (
     <SectionPositionContext
       key={section.id}
-      value={{ id: section.id, first: index === 0 }}
+      value={{
+        id: section.id,
+        first: index === 0,
+        tone: tones.get(section.id) ?? "background",
+      }}
     >
       <PageSection section={section} />
     </SectionPositionContext>

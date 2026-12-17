@@ -1176,3 +1176,226 @@ describe("every section type in the schema", () => {
     },
   );
 });
+
+describe("grids on wide screens", () => {
+  const service = (index: number) => ({ name: `Service ${String(index + 1)}` });
+  const review = (index: number) => ({
+    reviewer_name: `Reviewer ${String(index + 1)}`,
+    text: "An invented review.",
+    source: "client_provided" as const,
+  });
+  const many = <T>(count: number, make: (index: number) => T): T[] =>
+    Array.from({ length: count }, (_, index) => make(index));
+
+  it.each([
+    [1, "md:w-1/2", 0],
+    [2, "md:grid-cols-2", 0],
+    [3, "lg:grid-cols-6", 0],
+    [4, "md:grid-cols-2", 0],
+    [5, "lg:grid-cols-6", 1],
+    [6, "lg:grid-cols-6", 0],
+    [7, "lg:grid-cols-6", 1],
+    [9, "lg:grid-cols-6", 0],
+  ])(
+    "the services grid with %i items uses %s",
+    async (count, expected, centred) => {
+      const items = many(count, service) as unknown as ServicesSection["items"];
+      const doc = await page(siteWith([{ ...SERVICES, items }]));
+      const list = doc.querySelector("#services ul");
+
+      expect(list?.className).toContain(expected);
+      // Four items stay at two columns: two rows of two.
+      expect(list?.className.includes("lg:grid-cols-6")).toBe(
+        expected === "lg:grid-cols-6",
+      );
+      expect(list?.querySelectorAll(":scope > li")).toHaveLength(count);
+      // A short last row starts part-way in, which centres it.
+      expect(
+        list?.querySelectorAll(':scope > li[class*="lg:col-start-"]'),
+      ).toHaveLength(centred);
+    },
+  );
+
+  it.each([
+    [2, false],
+    [3, true],
+    [4, true],
+    [6, true],
+  ])(
+    "the reviews grid with %i reviews has three columns: %s",
+    async (count, three) => {
+      const items = many(count, review) as unknown as ReviewsSection["items"];
+      const doc = await page(siteWith([{ ...REVIEWS, layout: "grid", items }]));
+      const list = doc.querySelector("#reviews ul");
+
+      expect(list?.className.includes("lg:grid-cols-6")).toBe(three);
+      expect(list?.className).toContain("md:grid-cols-2");
+    },
+  );
+
+  it.each([
+    [2, "md:shrink md:flex-1"],
+    [3, "lg:flex-1"],
+    [4, "lg:w-2/7"],
+    [8, "lg:w-2/7"],
+  ])(
+    "a carousel of %i reviews fills the row or ends part-way through a card (%s)",
+    async (count, expected) => {
+      const items = many(count, review) as unknown as ReviewsSection["items"];
+      const doc = await page(siteWith([{ ...REVIEWS, items }]));
+
+      for (const card of doc.querySelectorAll("#reviews [role=region] li")) {
+        // On phones a card is always five sixths wide: the next one peeks in.
+        expect(card.className).toContain("w-5/6 shrink-0 snap-start");
+        expect(card.className).toContain(expected);
+      }
+    },
+  );
+
+  it.each(
+    LAYOUTS.gallery.flatMap((layout) => [
+      [layout, 3, false] as const,
+      [layout, 7, false] as const,
+      [layout, 8, true] as const,
+      [layout, 12, true] as const,
+    ]),
+  )(
+    "the gallery %s with %i items takes a fourth column: %s",
+    async (layout, count, four) => {
+      const media_ids = many(
+        count,
+        () => "drain-photo",
+      ) as unknown as GallerySection["media_ids"];
+      const doc = await page(siteWith([{ ...GALLERY, layout, media_ids }]));
+      const list = doc.querySelector("#gallery ul");
+      const [three, fourth] =
+        layout === "grid"
+          ? ["md:grid-cols-3", "lg:grid-cols-4"]
+          : ["md:columns-3", "lg:columns-4"];
+
+      expect(list?.className).toContain(three);
+      expect(list?.className.includes(fourth)).toBe(four);
+    },
+  );
+
+  it("the two-column faq stays at two", async () => {
+    const doc = await page(siteWith([{ ...FAQ, layout: "two_column" }]));
+
+    expect(doc.querySelector("#faq ul")?.className).toContain("md:grid-cols-2");
+    expect(doc.querySelector("#faq ul")?.className).not.toContain("lg:");
+  });
+});
+
+describe("section rhythm", () => {
+  it("alternates tones by position, and gives cards the other tone", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        SERVICES,
+        { ...REVIEWS, layout: "grid" },
+        { ...FAQ, layout: "two_column" },
+      ]),
+    );
+    const tone = (id: string) =>
+      doc.getElementById(id)?.getAttribute("data-tone");
+
+    expect(["hero", "services", "reviews", "faq"].map(tone)).toEqual([
+      "background",
+      "surface",
+      "background",
+      "surface",
+    ]);
+    expect(doc.querySelector("#services li")?.className).toContain(
+      "bg-background",
+    );
+    expect(doc.querySelector("#reviews figure")?.className).toContain(
+      "bg-surface",
+    );
+    expect(doc.querySelector("#faq li")?.className).toContain("bg-background");
+  });
+
+  it("gives a section the other tone when it moves one place", async () => {
+    const doc = await page(
+      siteWith([{ ...HERO, media_id: null }, ABOUT, SERVICES]),
+    );
+
+    expect(doc.getElementById("services")?.getAttribute("data-tone")).toBe(
+      "background",
+    );
+    expect(doc.querySelector("#services li")?.className).toContain(
+      "bg-surface",
+    );
+  });
+
+  it("leaves a call to action band out of the count, and skips hidden sections", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        CTA,
+        { ...ABOUT, hidden: true },
+        SERVICES,
+        { ...CTA, id: "cta-2", layout: "inset" },
+        FAQ,
+      ]),
+    );
+    const tones = [...doc.querySelectorAll("main > section")].map(
+      (section) => `${section.id}: ${section.getAttribute("data-tone") ?? ""}`,
+    );
+
+    expect(tones).toEqual([
+      "hero: background",
+      "cta: band",
+      "services: surface",
+      "cta-2: band",
+      "faq: background",
+    ]);
+  });
+});
+
+describe("layouts that centre their content on wide screens", () => {
+  it.each([
+    [
+      "about stacked",
+      { ...ABOUT, layout: "stacked" },
+      "#about .mx-auto.md\\:w-2\\/3 > img",
+    ],
+    [
+      "about without an image",
+      { ...ABOUT, image_id: null },
+      "#about .mx-auto.md\\:w-2\\/3 > div > h2",
+    ],
+    ["faq accordion", FAQ, "#faq .mx-auto.md\\:w-2\\/3 > .text-center > h2"],
+    [
+      "services list",
+      { ...SERVICES, layout: "list" },
+      "#services .mx-auto.md\\:w-2\\/3 ul",
+    ],
+    [
+      "quote form centered",
+      { ...QUOTE, layout: "centered" },
+      "#quote .mx-auto.lg\\:w-1\\/2 > form",
+    ],
+    [
+      "booking button",
+      { ...BOOKING, layout: "button" },
+      "#booking .mx-auto.text-center a",
+    ],
+    [
+      "areas and hours stacked",
+      { ...AREAS, layout: "stacked" },
+      "#area-hours .mx-auto.md\\:w-1\\/2 dl",
+    ],
+  ] as const)("%s", async (_label, section, selector) => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, section]));
+
+    expect(doc.querySelector(selector), selector).not.toBeNull();
+  });
+
+  it("caps the about split image at 3:2 from md up", async () => {
+    const doc = await page(siteWith([ABOUT]));
+
+    expect(doc.querySelector("#about img")?.className).toContain(
+      "aspect-4/3 w-full rounded-large object-cover md:aspect-3/2",
+    );
+  });
+});

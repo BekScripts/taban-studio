@@ -6,6 +6,7 @@ import { createContext, useContext } from "react";
 import type { Page, Placeholder, SiteFile } from "@solise/site-types";
 
 import type { FontResolver } from "./fonts.ts";
+import type { Tone } from "./tones.ts";
 
 /** `preview` marks placeholders with a badge; `publish` refuses them. */
 export type RenderMode = "preview" | "publish";
@@ -82,6 +83,11 @@ export interface SectionPosition {
   readonly id: string;
   /** The first visible section: its heading is the page's `h1`. */
   readonly first: boolean;
+  /**
+   * The tone the section is drawn on, from where it sits (`sectionTones`).
+   * Left out, it is the background.
+   */
+  readonly tone?: Tone;
 }
 
 export const RenderStateContext = createContext<RenderState | null>(null);

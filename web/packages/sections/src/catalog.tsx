@@ -26,6 +26,7 @@ import { indexPlaceholders } from "./placeholders.ts";
 import { PageSection } from "./sections.tsx";
 import { PageBody } from "./shell/document.tsx";
 import { themeCss } from "./theme.ts";
+import { sectionTones } from "./tones.ts";
 
 /** A complete site the catalog takes its content from, with its media. */
 export interface CatalogSource {
@@ -143,7 +144,10 @@ async function document(
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
         <meta name="robots" content="noindex" />
         <style data-theme="" />
         <style data-catalog="" />
@@ -280,7 +284,12 @@ function SectionSample({
   return (
     <RenderStateContext value={state}>
       <SectionPositionContext
-        value={{ id: section.id, first: section.type === "hero" }}
+        value={{
+          id: section.id,
+          first: section.type === "hero",
+          // The tone it has on the page it comes from.
+          tone: sectionTones(state.page).get(section.id) ?? "background",
+        }}
       >
         <PageSection section={section} />
       </SectionPositionContext>
