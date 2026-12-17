@@ -26,6 +26,7 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make check-contracts` | Runs `contracts` into a temporary folder (removed afterwards) and fails, naming each stale file, if any generated file differs from the checked-in one |
 | `make theme-preview` | `preview` in `@solise/sections` writes `.preview/themes.html` (gitignored): every theme's swatches with contrast ratios, type scale, spacing, a button and a card |
 | `make sections-preview` | `sections-preview` in `@solise/sections` writes `.preview/sections.html` (gitignored): every page of both valid samples in every theme, in preview mode, in frames 375px and 1280px wide |
+| `make build-site SITE=… MEDIA=… OUT=…` | `build` in `@solise/builder`: validates the site file with `scripts/validate_site_file.py`, then writes a static site folder. Optional `BASE_URL=` (needed unless `PREVIEW=1`), `PREVIEW=1`, `YEAR=`, `CLEAN=1`. See [Build a static site](../how-to/build-a-site.md) |
 | `make test` | `pytest --cov --cov-report=term-missing` |
 | `make test-ci` | `pytest` with terminal and XML coverage reports |
 | `make test-unit` | `pytest -m unit -q` |
