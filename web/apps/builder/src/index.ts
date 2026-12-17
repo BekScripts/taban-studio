@@ -9,6 +9,8 @@
  */
 export { buildSite } from "./build.ts";
 export type { BuildOptions, BuildResult } from "./build.ts";
+export { buildCatalog } from "./catalog.ts";
+export type { CatalogBuildOptions, CatalogBuildResult } from "./catalog.ts";
 export { BuildError } from "./errors.ts";
 export { IMAGE_WIDTHS } from "./media.ts";
 export { validateWithPython } from "./validate.ts";

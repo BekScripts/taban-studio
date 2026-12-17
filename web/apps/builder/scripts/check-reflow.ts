@@ -4,11 +4,13 @@
  * means it scrolls sideways. `make check-reflow` builds the fixture sites
  * and runs it; run it after any change to a section.
  *
- *   node scripts/check-reflow.ts --root <folder of built sites> \
- *     [--widths 320,375,414] [--chrome <path to Chrome>]
+ *   node scripts/check-reflow.ts [--root <folder of built sites>] \
+ *     [--site <one built site>]... [--widths 320,375,414] \
+ *     [--chrome <path to Chrome>]
  *
- * Each folder inside `--root` is one built site, served from its own local
- * address, because pages use addresses from the site's root. This needs a
+ * Each folder inside `--root`, and each `--site` folder (the catalog), is
+ * one built site, served from its own local address, because pages use
+ * addresses from the site's root. This needs a
  * layout engine, which the test suite (jsdom) does not have, so it is a
  * command and not a test. It drives the Chrome already on the machine over
  * the DevTools protocol; nothing is installed.
@@ -20,7 +22,7 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
@@ -191,13 +193,14 @@ async function main(argv: readonly string[]): Promise<number> {
     args: [...argv],
     options: {
       root: { type: "string" },
+      site: { type: "string", multiple: true },
       widths: { type: "string" },
       chrome: { type: "string" },
     },
   });
-  if (!values.root) {
+  if (!values.root && !values.site?.length) {
     console.error(
-      "check-reflow: --root <folder of built sites> is needed. `make check-reflow` passes build/fixtures.",
+      "check-reflow: --root <folder of built sites> or --site <built site> is needed. `make check-reflow` passes build/fixtures and build/catalog.",
     );
     return 2;
   }
@@ -212,12 +215,18 @@ async function main(argv: readonly string[]): Promise<number> {
     );
     return 2;
   }
-  const sites = (await readdir(values.root, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
+  const { root } = values;
+  const sites = [
+    ...(root === undefined
+      ? []
+      : (await readdir(root, { withFileTypes: true }))
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => join(root, entry.name))
+          .sort()),
+    ...(values.site ?? []),
+  ];
   if (sites.length === 0) {
-    console.error(`check-reflow: no built sites in ${values.root}.`);
+    console.error("check-reflow: no built sites to check.");
     return 2;
   }
 
@@ -240,8 +249,8 @@ async function main(argv: readonly string[]): Promise<number> {
     console.log(
       `site, page, ${widths.map((w) => `${String(w)}px`).join(", ")}`,
     );
-    for (const site of sites) {
-      const folder = join(values.root, site);
+    for (const folder of sites) {
+      const site = basename(folder);
       const server = await serve(folder);
       const { port } = server.address() as AddressInfo;
       for (const page of await pagesOf(folder)) {

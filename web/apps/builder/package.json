@@ -9,6 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node --import @solise/sections/jsx-loader src/cli.ts",
+    "catalog": "node --import @solise/sections/jsx-loader src/catalog-cli.ts",
     "check-reflow": "node scripts/check-reflow.ts"
   },
   "dependencies": {
