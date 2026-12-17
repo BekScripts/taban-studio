@@ -80,6 +80,12 @@ existing files, so it needs a new version (below). Adding one does not.
 
 ## Does it need a new schema_version?
 
+Version 2 (task 1.8a, ADR 0014) is the worked example: `kind` and `serves`
+were required with no safe default, and the service area rule tightened, so
+the format changed version and a migration derives the new fields from what
+each old file already shows. Ask the ADR's three questions for every
+change.
+
 Ask: **would a file that is valid today become invalid, or change meaning?**
 
 | Change | New version and migration? |
@@ -96,9 +102,13 @@ A new version means, in `migrations.py` and `site.py`:
 2. A function in `MIGRATIONS` keyed `1` that takes a version 1 file (a dict),
    returns a new dict at version 2 with `schema_version` set to 2, and never
    mutates its input.
-3. Tests: a version 1 file migrates and validates; the migration's output is
-   what you expect. Keep version 1 samples somewhere under the package's tests
-   so the migration stays tested.
+3. Tests: every old sample and fixture migrates and validates; a current
+   file passes through unchanged; the migration's output is what you expect;
+   and a file the migration gives a placeholder builds in preview and is
+   refused in publish. Keep copies of the old samples and fixtures under
+   `packages/solise-domain/tests/data/v<N>/` so the migration stays tested.
+   A migration may copy or derive what a file already says, or add a flagged
+   placeholder. It never invents a fact.
 4. Update every sample in `contracts/examples/` to the new version.
 5. An ADR if the reason is not obvious from the change.
 

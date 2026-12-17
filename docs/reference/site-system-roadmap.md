@@ -139,6 +139,9 @@ solise-digitals/
     - [x] **1.7b Layout polish.** Three-column grids, alternating section backgrounds, no dead space on desktop, a sticky action bar on phones, a sticky header on desktop.
     - [x] **1.7c New pieces.** A full-width photo hero layout, a highlights strip, an optional icon per service (schema additions).
     - [x] **1.7d More range.** More themes and a third layout for the most-used sections.
+- [ ] **1.8 Every kind of local business** (M). The site file and section library describe businesses customers visit as well as ones that travel to them.
+    - [x] **1.8a Business kind, location and price list.** `business.kind` and `serves` (site file version 2, ADR 0014), an order action, action labels by kind, `location` and `price_list` sections, and a restaurant fixture.
+    - [ ] **1.8b Team and a nail salon.** A team section and a nail salon fixture.
 
 ### Phase 2 — Back end and team app
 *Goal: the team can create a client, fill in details, and shape the site by hand with live preview.*

@@ -326,7 +326,10 @@ The `cover` hero draws its text straight over the photograph, on a scrim
 Since task 1.7d four more section types have three layouts:
 
 - **`services: tiles`**: compact icon-led cards for many short services.
-  `tiles md:tiles-3` (and `lg:tiles-4` from eight services) on the list,
+  `tiles tiles-2 md:tiles-3` (and `lg:tiles-4` from eight services) on the
+  list; on phones `tiles-1` instead of `tiles-2` when any description is
+  over 60 characters, so long descriptions are not two or three words a
+  line. Tile text is left-aligned at every width;
   `tile` on each item: a wrapping flex row, short last row centred, every
   tile in a row stretched to the tallest. Descriptions are shown in full in
   small text: never clamped, truncated or given a fixed height. A tick on
@@ -343,6 +346,63 @@ Since task 1.7d four more section types have three layouts:
   the image by one column. On phones the card sits below the image, pulled
   up a little (`-mt-6`) and inset (`mx-4`), so nothing extends past the
   column. Never a negative side margin.
+
+### Where the business meets its customers
+
+`business.serves` decides what the shell shows (ADR 0014):
+
+| `serves` | Shown | Never shown |
+| --- | --- | --- |
+| `at_location` | the address with "Get directions" | service areas, even if the file lists some |
+| `on_site` | service areas | **the address, anywhere**: many tradespeople work from home |
+| `both` | the address with directions, and the service areas | |
+
+- Every address on a page goes through `AddressWithDirections`, which draws
+  nothing for an `on_site` business. Never print `business.address` another
+  way. The site file rules also refuse a `location` section for an
+  `on_site` business.
+- "Get directions" is a plain link in a new tab: `business.maps_url`, or a
+  maps search for the address (`directionsHref` in `src/format.ts`). Never
+  an embedded map, a map image or a maps script.
+
+### Action labels
+
+The main button's words come from `actionLabel(action, kind)` in
+`src/labels.ts`: "Book a table" for a restaurant, "Book an appointment" for
+a salon. The booking section's button uses the same table.
+
+**A label must never imply a service the business hasn't stated.** "Book a
+table" only says what booking means for a restaurant; "Ask about catering"
+would claim a service the site file does not, so it is not in the table. A
+quote button is "Get a quote" for every kind. Add a label only when it
+describes the action the site file already names.
+
+### Location
+
+`location` shows where a business customers visit is: its address with a
+full-width "Get directions" button, its phone, its opening hours (the
+shared `OpeningHoursList`) and the section's own notes on parking or
+access. `split` sets the details beside a storefront photo; `card` puts them
+on one centred card, never with a photo. Without a heading it keeps "Find
+us" for screen readers.
+
+### Price lists
+
+`price_list` holds a menu or price list in groups.
+
+- **Every price is a fact from the business.** Never invent, estimate or
+  round one. A missing price is a placeholder.
+- **Each item's first line** is a flex row: the name (`min-w-0`, may wrap),
+  a dotted leader (`flex-1`, `aria-hidden`) and the price (`shrink-0
+  whitespace-nowrap`, marked `data-price`). A long name wraps; the price
+  stays at the right edge. `make check-reflow` fails if any price runs off a
+  phone screen at 320, 375 or 414px.
+- Nothing is truncated or clamped.
+- **With more than one group**, a wrapping row of tap-sized links at the top
+  jumps to each group (`#<section id>-group-<n>`). It wraps; it never
+  scrolls sideways.
+- `columns` puts each group's items in two columns from `lg:`; `cards` puts
+  each group on a card in the card grid.
 
 ### Highlights
 
@@ -574,6 +634,8 @@ compile JSX. The builder runs under the same loader.
 - [ ] An embed has a title and the new-tab link under it
 - [ ] Text over an image only through `Backdrop`, on a panel in `PANELS` (the cover hero's scrim is the one exception)
 - [ ] Icons named in the site file: all or none, and pictures win
+- [ ] Button words from `actionLabel`; no label implies an unstated service
+- [ ] Any address through `AddressWithDirections`; never shown for `on_site`
 - [ ] Headings through `Heading`; no level, size or line height chosen by hand
 - [ ] Icons through `Icon`, beside text that says the same thing
 - [ ] Cards, hover and section space from the utilities above
