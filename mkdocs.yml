@@ -57,6 +57,7 @@ nav:
       - Site file: reference/site-file.md
       - Themes: reference/themes.md
       - Fixture sites: reference/fixtures.md
+      - Licences of shipped assets: reference/licences.md
       - Roadmap: reference/site-system-roadmap.md
   - Explanation:
       - explanation/index.md
@@ -74,3 +75,4 @@ nav:
       - 0009 Local gate: adr/0009-local-gate.md
       - 0010 Static section rendering: adr/0010-static-section-rendering.md
       - 0011 Plain Node static builder: adr/0011-plain-node-static-builder.md
+      - 0012 Self-hosted fonts: adr/0012-self-hosted-fonts.md

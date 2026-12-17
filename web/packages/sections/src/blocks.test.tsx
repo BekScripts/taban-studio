@@ -4,6 +4,7 @@ import {
   Backdrop,
   Button,
   Heading,
+  Icon,
   Image,
   OpeningHoursList,
   Section,
@@ -43,7 +44,7 @@ describe("Section", () => {
       </Section>,
     );
 
-    expect(html).toContain('class="bg-primary text-on-primary py-6 md:py-7"');
+    expect(html).toContain('class="bg-primary text-on-primary py-section"');
   });
 
   it("leaves spacing and width to its child when it bleeds", () => {
@@ -95,7 +96,7 @@ describe("Text", () => {
     const html = renderBlock(<Text value="<script>alert(1)</script>" />);
 
     expect(html).toBe(
-      '<p class="text-body">&lt;script&gt;alert(1)&lt;/script&gt;</p>',
+      '<p class="max-w-text text-body">&lt;script&gt;alert(1)&lt;/script&gt;</p>',
     );
   });
 
@@ -258,7 +259,9 @@ describe("ServiceAreaList", () => {
       <ServiceAreaList areas={["North Example", placeholder]} />,
     );
 
-    expect(html).toMatch(/^<ul [^>]*><li><span [^>]*>North Example<\/span>/);
+    expect(html).toMatch(
+      /^<ul [^>]*><li [^>]*><svg aria-hidden="true"[^>]*data-icon="map-pin"[^>]*>.*?<\/svg><span [^>]*>North Example<\/span>/,
+    );
     expect(html).toContain("Needs:");
   });
 });
@@ -268,5 +271,30 @@ describe("VisuallyHidden", () => {
     expect(renderBlock(<VisuallyHidden>Menu</VisuallyHidden>)).toBe(
       '<span class="sr-only">Menu</span>',
     );
+  });
+});
+
+describe("Icon", () => {
+  it("is an inline SVG, hidden from screen readers, in the text's colour and size", () => {
+    const html = renderBlock(<Icon name="phone" />);
+
+    expect(html).toMatch(/^<svg aria-hidden="true" focusable="false"/);
+    expect(html).toContain('width="1em" height="1em"');
+    expect(html).toContain('stroke="currentColor"');
+    expect(html).toContain('fill="none"');
+    expect(html).toContain("<path ");
+    expect(html).not.toMatch(/<title|<use|href=/);
+  });
+
+  it("can be filled, for a rating star", () => {
+    expect(renderBlock(<Icon name="star" filled={true} />)).toContain(
+      'fill="currentColor"',
+    );
+  });
+
+  it("takes extra classes", () => {
+    expect(
+      renderBlock(<Icon name="clock" className="text-primary" />),
+    ).toContain('class="inline-block shrink-0 text-primary"');
   });
 });

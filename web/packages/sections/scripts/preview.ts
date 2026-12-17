@@ -15,7 +15,9 @@ import { parseArgs } from "node:util";
 import { themeContrast, themes } from "@solise/site-types";
 import type { ColourRole, ThemeId } from "@solise/site-types";
 
+import { fontCss } from "../src/fonts.ts";
 import { themeVariables } from "../src/theme.ts";
+import { copyPreviewFonts } from "./preview-fonts.ts";
 
 const { values } = parseArgs({
   options: { out: { type: "string" } },
@@ -26,6 +28,7 @@ if (!values.out) {
   process.exit(2);
 }
 const out = values.out;
+const resolveFont = await copyPreviewFonts(out);
 
 const ROLES: readonly ColourRole[] = [
   "background",
@@ -92,7 +95,7 @@ function column(id: ThemeId): string {
   ).join("\n");
   const scale = STEPS.map(
     (step) =>
-      `<p class="step" style="font-size: var(--text-${step})">${step} <small>${String(tokens.typography.scale[step])}rem</small></p>`,
+      `<p class="step" style="font-size: var(--text-${step})">${step} <small>${String(tokens.typography.scale[step].at_phone)} to ${String(tokens.typography.scale[step].at_desktop)}rem</small></p>`,
   ).join("\n");
   const space = tokens.space
     .map(
@@ -131,6 +134,7 @@ const page = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solise Digitals themes</title>
+<style>${fontCss(Object.keys(themes) as ThemeId[], resolveFont)}</style>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); }

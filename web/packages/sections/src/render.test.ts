@@ -124,6 +124,16 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
       expect(hiddenTextEscapingScroll(page(name))).toEqual([]);
     });
 
+    it("hides every icon from screen readers", () => {
+      const icons = [...page(name).querySelectorAll("svg")];
+
+      for (const icon of icons) {
+        expect(icon.getAttribute("aria-hidden"), icon.outerHTML).toBe("true");
+        expect(icon.querySelector("title, script, use, image")).toBeNull();
+      }
+      expect(icons.length).toBeGreaterThan(0);
+    });
+
     it("sends no script to the browser", () => {
       expect(page(name).querySelectorAll("script")).toHaveLength(0);
     });

@@ -140,12 +140,22 @@ describe("a preview build of the full sample", () => {
 
   it("writes every page, the media it uses and robots.txt, and no sitemap", async () => {
     expect(await listFiles(out)).toEqual(files);
-    expect(files.filter((file) => !file.startsWith("media/"))).toEqual([
+    expect(
+      files.filter(
+        (file) => !file.startsWith("media/") && !file.startsWith("fonts/"),
+      ),
+    ).toEqual([
       "contact/index.html",
       "favicon.svg",
       "index.html",
       "robots.txt",
     ]);
+    // full.json is in the clean theme: one font file, Inter.
+    expect(
+      files
+        .filter((file) => file.startsWith("fonts/"))
+        .map((file) => file.replace(/-[0-9a-f]{8}\./, "-HASH.")),
+    ).toEqual(["fonts/inter-HASH.woff2"]);
     expect(
       files
         .filter((file) => file.startsWith("media/"))
@@ -291,8 +301,11 @@ describe("a publish build", () => {
       validate: readAsIs,
     });
 
-    expect(files).toEqual([
+    expect(
+      files.map((file) => file.replace(/-[0-9a-f]{8}\./, "-HASH.")),
+    ).toEqual([
       "favicon.svg",
+      "fonts/inter-HASH.woff2",
       "index.html",
       "robots.txt",
       "sitemap.xml",

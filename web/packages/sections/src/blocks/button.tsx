@@ -5,8 +5,9 @@ export interface ButtonProps {
   readonly href?: string;
   readonly children: ReactNode;
   /**
-   * `primary` follows the theme's button style (solid, outline or pill);
-   * `secondary` is always an outline in the primary colour; `inverse` is for
+   * `primary` is filled in every theme, square-cornered or a pill as the
+   * theme says: use it for the main action. `secondary` is an outline in
+   * the primary colour, for a second, lesser action only; `inverse` is for
    * a primary-colour background: an `on_primary` fill with primary text, and
    * a focus outline in `on_primary` so it stays visible there.
    */
@@ -16,7 +17,7 @@ export interface ButtonProps {
 export type ButtonVariant = "primary" | "secondary" | "inverse";
 
 const SHARED =
-  "inline-flex min-h-tap min-w-tap items-center justify-center rounded-button border px-5 py-2 text-center no-underline";
+  "lift inline-flex min-h-tap min-w-tap items-center justify-center gap-2 rounded-button border px-5 py-2 text-center no-underline";
 
 const VARIANTS: Readonly<Record<ButtonVariant, string>> = {
   primary: `${SHARED} border-button-border bg-button-background text-button-text`,

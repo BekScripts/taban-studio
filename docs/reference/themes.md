@@ -28,7 +28,17 @@ scale is `--text-<step>`; spacing is numbered from `--space-1` (smallest);
 radii are `--radius-…`; the content column is `--content-width`. Values are
 final: a colour override changes the properties that use it, including the
 derived ones. Sizes in rem are written with the `rem` unit; line heights and
-the heading weight are unitless.
+the heading weight are unitless; letter spacing is in `em` and the text width
+in `ch`.
+
+A fluid size has two values, for a 375px screen and a 1280px one. Its
+property is a `clamp()`: the first value up to 375px, the second from 1280px,
+and a straight line between, with no breakpoint.
+
+`typography.heading_face` and `typography.body_face` are not properties.
+They name the web font files a theme uses and the numbers for each font's
+fallback face; the section library writes `@font-face` rules from them
+([ADR 0012](../adr/0012-self-hosted-fonts.md)).
 
 Focus outlines use `--color-primary`. There is no separate focus token:
 primary already reaches 4.5:1 against the background and the surface in every
@@ -45,17 +55,18 @@ theme, and an override that does not is rejected.
 | `colours.on_primary` | `--color-on-primary` | `#rrggbb` | Text and icons on a primary fill. |
 | `colours.accent` | `--color-accent` | `#rrggbb` | A second brand colour, used only as a fill (badges, highlights), never as text or a thin line. |
 | `colours.on_accent` | `--color-on-accent` | `#rrggbb` | Text and icons on an accent fill. |
-| `typography.heading_font` | `--font-heading` | text | The CSS font stack for headings. |
-| `typography.body_font` | `--font-body` | text | The CSS font stack for everything else. |
+| `typography.heading_font` | `--font-heading` | text | The CSS font stack for headings: the heading face's family, its fallback face, then device fonts. |
+| `typography.body_font` | `--font-body` | text | The CSS font stack for everything else, built the same way. |
 | `typography.heading_weight` | `--font-heading-weight` | whole number | The font weight of headings, 400 to 900. |
 | `typography.body_line_height` | `--line-height-body` | unitless | The line height of body text, unitless. |
-| `typography.heading_line_height` | `--line-height-heading` | unitless | The line height of headings, unitless. |
-| `typography.scale.small` | `--text-small` | rem | Small print, captions and labels, in rem. |
-| `typography.scale.body` | `--text-body` | rem | Body text, in rem. |
-| `typography.scale.lead` | `--text-lead` | rem | An introductory paragraph, in rem. |
-| `typography.scale.subheading` | `--text-subheading` | rem | Card and sub-section headings, in rem. |
-| `typography.scale.heading` | `--text-heading` | rem | Section headings, in rem. |
-| `typography.scale.display` | `--text-display` | rem | The hero heading, in rem. |
+| `typography.heading_line_height` | `--line-height-heading` | unitless | The line height of the page's main heading, unitless. Smaller headings are set a little looser. |
+| `typography.heading_letter_spacing` | `--tracking-heading` | em | The letter spacing of the page's main heading, in em. Negative tightens. Smaller headings take less. |
+| `typography.scale.small` | `--text-small` | fluid rem | Small print, captions and labels. |
+| `typography.scale.body` | `--text-body` | fluid rem | Body text. |
+| `typography.scale.lead` | `--text-lead` | fluid rem | An introductory paragraph. |
+| `typography.scale.subheading` | `--text-subheading` | fluid rem | Card and sub-section headings. |
+| `typography.scale.heading` | `--text-heading` | fluid rem | Section headings. |
+| `typography.scale.display` | `--text-display` | fluid rem | The page's main heading. |
 | `space[0]` | `--space-1` | rem | One step of the spacing scale, smallest first. |
 | `space[1]` | `--space-2` | rem | One step of the spacing scale, smallest first. |
 | `space[2]` | `--space-3` | rem | One step of the spacing scale, smallest first. |
@@ -66,6 +77,8 @@ theme, and an override that does not is rejected.
 | `shape.radius_small` | `--radius-small` | rem | The corner radius of buttons, inputs and badges, in rem. |
 | `shape.radius_large` | `--radius-large` | rem | The corner radius of cards and images, in rem. |
 | `layout.content_width` | `--content-width` | rem | The maximum width of a section's content column, in rem. |
+| `layout.section_space` | `--space-section` | fluid rem | The space above and below a section's content, tighter on phones. |
+| `layout.text_width` | `--text-width` | ch | The longest line of running text, in characters (`ch`). |
 
 ### Derived properties
 
@@ -73,11 +86,12 @@ theme, and an override that does not is rejected.
 
 | CSS property | Value |
 | --- | --- |
-| `--button-background` | `solid`, `pill`: primary. `outline`: `transparent`. |
-| `--button-text` | `solid`, `pill`: on_primary. `outline`: primary. |
+| `--button-background` | primary, in every style: the primary button is always filled. |
+| `--button-text` | on_primary, in every style. |
 | `--button-border` | primary, in every style. |
-| `--button-radius` | `solid`, `outline`: `radius_small`. `pill`: `999px`. |
-| `--shadow-card` | `none`: `none`. `soft`: `0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08)`. |
+| `--button-radius` | `solid`: `radius_small`. `pill`: `999px`. |
+| `--shadow-card` | `subtle`: a faint shadow. `soft`: a wider, softer one. `glow`: a one-pixel ring in the border colour and a deep shadow. |
+| `--shadow-card-hover` | The same shadow, deeper: for a card or button under the pointer. |
 
 ## Contrast
 
@@ -97,7 +111,7 @@ page are rounded down to two decimal places.
 | `on_accent` | `accent` | 4.5:1 |
 | `border` | `background` | 3:1 |
 
-`primary` is checked as text because links and outline buttons draw text in
+`primary` is checked as text because links and secondary buttons draw text in
 it. `accent` is only ever a fill, with `on_accent` on top; it is never used for
 text or a thin line, so it is not checked against the background.
 
@@ -145,16 +159,22 @@ are lowercased.
 
 | Token | Value |
 | --- | --- |
-| heading font | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
-| body font | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading font | `Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| body font | `Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading face | Inter (`inter`, weights 100 to 900); fallback Arial at 107.12%, ascent 90.44%, descent 22.52%, line gap 0% |
+| body face | Inter (`inter`, weights 100 to 900); fallback Arial at 107.12%, ascent 90.44%, descent 22.52%, line gap 0% |
 | heading weight | 700 |
-| line height, body / heading | 1.6 / 1.2 |
-| type scale (rem), small to display | 0.875, 1, 1.25, 1.5, 2, 3 |
+| line height, body / heading | 1.6 / 1.1 |
+| heading letter spacing (em) | -0.02 |
+| type scale (rem) at 375px, small to display | 0.875, 1, 1.125, 1.25, 1.625, 2.125 |
+| type scale (rem) at 1280px, small to display | 0.875, 1.0625, 1.25, 1.5, 2.375, 3.375 |
 | space (rem), 1 to 7 | 0.25, 0.5, 0.75, 1, 1.5, 2.5, 4 |
+| section space (rem) at 375px / 1280px | 2.5 / 5 |
 | radius small / large (rem) | 0.25 / 0.5 |
 | button style | `solid` |
-| shadow | `none` |
+| shadow | `subtle` |
 | content width (rem) | 72 |
+| text width (ch) | 68 |
 
 ### `warm`
 
@@ -184,16 +204,22 @@ are lowercased.
 
 | Token | Value |
 | --- | --- |
-| heading font | `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif` |
-| body font | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading font | `Fraunces, "Fraunces Fallback", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif` |
+| body font | `"Source Sans 3", "Source Sans 3 Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading face | Fraunces (`fraunces`, weights 100 to 900); fallback Georgia at 105.2%, ascent 92.96%, descent 24.24%, line gap 0% |
+| body face | Source Sans 3 (`source-sans-3`, weights 200 to 900); fallback Arial at 93.76%, ascent 109.21%, descent 42.66%, line gap 0% |
 | heading weight | 600 |
-| line height, body / heading | 1.65 / 1.25 |
-| type scale (rem), small to display | 0.875, 1.0625, 1.25, 1.5, 2.125, 3.25 |
+| line height, body / heading | 1.6 / 1.1 |
+| heading letter spacing (em) | -0.01 |
+| type scale (rem) at 375px, small to display | 0.875, 1.0625, 1.125, 1.25, 1.625, 2.125 |
+| type scale (rem) at 1280px, small to display | 0.9375, 1.125, 1.3125, 1.5, 2.375, 3.375 |
 | space (rem), 1 to 7 | 0.25, 0.5, 1, 1.5, 2, 3, 5 |
+| section space (rem) at 375px / 1280px | 3 / 5.5 |
 | radius small / large (rem) | 0.75 / 1.5 |
 | button style | `pill` |
 | shadow | `soft` |
 | content width (rem) | 68 |
+| text width (ch) | 68 |
 
 ### `bold`
 
@@ -223,13 +249,19 @@ are lowercased.
 
 | Token | Value |
 | --- | --- |
-| heading font | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
-| body font | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading font | `Archivo, "Archivo Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| body font | `Inter, "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading face | Archivo (`archivo`, weights 100 to 900); fallback Arial at 98.7%, ascent 88.96%, descent 21.28%, line gap 0% |
+| body face | Inter (`inter`, weights 100 to 900); fallback Arial at 107.12%, ascent 90.44%, descent 22.52%, line gap 0% |
 | heading weight | 800 |
 | line height, body / heading | 1.55 / 1.1 |
-| type scale (rem), small to display | 0.875, 1, 1.25, 1.625, 2.25, 3.5 |
+| heading letter spacing (em) | -0.02 |
+| type scale (rem) at 375px, small to display | 0.875, 1, 1.125, 1.25, 1.75, 2.25 |
+| type scale (rem) at 1280px, small to display | 0.875, 1.0625, 1.25, 1.625, 2.5, 3.5 |
 | space (rem), 1 to 7 | 0.25, 0.5, 0.75, 1, 1.5, 2, 3.5 |
+| section space (rem) at 375px / 1280px | 2.5 / 4.5 |
 | radius small / large (rem) | 0.125 / 0.25 |
-| button style | `outline` |
-| shadow | `none` |
+| button style | `solid` |
+| shadow | `glow` |
 | content width (rem) | 76 |
+| text width (ch) | 68 |

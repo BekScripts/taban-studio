@@ -58,6 +58,8 @@ from solise_domain.themes.json_schema import theme_tokens_json_schema
 from solise_domain.themes.resolve import apply_overrides, passing_primary_shade, resolve_theme
 from solise_domain.themes.tokens import (
     ColourRole,
+    FluidSize,
+    FontFace,
     ThemeColours,
     ThemeLayout,
     ThemeShape,
@@ -81,6 +83,8 @@ __all__ = [
     "FaqItem",
     "FaqSection",
     "Fillable",
+    "FluidSize",
+    "FontFace",
     "GallerySection",
     "HeroSection",
     "ImageAsset",

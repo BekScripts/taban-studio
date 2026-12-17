@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { PostalAddress, SocialLinks } from "@solise/site-types";
 
+import { Icon } from "../blocks/icon.tsx";
 import { OpeningHoursList } from "../blocks/opening-hours.tsx";
 import { ServiceAreaList } from "../blocks/service-areas.tsx";
 import { Text } from "../blocks/text.tsx";
@@ -8,7 +9,9 @@ import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
 import { formatPhone } from "../format.ts";
 
-const LINK = "inline-flex min-h-tap min-w-tap items-center justify-center";
+const LINK =
+  "inline-flex min-h-tap min-w-tap items-center justify-center gap-2";
+const TITLE_ROW = "flex items-center gap-2";
 const TITLE = "font-heading text-subheading";
 
 const SOCIAL: readonly (readonly [keyof SocialLinks, string])[] = [
@@ -20,10 +23,13 @@ const SOCIAL: readonly (readonly [keyof SocialLinks, string])[] = [
 
 function Address({ address }: { readonly address: PostalAddress }): ReactNode {
   return (
-    <address className="not-italic">
-      {address.street}
-      <br />
-      {address.city}, {address.region} {address.postal_code}
+    <address className="flex items-start gap-2 not-italic">
+      <Icon name="map-pin" className="mt-1" />
+      <span>
+        {address.street}
+        <br />
+        {address.city}, {address.region} {address.postal_code}
+      </span>
     </address>
   );
 }
@@ -52,6 +58,7 @@ export function Footer(): ReactNode {
             {(phone) => (
               <p>
                 <a href={`tel:${phone}`} className={LINK}>
+                  <Icon name="phone" />
                   {formatPhone(phone)}
                 </a>
               </p>
@@ -65,12 +72,18 @@ export function Footer(): ReactNode {
         </div>
         {areas.length === 0 ? null : (
           <div className="flex flex-col gap-2">
-            <h2 className={TITLE}>Service areas</h2>
+            <div className={TITLE_ROW}>
+              <Icon name="map-pin" className="text-subheading" />
+              <h2 className={TITLE}>Service areas</h2>
+            </div>
             <ServiceAreaList areas={areas} />
           </div>
         )}
         <div className="flex flex-col gap-2">
-          <h2 className={TITLE}>Opening hours</h2>
+          <div className={TITLE_ROW}>
+            <Icon name="clock" className="text-subheading" />
+            <h2 className={TITLE}>Opening hours</h2>
+          </div>
           <OpeningHoursList hours={business.hours} />
         </div>
       </div>
@@ -81,6 +94,7 @@ export function Footer(): ReactNode {
               <li key={key}>
                 <a href={href} className={LINK}>
                   {label}
+                  <Icon name="external-link" className="text-small" />
                 </a>
               </li>
             ))}

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useRenderState } from "../context.tsx";
+import { themeFontFiles } from "../fonts.ts";
 import { PageSections } from "../sections.tsx";
 import { Footer } from "./footer.tsx";
 import { Header } from "./header.tsx";
@@ -37,13 +38,25 @@ export function PageBody(): ReactNode {
  * properties, the page's SEO fields and the caller's icon, if it has one, then the skip link, header, sections and footer.
  */
 export function Document(): ReactNode {
-  const { page, context } = useRenderState();
+  const { site, page, context } = useRenderState();
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style data-theme="" />
+        {context.resolveFont === undefined
+          ? null
+          : themeFontFiles(site.theme.id).map((file) => (
+              <link
+                key={file}
+                rel="preload"
+                as="font"
+                type="font/woff2"
+                href={context.resolveFont?.(file)}
+                crossOrigin="anonymous"
+              />
+            ))}
         <title>{page.seo.title}</title>
         <meta name="description" content={page.seo.description} />
         {context.faviconHref === undefined ? null : (

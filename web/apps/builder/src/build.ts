@@ -5,12 +5,17 @@
  */
 import { resolve } from "node:path";
 
-import { renderPage, UnpublishablePlaceholderError } from "@solise/sections";
+import {
+  UnpublishablePlaceholderError,
+  renderPage,
+  themeFontFiles,
+} from "@solise/sections";
 import type { RenderMode } from "@solise/sections";
 import type { SiteFile } from "@solise/site-types";
 
 import { BuildError } from "./errors.ts";
 import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";
+import { prepareFonts } from "./fonts.ts";
 import { prepareMedia, recordMedia, resolvers } from "./media.ts";
 import type { OutputFile } from "./media.ts";
 import { isEmptyOrAbsent, writeOutput } from "./output.ts";
@@ -134,6 +139,8 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     const recorder = recordMedia(site);
     await renderAll(site, { mode, year, ...recorder });
 
+    const fonts = await prepareFonts(themeFontFiles(site.theme.id));
+
     const prepared = await prepareMedia(
       site,
       resolve(options.mediaDir),
@@ -143,10 +150,11 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
       mode,
       year,
       faviconHref: FAVICON_HREF,
+      resolveFont: fonts.resolveFont,
       ...resolvers(prepared),
     });
 
-    files = [...pages, ...prepared.files];
+    files = [...pages, ...prepared.files, ...fonts.files];
     const encoder = new TextEncoder();
     files.push({
       path: FAVICON_FILE,

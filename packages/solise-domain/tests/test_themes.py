@@ -81,19 +81,45 @@ def test_the_text_pairs_include_primary_on_background_and_surface() -> None:
         (("typography", "heading_weight"), 650, "multiple of 100"),
         (("typography", "heading_weight"), 700.0, "valid integer"),
         (("typography", "body_line_height"), 0.9, "greater than or equal to 1"),
-        (("typography", "scale", "lead"), 0.5, "larger than the one before"),
+        (
+            ("typography", "scale", "lead"),
+            {"at_phone": 0.5, "at_desktop": 0.5},
+            "larger than the one before",
+        ),
+        (
+            ("typography", "scale", "display"),
+            {"at_phone": 4, "at_desktop": 3.5},
+            "at_desktop must not be smaller than at_phone",
+        ),
+        (("typography", "heading_letter_spacing"), -0.2, "greater than or equal to -0.05"),
+        (("typography", "heading_font"), "Georgia, serif", "must name its face's family"),
+        (("typography", "heading_weight"), 400, None),
+        (("typography", "heading_face", "file"), "comic-sans", "'inter', 'fraunces'"),
+        (("typography", "heading_face", "fallback_font"), "Helvetica", "'Arial' or 'Georgia'"),
+        (("typography", "heading_face", "weight_max"), 600, "heading_weight must be a weight"),
+        (("typography", "heading_face", "size_adjust"), 250, "less than or equal to 200"),
+        (("layout", "text_width"), 120, "less than or equal to 90"),
+        (("layout", "section_space"), 4, "valid dictionary"),
+        (("shape", "shadow"), "none", "'subtle', 'soft' or 'glow'"),
+        (("shape", "button_style"), "outline", "'solid' or 'pill'"),
         (("shape", "radius_small"), 2.0, "radius_small must not be larger"),
-        (("shape", "button_style"), "ghost", "'solid', 'outline' or 'pill'"),
+        (("shape", "button_style"), "ghost", "'solid' or 'pill'"),
         (("layout", "content_width"), 10, "greater than or equal to 30"),
     ],
 )
-def test_rejects_an_invalid_token(path: tuple[str, ...], value: object, message: str) -> None:
+def test_rejects_an_invalid_token(
+    path: tuple[str, ...], value: object, message: str | None
+) -> None:
     data = _tokens_data()
     target = data
     for key in path[:-1]:
         target = target[key]
     target[path[-1]] = value
 
+    if message is None:
+        # A valid change: the check on the line above it must not misfire.
+        ThemeTokens.model_validate(data)
+        return
     with pytest.raises(ValidationError, match=message):
         ThemeTokens.model_validate(data)
 
@@ -139,3 +165,30 @@ def test_token_schema_describes_every_field_without_titles() -> None:
         for field, prop in model["properties"].items():
             assert "title" not in prop, f"{name}.{field}"
             assert prop.get("description"), f"{name}.{field}"
+
+
+@pytest.mark.parametrize("theme_id", get_args(ThemeId))
+def test_every_theme_fills_its_primary_button(theme_id: ThemeId) -> None:
+    assert THEMES[theme_id].shape.button_style in {"solid", "pill"}
+
+
+@pytest.mark.parametrize("theme_id", get_args(ThemeId))
+def test_every_theme_keeps_body_text_readable(theme_id: ThemeId) -> None:
+    typography = THEMES[theme_id].typography
+    body = typography.scale.body
+
+    # 16 to 18px, with a line height of about 1.5 to 1.6.
+    assert 1 <= body.at_phone <= body.at_desktop <= 1.125
+    assert 1.5 <= typography.body_line_height <= 1.6
+    assert typography.heading_line_height < typography.body_line_height
+    assert 60 <= THEMES[theme_id].layout.text_width <= 75
+
+
+@pytest.mark.parametrize("theme_id", get_args(ThemeId))
+def test_every_theme_loads_at_most_two_font_files(theme_id: ThemeId) -> None:
+    typography = THEMES[theme_id].typography
+
+    assert len({typography.heading_face.file, typography.body_face.file}) <= 2
+    assert typography.heading_font.startswith(typography.heading_face.family) or (
+        typography.heading_font.startswith(f'"{typography.heading_face.family}"')
+    )

@@ -9,6 +9,8 @@ export { Button } from "./button.tsx";
 export type { ButtonProps, ButtonVariant } from "./button.tsx";
 export { Heading } from "./heading.tsx";
 export type { HeadingProps } from "./heading.tsx";
+export { Icon } from "./icon.tsx";
+export type { IconName, IconProps } from "./icon.tsx";
 export { Image, SIZES } from "./image.tsx";
 export type { ImageProps } from "./image.tsx";
 export { OpeningHoursList } from "./opening-hours.tsx";

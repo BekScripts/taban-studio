@@ -29,8 +29,13 @@ ColourRole = Literal[
 ]
 """The name of one colour token."""
 
-ButtonStyle = Literal["solid", "outline", "pill"]
-Shadow = Literal["none", "soft"]
+ButtonStyle = Literal["solid", "pill"]
+Shadow = Literal["subtle", "soft", "glow"]
+FontFile = Literal["inter", "fraunces", "source-sans-3", "archivo"]
+"""A font file the section library ships: a variable, Latin-subset woff2."""
+FallbackFont = Literal["Arial", "Georgia"]
+"""A font every device has, shown until the real one arrives."""
+Percent = Annotated[float, Field(ge=0, le=200)]
 
 
 class _TokenModel(BaseModel):
@@ -59,35 +64,125 @@ class ThemeColours(_TokenModel):
     on_accent: TokenColour = Field(description="Text and icons on an accent fill.")
 
 
-class TypeScale(_TokenModel):
-    """Six font sizes in rem, from small to display, each larger than the one before."""
+PHONE_WIDTH_PX = 375
+"""The screen width a fluid size's `at_phone` value is reached at, and below."""
+DESKTOP_WIDTH_PX = 1280
+"""The screen width a fluid size's `at_desktop` value is reached at, and above."""
 
-    small: Rem = Field(description="Small print, captions and labels, in rem.")
-    body: Rem = Field(description="Body text, in rem.")
-    lead: Rem = Field(description="An introductory paragraph, in rem.")
-    subheading: Rem = Field(description="Card and sub-section headings, in rem.")
-    heading: Rem = Field(description="Section headings, in rem.")
-    display: Rem = Field(description="The hero heading, in rem.")
+
+class FluidSize(_TokenModel):
+    """A size in rem that grows with the screen, from a phone to a desktop.
+
+    It becomes a CSS `clamp()`: `at_phone` on screens up to 375px wide,
+    `at_desktop` from 1280px, and a straight line between. No breakpoint.
+    """
+
+    at_phone: Rem = Field(description="The size on a 375px screen and narrower, in rem.")
+    at_desktop: Rem = Field(description="The size on a 1280px screen and wider, in rem.")
+
+    @model_validator(mode="after")
+    def _check_grows(self) -> Self:
+        if self.at_desktop < self.at_phone:
+            raise ValueError("at_desktop must not be smaller than at_phone")
+        return self
+
+
+class TypeScale(_TokenModel):
+    """Six fluid font sizes, from small to display, each larger than the one before."""
+
+    small: FluidSize = Field(description="Small print, captions and labels.")
+    body: FluidSize = Field(description="Body text.")
+    lead: FluidSize = Field(description="An introductory paragraph.")
+    subheading: FluidSize = Field(description="Card and sub-section headings.")
+    heading: FluidSize = Field(description="Section headings.")
+    display: FluidSize = Field(description="The page's main heading.")
 
     @model_validator(mode="after")
     def _check_increasing(self) -> Self:
         steps = [self.small, self.body, self.lead, self.subheading, self.heading, self.display]
-        if any(later <= earlier for earlier, later in pairwise(steps)):
-            raise ValueError("each step of the type scale must be larger than the one before")
+        for earlier, later in pairwise(steps):
+            if later.at_phone <= earlier.at_phone or later.at_desktop <= earlier.at_desktop:
+                raise ValueError("each step of the type scale must be larger than the one before")
+        return self
+
+
+class FontFace(_TokenModel):
+    """A web font a theme uses, and the device font that stands in while it loads.
+
+    The font is shown with `font-display: swap`. Until it arrives the page
+    uses `fallback_font`, resized and shifted by the four override numbers so
+    that its lines take the same room and nothing moves when the swap happens.
+    The numbers come from the two fonts' published metrics; a test recomputes
+    them.
+    """
+
+    family: Annotated[str, StringConstraints(min_length=1, max_length=60)] = Field(
+        description="The font's family name, as CSS uses it, e.g. `Inter`."
+    )
+    file: FontFile = Field(description="Which shipped font file holds it.")
+    weight_min: StrictInt = Field(
+        ge=100, le=900, multiple_of=100, description="The lightest weight the file holds."
+    )
+    weight_max: StrictInt = Field(
+        ge=100, le=900, multiple_of=100, description="The heaviest weight the file holds."
+    )
+    fallback_font: FallbackFont = Field(
+        description="The device font shown until the web font arrives."
+    )
+    size_adjust: Percent = Field(description="The fallback's `size-adjust`, in percent.")
+    ascent_override: Percent = Field(description="The fallback's `ascent-override`, in percent.")
+    descent_override: Percent = Field(description="The fallback's `descent-override`, in percent.")
+    line_gap_override: Percent = Field(
+        description="The fallback's `line-gap-override`, in percent."
+    )
+
+    @model_validator(mode="after")
+    def _check_weights(self) -> Self:
+        if self.weight_max < self.weight_min:
+            raise ValueError("weight_max must not be smaller than weight_min")
         return self
 
 
 class ThemeTypography(_TokenModel):
-    """Fonts, weights, line heights and the type scale. Fonts are system font stacks."""
+    """Fonts, weights, line heights, letter spacing and the type scale."""
 
-    heading_font: FontStack = Field(description="The CSS font stack for headings.")
-    body_font: FontStack = Field(description="The CSS font stack for everything else.")
+    heading_font: FontStack = Field(
+        description="The CSS font stack for headings: the heading face's family, its "
+        "fallback face, then device fonts."
+    )
+    body_font: FontStack = Field(
+        description="The CSS font stack for everything else, built the same way."
+    )
+    heading_face: FontFace = Field(description="The web font for headings.")
+    body_face: FontFace = Field(description="The web font for everything else.")
     heading_weight: StrictInt = Field(
         ge=400, le=900, multiple_of=100, description="The font weight of headings, 400 to 900."
     )
     body_line_height: LineHeight = Field(description="The line height of body text, unitless.")
-    heading_line_height: LineHeight = Field(description="The line height of headings, unitless.")
+    heading_line_height: LineHeight = Field(
+        description="The line height of the page's main heading, unitless. Smaller headings "
+        "are set a little looser."
+    )
+    heading_letter_spacing: float = Field(
+        ge=-0.05,
+        le=0.05,
+        description="The letter spacing of the page's main heading, in em. Negative tightens. "
+        "Smaller headings take less.",
+    )
     scale: TypeScale = Field(description="The font sizes.")
+
+    @model_validator(mode="after")
+    def _check_faces(self) -> Self:
+        faces = ((self.heading_font, self.heading_face), (self.body_font, self.body_face))
+        for stack, face in faces:
+            if face.family not in stack or f"{face.family} Fallback" not in stack:
+                raise ValueError(
+                    f"a font stack must name its face's family ({face.family}) "
+                    f'and its fallback face ("{face.family} Fallback")'
+                )
+        if not self.heading_face.weight_min <= self.heading_weight <= self.heading_face.weight_max:
+            raise ValueError("heading_weight must be a weight the heading face holds")
+        return self
 
 
 class ThemeShape(_TokenModel):
@@ -100,10 +195,13 @@ class ThemeShape(_TokenModel):
         ge=0, le=5, description="The corner radius of cards and images, in rem."
     )
     button_style: ButtonStyle = Field(
-        description="solid: a primary fill; outline: a primary border and primary text; "
-        "pill: a primary fill with fully rounded ends."
+        description="solid: a primary fill; pill: a primary fill with fully rounded ends. "
+        "The primary button is filled in every theme."
     )
-    shadow: Shadow = Field(description="none, or a soft shadow under cards.")
+    shadow: Shadow = Field(
+        description="How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; "
+        "glow: a thin ring and a deep shadow, for a dark background."
+    )
 
     @model_validator(mode="after")
     def _check_radii(self) -> Self:
@@ -117,6 +215,12 @@ class ThemeLayout(_TokenModel):
 
     content_width: float = Field(
         ge=30, le=100, description="The maximum width of a section's content column, in rem."
+    )
+    section_space: FluidSize = Field(
+        description="The space above and below a section's content, tighter on phones."
+    )
+    text_width: StrictInt = Field(
+        ge=45, le=90, description="The longest line of running text, in characters (`ch`)."
     )
 
 

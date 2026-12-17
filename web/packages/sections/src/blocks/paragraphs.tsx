@@ -26,7 +26,9 @@ export function Paragraphs({
       {(text) =>
         paragraphs(text).map((paragraph, index) => (
           // The paragraphs are fixed for a render.
-          <p key={index}>{paragraph}</p>
+          <p key={index} className="max-w-text">
+            {paragraph}
+          </p>
         ))
       }
     </Fill>

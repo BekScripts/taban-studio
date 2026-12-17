@@ -37,12 +37,16 @@ Every pair in `CONTRAST_PAIRS` passes, by the WCAG 2.x contrast ratio:
 `test_theme_passes_every_contrast_pair[<id>]` fails, naming the pair, its
 ratio and the minimum, if a theme breaks one.
 
-- **Primary is text.** Links, outline buttons and focus outlines are drawn in
+- **Primary is text.** Links, secondary (outline) buttons and focus outlines are drawn in
   it, so it must read on both backgrounds.
 - **Accent is a fill.** Only ever under `on_accent`: badges, highlights. Never
   text, never a thin line, never a border. A section that uses it that way is
   a bug, because accent overrides are not checked against the background.
 - **Focus outlines** use `--color-primary`. There is no focus token.
+- **The primary button is filled in every theme**: `on_primary` on
+  `primary`, a pair every theme and every accepted override passes.
+  `button_style` only chooses its corners (`solid` or `pill`). There is no
+  outline style for the main action.
 - A section that puts any other colour on any other background is adding a
   pair: add it to `CONTRAST_PAIRS` first, and every theme must pass it.
 
@@ -74,6 +78,40 @@ passing shade. Accent overrides are always accepted.
 Removing or renaming a theme makes existing site files invalid: that needs a
 new `schema_version` and a migration (the `site-schema-change` skill).
 
+## Type and fonts
+
+- **Sizes are fluid.** Each step of `typography.scale`, and
+  `layout.section_space`, is a `FluidSize`: its value on a 375px screen and
+  on a 1280px one. `themeVariables` writes it as a `clamp()`. Never add a
+  breakpoint for type.
+- **Check a headline after changing `display`.** `make check-reflow` counts
+  the lines of every page's main heading and fails above four at 375px or
+  three at 1280px.
+- **Body text** stays 16 to 18px with a line height of 1.5 to 1.6, and
+  `layout.text_width` caps a line near 68 characters. A test holds these.
+- **A font is a token** (`heading_face`, `body_face`): family, file, weight
+  range, fallback device font and its four override numbers
+  (ADR 0012). The stack must start with the family and then
+  `"<Family> Fallback"`; the model rejects one that does not.
+
+### Add a font family
+
+1. It must have an open licence (SIL OFL or similar) and a variable,
+   Latin-subset `woff2`. Check the size: a theme's files must total under
+   about 120 KB, and a theme has two families at most.
+2. Add the `@fontsource-variable/<name>` package to `@solise/sections` at an
+   exact version (the `frontend-package` skill), and the file to
+   `PACKAGE_FILES` in `web/packages/sections/src/fonts.ts`.
+3. Add the name to `FontFile` in `tokens.py`, and a `FontFace` in
+   `catalogue.py`. Leave the four override numbers at 100, 100, 0, 0 for
+   now.
+4. `make contracts`, then run the sections tests: "the fallback numbers in
+   the catalogue" fails and prints the right numbers. Add the family to
+   `PUBLISHED` in `src/fonts.test.ts`, put the numbers in the catalogue, and
+   `make contracts` again.
+5. Add a row to `docs/reference/licences.md`.
+6. `make catalog` and `make check-reflow`, and look at it.
+
 ## Add a token
 
 A token is a promise every theme keeps and every section may rely on, so add
@@ -103,5 +141,7 @@ Removing or renaming a token breaks every section that uses it: search
 - [ ] CSS name added to both `CSS_PROPERTIES` and `themeVariables`
 - [ ] Accent used only as a fill; focus uses primary
 - [ ] `make contracts` run and its output committed
+- [ ] A new font has a licences row, fallback numbers that pass, and fits the budget
+- [ ] `make check-reflow` passes after any change to a size or a font
 - [ ] `make theme-preview` looked at
 - [ ] `make check` and `make docs-build` pass

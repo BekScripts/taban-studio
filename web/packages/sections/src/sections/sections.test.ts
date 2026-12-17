@@ -724,7 +724,7 @@ describe("reviews", () => {
       );
       // Nothing may clamp, clip or shorten the text.
       for (const element of doc.querySelectorAll("#reviews *")) {
-        expect(element.className).not.toMatch(
+        expect(element.getAttribute("class") ?? "").not.toMatch(
           /line-clamp|truncate|text-ellipsis|overflow-hidden|max-h-/,
         );
       }
@@ -762,7 +762,19 @@ describe("reviews", () => {
       const first = doc.querySelector("#reviews li");
       const stars = first?.querySelector('[aria-hidden="true"]');
 
-      expect(stars?.textContent).toBe("★★★★☆");
+      // Five star icons, the first four filled.
+      expect(
+        [...(stars?.querySelectorAll('svg[data-icon="star"]') ?? [])].map(
+          (star) => star.getAttribute("fill"),
+        ),
+      ).toEqual([
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "currentColor",
+        "none",
+      ]);
+      expect(stars?.textContent).toBe("");
       expect(text(first?.querySelector(".sr-only") ?? null)).toBe(
         "Rated 4 out of 5",
       );
@@ -775,7 +787,8 @@ describe("reviews", () => {
       const doc = await page(siteWith([{ ...REVIEWS, layout }]));
       const unrated = doc.querySelectorAll("#reviews li")[1];
 
-      expect(unrated?.textContent).not.toMatch(/[★☆]|Rated/);
+      expect(unrated?.textContent).not.toMatch(/Rated/);
+      expect(unrated?.querySelector('svg[data-icon="star"]')).toBeNull();
       expect(unrated?.querySelector('[aria-hidden="true"]')).toBeNull();
       expect(unrated?.querySelector("figure")?.firstElementChild?.tagName).toBe(
         "BLOCKQUOTE",
@@ -1105,7 +1118,10 @@ describe("faq", () => {
       const summary = item.firstElementChild;
       expect(summary?.tagName).toBe("SUMMARY");
       expect(summary?.firstElementChild?.tagName).toBe("H3");
-      expect(summary?.className).toContain("marker-plus");
+      expect(summary?.className).toContain("disclosure");
+      const marker = summary?.querySelector('svg[data-icon="chevron-down"]');
+      expect(marker?.getAttribute("aria-hidden")).toBe("true");
+      expect(marker?.getAttribute("class")).toContain("disclosure-marker");
       expect(summary?.className).toContain("min-h-tap min-w-tap");
       expect(item.querySelector(":scope > div > p")).not.toBeNull();
     }

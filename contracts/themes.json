@@ -69,13 +69,18 @@
         "text": "#f4f5f7"
       },
       "layout": {
-        "content_width": 76.0
+        "content_width": 76.0,
+        "section_space": {
+          "at_desktop": 4.5,
+          "at_phone": 2.5
+        },
+        "text_width": 68
       },
       "shape": {
-        "button_style": "outline",
+        "button_style": "solid",
         "radius_large": 0.25,
         "radius_small": 0.125,
-        "shadow": "none"
+        "shadow": "glow"
       },
       "space": [
         0.25,
@@ -87,18 +92,59 @@
         3.5
       ],
       "typography": {
-        "body_font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "body_face": {
+          "ascent_override": 90.44,
+          "descent_override": 22.52,
+          "fallback_font": "Arial",
+          "family": "Inter",
+          "file": "inter",
+          "line_gap_override": 0.0,
+          "size_adjust": 107.12,
+          "weight_max": 900,
+          "weight_min": 100
+        },
+        "body_font": "Inter, \"Inter Fallback\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
         "body_line_height": 1.55,
-        "heading_font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "heading_face": {
+          "ascent_override": 88.96,
+          "descent_override": 21.28,
+          "fallback_font": "Arial",
+          "family": "Archivo",
+          "file": "archivo",
+          "line_gap_override": 0.0,
+          "size_adjust": 98.7,
+          "weight_max": 900,
+          "weight_min": 100
+        },
+        "heading_font": "Archivo, \"Archivo Fallback\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "heading_letter_spacing": -0.02,
         "heading_line_height": 1.1,
         "heading_weight": 800,
         "scale": {
-          "body": 1.0,
-          "display": 3.5,
-          "heading": 2.25,
-          "lead": 1.25,
-          "small": 0.875,
-          "subheading": 1.625
+          "body": {
+            "at_desktop": 1.0625,
+            "at_phone": 1.0
+          },
+          "display": {
+            "at_desktop": 3.5,
+            "at_phone": 2.25
+          },
+          "heading": {
+            "at_desktop": 2.5,
+            "at_phone": 1.75
+          },
+          "lead": {
+            "at_desktop": 1.25,
+            "at_phone": 1.125
+          },
+          "small": {
+            "at_desktop": 0.875,
+            "at_phone": 0.875
+          },
+          "subheading": {
+            "at_desktop": 1.625,
+            "at_phone": 1.25
+          }
         }
       }
     }
@@ -173,13 +219,18 @@
         "text": "#16202e"
       },
       "layout": {
-        "content_width": 72.0
+        "content_width": 72.0,
+        "section_space": {
+          "at_desktop": 5.0,
+          "at_phone": 2.5
+        },
+        "text_width": 68
       },
       "shape": {
         "button_style": "solid",
         "radius_large": 0.5,
         "radius_small": 0.25,
-        "shadow": "none"
+        "shadow": "subtle"
       },
       "space": [
         0.25,
@@ -191,18 +242,59 @@
         4.0
       ],
       "typography": {
-        "body_font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "body_face": {
+          "ascent_override": 90.44,
+          "descent_override": 22.52,
+          "fallback_font": "Arial",
+          "family": "Inter",
+          "file": "inter",
+          "line_gap_override": 0.0,
+          "size_adjust": 107.12,
+          "weight_max": 900,
+          "weight_min": 100
+        },
+        "body_font": "Inter, \"Inter Fallback\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
         "body_line_height": 1.6,
-        "heading_font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "heading_line_height": 1.2,
+        "heading_face": {
+          "ascent_override": 90.44,
+          "descent_override": 22.52,
+          "fallback_font": "Arial",
+          "family": "Inter",
+          "file": "inter",
+          "line_gap_override": 0.0,
+          "size_adjust": 107.12,
+          "weight_max": 900,
+          "weight_min": 100
+        },
+        "heading_font": "Inter, \"Inter Fallback\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "heading_letter_spacing": -0.02,
+        "heading_line_height": 1.1,
         "heading_weight": 700,
         "scale": {
-          "body": 1.0,
-          "display": 3.0,
-          "heading": 2.0,
-          "lead": 1.25,
-          "small": 0.875,
-          "subheading": 1.5
+          "body": {
+            "at_desktop": 1.0625,
+            "at_phone": 1.0
+          },
+          "display": {
+            "at_desktop": 3.375,
+            "at_phone": 2.125
+          },
+          "heading": {
+            "at_desktop": 2.375,
+            "at_phone": 1.625
+          },
+          "lead": {
+            "at_desktop": 1.25,
+            "at_phone": 1.125
+          },
+          "small": {
+            "at_desktop": 0.875,
+            "at_phone": 0.875
+          },
+          "subheading": {
+            "at_desktop": 1.5,
+            "at_phone": 1.25
+          }
         }
       }
     }
@@ -277,7 +369,12 @@
         "text": "#2e2219"
       },
       "layout": {
-        "content_width": 68.0
+        "content_width": 68.0,
+        "section_space": {
+          "at_desktop": 5.5,
+          "at_phone": 3.0
+        },
+        "text_width": 68
       },
       "shape": {
         "button_style": "pill",
@@ -295,18 +392,59 @@
         5.0
       ],
       "typography": {
-        "body_font": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "body_line_height": 1.65,
-        "heading_font": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
-        "heading_line_height": 1.25,
+        "body_face": {
+          "ascent_override": 109.21,
+          "descent_override": 42.66,
+          "fallback_font": "Arial",
+          "family": "Source Sans 3",
+          "file": "source-sans-3",
+          "line_gap_override": 0.0,
+          "size_adjust": 93.76,
+          "weight_max": 900,
+          "weight_min": 200
+        },
+        "body_font": "\"Source Sans 3\", \"Source Sans 3 Fallback\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "body_line_height": 1.6,
+        "heading_face": {
+          "ascent_override": 92.96,
+          "descent_override": 24.24,
+          "fallback_font": "Georgia",
+          "family": "Fraunces",
+          "file": "fraunces",
+          "line_gap_override": 0.0,
+          "size_adjust": 105.2,
+          "weight_max": 900,
+          "weight_min": 100
+        },
+        "heading_font": "Fraunces, \"Fraunces Fallback\", \"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif",
+        "heading_letter_spacing": -0.01,
+        "heading_line_height": 1.1,
         "heading_weight": 600,
         "scale": {
-          "body": 1.0625,
-          "display": 3.25,
-          "heading": 2.125,
-          "lead": 1.25,
-          "small": 0.875,
-          "subheading": 1.5
+          "body": {
+            "at_desktop": 1.125,
+            "at_phone": 1.0625
+          },
+          "display": {
+            "at_desktop": 3.375,
+            "at_phone": 2.125
+          },
+          "heading": {
+            "at_desktop": 2.375,
+            "at_phone": 1.625
+          },
+          "lead": {
+            "at_desktop": 1.3125,
+            "at_phone": 1.125
+          },
+          "small": {
+            "at_desktop": 0.9375,
+            "at_phone": 0.875
+          },
+          "subheading": {
+            "at_desktop": 1.5,
+            "at_phone": 1.25
+          }
         }
       }
     }

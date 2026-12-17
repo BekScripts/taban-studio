@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ServiceItem, ServicesSection } from "@solise/site-types";
 
-import { Heading, Image, Section, SIZES, Text } from "../blocks/index.ts";
+import { Heading, Icon, Image, Section, SIZES, Text } from "../blocks/index.ts";
 
 /**
  * What the business does: a heading, an optional intro, and the services in
@@ -11,7 +11,7 @@ import { Heading, Image, Section, SIZES, Text } from "../blocks/index.ts";
  *   `md:` up. Images top the cards only when every service has one;
  *   otherwise every card is text only, so no card is left mostly empty
  *   beside a taller one with a picture.
- * - `list`: a plain list with dividers, text only.
+ * - `list`: a list with dividers and a tick beside each service, text only.
  */
 export function Services({
   section,
@@ -34,7 +34,7 @@ export function Services({
             // The list is fixed for a render, so the index is a stable key.
             <li
               key={index}
-              className="flex flex-col gap-3 rounded-large border border-border bg-background p-5 shadow-card"
+              className="lift flex flex-col gap-3 rounded-large border border-border bg-background p-5 shadow-card"
             >
               {!withImages || item.image_id == null ? null : (
                 <Image
@@ -50,8 +50,14 @@ export function Services({
       ) : (
         <ul className="mt-6 divide-y divide-border border-y border-border">
           {section.items.map((item, index) => (
-            <li key={index} className="flex flex-col gap-2 py-5">
-              <ServiceText item={item} />
+            <li key={index} className="flex items-start gap-3 py-5">
+              <Icon
+                name="check"
+                className="mt-1 text-subheading text-primary"
+              />
+              <div className="flex flex-col gap-2">
+                <ServiceText item={item} />
+              </div>
             </li>
           ))}
         </ul>

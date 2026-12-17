@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Review, ReviewsSection } from "@solise/site-types";
 
-import { Heading, Section, VisuallyHidden } from "../blocks/index.ts";
+import { Heading, Icon, Section, VisuallyHidden } from "../blocks/index.ts";
 
 /** How each review source is named on the page. */
 const SOURCES: Readonly<Record<Review["source"], string>> = {
@@ -21,9 +21,14 @@ const MOST_STARS = 5;
 function Stars({ rating }: { readonly rating: number }): ReactNode {
   return (
     <p>
-      <span aria-hidden="true" className="text-lead text-primary">
-        {"★".repeat(rating)}
-        {"☆".repeat(MOST_STARS - rating)}
+      <span
+        aria-hidden="true"
+        className="inline-flex gap-1 text-lead text-primary"
+      >
+        {Array.from({ length: MOST_STARS }, (_, index) => (
+          // Five stars, the first `rating` of them filled.
+          <Icon key={index} name="star" filled={index < rating} />
+        ))}
       </span>
       <VisuallyHidden>
         Rated {rating} out of {MOST_STARS}
@@ -40,7 +45,7 @@ function Stars({ rating }: { readonly rating: number }): ReactNode {
 function ReviewCard({ review }: { readonly review: Review }): ReactNode {
   const source = SOURCES[review.source];
   return (
-    <figure className="flex h-full flex-col gap-3 rounded-large border border-border bg-surface p-5">
+    <figure className="flex h-full flex-col gap-3 rounded-large border border-border bg-surface p-5 shadow-card">
       {review.rating == null ? null : <Stars rating={review.rating} />}
       <blockquote>
         <p className="whitespace-pre-line">{review.text}</p>
@@ -52,9 +57,10 @@ function ReviewCard({ review }: { readonly review: Review }): ReactNode {
         ) : (
           <a
             href={review.source_url}
-            className="inline-flex min-h-tap min-w-tap items-center text-small"
+            className="inline-flex min-h-tap min-w-tap items-center gap-1 text-small"
           >
             {source}
+            <Icon name="external-link" />
             <VisuallyHidden>
               : the review by {review.reviewer_name}
             </VisuallyHidden>
@@ -93,7 +99,7 @@ export function Reviews({
           // absolutely positioned. Without a positioned ancestor in here,
           // the hidden text of off-screen cards escapes the row's overflow
           // and widens the whole page.
-          className="relative mt-6 snap-x snap-mandatory overflow-x-auto p-1"
+          className="relative mt-6 snap-x snap-mandatory overflow-x-auto p-2"
         >
           <ul className="flex gap-5">
             {section.items.map((review, index) => (
