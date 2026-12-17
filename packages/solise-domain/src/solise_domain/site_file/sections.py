@@ -12,7 +12,15 @@ from typing import Annotated, Literal, NamedTuple, get_args
 from pydantic import Field
 
 from solise_domain.site_file._base import SiteModel
-from solise_domain.site_file._types import Heading, LongText, ShortText, Slug, Title
+from solise_domain.site_file._types import (
+    Duration,
+    Heading,
+    LongText,
+    Price,
+    ShortText,
+    Slug,
+    Title,
+)
 from solise_domain.site_file.icons import IconName
 from solise_domain.site_file.media import MediaKind
 from solise_domain.site_file.placeholders import Fillable
@@ -225,6 +233,85 @@ class BookingSection(_Section):
     intro: Fillable[ShortText] | None = Field(default=None, description="A line above the booking.")
 
 
+class LocationSection(_Section):
+    """Where the business is and how to get there, for a business customers visit.
+
+    The address, phone, opening hours and directions link come from `business`,
+    which must have an address.
+    """
+
+    type: Literal["location"]
+    layout: Literal["split", "card"] = Field(
+        description="split: the details beside the image (stacked on phones). card: the "
+        "details on one centred card, with no image."
+    )
+    heading: Fillable[Heading] | None = Field(default=None, description="The section heading.")
+    intro: Fillable[ShortText] | None = Field(default=None, description="A line under the heading.")
+    notes: Fillable[ShortText] | None = Field(
+        default=None,
+        description="One or two sentences on parking, transit or access, as the business "
+        "states them.",
+    )
+    image_id: Slug | None = Field(
+        default=None, description="A photo of the storefront. Shown in the split layout."
+    )
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield the storefront image, if any."""
+        if self.image_id is not None:
+            yield MediaReference("image_id", self.image_id, IMAGE_ONLY)
+
+
+class PriceItem(SiteModel):
+    """One thing on a menu or price list, with its price.
+
+    Prices are facts supplied by the business: never invented, estimated or
+    rounded. A price the intake does not give is a placeholder, never a guess.
+    """
+
+    name: Fillable[Heading] = Field(description="The item's name.")
+    description: Fillable[ShortText] | None = Field(
+        default=None, description="A sentence on what it is."
+    )
+    price: Fillable[Price] = Field(
+        description="The price as the business writes it, up to 24 characters: '$14', "
+        "'from $45', 'Market price'. A fact from the business, never a guess: a placeholder "
+        "until it is supplied."
+    )
+    duration: Fillable[Duration] | None = Field(
+        default=None, description="How long it takes, e.g. '45 min', for services."
+    )
+
+
+class PriceGroup(SiteModel):
+    """A group of items on a price list: 'Starters', 'Gel manicures'."""
+
+    name: Fillable[Title] = Field(description="The group's name.")
+    note: Fillable[ShortText] | None = Field(default=None, description="A line under the name.")
+    items: list[PriceItem] = Field(
+        min_length=1, max_length=40, description="The items, in display order: one to forty."
+    )
+
+
+class PriceListSection(_Section):
+    """A menu or price list.
+
+    Every price is a fact supplied by the business: never invented, and a
+    missing price is a placeholder, never a guess.
+    """
+
+    type: Literal["price_list"]
+    layout: Literal["columns", "cards"] = Field(
+        description="columns: items in columns, each name joined to its price by a dotted "
+        "leader. cards: a card per group."
+    )
+    heading: Fillable[Heading] | None = Field(default=None, description="The section heading.")
+    intro: Fillable[ShortText] | None = Field(default=None, description="A line under the heading.")
+    groups: list[PriceGroup] = Field(
+        min_length=1, max_length=12, description="The groups, in display order: one to twelve."
+    )
+
+
 class FaqItem(SiteModel):
     """One question and its answer."""
 
@@ -253,6 +340,8 @@ SECTION_TYPES: tuple[type[_Section], ...] = (
     QuoteFormSection,
     BookingSection,
     FaqSection,
+    LocationSection,
+    PriceListSection,
 )
 
 Section = Annotated[
@@ -266,7 +355,9 @@ Section = Annotated[
     | CtaBandSection
     | QuoteFormSection
     | BookingSection
-    | FaqSection,
+    | FaqSection
+    | LocationSection
+    | PriceListSection,
     Field(discriminator="type"),
 ]
 """Any section, told apart by its `type`."""

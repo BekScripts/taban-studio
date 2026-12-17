@@ -18,6 +18,14 @@ EXPECTED = {
     "copperlark-plumbing": ("Copperlark Plumbing", "plumber", "bold", "call"),
     "fern-and-fade-studio": ("Fern & Fade Studio", "hair salon", "warm", "booking"),
     "clovermint-lawn-co": ("Clovermint Lawn Co.", "lawn care", "clean", "quote"),
+    "quillfeather-kitchen": ("Quillfeather Kitchen", "neighbourhood restaurant", "rich", "order"),
+}
+
+KIND_AND_SERVES = {
+    "copperlark-plumbing": ("trade", "on_site"),
+    "fern-and-fade-studio": ("beauty", "at_location"),
+    "clovermint-lawn-co": ("home_services", "on_site"),
+    "quillfeather-kitchen": ("food", "at_location"),
 }
 
 
@@ -29,8 +37,21 @@ def _site(slug: str) -> SiteFile:
     return parse_site_file(json.loads(_raw(slug)))
 
 
-def test_the_three_fixtures_are_present() -> None:
-    assert sorted(EXPECTED) == SLUGS
+def test_the_four_fixtures_are_present() -> None:
+    assert sorted(EXPECTED) == SLUGS == sorted(KIND_AND_SERVES)
+
+
+@pytest.mark.parametrize("slug", SLUGS)
+def test_fixture_states_its_kind_and_where_it_serves(slug: str) -> None:
+    business = _site(slug).business
+
+    assert (business.kind, business.serves) == KIND_AND_SERVES[slug]
+    if business.serves == "at_location":
+        # Customers come to it: an address, and no service areas to show.
+        assert business.address is not None
+        assert business.service_areas == []
+    else:
+        assert business.service_areas
 
 
 @pytest.mark.parametrize("slug", SLUGS)

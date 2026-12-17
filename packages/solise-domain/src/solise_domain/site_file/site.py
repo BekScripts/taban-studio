@@ -12,7 +12,12 @@ from solise_domain.site_file.business import Business
 from solise_domain.site_file.errors import SiteFileIssue
 from solise_domain.site_file.media import MediaAsset, MediaKind, VideoAsset
 from solise_domain.site_file.pages import Page
-from solise_domain.site_file.sections import IMAGE_ONLY, BookingSection, MediaReference
+from solise_domain.site_file.sections import (
+    IMAGE_ONLY,
+    BookingSection,
+    LocationSection,
+    MediaReference,
+)
 from solise_domain.themes._contrast import format_ratio
 from solise_domain.themes.catalogue import THEMES, ThemeId
 from solise_domain.themes.checks import check_theme
@@ -22,7 +27,7 @@ SITE_RULES_ERROR = "site_rules"
 """The Pydantic error type raised when cross-field rules fail. Its context
 carries the individual issues under `issues`."""
 
-PrimaryAction = Literal["call", "quote", "booking"]
+PrimaryAction = Literal["call", "quote", "booking", "order"]
 
 
 class Theme(SiteModel):
@@ -42,14 +47,14 @@ class Theme(SiteModel):
 
 
 class SiteFile(SiteModel):
-    """A complete client website, as structured data. Version 1."""
+    """A complete client website, as structured data. Version 2."""
 
-    schema_version: Literal[1] = Field(description="The site file format version.")
+    schema_version: Literal[2] = Field(description="The site file format version.")
     business: Business = Field(description="The business the site is for.")
     theme: Theme = Field(description="The theme and colour overrides.")
     primary_action: PrimaryAction = Field(
         description="What the site's main buttons ask visitors to do: call, request a quote, "
-        "or book online."
+        "book online, or order online."
     )
     pages: list[Page] = Field(min_length=1, description="The pages, in navigation order.")
     media: list[MediaAsset] = Field(
@@ -64,6 +69,9 @@ class SiteFile(SiteModel):
             *self._section_id_issues(),
             *self._media_issues(),
             *self._booking_issues(),
+            *self._order_issues(),
+            *self._serves_issues(),
+            *self._location_issues(),
             *self._theme_issues(),
         ]
         if issues:
@@ -153,6 +161,51 @@ class SiteFile(SiteModel):
                         f"pages[{page_index}].sections[{section_index}] is a booking section, "
                         "so business.booking_url must be set (an https:// URL, or a "
                         "placeholder until the owner supplies it).",
+                    )
+
+    def _order_issues(self) -> Iterator[SiteFileIssue]:
+        if self.primary_action == "order" and self.business.order_url is None:
+            yield SiteFileIssue(
+                "business.order_url",
+                "The primary action is 'order', so business.order_url must be set "
+                "(an https:// URL, or a placeholder until the owner supplies it).",
+            )
+
+    def _serves_issues(self) -> Iterator[SiteFileIssue]:
+        business = self.business
+        if business.serves in ("at_location", "both") and business.address is None:
+            yield SiteFileIssue(
+                "business.address",
+                f"The business serves '{business.serves}', so customers come to it and "
+                "business.address must be set (or a placeholder until the owner confirms it).",
+            )
+        if business.serves in ("on_site", "both") and not business.service_areas:
+            yield SiteFileIssue(
+                "business.service_areas",
+                f"The business serves '{business.serves}', so it goes to its customers and "
+                "business.service_areas must name at least one place (or a placeholder until "
+                "the owner confirms them).",
+            )
+
+    def _location_issues(self) -> Iterator[SiteFileIssue]:
+        business = self.business
+        for page_index, page in enumerate(self.pages):
+            for section_index, section in enumerate(page.sections):
+                if not isinstance(section, LocationSection):
+                    continue
+                location = f"pages[{page_index}].sections[{section_index}]"
+                if business.serves == "on_site":
+                    yield SiteFileIssue(
+                        location,
+                        "A location section shows where customers find the business, but it "
+                        "serves 'on_site', so its address is never shown. Remove the section, "
+                        "or set business.serves to 'at_location' or 'both'.",
+                    )
+                elif business.address is None:
+                    yield SiteFileIssue(
+                        location,
+                        "A location section shows the business's address, so "
+                        "business.address must be set.",
                     )
 
     def _theme_issues(self) -> Iterator[SiteFileIssue]:

@@ -184,7 +184,7 @@
             }
           ],
           "default": null,
-          "description": "The street address, if the business publishes one."
+          "description": "The street address. Required when the business serves at_location or both; kept but never shown when it serves on_site, since many tradespeople work from home."
         },
         "booking_url": {
           "anyOf": [
@@ -218,6 +218,24 @@
             }
           ]
         },
+        "kind": {
+          "description": "What kind of business it is: trade, home_services, beauty, wellness, food, fitness, health, auto, retail, education, pet_care or other. Chosen by the team, never guessed.",
+          "enum": [
+            "trade",
+            "home_services",
+            "beauty",
+            "wellness",
+            "food",
+            "fitness",
+            "health",
+            "auto",
+            "retail",
+            "education",
+            "pet_care",
+            "other"
+          ],
+          "type": "string"
+        },
         "lead_email": {
           "description": "Where quote and contact requests are sent. Shown on the site only if a section chooses to.",
           "oneOf": [
@@ -231,11 +249,46 @@
             }
           ]
         },
+        "maps_url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "pattern": "^https://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A link to the business on a map, used for 'Get directions' instead of a maps search built from the address."
+        },
         "name": {
           "description": "The trading name. Never a placeholder.",
           "maxLength": 100,
           "minLength": 1,
           "type": "string"
+        },
+        "order_url": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^https://\\S+$",
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Solise Digitals hosts. Required when the primary action is order."
         },
         "phone": {
           "description": "The public phone number, international format, e.g. +15555550123.",
@@ -249,8 +302,17 @@
             }
           ]
         },
+        "serves": {
+          "description": "Where the business meets its customers. at_location: customers come to it, so an address is required and its service areas are optional. on_site: it goes to them, so at least one service area is required and the address, if any, is never shown. both: an address and at least one service area are required.",
+          "enum": [
+            "at_location",
+            "on_site",
+            "both"
+          ],
+          "type": "string"
+        },
         "service_areas": {
-          "description": "Places the business serves, by name.",
+          "description": "Places the business serves, by name. At least one when it serves on_site or both; optional, and not shown, when it serves at_location.",
           "items": {
             "oneOf": [
               {
@@ -292,6 +354,8 @@
       "required": [
         "name",
         "trade",
+        "kind",
+        "serves",
         "tagline",
         "about",
         "phone",
@@ -884,6 +948,119 @@
       "title": "ImageAsset",
       "type": "object"
     },
+    "LocationSection": {
+      "additionalProperties": false,
+      "description": "Where the business is and how to get there, for a business customers visit.\n\nThe address, phone, opening hours and directions link come from `business`,\nwhich must have an address.",
+      "properties": {
+        "heading": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The section heading."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "image_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A photo of the storefront. Shown in the split layout."
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line under the heading."
+        },
+        "layout": {
+          "description": "split: the details beside the image (stacked on phones). card: the details on one centred card, with no image.",
+          "enum": [
+            "split",
+            "card"
+          ],
+          "type": "string"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One or two sentences on parking, transit or access, as the business states them."
+        },
+        "type": {
+          "const": "location",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout"
+      ],
+      "title": "LocationSection",
+      "type": "object"
+    },
     "OpeningHours": {
       "additionalProperties": false,
       "description": "When the business is open. A weekday with no period is closed.",
@@ -981,6 +1158,8 @@
                 "gallery": "#/$defs/GallerySection",
                 "hero": "#/$defs/HeroSection",
                 "highlights": "#/$defs/HighlightsSection",
+                "location": "#/$defs/LocationSection",
+                "price_list": "#/$defs/PriceListSection",
                 "quote_form": "#/$defs/QuoteFormSection",
                 "reviews": "#/$defs/ReviewsSection",
                 "service_area_hours": "#/$defs/ServiceAreaHoursSection",
@@ -1021,6 +1200,12 @@
               },
               {
                 "$ref": "#/$defs/FaqSection"
+              },
+              {
+                "$ref": "#/$defs/LocationSection"
+              },
+              {
+                "$ref": "#/$defs/PriceListSection"
               }
             ]
           },
@@ -1112,6 +1297,229 @@
         "postal_code"
       ],
       "title": "PostalAddress",
+      "type": "object"
+    },
+    "PriceGroup": {
+      "additionalProperties": false,
+      "description": "A group of items on a price list: 'Starters', 'Gel manicures'.",
+      "properties": {
+        "items": {
+          "description": "The items, in display order: one to forty.",
+          "items": {
+            "$ref": "#/$defs/PriceItem"
+          },
+          "maxItems": 40,
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "description": "The group's name.",
+          "oneOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line under the name."
+        }
+      },
+      "required": [
+        "name",
+        "items"
+      ],
+      "title": "PriceGroup",
+      "type": "object"
+    },
+    "PriceItem": {
+      "additionalProperties": false,
+      "description": "One thing on a menu or price list, with its price.\n\nPrices are facts supplied by the business: never invented, estimated or\nrounded. A price the intake does not give is a placeholder, never a guess.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A sentence on what it is."
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 24,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How long it takes, e.g. '45 min', for services."
+        },
+        "name": {
+          "description": "The item's name.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "price": {
+          "description": "The price as the business writes it, up to 24 characters: '$14', 'from $45', 'Market price'. A fact from the business, never a guess: a placeholder until it is supplied.",
+          "oneOf": [
+            {
+              "maxLength": 24,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "price"
+      ],
+      "title": "PriceItem",
+      "type": "object"
+    },
+    "PriceListSection": {
+      "additionalProperties": false,
+      "description": "A menu or price list.\n\nEvery price is a fact supplied by the business: never invented, and a\nmissing price is a placeholder, never a guess.",
+      "properties": {
+        "groups": {
+          "description": "The groups, in display order: one to twelve.",
+          "items": {
+            "$ref": "#/$defs/PriceGroup"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "type": "array"
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The section heading."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line under the heading."
+        },
+        "layout": {
+          "description": "columns: items in columns, each name joined to its price by a dotted leader. cards: a card per group.",
+          "enum": [
+            "columns",
+            "cards"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "const": "price_list",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "groups"
+      ],
+      "title": "PriceListSection",
       "type": "object"
     },
     "QuoteFormSection": {
@@ -1807,7 +2215,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "A complete client website, as structured data. Version 1.",
+  "description": "A complete client website, as structured data. Version 2.",
   "properties": {
     "business": {
       "$ref": "#/$defs/Business"
@@ -1842,16 +2250,17 @@
       "type": "array"
     },
     "primary_action": {
-      "description": "What the site's main buttons ask visitors to do: call, request a quote, or book online.",
+      "description": "What the site's main buttons ask visitors to do: call, request a quote, book online, or order online.",
       "enum": [
         "call",
         "quote",
-        "booking"
+        "booking",
+        "order"
       ],
       "type": "string"
     },
     "schema_version": {
-      "const": 1,
+      "const": 2,
       "description": "The site file format version.",
       "type": "integer"
     },

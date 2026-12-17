@@ -5,10 +5,12 @@
 import type { SiteFile } from "./site-file";
 
 export const fullExample: SiteFile = {
-  schema_version: 1,
+  schema_version: 2,
   business: {
     name: "Fictional Falls Plumbing Co.",
     trade: "plumber",
+    kind: "trade",
+    serves: "both",
     tagline: "Leaks fixed, drains cleared, no fuss.",
     about:
       "A fictional plumbing business used to test the Solise Digitals site file. Every fact here is invented.",
@@ -53,6 +55,8 @@ export const fullExample: SiteFile = {
       },
     },
     booking_url: "https://booking.example/fictional-falls-plumbing",
+    order_url: "https://order.example/fictional-falls-plumbing",
+    maps_url: "https://maps.example/fictional-falls-plumbing",
     social: {
       facebook: "https://facebook.example/fictional-falls-plumbing",
       instagram: "https://instagram.example/fictional-falls-plumbing",
@@ -215,6 +219,53 @@ export const fullExample: SiteFile = {
                 placeholder: true,
                 note: "Owner to confirm years in business",
               },
+            },
+          ],
+        },
+        {
+          id: "location",
+          type: "location",
+          layout: "split",
+          heading: "Visit the workshop",
+          intro: "Drop in for parts or advice during opening hours.",
+          notes:
+            "Two parking spaces at the front. The entrance has a step-free ramp.",
+          image_id: "van-photo",
+        },
+        {
+          id: "prices",
+          type: "price_list",
+          layout: "columns",
+          heading: "Prices",
+          intro: "Fixed prices for the jobs we do most.",
+          groups: [
+            {
+              name: "Call-outs",
+              note: "Weekdays, 8 AM to 6 PM.",
+              items: [
+                {
+                  name: "First hour",
+                  description: "Includes travel within the fictional valley.",
+                  price: "$85",
+                  duration: "60 min",
+                },
+                {
+                  name: "Drain survey",
+                  price: {
+                    placeholder: true,
+                    note: "Owner to confirm the price of a drain survey",
+                  },
+                },
+              ],
+            },
+            {
+              name: "Fitting",
+              items: [
+                {
+                  name: "Outside tap",
+                  price: "from $120",
+                },
+              ],
             },
           ],
         },

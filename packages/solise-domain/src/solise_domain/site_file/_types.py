@@ -62,3 +62,7 @@ AltText = Annotated[str, StringConstraints(min_length=1, max_length=250)]
 ShortText = Annotated[str, StringConstraints(min_length=1, max_length=300)]
 StorageKey = Annotated[str, StringConstraints(pattern=STORAGE_KEY_PATTERN, max_length=300)]
 LongText = Annotated[str, StringConstraints(min_length=1, max_length=2000)]
+Price = Annotated[str, StringConstraints(min_length=1, max_length=24)]
+"""A price as the business writes it: '$14', 'from $45', 'Market price'."""
+Duration = Annotated[str, StringConstraints(min_length=1, max_length=24)]
+"""How long a service takes, as the business writes it: '45 min'."""

@@ -2,7 +2,7 @@
  * change the Pydantic models in solise-domain and run `make contracts`. */
 
 /**
- * A complete client website, as structured data. Version 1.
+ * A complete client website, as structured data. Version 2.
  */
 export interface SiteFile {
   business: Business;
@@ -17,13 +17,13 @@ export interface SiteFile {
    */
   pages: [Page, ...Page[]];
   /**
-   * What the site's main buttons ask visitors to do: call, request a quote, or book online.
+   * What the site's main buttons ask visitors to do: call, request a quote, book online, or order online.
    */
-  primary_action: "call" | "quote" | "booking";
+  primary_action: "call" | "quote" | "booking" | "order";
   /**
    * The site file format version.
    */
-  schema_version: 1;
+  schema_version: 2;
   theme: Theme;
 }
 /**
@@ -35,7 +35,7 @@ export interface Business {
    */
   about: string | Placeholder;
   /**
-   * The street address, if the business publishes one.
+   * The street address. Required when the business serves at_location or both; kept but never shown when it serves on_site, since many tradespeople work from home.
    */
   address?: (PostalAddress | Placeholder) | null;
   /**
@@ -47,19 +47,47 @@ export interface Business {
    */
   hours: OpeningHours | Placeholder;
   /**
+   * What kind of business it is: trade, home_services, beauty, wellness, food, fitness, health, auto, retail, education, pet_care or other. Chosen by the team, never guessed.
+   */
+  kind:
+    | "trade"
+    | "home_services"
+    | "beauty"
+    | "wellness"
+    | "food"
+    | "fitness"
+    | "health"
+    | "auto"
+    | "retail"
+    | "education"
+    | "pet_care"
+    | "other";
+  /**
    * Where quote and contact requests are sent. Shown on the site only if a section chooses to.
    */
   lead_email: string | Placeholder;
+  /**
+   * A link to the business on a map, used for 'Get directions' instead of a maps search built from the address.
+   */
+  maps_url?: string | null;
   /**
    * The trading name. Never a placeholder.
    */
   name: string;
   /**
+   * An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Solise Digitals hosts. Required when the primary action is order.
+   */
+  order_url?: (string | Placeholder) | null;
+  /**
    * The public phone number, international format, e.g. +15555550123.
    */
   phone: string | Placeholder;
   /**
-   * Places the business serves, by name.
+   * Where the business meets its customers. at_location: customers come to it, so an address is required and its service areas are optional. on_site: it goes to them, so at least one service area is required and the address, if any, is never shown. both: an address and at least one service area are required.
+   */
+  serves: "at_location" | "on_site" | "both";
+  /**
+   * Places the business serves, by name. At least one when it serves on_site or both; optional, and not shown, when it serves at_location.
    */
   service_areas?: (string | Placeholder)[];
   social?: SocialLinks;
@@ -249,6 +277,8 @@ export interface Page {
       | QuoteFormSection
       | BookingSection
       | FaqSection
+      | LocationSection
+      | PriceListSection
     ),
     ...(
       | HeroSection
@@ -262,6 +292,8 @@ export interface Page {
       | QuoteFormSection
       | BookingSection
       | FaqSection
+      | LocationSection
+      | PriceListSection
     )[],
   ];
   seo: Seo;
@@ -827,6 +859,198 @@ export interface FaqItem {
    * The question.
    */
   question: string | Placeholder;
+}
+/**
+ * Where the business is and how to get there, for a business customers visit.
+ *
+ * The address, phone, opening hours and directions link come from `business`,
+ * which must have an address.
+ */
+export interface LocationSection {
+  /**
+   * The section heading.
+   */
+  heading?: (string | Placeholder) | null;
+  /**
+   * Kept in the file but not rendered.
+   */
+  hidden?: boolean;
+  /**
+   * Unique across the whole site file.
+   */
+  id: string;
+  /**
+   * A photo of the storefront. Shown in the split layout.
+   */
+  image_id?: string | null;
+  /**
+   * A line under the heading.
+   */
+  intro?: (string | Placeholder) | null;
+  /**
+   * split: the details beside the image (stacked on phones). card: the details on one centred card, with no image.
+   */
+  layout: "split" | "card";
+  /**
+   * One or two sentences on parking, transit or access, as the business states them.
+   */
+  notes?: (string | Placeholder) | null;
+  type: "location";
+}
+/**
+ * A menu or price list.
+ *
+ * Every price is a fact supplied by the business: never invented, and a
+ * missing price is a placeholder, never a guess.
+ */
+export interface PriceListSection {
+  /**
+   * The groups, in display order: one to twelve.
+   *
+   * @minItems 1
+   * @maxItems 12
+   */
+  groups:
+    | [PriceGroup]
+    | [PriceGroup, PriceGroup]
+    | [PriceGroup, PriceGroup, PriceGroup]
+    | [PriceGroup, PriceGroup, PriceGroup, PriceGroup]
+    | [PriceGroup, PriceGroup, PriceGroup, PriceGroup, PriceGroup]
+    | [PriceGroup, PriceGroup, PriceGroup, PriceGroup, PriceGroup, PriceGroup]
+    | [
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+      ]
+    | [
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+      ]
+    | [
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+      ]
+    | [
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+      ]
+    | [
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+      ]
+    | [
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+        PriceGroup,
+      ];
+  /**
+   * The section heading.
+   */
+  heading?: (string | Placeholder) | null;
+  /**
+   * Kept in the file but not rendered.
+   */
+  hidden?: boolean;
+  /**
+   * Unique across the whole site file.
+   */
+  id: string;
+  /**
+   * A line under the heading.
+   */
+  intro?: (string | Placeholder) | null;
+  /**
+   * columns: items in columns, each name joined to its price by a dotted leader. cards: a card per group.
+   */
+  layout: "columns" | "cards";
+  type: "price_list";
+}
+/**
+ * A group of items on a price list: 'Starters', 'Gel manicures'.
+ */
+export interface PriceGroup {
+  /**
+   * The items, in display order: one to forty.
+   *
+   * @minItems 1
+   * @maxItems 40
+   */
+  items: [PriceItem, ...PriceItem[]];
+  /**
+   * The group's name.
+   */
+  name: string | Placeholder;
+  /**
+   * A line under the name.
+   */
+  note?: (string | Placeholder) | null;
+}
+/**
+ * One thing on a menu or price list, with its price.
+ *
+ * Prices are facts supplied by the business: never invented, estimated or
+ * rounded. A price the intake does not give is a placeholder, never a guess.
+ */
+export interface PriceItem {
+  /**
+   * A sentence on what it is.
+   */
+  description?: (string | Placeholder) | null;
+  /**
+   * How long it takes, e.g. '45 min', for services.
+   */
+  duration?: (string | Placeholder) | null;
+  /**
+   * The item's name.
+   */
+  name: string | Placeholder;
+  /**
+   * The price as the business writes it, up to 24 characters: '$14', 'from $45', 'Market price'. A fact from the business, never a guess: a placeholder until it is supplied.
+   */
+  price: string | Placeholder;
 }
 /**
  * Search and link-preview fields.

@@ -22,6 +22,27 @@ from solise_domain.site_file.placeholders import Fillable
 
 Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
+BusinessKind = Literal[
+    "trade",
+    "home_services",
+    "beauty",
+    "wellness",
+    "food",
+    "fitness",
+    "health",
+    "auto",
+    "retail",
+    "education",
+    "pet_care",
+    "other",
+]
+"""What kind of business it is, from a fixed list. It chooses things such as
+the wording of the main button; `trade` holds the free-text description."""
+
+Serves = Literal["at_location", "on_site", "both"]
+"""Where the business meets its customers: at_location (customers come to
+it), on_site (it goes to them) or both."""
+
 
 class PostalAddress(SiteModel):
     """A street address the business is happy to publish."""
@@ -70,6 +91,17 @@ class Business(SiteModel):
 
     name: BusinessName = Field(description="The trading name. Never a placeholder.")
     trade: Title = Field(description="A short label for what they do, e.g. 'plumber', 'salon'.")
+    kind: BusinessKind = Field(
+        description="What kind of business it is: trade, home_services, beauty, wellness, "
+        "food, fitness, health, auto, retail, education, pet_care or other. Chosen by the "
+        "team, never guessed."
+    )
+    serves: Serves = Field(
+        description="Where the business meets its customers. at_location: customers come to "
+        "it, so an address is required and its service areas are optional. on_site: it goes "
+        "to them, so at least one service area is required and the address, if any, is never "
+        "shown. both: an address and at least one service area are required."
+    )
     tagline: Fillable[Heading] = Field(description="One line under the name.")
     about: Fillable[LongText] = Field(description="A paragraph about the business.")
     phone: Fillable[Phone] = Field(
@@ -80,16 +112,32 @@ class Business(SiteModel):
         "section chooses to."
     )
     address: Fillable[PostalAddress] | None = Field(
-        default=None, description="The street address, if the business publishes one."
+        default=None,
+        description="The street address. Required when the business serves at_location or "
+        "both; kept but never shown when it serves on_site, since many tradespeople work from "
+        "home.",
     )
     service_areas: list[Fillable[PlaceName]] = Field(
-        default_factory=list, description="Places the business serves, by name."
+        default_factory=list,
+        description="Places the business serves, by name. At least one when it serves on_site "
+        "or both; optional, and not shown, when it serves at_location.",
     )
     hours: Fillable[OpeningHours] = Field(description="Opening hours.")
     booking_url: Fillable[HttpsUrl] | None = Field(
         default=None,
         description="An absolute https:// URL for online booking. Required when the primary "
         "action is booking or any page has a booking section.",
+    )
+    order_url: Fillable[HttpsUrl] | None = Field(
+        default=None,
+        description="An absolute https:// URL for the business's own online ordering page "
+        "(an ordering or delivery provider). Never anything Solise Digitals hosts. Required "
+        "when the primary action is order.",
+    )
+    maps_url: HttpsUrl | None = Field(
+        default=None,
+        description="A link to the business on a map, used for 'Get directions' instead of a "
+        "maps search built from the address.",
     )
     social: SocialLinks = Field(
         default_factory=SocialLinks, description="Links to the business's other profiles."

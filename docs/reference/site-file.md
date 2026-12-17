@@ -80,19 +80,21 @@ JSON Schema cannot express these, so only `parse_site_file` checks them.
 | `quote_form` | `split`, `centered` |
 | `booking` | `embed`, `button` |
 | `faq` | `accordion`, `two_column` |
+| `location` | `split`, `card` |
+| `price_list` | `columns`, `cards` |
 
 ## Models
 
 ### SiteFile
 
-A complete client website, as structured data. Version 1.
+A complete client website, as structured data. Version 2.
 
 | Field | Type | Required | Placeholder | Description |
 | --- | --- | --- | --- | --- |
-| `schema_version` | `1` | yes | no | The site file format version. |
+| `schema_version` | `2` | yes | no | The site file format version. |
 | `business` | [Business](#business) | yes | no |  |
 | `theme` | [Theme](#theme) | yes | no | The theme and colour overrides. |
-| `primary_action` | one of `call`, `quote`, `booking` | yes | no | What the site's main buttons ask visitors to do: call, request a quote, or book online. |
+| `primary_action` | one of `call`, `quote`, `booking`, `order` | yes | no | What the site's main buttons ask visitors to do: call, request a quote, book online, or order online. |
 | `pages` | list of [Page](#page), at least 1 | yes | no | The pages, in navigation order. |
 | `media` | list of one of [ImageAsset](#imageasset), [VideoAsset](#videoasset) | no | no | Every photo and video the site refers to. |
 
@@ -104,14 +106,18 @@ The business the site is for.
 | --- | --- | --- | --- | --- |
 | `name` | text, 1 to 100 characters | yes | no | The trading name. Never a placeholder. |
 | `trade` | text, 1 to 60 characters | yes | no | A short label for what they do, e.g. 'plumber', 'salon'. |
+| `kind` | one of `trade`, `home_services`, `beauty`, `wellness`, `food`, `fitness`, `health`, `auto`, `retail`, `education`, `pet_care`, `other` | yes | no | What kind of business it is: trade, home_services, beauty, wellness, food, fitness, health, auto, retail, education, pet_care or other. Chosen by the team, never guessed. |
+| `serves` | one of `at_location`, `on_site`, `both` | yes | no | Where the business meets its customers. at_location: customers come to it, so an address is required and its service areas are optional. on_site: it goes to them, so at least one service area is required and the address, if any, is never shown. both: an address and at least one service area are required. |
 | `tagline` | text, 1 to 120 characters | yes | yes | One line under the name. |
 | `about` | text, 1 to 2000 characters | yes | yes | A paragraph about the business. |
 | `phone` | text, matching `^\+[1-9][0-9]{6,14}$` | yes | yes | The public phone number, international format, e.g. +15555550123. |
 | `lead_email` | text, matching `^[^@\s]+@[^@\s]+\.[^@\s]+$`, at most 254 characters | yes | yes | Where quote and contact requests are sent. Shown on the site only if a section chooses to. |
-| `address` | [PostalAddress](#postaladdress) | no | yes | The street address, if the business publishes one. |
-| `service_areas` | list of text, 1 to 80 characters | no | each item | Places the business serves, by name. |
+| `address` | [PostalAddress](#postaladdress) | no | yes | The street address. Required when the business serves at_location or both; kept but never shown when it serves on_site, since many tradespeople work from home. |
+| `service_areas` | list of text, 1 to 80 characters | no | each item | Places the business serves, by name. At least one when it serves on_site or both; optional, and not shown, when it serves at_location. |
 | `hours` | [OpeningHours](#openinghours) | yes | yes | Opening hours. |
 | `booking_url` | text, matching `^https://\S+$`, at most 2048 characters | no | yes | An absolute https:// URL for online booking. Required when the primary action is booking or any page has a booking section. |
+| `order_url` | text, matching `^https://\S+$`, at most 2048 characters | no | yes | An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Solise Digitals hosts. Required when the primary action is order. |
+| `maps_url` | text, matching `^https://\S+$`, at most 2048 characters | no | no | A link to the business on a map, used for 'Get directions' instead of a maps search built from the address. |
 | `social` | [SocialLinks](#sociallinks) | no | no | Links to the business's other profiles. |
 
 ### Theme
@@ -133,7 +139,7 @@ One page of the site.
 | `slug` | text, matching `^([a-z0-9]+(-[a-z0-9]+)*)?$`, at most 60 characters | yes | no | The page's path: empty for the home page, e.g. 'services' otherwise. Never a placeholder. |
 | `nav_label` | text, 1 to 30 characters | yes | no | The page's name in the navigation. |
 | `seo` | [Seo](#seo) | yes | no | Search and link-preview fields. |
-| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), at least 1 | yes | no | The page's sections, in order. |
+| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), [LocationSection](#locationsection), [PriceListSection](#pricelistsection), at least 1 | yes | no | The page's sections, in order. |
 
 ### ImageAsset
 
@@ -363,6 +369,41 @@ Frequently asked questions.
 | `heading` | text, 1 to 120 characters | yes | yes | The section heading. |
 | `items` | list of [FaqItem](#faqitem), at least 1 | yes | no | The questions, in display order. |
 
+### LocationSection
+
+Where the business is and how to get there, for a business customers visit.
+
+The address, phone, opening hours and directions link come from `business`,
+which must have an address.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
+| `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
+| `type` | `"location"` | yes | no | Always `location`. |
+| `layout` | one of `split`, `card` | yes | no | split: the details beside the image (stacked on phones). card: the details on one centred card, with no image. |
+| `heading` | text, 1 to 120 characters | no | yes | The section heading. |
+| `intro` | text, 1 to 300 characters | no | yes | A line under the heading. |
+| `notes` | text, 1 to 300 characters | no | yes | One or two sentences on parking, transit or access, as the business states them. |
+| `image_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | A photo of the storefront. Shown in the split layout. |
+
+### PriceListSection
+
+A menu or price list.
+
+Every price is a fact supplied by the business: never invented, and a
+missing price is a placeholder, never a guess.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
+| `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
+| `type` | `"price_list"` | yes | no | Always `price_list`. |
+| `layout` | one of `columns`, `cards` | yes | no | columns: items in columns, each name joined to its price by a dotted leader. cards: a card per group. |
+| `heading` | text, 1 to 120 characters | no | yes | The section heading. |
+| `intro` | text, 1 to 300 characters | no | yes | A line under the heading. |
+| `groups` | list of [PriceGroup](#pricegroup), at least 1 | yes | no | The groups, in display order: one to twelve. |
+
 ### OpeningPeriod
 
 One span of opening time on one weekday.
@@ -418,3 +459,27 @@ One question and its answer.
 | --- | --- | --- | --- | --- |
 | `question` | text, 1 to 120 characters | yes | yes | The question. |
 | `answer` | text, 1 to 2000 characters | yes | yes | The answer. |
+
+### PriceGroup
+
+A group of items on a price list: 'Starters', 'Gel manicures'.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `name` | text, 1 to 60 characters | yes | yes | The group's name. |
+| `note` | text, 1 to 300 characters | no | yes | A line under the name. |
+| `items` | list of [PriceItem](#priceitem), at least 1 | yes | no | The items, in display order: one to forty. |
+
+### PriceItem
+
+One thing on a menu or price list, with its price.
+
+Prices are facts supplied by the business: never invented, estimated or
+rounded. A price the intake does not give is a placeholder, never a guess.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `name` | text, 1 to 120 characters | yes | yes | The item's name. |
+| `description` | text, 1 to 300 characters | no | yes | A sentence on what it is. |
+| `price` | text, 1 to 24 characters | yes | yes | The price as the business writes it, up to 24 characters: '$14', 'from $45', 'Market price'. A fact from the business, never a guess: a placeholder until it is supplied. |
+| `duration` | text, 1 to 24 characters | no | yes | How long it takes, e.g. '45 min', for services. |

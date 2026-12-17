@@ -25,6 +25,17 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
     "booking-section-without-url": ("business.booking_url", "booking section"),
     "booking-url-not-https": ("business.booking_url", "https:// URL"),
     "booking-without-url": ("business.booking_url", "primary action is 'booking'"),
+    "address-missing-at-location": ("business.address", "serves 'at_location'"),
+    "location-on-site": ("pages[0].sections[1]", "serves 'on_site'"),
+    "location-without-address": ("pages[0].sections[1]", "location section"),
+    "missing-serves": ("business.serves", "required"),
+    "order-url-not-https": ("business.order_url", "https:// URL"),
+    "order-without-url": ("business.order_url", "primary action is 'order'"),
+    "price-group-too-many-items": ("pages[0].sections[1].groups[0].items", "at most 40 items"),
+    "price-list-too-many-groups": ("pages[0].sections[1].groups", "at most 12 items"),
+    "price-too-long": ("pages[0].sections[1].groups[0].items[0].price", "at most 24 characters"),
+    "service-areas-missing-on-site": ("business.service_areas", "serves 'on_site'"),
+    "unknown-kind": ("business.kind", "'plumbing' is not allowed here"),
     "duplicate-media-id": ("media[1].id", "more than one asset"),
     "duplicate-page-slug": ("pages[2].slug", "already used"),
     "duplicate-section-id": ("pages[0].sections[1].id", "unique across the whole site"),
@@ -54,7 +65,7 @@ def _load(path: Path) -> dict[str, Any]:
 
 
 def test_samples_are_present() -> None:
-    assert [path.stem for path in VALID] == ["full", "minimal"]
+    assert [path.stem for path in VALID] == ["at-location", "full", "minimal"]
     assert INVALID
 
 
@@ -106,6 +117,10 @@ def test_finds_exactly_the_placeholders_in_the_full_sample() -> None:
         PlaceholderLocation(
             "pages[1].sections[3].items[1].answer", "Owner to confirm years in business"
         ),
+        PlaceholderLocation(
+            "pages[1].sections[5].groups[0].items[1].price",
+            "Owner to confirm the price of a drain survey",
+        ),
     ]
 
 
@@ -114,4 +129,4 @@ def test_full_sample_uses_every_section_type() -> None:
 
     types = {section["type"] for page in data["pages"] for section in page["sections"]}
 
-    assert len(types) == 11
+    assert len(types) == 13
