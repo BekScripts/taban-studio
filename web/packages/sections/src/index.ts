@@ -25,5 +25,14 @@ export type { Fillable, PlaceholderLocation } from "./placeholders.ts";
 export { resolveColours, themeVariables } from "./theme.ts";
 export type { CssProperty, ThemeOverrides, ThemeVariables } from "./theme.ts";
 
-/** Names the sections the library provides. Empty until task 1.3b. */
-export const sectionNames: readonly string[] = [];
+/**
+ * The section types the library draws. The others render as a heading only
+ * until task 1.3c.
+ */
+export const sectionNames: readonly string[] = [
+  "hero",
+  "services",
+  "about",
+  "cta_band",
+  "service_area_hours",
+];
