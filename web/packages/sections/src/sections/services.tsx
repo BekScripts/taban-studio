@@ -8,7 +8,9 @@ import { Heading, Image, Section, Text } from "../blocks/index.ts";
  * the site file's order, each with its name and description.
  *
  * - `grid`: cards on the surface colour, one column on phones and two from
- *   `md:` up. A service's image, if it has one, tops its card.
+ *   `md:` up. Images top the cards only when every service has one;
+ *   otherwise every card is text only, so no card is left mostly empty
+ *   beside a taller one with a picture.
  * - `list`: a plain list with dividers, text only.
  */
 export function Services({
@@ -17,6 +19,7 @@ export function Services({
   readonly section: ServicesSection;
 }): ReactNode {
   const grid = section.layout === "grid";
+  const withImages = section.items.every((item) => item.image_id != null);
   return (
     <Section section={section} tone={grid ? "surface" : "background"}>
       <div className="flex flex-col gap-3 md:w-2/3">
@@ -33,7 +36,7 @@ export function Services({
               key={index}
               className="flex flex-col gap-3 rounded-large border border-border bg-background p-5 shadow-card"
             >
-              {item.image_id == null ? null : (
+              {!withImages || item.image_id == null ? null : (
                 <Image
                   mediaId={item.image_id}
                   className="aspect-3/2 w-full rounded-small object-cover"

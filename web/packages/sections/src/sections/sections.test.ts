@@ -48,6 +48,11 @@ const SERVICES: ServicesSection = {
     { name: "Leak repair", description: "Dripping taps and burst pipes." },
   ],
 };
+/** SERVICES' items, every one with an image. */
+const ALL_PICTURED: ServicesSection["items"] = [
+  { name: "Drain cleaning", image_id: "drain-photo" },
+  { name: "Leak repair", image_id: "drain-photo" },
+];
 const ABOUT: AboutSection = {
   id: "about",
   type: "about",
@@ -370,6 +375,35 @@ describe("optional fields left empty", () => {
 
     expect(text(services?.querySelector("li") ?? null)).toBe("Leak repair");
     expect(services?.querySelector("p")).toBeNull();
+  });
+
+  it("a grid with some service images shows none, so the cards match", async () => {
+    // SERVICES is mixed: the first item has an image, the second has none.
+    const doc = await page(siteWith([SERVICES]));
+    const cards = doc.getElementById("services")?.querySelectorAll("li");
+
+    expect(cards).toHaveLength(2);
+    expect(doc.getElementById("services")?.querySelector("img")).toBeNull();
+  });
+
+  it("a grid where every service has an image tops each card with it", async () => {
+    const doc = await page(siteWith([{ ...SERVICES, items: ALL_PICTURED }]));
+    const cards = [
+      ...(doc.getElementById("services")?.querySelectorAll("li") ?? []),
+    ];
+
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card.firstElementChild?.tagName).toBe("IMG");
+    }
+  });
+
+  it("a list shows no service images, even when every service has one", async () => {
+    const doc = await page(
+      siteWith([{ ...SERVICES, layout: "list", items: ALL_PICTURED }]),
+    );
+
+    expect(doc.getElementById("services")?.querySelector("img")).toBeNull();
   });
 
   it("the area and hours section leaves out the areas when there are none", async () => {
