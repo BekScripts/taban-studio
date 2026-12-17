@@ -59,6 +59,11 @@
      the least height a booking embed needs to be usable (600px), and the
      width where the phone layout gives way to the wide one. */
   --spacing-tap: 2.75rem;
+
+  /* A section's own top and bottom space: fluid, tighter on phones. */
+  --spacing-section: var(--space-section);
+  /* The longest line of running text. */
+  --container-text: var(--text-width);
   --spacing-embed: 37.5rem;
   --breakpoint-md: 48rem;
 }
@@ -70,32 +75,51 @@
   box-shadow: var(--shadow-card);
 }
 
-/* A label and value list (opening hours): labels as wide as the longest, the
-   values lined up beside them. */
-@utility grid-cols-label {
-  grid-template-columns: max-content 1fr;
+/* A card's or button's shadow under the pointer. */
+@utility shadow-card-hover {
+  box-shadow: var(--shadow-card-hover);
 }
 
-/* A <summary>'s open and closed marker (the FAQ accordion): a plus sign
-   after the question, a minus sign while its <details> is open, in place of
-   the browser's disclosure triangle. The second string is the marker's
-   alternative text: none, because <details> already says whether it is
-   open. */
-@utility marker-plus {
+/* Something that answers the pointer: under it, a deeper shadow, and a
+   one-pixel lift for people who have not asked for less motion. No colour
+   changes, so no contrast pair changes with it. */
+@utility lift {
+  &:hover {
+    box-shadow: var(--shadow-card-hover);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      transform 150ms ease,
+      box-shadow 150ms ease;
+    &:hover {
+      transform: translateY(-1px);
+    }
+  }
+}
+
+/* A <summary> that draws its own marker (the FAQ accordion's chevron) in
+   place of the browser's disclosure triangle. */
+@utility disclosure {
   list-style: none;
   &::-webkit-details-marker {
     display: none;
   }
-  &::after {
-    content: "+";
-    content: "+" / "";
-    font-size: var(--text-heading);
-    line-height: 1;
+}
+
+/* The marker itself: it turns over while its <details> is open. */
+@utility disclosure-marker {
+  details[open] > summary & {
+    rotate: 180deg;
   }
-  details[open] > &::after {
-    content: "\2212";
-    content: "\2212" / "";
+  @media (prefers-reduced-motion: no-preference) {
+    transition: rotate 150ms ease;
   }
+}
+
+/* A label and value list (opening hours): labels as wide as the longest, the
+   values lined up beside them. */
+@utility grid-cols-label {
+  grid-template-columns: max-content 1fr;
 }
 
 @layer base {
@@ -114,11 +138,30 @@
     font-family: var(--font-heading);
     font-weight: var(--font-heading-weight);
     line-height: var(--line-height-heading);
+    letter-spacing: var(--tracking-heading);
     overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  /* Smaller headings are set a little looser and tightened a little less. */
+  h2 {
+    line-height: calc(var(--line-height-heading) + 0.05);
+    letter-spacing: calc(var(--tracking-heading) * 0.75);
+  }
+
+  h3,
+  h4 {
+    line-height: calc(var(--line-height-heading) + 0.15);
+    letter-spacing: calc(var(--tracking-heading) * 0.5);
   }
 
   a {
     color: var(--color-primary);
+    text-underline-offset: 0.15em;
+  }
+
+  a:hover {
+    text-decoration-thickness: 2px;
   }
 
   :focus-visible {

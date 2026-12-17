@@ -40,7 +40,7 @@ export function Section({
   bleed = false,
   children,
 }: SectionProps): ReactNode {
-  const classes = [TONES[tone], bleed ? "" : "py-6 md:py-7"]
+  const classes = [TONES[tone], bleed ? "" : "py-section"]
     .filter(Boolean)
     .join(" ");
   return (

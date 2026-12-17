@@ -11,6 +11,8 @@
  */
 export { renderCatalog } from "./catalog.tsx";
 export type { CatalogOptions, CatalogPage, CatalogSource } from "./catalog.tsx";
+export { FONT_FILES, fontCss, fontFilePath, themeFontFiles } from "./fonts.ts";
+export type { FontFace, FontFile, FontResolver } from "./fonts.ts";
 export { renderPage } from "./render.tsx";
 export type {
   MediaResolver,

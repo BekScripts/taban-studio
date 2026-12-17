@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Icon } from "../blocks/icon.tsx";
 import { useRenderState } from "../context.tsx";
 import { pageHref } from "../format.ts";
 import { PrimaryAction } from "./primary-action.tsx";
@@ -18,7 +19,7 @@ function NavLinks({ column }: { readonly column: boolean }): ReactNode {
               className={
                 current
                   ? "inline-flex min-h-tap min-w-tap items-center px-3 text-text underline"
-                  : "inline-flex min-h-tap min-w-tap items-center px-3 text-text no-underline"
+                  : "inline-flex min-h-tap min-w-tap items-center px-3 text-text no-underline hover:underline"
               }
             >
               {target.nav_label}
@@ -43,7 +44,7 @@ export function Header(): ReactNode {
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-3 px-4 py-3">
         <a
           href={pageHref("")}
-          className="mr-auto inline-flex min-h-tap min-w-tap items-center font-heading text-subheading text-text no-underline"
+          className="mr-auto inline-flex min-h-tap min-w-tap items-center font-heading text-subheading text-text no-underline hover:underline"
         >
           {site.business.name}
         </a>
@@ -52,7 +53,8 @@ export function Header(): ReactNode {
         </nav>
         <PrimaryAction />
         <details className="open:basis-full md:hidden">
-          <summary className="inline-flex min-h-tap min-w-tap cursor-pointer items-center px-3">
+          <summary className="disclosure inline-flex min-h-tap min-w-tap cursor-pointer items-center gap-2 px-3">
+            <Icon name="menu" />
             Menu
           </summary>
           <nav aria-label="Main menu">

@@ -51,7 +51,7 @@ export function CtaBand({
         <Backdrop
           mediaId={image}
           panel="primary"
-          frameClassName="px-4 py-6 md:py-7"
+          frameClassName="px-4 py-section"
           panelClassName="mx-auto rounded-large p-5 md:w-2/3 md:p-6"
         >
           <Prompt section={section} button="inverse" />
@@ -63,7 +63,7 @@ export function CtaBand({
   return (
     <Section section={section}>
       {image == null ? (
-        <div className="rounded-large bg-surface p-5 md:p-7">
+        <div className="rounded-large bg-surface p-5 shadow-card md:p-7">
           <div className="mx-auto md:w-2/3">
             <Prompt section={section} button="primary" />
           </div>

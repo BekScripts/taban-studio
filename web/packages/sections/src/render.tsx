@@ -4,6 +4,7 @@ import type { SiteFile } from "@solise/site-types";
 import { RenderStateContext } from "./context.tsx";
 import type { RenderContext, RenderState } from "./context.tsx";
 import { buildCss, classNamesIn } from "./css/build.ts";
+import { fontCss } from "./fonts.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { CSS_SLOT, Document, THEME_SLOT } from "./shell/document.tsx";
 import { themeCss } from "./theme.ts";
@@ -46,7 +47,12 @@ export async function renderPage(
     </RenderStateContext>,
   );
   const css = await buildCss(classNamesIn(markup));
-  const theme = themeCss(":root", site.theme.id, site.theme);
+  // The font rules come first: they are needed before any text is drawn.
+  const fonts =
+    context.resolveFont === undefined
+      ? ""
+      : fontCss([site.theme.id], context.resolveFont);
+  const theme = fonts + themeCss(":root", site.theme.id, site.theme);
   const document = markup
     .replace(THEME_SLOT, () => `<style data-theme="">${theme}</style>`)
     .replace(CSS_SLOT, () => `<style data-css="">${css}</style>`);

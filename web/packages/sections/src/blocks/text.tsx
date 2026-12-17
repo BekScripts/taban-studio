@@ -24,7 +24,7 @@ export function Text({
   as: Tag = "p",
 }: TextProps): ReactNode {
   return (
-    <Tag className={TONES[tone]}>
+    <Tag className={Tag === "p" ? `max-w-text ${TONES[tone]}` : TONES[tone]}>
       <Fill value={value}>{(text) => text}</Fill>
     </Tag>
   );

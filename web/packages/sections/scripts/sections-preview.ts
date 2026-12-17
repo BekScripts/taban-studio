@@ -22,6 +22,7 @@ import type { SiteFile, ThemeId } from "@solise/site-types";
 import { fakeMediaResolver, fakeVideoResolver } from "../src/fake-media.ts";
 import { withOtherLayouts } from "../src/layouts.ts";
 import { renderPage } from "../src/index.ts";
+import { copyPreviewFonts } from "./preview-fonts.ts";
 
 const { values } = parseArgs({
   options: { out: { type: "string" } },
@@ -34,6 +35,7 @@ if (!values.out) {
   process.exit(2);
 }
 const out = values.out;
+const resolveFont = await copyPreviewFonts(out);
 
 // The theme preview's order. Any theme added later is shown after these.
 const ORDER: readonly string[] = ["clean", "warm", "bold"];
@@ -74,6 +76,7 @@ async function frames(site: SiteFile, slug: string): Promise<string> {
       mode: "preview",
       resolveMedia: fakeMediaResolver(themed),
       resolveVideo: fakeVideoResolver(themed),
+      resolveFont,
     });
     const doc = escape(html);
     columns.push(`<div class="theme">
@@ -145,7 +148,7 @@ const preview = `<!doctype html>
 </head>
 <body>
 <h1>Sections preview</h1>
-<p>Every sample page in every theme, in preview mode: placeholders show as "Needs:" badges. Hero, services, about, call to action band and service area and hours are drawn; the other section types are stubs (heading only) until task 1.3c. Images are grey stand-ins.</p>
+<p>Every sample page in every theme, in preview mode: placeholders show as "Needs:" badges. Fonts are the real ones, from the fonts folder beside this file. Images are grey stand-ins.</p>
 ${rows.join("\n")}
 </body>
 </html>

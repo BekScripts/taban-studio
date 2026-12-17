@@ -3,6 +3,7 @@ import type { ServiceAreaHoursSection } from "@solise/site-types";
 
 import {
   Heading,
+  Icon,
   OpeningHoursList,
   Section,
   ServiceAreaList,
@@ -36,12 +37,18 @@ export function ServiceAreaHours({
       >
         {areas.length === 0 ? null : (
           <div className="flex flex-col gap-3">
-            <Heading text="Service areas" sub={true} />
+            <div className="flex items-center gap-2">
+              <Icon name="map-pin" className="text-subheading text-primary" />
+              <Heading text="Service areas" sub={true} />
+            </div>
             <ServiceAreaList areas={areas} />
           </div>
         )}
         <div className="flex flex-col gap-3">
-          <Heading text="Opening hours" sub={true} />
+          <div className="flex items-center gap-2">
+            <Icon name="clock" className="text-subheading text-primary" />
+            <Heading text="Opening hours" sub={true} />
+          </div>
           <OpeningHoursList hours={business.hours} />
         </div>
       </div>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Button } from "../blocks/button.tsx";
+import { Icon } from "../blocks/icon.tsx";
 import type { ButtonVariant } from "../blocks/button.tsx";
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
@@ -27,6 +28,7 @@ export function PrimaryAction({
         <Fill value={business.phone}>
           {(phone) => (
             <Button href={`tel:${phone}`} variant={variant}>
+              <Icon name="phone" />
               Call {formatPhone(phone)}
             </Button>
           )}

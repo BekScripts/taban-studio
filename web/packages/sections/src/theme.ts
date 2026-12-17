@@ -14,13 +14,16 @@
  * | `typography.heading_font` etc.  | `--font-heading`, `--font-body`,             |
  * |                                 | `--font-heading-weight`                      |
  * | `typography.*_line_height`      | `--line-height-body`, `--line-height-heading` |
- * | `typography.scale.<step>`       | `--text-<step>`, e.g. `--text-display`       |
+ * | `typography.heading_letter_spacing` | `--tracking-heading`                     |
+ * | `typography.scale.<step>`       | `--text-<step>`, a `clamp()`                 |
  * | `space[0]` … `space[6]`         | `--space-1` … `--space-7`                    |
  * | `shape.radius_<size>`           | `--radius-small`, `--radius-large`           |
  * | `layout.content_width`          | `--content-width`                            |
+ * | `layout.section_space`          | `--space-section`, a `clamp()`               |
+ * | `layout.text_width`             | `--text-width`                               |
  * | `shape.button_style`            | `--button-background`, `--button-text`,      |
  * |                                 | `--button-border`, `--button-radius`         |
- * | `shape.shadow`                  | `--shadow-card`                              |
+ * | `shape.shadow`                  | `--shadow-card`, `--shadow-card-hover`       |
  *
  * Token names in snake_case become kebab-case. Values are final strings
  * (`#1e4fb8`, `1.5rem`, `700`), never `var()` chains, so an override reaches
@@ -45,7 +48,35 @@ export interface ThemeOverrides {
 const BLACK = "#000000";
 const WHITE = "#ffffff";
 
-const SOFT_SHADOW = "0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08)";
+/** The screen widths a fluid size runs between, as in solise-domain. */
+const PHONE_WIDTH_PX = 375;
+const DESKTOP_WIDTH_PX = 1280;
+const ROOT_FONT_PX = 16;
+
+/** A card's shadow at rest and under the pointer, for each `shape.shadow`. */
+function shadows(
+  shadow: ThemeTokens["shape"]["shadow"],
+  colours: ThemeColours,
+): { readonly rest: string; readonly hover: string } {
+  switch (shadow) {
+    case "subtle":
+      return {
+        rest: "0 1px 2px rgb(0 0 0 / 0.05), 0 2px 8px rgb(0 0 0 / 0.06)",
+        hover: "0 2px 4px rgb(0 0 0 / 0.06), 0 8px 20px rgb(0 0 0 / 0.1)",
+      };
+    case "soft":
+      return {
+        rest: "0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08)",
+        hover: "0 2px 4px rgb(0 0 0 / 0.07), 0 12px 28px rgb(0 0 0 / 0.12)",
+      };
+    case "glow":
+      // A dark shadow cannot be seen on a dark page: the ring carries it.
+      return {
+        rest: `0 0 0 1px ${colours.border}, 0 8px 24px rgb(0 0 0 / 0.5)`,
+        hover: `0 0 0 1px ${colours.primary}, 0 12px 32px rgb(0 0 0 / 0.6)`,
+      };
+  }
+}
 
 function linear(channel: number): number {
   const value = channel / 255;
@@ -98,6 +129,25 @@ export function resolveColours(
 
 const rem = (value: number): string => `${String(value)}rem`;
 
+const rounded = (value: number): number => Math.round(value * 10000) / 10000;
+
+/**
+ * A fluid size as CSS: `at_phone` up to a 375px screen, `at_desktop` from a
+ * 1280px one, and a straight line between, written as a `clamp()`. A size
+ * that does not change is written plainly.
+ */
+export function fluid(size: {
+  readonly at_phone: number;
+  readonly at_desktop: number;
+}): string {
+  if (size.at_phone === size.at_desktop) return rem(size.at_phone);
+  const slope =
+    ((size.at_desktop - size.at_phone) * ROOT_FONT_PX) /
+    (DESKTOP_WIDTH_PX - PHONE_WIDTH_PX);
+  const start = size.at_phone - (slope * PHONE_WIDTH_PX) / ROOT_FONT_PX;
+  return `clamp(${rem(size.at_phone)}, ${rem(rounded(start))} + ${String(rounded(slope * 100))}vw, ${rem(size.at_desktop)})`;
+}
+
 function colourVariables(colours: ThemeColours): Record<CssProperty, string> {
   return {
     "--color-background": colours.background,
@@ -121,12 +171,13 @@ function typeVariables(tokens: ThemeTokens): Record<CssProperty, string> {
     "--font-heading-weight": String(typography.heading_weight),
     "--line-height-body": String(typography.body_line_height),
     "--line-height-heading": String(typography.heading_line_height),
-    "--text-small": rem(scale.small),
-    "--text-body": rem(scale.body),
-    "--text-lead": rem(scale.lead),
-    "--text-subheading": rem(scale.subheading),
-    "--text-heading": rem(scale.heading),
-    "--text-display": rem(scale.display),
+    "--tracking-heading": `${String(typography.heading_letter_spacing)}em`,
+    "--text-small": fluid(scale.small),
+    "--text-body": fluid(scale.body),
+    "--text-lead": fluid(scale.lead),
+    "--text-subheading": fluid(scale.subheading),
+    "--text-heading": fluid(scale.heading),
+    "--text-display": fluid(scale.display),
   };
 }
 
@@ -135,16 +186,17 @@ function shapeVariables(
   colours: ThemeColours,
 ): Record<CssProperty, string> {
   const { shape } = tokens;
-  const outline = shape.button_style === "outline";
+  const shadow = shadows(shape.shadow, colours);
   return {
     "--radius-small": rem(shape.radius_small),
     "--radius-large": rem(shape.radius_large),
-    "--button-background": outline ? "transparent" : colours.primary,
-    "--button-text": outline ? colours.primary : colours.on_primary,
+    "--button-background": colours.primary,
+    "--button-text": colours.on_primary,
     "--button-border": colours.primary,
     "--button-radius":
       shape.button_style === "pill" ? "999px" : rem(shape.radius_small),
-    "--shadow-card": shape.shadow === "soft" ? SOFT_SHADOW : "none",
+    "--shadow-card": shadow.rest,
+    "--shadow-card-hover": shadow.hover,
   };
 }
 
@@ -173,6 +225,8 @@ export function themeVariables(
     ...space,
     ...shapeVariables(tokens, colours),
     "--content-width": rem(tokens.layout.content_width),
+    "--space-section": fluid(tokens.layout.section_space),
+    "--text-width": `${String(tokens.layout.text_width)}ch`,
   };
 }
 

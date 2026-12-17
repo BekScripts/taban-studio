@@ -19,6 +19,8 @@ import { themes } from "@solise/site-types";
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
 import type { MediaResolver, RenderState, VideoResolver } from "./context.tsx";
 import { buildCss, classNamesIn } from "./css/build.ts";
+import { fontCss } from "./fonts.ts";
+import type { FontResolver } from "./fonts.ts";
 import { LAYOUTS, withOtherLayouts } from "./layouts.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { PageSection } from "./sections.tsx";
@@ -38,6 +40,12 @@ export interface CatalogSource {
 export interface CatalogOptions {
   /** The footer's copyright year in full-page views. Defaults to this year. */
   readonly year?: number;
+  /**
+   * Where the caller put the font files. The catalog shows every theme, so
+   * it needs every file in `FONT_FILES`. Without it, pages use the device's
+   * own fonts.
+   */
+  readonly resolveFont?: FontResolver;
 }
 
 /** One catalog page: its path inside the output folder, and its HTML. */
@@ -117,6 +125,13 @@ function scopeFor(site: SiteFile): Scope {
   return { className, css: themeCss(`.${className}`, id, site.theme) };
 }
 
+/**
+ * The `@font-face` rules for every theme, set once per catalog build. A
+ * catalog page shows several themes, and a browser only downloads the files
+ * a page's text actually uses, so no file is preloaded.
+ */
+let fontRules = "";
+
 /** A catalog document: the fixed head, then the body given. */
 async function document(
   title: string,
@@ -138,7 +153,8 @@ async function document(
       <body className={bodyClassName}>{body}</body>
     </html>,
   );
-  const themeRules = [...new Set(scopes.map((scope) => scope.css))].join("");
+  const themeRules =
+    fontRules + [...new Set(scopes.map((scope) => scope.css))].join("");
   const css = await buildCss(classNamesIn(markup));
   const html = markup
     .replace(THEME_SLOT, () => `<style data-theme="">${themeRules}</style>`)
@@ -457,6 +473,10 @@ export async function renderCatalog(
   options: CatalogOptions = {},
 ): Promise<CatalogPage[]> {
   const year = options.year ?? new Date().getFullYear();
+  fontRules =
+    options.resolveFont === undefined
+      ? ""
+      : fontCss(THEME_IDS, options.resolveFont);
   const pages: CatalogPage[] = [
     { path: "index.html", html: await index(sources) },
   ];

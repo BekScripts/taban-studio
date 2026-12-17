@@ -5,6 +5,8 @@
 import { createContext, useContext } from "react";
 import type { Page, Placeholder, SiteFile } from "@solise/site-types";
 
+import type { FontResolver } from "./fonts.ts";
+
 /** `preview` marks placeholders with a badge; `publish` refuses them. */
 export type RenderMode = "preview" | "publish";
 
@@ -53,6 +55,12 @@ export interface RenderContext {
   readonly resolveVideo: VideoResolver;
   /** The footer's copyright year. Defaults to the current year. */
   readonly year?: number;
+  /**
+   * Where the caller put the theme's font files (`themeFontFiles`). When
+   * given, every page loads the theme's web fonts from those addresses and
+   * preloads them. Without it, pages use the device's own fonts.
+   */
+  readonly resolveFont?: FontResolver;
   /**
    * The address of the site's SVG icon, such as `/favicon.svg`. When given,
    * every page's head links it; the caller writes the file.

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { BookingSection } from "@solise/site-types";
 
-import { Button, Heading, Section, Text } from "../blocks/index.ts";
+import { Button, Heading, Icon, Section, Text } from "../blocks/index.ts";
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
 
@@ -51,9 +51,10 @@ export function Booking({
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-tap min-w-tap items-center"
+                    className="inline-flex min-h-tap min-w-tap items-center gap-2"
                   >
                     Open booking in a new tab
+                    <Icon name="external-link" />
                   </a>
                 </>
               )
