@@ -1,6 +1,6 @@
 ---
 name: frontend-package
-description: Create, structure, rename, or remove a package or app under web/. Covers when to make an app versus a package, the @solise/ naming rule, the files to create, registering it in the pnpm workspace, the src/index.ts public entry point, what belongs in web/mockups/ and what never does, and the generated packages that are never edited by hand. Use whenever the task mentions web/, a front-end package, a Next.js or Astro app, a pnpm workspace member, a mockup, or a prototype.
+description: Create, structure, rename, or remove a package or app under web/. Covers when to make an app versus a package, the @solise/ naming rule, the files to create, registering it in the pnpm workspace, the src/index.ts public entry point, what belongs in web/mockups/ and what never does, and the generated packages that are never edited by hand. Use whenever the task mentions web/, a front-end package, a Next.js app, the static builder, a pnpm workspace member, a mockup, or a prototype.
 ---
 
 # Front-end packages and apps
@@ -85,11 +85,54 @@ package needs no registration beyond its own files.
 
 ## Create an app
 
-The first app is created by its roadmap task (2.2 for `studio`, 1.4 for
-`builder`), which adds `"apps/*"` to `pnpm-workspace.yaml` and extends this
-skill with the app's file template. Until then, follow the package template and
-add the framework's own config. An app has a `typecheck` script, a `src/`, and
-tests under `src/`. It may import packages; a package never imports an app.
+`pnpm-workspace.yaml` matches `apps/*`, and Vitest collects
+`apps/*/src/**/*.test.ts`, so an app needs no registration beyond its own
+files. An app has a `typecheck` script, a `src/`, and tests under `src/`. It
+may import packages; a package never imports an app.
+
+The first app is `@solise/builder` (task 1.4, ADR 0011), a plain Node
+program with no framework. Use it as the template for an app that runs from
+the command line:
+
+`web/apps/NAME/package.json`:
+
+```json
+{
+  "name": "@solise/NAME",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node --import @solise/sections/jsx-loader src/cli.ts"
+  }
+}
+```
+
+- `src/cli.ts` parses arguments with `node:util`'s `parseArgs`, calls one
+  function from the app, prints a stopped run's reason without a stack
+  trace, and sets the exit code. It ends with
+  `if (import.meta.main) { process.exitCode = await main(…); }`, so tests can
+  import `main`.
+- `src/index.ts` exports that function and its types, like a package.
+- An app that renders sections imports `@solise/sections`, whose `.tsx`
+  files Node cannot run by itself: start it with
+  `node --import @solise/sections/jsx-loader`. Its `tsconfig.json` then also
+  needs `"jsx": "react-jsx"` and the `DOM` libraries, because the type check
+  follows the import into those files.
+- A root `make` target runs the script with
+  `$(WEB) --silent --filter @solise/NAME run build …`, passing paths through
+  `$(abspath …)`: pnpm runs the script from the app's folder, not the
+  caller's.
+- An app that needs something from Python calls a script in `scripts/`
+  through `uv run`, as `src/validate.ts` does. It never re-implements a rule
+  the Python side owns.
+
+The team app (`studio`, task 2.2) adds its framework's own config and
+extends this section.
 
 ## Dependencies
 
@@ -108,7 +151,7 @@ Never edit `pnpm-lock.yaml` by hand. Vet a new dependency the same way the
 younger than its minimum release age; pick the previous release rather than
 adding a `minimumReleaseAgeExclude` entry.
 
-Do not add a framework (React, Next.js, Astro, Tailwind) before the task that
+Do not add a framework (React, Next.js, Tailwind) before the task that
 needs it. React and Tailwind v4 arrived with `@solise/sections` in task 1.3a;
 anything that draws part of a client site is a section, and follows the
 `site-section` skill rather than this one.
