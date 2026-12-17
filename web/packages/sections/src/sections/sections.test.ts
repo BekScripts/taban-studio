@@ -29,7 +29,7 @@ import { themes } from "@solise/site-types";
 import { describe, expect, it } from "vitest";
 
 import { PANELS } from "../blocks/backdrop.tsx";
-import { LAYOUTS, withOtherLayouts } from "../layouts.ts";
+import { LAYOUTS, withLayoutsShifted, withOtherLayouts } from "../layouts.ts";
 import { UnpublishablePlaceholderError } from "../placeholders.ts";
 import type { RenderMode } from "../context.tsx";
 import {
@@ -806,8 +806,8 @@ describe("reviews", () => {
     "hides the stars from screen readers and says the rating in words (%s)",
     async (layout) => {
       const doc = await page(siteWith([{ ...REVIEWS, layout }]));
-      const first = doc.querySelector("#reviews li");
-      const stars = first?.querySelector('[aria-hidden="true"]');
+      const first = doc.querySelector("#reviews figure");
+      const stars = first?.querySelector('[aria-hidden="true"]:has(svg)');
 
       // Five star icons, the first four filled.
       expect(
@@ -832,14 +832,13 @@ describe("reviews", () => {
     "a review without a rating has no stars and no gap for them (%s)",
     async (layout) => {
       const doc = await page(siteWith([{ ...REVIEWS, layout }]));
-      const unrated = doc.querySelectorAll("#reviews li")[1];
+      // The second review is never the featured one, so it is a plain card.
+      const unrated = doc.querySelectorAll("#reviews figure")[1];
 
       expect(unrated?.textContent).not.toMatch(/Rated/);
       expect(unrated?.querySelector('svg[data-icon="star"]')).toBeNull();
       expect(unrated?.querySelector('[aria-hidden="true"]')).toBeNull();
-      expect(unrated?.querySelector("figure")?.firstElementChild?.tagName).toBe(
-        "BLOCKQUOTE",
-      );
+      expect(unrated?.firstElementChild?.tagName).toBe("BLOCKQUOTE");
     },
   );
 
@@ -1752,4 +1751,306 @@ describe("the phone menu", () => {
     }
     expect(menu?.hasAttribute("open")).toBe(false);
   });
+});
+
+describe("services tiles", () => {
+  const services = (count: number, icons: boolean) =>
+    Array.from({ length: count }, (_, index) => ({
+      name: `Service ${String(index + 1)}`,
+      description:
+        index === 0
+          ? "A long description that runs over several lines in a narrow tile, and is shown in full: never clamped, cut short or hidden."
+          : "Short.",
+      ...(icons ? { icon: "scissors" } : {}),
+      image_id: "drain-photo",
+    })) as unknown as ServicesSection["items"];
+
+  it("are two to a row on phones and three from md, in a row that wraps and centres", async () => {
+    const doc = await page(
+      siteWith([{ ...SERVICES, layout: "tiles", items: services(5, true) }]),
+    );
+    const list = doc.querySelector("#services ul");
+
+    expect(list?.className).toBe("mt-6 tiles md:tiles-3");
+    expect(list?.querySelectorAll(":scope > li.tile")).toHaveLength(5);
+  });
+
+  it.each([
+    [7, false],
+    [8, true],
+    [12, true],
+  ])(
+    "with %i services take a fourth column from lg: %s",
+    async (count, four) => {
+      const doc = await page(
+        siteWith([
+          { ...SERVICES, layout: "tiles", items: services(count, true) },
+        ]),
+      );
+
+      expect(
+        doc.querySelector("#services ul")?.className.includes("lg:tiles-4"),
+      ).toBe(four);
+    },
+  );
+
+  it("show every description in full, with nothing that clamps or cuts text", async () => {
+    const items = services(3, true);
+    const doc = await page(siteWith([{ ...SERVICES, layout: "tiles", items }]));
+
+    expect(text(doc.querySelector("#services li p"))).toBe(
+      items[0].description,
+    );
+    for (const element of doc.querySelectorAll("#services *")) {
+      expect(element.getAttribute("class") ?? "").not.toMatch(
+        /line-clamp|truncate|text-ellipsis|overflow-hidden|max-h-|h-\d/,
+      );
+    }
+  });
+
+  it("stretch every tile in a row to the tallest: the row is a flex row that stretches", async () => {
+    // The tiles utility sets align-items: stretch, and no tile sets its own
+    // height or alignment, so tiles in a row are equal in height.
+    const doc = await page(
+      siteWith([{ ...SERVICES, layout: "tiles", items: services(4, true) }]),
+    );
+    const css = doc.querySelector("style[data-css]")?.textContent ?? "";
+
+    expect(css).toMatch(/\.tiles\{[^}]*align-items:stretch/);
+    for (const tile of doc.querySelectorAll("#services li")) {
+      expect(tile.className).not.toMatch(/self-|h-|items-start/);
+    }
+  });
+
+  it("show each service's icon when every one has one, and never a picture", async () => {
+    const doc = await page(
+      siteWith([{ ...SERVICES, layout: "tiles", items: services(3, true) }]),
+    );
+
+    expect(
+      [...doc.querySelectorAll("#services li svg")].map((icon) =>
+        icon.getAttribute("data-icon"),
+      ),
+    ).toEqual(["scissors", "scissors", "scissors"]);
+    expect(doc.querySelector("#services img")).toBeNull();
+  });
+
+  it("show a tick on every tile when one service has no icon", async () => {
+    const items = services(3, true);
+    const withOneMissing = [
+      items[0],
+      { name: "No icon" },
+      ...items.slice(2),
+    ] as unknown as ServicesSection["items"];
+    const doc = await page(
+      siteWith([{ ...SERVICES, layout: "tiles", items: withOneMissing }]),
+    );
+
+    expect(
+      [...doc.querySelectorAll("#services li svg")].map((icon) =>
+        icon.getAttribute("data-icon"),
+      ),
+    ).toEqual(["check", "check", "check"]);
+  });
+});
+
+describe("featured reviews", () => {
+  const FEATURED: ReviewsSection = {
+    ...REVIEWS,
+    layout: "featured",
+    items: [
+      {
+        reviewer_name: "First In Order",
+        text: "Written first.\nShown first, whatever its rating.",
+        rating: 3,
+        source: "client_provided",
+      },
+      {
+        reviewer_name: "Higher Rated",
+        text: "Rated higher, but second.",
+        rating: 5,
+        source: "client_provided",
+      },
+      {
+        reviewer_name: "Third",
+        text: "Third in order.",
+        source: "client_provided",
+      },
+    ],
+  };
+
+  it("features the first review in order, never the highest rated", async () => {
+    const doc = await page(siteWith([FEATURED]));
+    const featured = doc.querySelector("#reviews figure[data-featured]");
+
+    expect(doc.querySelectorAll("#reviews figure[data-featured]")).toHaveLength(
+      1,
+    );
+    expect(featured?.querySelector("blockquote")?.textContent).toBe(
+      "Written first.\nShown first, whatever its rating.",
+    );
+    expect(featured?.querySelector("strong")?.textContent).toBe(
+      "First In Order",
+    );
+    expect(
+      [...doc.querySelectorAll("#reviews ul figure strong")].map(
+        (name) => name.textContent,
+      ),
+    ).toEqual(["Higher Rated", "Third"]);
+  });
+
+  it("shows the featured text large and in full, with a quote mark hidden from screen readers", async () => {
+    const doc = await page(siteWith([FEATURED]));
+    const featured = doc.querySelector("#reviews figure[data-featured]");
+    const mark = featured?.firstElementChild;
+
+    expect(featured?.querySelector("blockquote p")?.className).toContain(
+      "text-lead",
+    );
+    expect(mark?.getAttribute("aria-hidden")).toBe("true");
+    expect(mark?.textContent).toBe("“");
+  });
+
+  it("shows no summary figure: no average, count or total", async () => {
+    const doc = await page(siteWith([FEATURED]));
+    const main = text(doc.querySelector("main"));
+
+    expect(main).not.toMatch(
+      /average|reviews? in total|based on|\d+ reviews?/i,
+    );
+    // The only figures are each rated review's own "Rated N out of 5".
+    expect(main.match(/\d+(\.\d+)?/g)).toEqual(["3", "5", "5", "5"]);
+  });
+
+  it("with a single review shows it large, with nothing below it", async () => {
+    const doc = await page(
+      siteWith([{ ...FEATURED, items: [FEATURED.items[0]] }]),
+    );
+    const section = doc.getElementById("reviews");
+
+    expect(section?.querySelectorAll("figure")).toHaveLength(1);
+    expect(section?.querySelector("figure[data-featured]")).not.toBeNull();
+    expect(section?.querySelector("ul")).toBeNull();
+  });
+});
+
+describe("the split call to action band", () => {
+  const SPLIT: CtaBandSection = { ...CTA, layout: "split" };
+
+  it("puts the text on one side and the action on the other from md up", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        { ...SPLIT, background_image_id: null },
+      ]),
+    );
+    const band = doc.getElementById("cta");
+    const split = band?.querySelector("[data-cta-split]");
+    const [words, action] = [...(split?.children ?? [])];
+
+    expect(band?.getAttribute("data-tone")).toBe("band");
+    expect(band?.className).toContain("bg-primary text-on-primary");
+    expect(split?.className).toContain("flex-col");
+    expect(split?.className).toContain(
+      "md:flex-row md:items-center md:justify-between",
+    );
+    expect(words?.querySelector("h2")).not.toBeNull();
+    expect(text(words ?? null)).toContain("we'll send a price");
+    expect(action?.querySelector("a")?.className).toContain(
+      "bg-on-primary text-primary",
+    );
+  });
+
+  it("with an image puts the split on a solid primary panel", async () => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, SPLIT]));
+    const panel = doc.querySelector('#cta [data-panel="primary"]');
+
+    expect(panel?.querySelector("[data-cta-split]")).not.toBeNull();
+    expect(panel?.className).toContain("bg-primary text-on-primary");
+  });
+
+  it("is left out of the tone count, like the other bands", async () => {
+    const doc = await page(
+      siteWith([{ ...HERO, media_id: null }, SPLIT, SERVICES]),
+    );
+
+    expect(doc.getElementById("services")?.getAttribute("data-tone")).toBe(
+      "surface",
+    );
+  });
+});
+
+describe("the overlapping about", () => {
+  const OVERLAP: AboutSection = { ...ABOUT, layout: "overlap" };
+
+  it("puts the text on a solid card in the other tone, never on the picture", async () => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, OVERLAP]));
+    const frame = doc.querySelector("#about [data-about-overlap]");
+    const [picture, card] = [...(frame?.children ?? [])];
+
+    expect(doc.getElementById("about")?.getAttribute("data-tone")).toBe(
+      "surface",
+    );
+    expect(picture?.tagName).toBe("IMG");
+    expect(card?.getAttribute("data-about-card")).toBe("");
+    expect(card?.className).toContain("bg-background");
+    expect(card?.className).toContain("shadow-card");
+    expect(card?.querySelector("h2")).not.toBeNull();
+    expect(card?.querySelectorAll("p")).toHaveLength(2);
+    // The picture holds no text.
+    expect(picture?.children).toHaveLength(0);
+  });
+
+  it("stays inside the content column on phones: inset, and pulled up only by a little", async () => {
+    const doc = await page(siteWith([OVERLAP]));
+    const card = doc.querySelector("#about [data-about-card]");
+
+    // Side margins inside the column, no negative side margin, no width
+    // wider than its parent: it cannot widen the page.
+    expect(card?.className).toContain("mx-4");
+    expect(card?.className).not.toMatch(/-mx-|-ml-|-mr-|w-screen|translate-x/);
+    expect(card?.className).toContain("-mt-6");
+  });
+
+  it("without an image is a centred text column", async () => {
+    const doc = await page(siteWith([{ ...OVERLAP, image_id: null }]));
+
+    expect(doc.querySelector("#about [data-about-overlap]")).toBeNull();
+    expect(doc.querySelector("#about .mx-auto.md\\:w-2\\/3 h1")).not.toBeNull();
+  });
+});
+
+describe("a fine heading face", () => {
+  /** The sizes a heading may have: subheading (22px at 375px in soft) and up. */
+  const HEADING_SIZES = ["text-subheading", "text-heading", "text-display"];
+
+  it.each(["soft"] as const)(
+    "is set only at heading sizes in the %s theme, never for body, small or label text",
+    async (theme) => {
+      const full = loadSample("full");
+      for (const site of [
+        full,
+        withOtherLayouts(full),
+        withLayoutsShifted(full, 2),
+      ]) {
+        site.theme = { id: theme };
+        for (const { slug } of site.pages) {
+          const doc = await page(site, "preview", slug);
+          for (const element of doc.querySelectorAll(
+            "h1, h2, h3, h4, .font-heading",
+          )) {
+            if (element.classList.contains("sr-only")) continue;
+            expect(
+              HEADING_SIZES.some((size) => element.classList.contains(size)),
+              element.outerHTML.slice(0, 120),
+            ).toBe(true);
+          }
+          // A review's name is body text: never in the heading face.
+          for (const name of doc.querySelectorAll("figcaption strong")) {
+            expect(name.className).toBe("");
+          }
+        }
+      }
+    },
+  );
 });

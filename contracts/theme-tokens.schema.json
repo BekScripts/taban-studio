@@ -60,7 +60,11 @@
             "inter",
             "fraunces",
             "source-sans-3",
-            "archivo"
+            "archivo",
+            "cormorant",
+            "jost",
+            "playfair-display",
+            "figtree"
           ],
           "type": "string"
         },

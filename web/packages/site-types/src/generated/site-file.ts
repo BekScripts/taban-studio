@@ -472,9 +472,9 @@ export interface ServicesSection {
    */
   items: [ServiceItem, ...ServiceItem[]];
   /**
-   * How the services are arranged.
+   * How the services are arranged. tiles: compact icon-led tiles, for many short services.
    */
-  layout: "grid" | "list";
+  layout: "grid" | "list" | "tiles";
   type: "services";
 }
 /**
@@ -597,9 +597,9 @@ export interface AboutSection {
    */
   image_id?: string | null;
   /**
-   * How text and image are arranged.
+   * How text and image are arranged. overlap: a large image with the text on a card overlapping its edge.
    */
-  layout: "split" | "stacked";
+  layout: "split" | "stacked" | "overlap";
   type: "about";
 }
 /**
@@ -625,9 +625,9 @@ export interface ReviewsSection {
    */
   items: [Review, ...Review[]];
   /**
-   * How the reviews are arranged.
+   * How the reviews are arranged. featured: the first review, in the order written here, shown large, and the rest below it. Never chosen by rating.
    */
-  layout: "carousel" | "grid";
+  layout: "carousel" | "grid" | "featured";
   type: "reviews";
 }
 /**
@@ -726,9 +726,9 @@ export interface CtaBandSection {
    */
   id: string;
   /**
-   * How wide the band is.
+   * How the band is arranged. split: the text on one side and the action on the other.
    */
-  layout: "full_width" | "inset";
+  layout: "full_width" | "inset" | "split";
   /**
    * A supporting line.
    */
@@ -856,7 +856,7 @@ export interface Theme {
   /**
    * The theme's id: one of the themes in the catalogue.
    */
-  id: "clean" | "warm" | "bold";
+  id: "clean" | "warm" | "bold" | "soft" | "rich";
   /**
    * Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface.
    */

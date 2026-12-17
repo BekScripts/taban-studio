@@ -42,7 +42,7 @@ const ROLES: readonly ColourRole[] = [
   "on_accent",
 ];
 // The brief's order. Any theme added later is shown after these.
-const ORDER: readonly string[] = ["clean", "warm", "bold"];
+const ORDER: readonly string[] = ["clean", "warm", "bold", "soft", "rich"];
 const ids = (Object.keys(themes) as ThemeId[]).sort(
   (a, b) =>
     (ORDER.indexOf(a) + 1 || ORDER.length + 1) -

@@ -183,6 +183,14 @@
           ]
         },
         {
+          "id": "about",
+          "type": "about",
+          "layout": "overlap",
+          "heading": "Who mows your lawn",
+          "body": "Clovermint is two people and one van. The same crew comes to your garden every visit, so they know where the soft ground is and which gate sticks.\n\nWe started by mowing for neighbours on weekends. Now it is the whole week, and we still keep the round small enough to be on time.",
+          "image_id": "mowing"
+        },
+        {
           "id": "gallery",
           "type": "gallery",
           "layout": "grid",
@@ -198,7 +206,7 @@
         {
           "id": "reviews",
           "type": "reviews",
-          "layout": "carousel",
+          "layout": "featured",
           "heading": "What customers say",
           "items": [
             {
@@ -223,7 +231,7 @@
         {
           "id": "get-a-quote",
           "type": "cta_band",
-          "layout": "inset",
+          "layout": "split",
           "heading": "Find out what your lawn would cost",
           "text": "Tell us roughly how big it is and we will send a price per visit, usually the same day.",
           "background_image_id": "mowing"

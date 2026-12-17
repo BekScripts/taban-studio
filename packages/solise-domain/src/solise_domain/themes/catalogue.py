@@ -21,7 +21,7 @@ from solise_domain.themes.tokens import (
     TypeScale,
 )
 
-ThemeId = Literal["clean", "warm", "bold"]
+ThemeId = Literal["clean", "warm", "bold", "soft", "rich"]
 """The id of a theme in `THEMES`. A site file's `theme.id` must be one of these."""
 
 SYSTEM_SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -71,6 +71,54 @@ ARCHIVO = FontFace(
     size_adjust=98.7,
     ascent_override=88.96,
     descent_override=21.28,
+    line_gap_override=0,
+)
+
+
+CORMORANT = FontFace(
+    family="Cormorant",
+    file="cormorant",
+    weight_min=300,
+    weight_max=700,
+    fallback_font="Georgia",
+    size_adjust=88.16,
+    ascent_override=104.81,
+    descent_override=32.56,
+    line_gap_override=0,
+)
+"""Headings only: its letters are small and fine, so it is never used below
+22px on a phone, and never for body text, small print or labels."""
+JOST = FontFace(
+    family="Jost",
+    file="jost",
+    weight_min=100,
+    weight_max=900,
+    fallback_font="Arial",
+    size_adjust=96.01,
+    ascent_override=111.45,
+    descent_override=39.06,
+    line_gap_override=0,
+)
+PLAYFAIR = FontFace(
+    family="Playfair Display",
+    file="playfair-display",
+    weight_min=400,
+    weight_max=900,
+    fallback_font="Georgia",
+    size_adjust=101.39,
+    ascent_override=106.72,
+    descent_override=24.76,
+    line_gap_override=0,
+)
+FIGTREE = FontFace(
+    family="Figtree",
+    file="figtree",
+    weight_min=300,
+    weight_max=900,
+    fallback_font="Arial",
+    size_adjust=100.72,
+    ascent_override=94.32,
+    descent_override=24.82,
     line_gap_override=0,
 )
 
@@ -193,7 +241,83 @@ _BOLD = ThemeTokens(
     layout=ThemeLayout(content_width=76, section_space=_size(2.5, 4.5), text_width=68),
 )
 
+# Light, calm and elegant: beauty and wellness (salons, spas, refined barbers).
+_SOFT = ThemeTokens(
+    colours=ThemeColours(
+        background="#fdfaf8",
+        surface="#f4ebe8",
+        text="#2b2630",
+        muted_text="#5e5562",
+        border="#978a90",
+        primary="#8a3f5c",
+        on_primary="#ffffff",
+        accent="#4f7a64",
+        on_accent="#ffffff",
+    ),
+    scrim=ThemeScrim(colour="#2b1f27", opacity=0.66, text="#ffffff"),
+    typography=ThemeTypography(
+        heading_font=_stack(CORMORANT, SYSTEM_SERIF),
+        body_font=_stack(JOST, SYSTEM_SANS),
+        heading_face=CORMORANT,
+        body_face=JOST,
+        heading_weight=600,
+        body_line_height=1.6,
+        heading_line_height=1.1,
+        heading_letter_spacing=0,
+        # Cormorant sets small: every heading size is about a tenth larger
+        # than the other themes', and the smallest is 22px on a phone.
+        scale=TypeScale(
+            small=_size(0.875, 0.9375),
+            body=_size(1.0625, 1.125),
+            lead=_size(1.1875, 1.3125),
+            subheading=_size(1.375, 1.75),
+            heading=_size(1.75, 2.625),
+            display=_size(2.375, 3.75),
+        ),
+    ),
+    space=(0.25, 0.5, 1, 1.5, 2, 3, 5),
+    shape=ThemeShape(radius_small=0.5, radius_large=1.5, button_style="pill", shadow="soft"),
+    layout=ThemeLayout(content_width=68, section_space=_size(3, 5.5), text_width=68),
+)
+
+# Warm, deep and appetising: food and hospitality (restaurants, cafes, bakeries).
+_RICH = ThemeTokens(
+    colours=ThemeColours(
+        background="#1b1310",
+        surface="#2a1c17",
+        text="#f8f0e6",
+        muted_text="#cbb9a8",
+        border="#8b7362",
+        primary="#e8b45c",
+        on_primary="#1b1310",
+        accent="#b84a28",
+        on_accent="#ffffff",
+    ),
+    scrim=ThemeScrim(colour="#140d0a", opacity=0.62, text="#fff8ef"),
+    typography=ThemeTypography(
+        heading_font=_stack(PLAYFAIR, SYSTEM_SERIF),
+        body_font=_stack(FIGTREE, SYSTEM_SANS),
+        heading_face=PLAYFAIR,
+        body_face=FIGTREE,
+        heading_weight=700,
+        body_line_height=1.6,
+        heading_line_height=1.1,
+        heading_letter_spacing=-0.01,
+        scale=TypeScale(
+            small=_size(0.875, 0.875),
+            body=_size(1, 1.0625),
+            lead=_size(1.125, 1.25),
+            subheading=_size(1.25, 1.5),
+            heading=_size(1.625, 2.375),
+            display=_size(2.125, 3.375),
+        ),
+    ),
+    space=(0.25, 0.5, 0.75, 1, 1.5, 2.5, 4),
+    shape=ThemeShape(radius_small=0.375, radius_large=0.75, button_style="solid", shadow="glow"),
+    layout=ThemeLayout(content_width=72, section_space=_size(2.75, 5), text_width=68),
+)
+
 THEMES: Mapping[ThemeId, ThemeTokens] = MappingProxyType(
-    {"clean": _CLEAN, "warm": _WARM, "bold": _BOLD}
+    {"clean": _CLEAN, "warm": _WARM, "bold": _BOLD, "soft": _SOFT, "rich": _RICH}
 )
 """Every theme, keyed by id. Read-only."""

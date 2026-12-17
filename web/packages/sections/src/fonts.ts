@@ -30,6 +30,12 @@ const PACKAGE_FILES: Readonly<Record<FontFile, string>> = {
   "source-sans-3":
     "@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2",
   archivo: "@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2",
+  cormorant:
+    "@fontsource-variable/cormorant/files/cormorant-latin-wght-normal.woff2",
+  jost: "@fontsource-variable/jost/files/jost-latin-wght-normal.woff2",
+  "playfair-display":
+    "@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2",
+  figtree: "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
 };
 
 /** Every font file this package ships. */

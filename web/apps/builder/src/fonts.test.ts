@@ -188,8 +188,12 @@ describe("the catalog", () => {
         .map((file) => file.replace(/-[0-9a-f]{8}\.woff2$/, "")),
     ).toEqual([
       "fonts/archivo",
+      "fonts/cormorant",
+      "fonts/figtree",
       "fonts/fraunces",
       "fonts/inter",
+      "fonts/jost",
+      "fonts/playfair-display",
       "fonts/source-sans-3",
     ]);
     for (const file of files.filter((name) => name.endsWith(".html"))) {

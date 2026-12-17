@@ -5,7 +5,7 @@ title: View the section catalog
 
 # View the section catalog
 
-See every section type, in both layouts and all three themes, on your
+See every section type, in every layout and all five themes, on your
 computer or your phone. Use it to judge design changes to the section
 library.
 
