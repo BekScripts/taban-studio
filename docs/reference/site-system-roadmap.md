@@ -133,7 +133,7 @@ solise-digitals/
     - [x] **1.3c Last five sections.** `reviews`, `gallery`, `quote_form`, `booking`, `faq`, two layouts each.
 - [x] **1.4 Static builder** (M). Creates `web/apps/builder`: site file to a static site folder with optimized images, per-page titles, sitemap, robots. Runs from one command so the back end can call it. Done when: a fixture site scores at least 95 mobile performance and 100 accessibility in Lighthouse.
 - [x] **1.5 Fixture sites** (S). Three fictional businesses (plumber, salon, lawn care) as site files, used as test data from here on. Done when: all three build cleanly.
-- [ ] **1.6 Section catalog** (S). A page showing every section, layout and theme combination, for design review. Done when: Aziz can review the whole library on a phone.
+- [x] **1.6 Section catalog** (S). A page showing every section, layout and theme combination, for design review. Done when: Aziz can review the whole library on a phone.
 
 ### Phase 2 — Back end and team app
 *Goal: the team can create a client, fill in details, and shape the site by hand with live preview.*
