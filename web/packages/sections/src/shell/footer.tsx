@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import type { PostalAddress, SocialLinks } from "@solise/site-types";
+import type { SocialLinks } from "@solise/site-types";
 
+import { AddressWithDirections } from "../blocks/address.tsx";
 import { Icon } from "../blocks/icon.tsx";
 import { OpeningHoursList } from "../blocks/opening-hours.tsx";
 import { ServiceAreaList } from "../blocks/service-areas.tsx";
@@ -21,19 +22,6 @@ const SOCIAL: readonly (readonly [keyof SocialLinks, string])[] = [
   ["google_business_profile", "Google"],
   ["yelp", "Yelp"],
 ];
-
-function Address({ address }: { readonly address: PostalAddress }): ReactNode {
-  return (
-    <address className="flex items-start gap-2 not-italic">
-      <Icon name="map-pin" className="mt-1" />
-      <span>
-        {address.street}
-        <br />
-        {address.city}, {address.region} {address.postal_code}
-      </span>
-    </address>
-  );
-}
 
 /**
  * The action bar: on phones, the site's primary action as one full-width
@@ -59,14 +47,19 @@ function ActionBar(): ReactNode {
 }
 
 /**
- * The foot of every page: the name and tagline, contact details, service
- * areas, opening hours, the address if the business publishes one, social
- * links, and the year. No "powered by" line.
+ * The foot of every page: the name and tagline, the phone, where to find
+ * the business or where it works (by `business.serves`), opening hours,
+ * social links, and the year. No "powered by" line.
  */
 export function Footer(): ReactNode {
   const { site, context } = useRenderState();
   const { business } = site;
-  const areas = business.service_areas ?? [];
+  // Where the business meets its customers decides what the footer shows:
+  // the address and directions where they come to it, the service areas
+  // where it goes to them, both for both.
+  const visited = business.serves !== "on_site";
+  const travels = business.serves !== "at_location";
+  const areas = travels ? (business.service_areas ?? []) : [];
   const social = SOCIAL.flatMap(([key, label]) => {
     const href = business.social?.[key];
     return href ? [{ key, label, href }] : [];
@@ -88,11 +81,10 @@ export function Footer(): ReactNode {
               </p>
             )}
           </Fill>
-          {business.address == null ? null : (
-            <Fill value={business.address}>
-              {(address) => <Address address={address} />}
-            </Fill>
-          )}
+          {/* A business that only goes to its customers keeps its address
+              in the file but never shows it: many tradespeople work from
+              home. */}
+          {visited ? <AddressWithDirections /> : null}
         </div>
         {areas.length === 0 ? null : (
           <div className="flex flex-col gap-2">

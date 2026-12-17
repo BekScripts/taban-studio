@@ -26,6 +26,8 @@ export const LAYOUTS: Layouts = {
   quote_form: ["split", "centered"],
   booking: ["embed", "button"],
   faq: ["accordion", "two_column"],
+  location: ["split", "card"],
+  price_list: ["columns", "cards"],
 };
 
 /** The most layouts any section type has. */

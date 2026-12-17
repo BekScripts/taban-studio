@@ -25,15 +25,22 @@ import {
  *
  * - `tiles`: compact cards for many short services, each with its icon (or
  *   a tick, unless every service has one), its name and its description in
- *   small text, shown in full. Two to a row on phones, three from `md:`,
- *   four from `lg:` with eight or more; a short last row is centred and the
- *   tiles in a row are all as tall as the tallest. No pictures.
+ *   small text, shown in full, all left-aligned. On phones two to a row, or
+ *   one when any description is over 60 characters; three from `md:`, four
+ *   from `lg:` with eight or more. A short last row is centred and the tiles
+ *   in a row are all as tall as the tallest. No pictures.
  *
  * In the grid, a card shows its service's icon above the name when every
  * service has an icon and none has a picture.
  */
 /** From this many services, tiles take a fourth column on wide screens. */
 const MANY_TILES = 8;
+
+/**
+ * A description longer than this reads poorly in a phone's two narrow tile
+ * columns (two or three words a line), so the tiles go to one column there.
+ */
+const LONG_TILE_TEXT = 60;
 
 export function Services({
   section,
@@ -49,6 +56,11 @@ export function Services({
   // every service is enough there. In the grid a picture on any service
   // wins: a grid of cards never mixes pictures, icons and bare text.
   const listIcons = section.items.every((item) => item.icon != null);
+  const longText = section.items.some(
+    (item) =>
+      typeof item.description === "string" &&
+      item.description.length > LONG_TILE_TEXT,
+  );
   const gridIcons =
     listIcons && section.items.every((item) => item.image_id == null);
   return (
@@ -64,12 +76,12 @@ export function Services({
         </div>
         {section.layout === "tiles" ? (
           <ul
-            className={`mt-6 tiles md:tiles-3${section.items.length >= MANY_TILES ? " lg:tiles-4" : ""}`}
+            className={`mt-6 tiles ${longText ? "tiles-1" : "tiles-2"} md:tiles-3${section.items.length >= MANY_TILES ? " lg:tiles-4" : ""}`}
           >
             {section.items.map((item, index) => (
               <li
                 key={index}
-                className={`tile flex flex-col items-center gap-2 p-4 text-center ${card}`}
+                className={`tile flex flex-col items-start gap-2 p-4 ${card}`}
               >
                 <Icon
                   name={listIcons && item.icon != null ? item.icon : "check"}

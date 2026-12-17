@@ -6,12 +6,14 @@ import type { ButtonVariant } from "../blocks/button.tsx";
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
 import { formatPhone, quoteHref } from "../format.ts";
+import { actionLabel } from "../labels.ts";
 
 /**
  * The site's main call to action, from `primary_action`: call (a `tel:`
- * link), quote (the first quote form, or `#quote`), or booking (the booking
- * URL). A phone number or booking URL that is still a placeholder shows its
- * badge in preview and stops a publish. The header, the hero, the call to
+ * link), quote (the first quote form, or `#quote`), booking (the booking
+ * URL) or order (the order URL). Its words come from `actionLabel`, by the
+ * kind of business. A phone number, booking or order URL that is still a
+ * placeholder shows its badge in preview and stops a publish. The header, the hero, the call to
  * action band and the action bar on phones all show it, so they always go to
  * the same place.
  */
@@ -41,7 +43,7 @@ export function PrimaryAction({
     case "quote":
       return (
         <Button href={quoteHref(site, page)} variant={variant} full={full}>
-          Get a quote
+          {actionLabel("quote", business.kind)}
         </Button>
       );
     case "booking":
@@ -51,7 +53,19 @@ export function PrimaryAction({
         <Fill value={business.booking_url}>
           {(url) => (
             <Button href={url} variant={variant} full={full}>
-              Book online
+              {actionLabel("booking", business.kind)}
+            </Button>
+          )}
+        </Fill>
+      );
+    case "order":
+      // An order site without an order URL is rejected by the site file
+      // rules; render nothing rather than a dead button.
+      return business.order_url == null ? null : (
+        <Fill value={business.order_url}>
+          {(url) => (
+            <Button href={url} variant={variant} full={full}>
+              {actionLabel("order", business.kind)}
             </Button>
           )}
         </Fill>

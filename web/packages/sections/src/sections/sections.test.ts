@@ -17,6 +17,8 @@ import type {
   GallerySection,
   HeroSection,
   HighlightsSection,
+  LocationSection,
+  PriceListSection,
   QuoteFormSection,
   ReviewsSection,
   Section,
@@ -30,6 +32,8 @@ import { describe, expect, it } from "vitest";
 
 import { PANELS } from "../blocks/backdrop.tsx";
 import { LAYOUTS, withLayoutsShifted, withOtherLayouts } from "../layouts.ts";
+import { MAPS_SEARCH } from "../format.ts";
+import { actionLabel } from "../labels.ts";
 import { UnpublishablePlaceholderError } from "../placeholders.ts";
 import type { RenderMode } from "../context.tsx";
 import {
@@ -164,8 +168,42 @@ const HIGHLIGHTS: HighlightsSection = {
     { label: "We tidy up after ourselves", icon: "sparkles" },
   ],
 };
+const LOCATION: LocationSection = {
+  id: "find-us",
+  type: "location",
+  layout: "split",
+  heading: "Find the workshop",
+  intro: "Drop in during opening hours.",
+  notes: "Two parking spaces at the front.",
+  image_id: "van-photo",
+};
+const PRICES: PriceListSection = {
+  id: "prices",
+  type: "price_list",
+  layout: "columns",
+  heading: "Prices",
+  intro: "Fixed prices for the jobs we do most.",
+  groups: [
+    {
+      name: "Call-outs",
+      note: "Weekdays only.",
+      items: [
+        {
+          name: "First hour",
+          description: "Includes travel.",
+          price: "$85",
+          duration: "60 min",
+        },
+        { name: "Each extra hour", price: "$60" },
+      ],
+    },
+    { name: "Fitting", items: [{ name: "Outside tap", price: "from $120" }] },
+  ],
+};
 const SECTIONS = [
   HERO,
+  LOCATION,
+  PRICES,
   HIGHLIGHTS,
   SERVICES,
   ABOUT,
@@ -183,6 +221,14 @@ const SECTIONS = [
  * media, two service areas, a booking URL and the given sections on its
  * home page.
  */
+const ADDRESS = {
+  street: "1 Example Lane",
+  city: "Fictional Falls",
+  region: "Example State",
+  postal_code: "00000",
+  country: "US",
+};
+
 function siteWith(
   sections: readonly Section[],
   theme: ThemeId = "clean",
@@ -190,6 +236,10 @@ function siteWith(
   const site = loadSample("minimal");
   site.media = loadSample("full").media ?? [];
   site.business.service_areas = ["Fictional Falls", "North Example"];
+  // It both visits customers and has a workshop they can come to, so every
+  // section, including location, can be drawn for it.
+  site.business.serves = "both";
+  site.business.address = ADDRESS;
   site.business.booking_url = BOOKING_URL;
   site.theme = { id: theme };
   site.pages[0].sections = structuredClone([
@@ -216,6 +266,20 @@ function text(element: Element | null): string {
 
 /** What each section type must show, in either layout. */
 const CONTENT: Readonly<Record<string, (section: Element) => void>> = {
+  location(section) {
+    expect(text(section)).toContain("1 Example Lane");
+    expect(text(section)).toContain("Get directions");
+    expect(section.querySelector('a[href="tel:+15555550142"]')).not.toBeNull();
+    expect(section.querySelectorAll("dt")).toHaveLength(7);
+    expect(text(section)).toContain("Two parking spaces at the front.");
+  },
+  price_list(section) {
+    expect(
+      [...section.querySelectorAll("[data-price]")].map((price) => text(price)),
+    ).toEqual(["$85", "$60", "from $120"]);
+    expect(text(section)).toContain("60 min");
+    expect(text(section)).toContain("Includes travel.");
+  },
   hero(section) {
     expect(text(section)).toContain(
       "Same-day visits across the fictional valley.",
@@ -358,6 +422,51 @@ const placeholder = (note: string) => ({ placeholder: true, note }) as const;
 
 /** Each fillable field of each section, made a placeholder. */
 const FILLABLE: readonly (readonly [string, Section, string])[] = [
+  ["location heading", { ...LOCATION, heading: placeholder("n") }, "heading"],
+  ["location intro", { ...LOCATION, intro: placeholder("n") }, "intro"],
+  ["location notes", { ...LOCATION, notes: placeholder("n") }, "notes"],
+  ["price list heading", { ...PRICES, heading: placeholder("n") }, "heading"],
+  [
+    "a price group's name",
+    {
+      ...PRICES,
+      groups: [
+        { ...PRICES.groups[0], name: placeholder("n") },
+        ...PRICES.groups.slice(1),
+      ],
+    } as PriceListSection,
+    "groups[0].name",
+  ],
+  [
+    "an item's price",
+    {
+      ...PRICES,
+      groups: [
+        {
+          ...PRICES.groups[0],
+          items: [{ name: "First hour", price: placeholder("n") }],
+        },
+        ...PRICES.groups.slice(1),
+      ],
+    } as unknown as PriceListSection,
+    "groups[0].items[0].price",
+  ],
+  [
+    "an item's duration",
+    {
+      ...PRICES,
+      groups: [
+        {
+          ...PRICES.groups[0],
+          items: [
+            { name: "First hour", price: "$85", duration: placeholder("n") },
+          ],
+        },
+        ...PRICES.groups.slice(1),
+      ],
+    } as unknown as PriceListSection,
+    "groups[0].items[0].duration",
+  ],
   ["hero heading", { ...HERO, heading: placeholder("n") }, "heading"],
   ["hero subheading", { ...HERO, subheading: placeholder("n") }, "subheading"],
   [
@@ -1149,7 +1258,8 @@ describe("booking", () => {
     const link = booking?.querySelector("a");
     expect(link?.getAttribute("href")).toBe(BOOKING_URL);
     expect(link?.className).toContain("bg-button-background");
-    expect(text(link ?? null)).toBe("Book online");
+    // A trade's booking button: from the label table, by kind.
+    expect(text(link ?? null)).toBe("Book a visit");
   });
 });
 
@@ -1192,6 +1302,8 @@ describe("every section type in the schema", () => {
   /** Markup only that type's component produces. */
   const OWN: Readonly<Record<Section["type"], string>> = {
     hero: "h1 ~ a, h1 ~ p",
+    location: "address",
+    price_list: "[data-price]",
     highlights: 'li > svg[data-icon="clock"]',
     services: "li h3",
     about: "img",
@@ -1771,7 +1883,8 @@ describe("services tiles", () => {
     );
     const list = doc.querySelector("#services ul");
 
-    expect(list?.className).toBe("mt-6 tiles md:tiles-3");
+    // One description is over 60 characters: one tile to a row on phones.
+    expect(list?.className).toBe("mt-6 tiles tiles-1 md:tiles-3");
     expect(list?.querySelectorAll(":scope > li.tile")).toHaveLength(5);
   });
 
@@ -1818,7 +1931,7 @@ describe("services tiles", () => {
 
     expect(css).toMatch(/\.tiles\{[^}]*align-items:stretch/);
     for (const tile of doc.querySelectorAll("#services li")) {
-      expect(tile.className).not.toMatch(/self-|h-|items-start/);
+      expect(tile.className).not.toMatch(/self-|\bh-|items-stretch/);
     }
   });
 
@@ -2053,4 +2166,315 @@ describe("a fine heading face", () => {
       }
     },
   );
+});
+
+describe("tiles on phones", () => {
+  const tiles = (description: string) =>
+    Array.from({ length: 4 }, (_, index) => ({
+      name: `Service ${String(index + 1)}`,
+      description,
+      icon: "scissors",
+    })) as unknown as ServicesSection["items"];
+
+  it.each([
+    ["short descriptions", "A short line.", "tiles-2"],
+    ["exactly 60 characters", "x".repeat(60), "tiles-2"],
+    ["one over 60 characters", "x".repeat(61), "tiles-1"],
+  ])("with %s are %s below md", async (_label, description, perRow) => {
+    const doc = await page(
+      siteWith([{ ...SERVICES, layout: "tiles", items: tiles(description) }]),
+    );
+    const list = doc.querySelector("#services ul");
+
+    expect(list?.classList.contains(perRow)).toBe(true);
+    expect(list?.classList.contains("md:tiles-3")).toBe(true);
+  });
+
+  it("left-aligns every tile, in one column or two", async () => {
+    for (const description of ["Short.", "x".repeat(80)]) {
+      const doc = await page(
+        siteWith([{ ...SERVICES, layout: "tiles", items: tiles(description) }]),
+      );
+      for (const tile of doc.querySelectorAll("#services li")) {
+        expect(tile.className).toContain("items-start");
+        expect(tile.className).not.toMatch(/text-center|items-center/);
+      }
+    }
+  });
+});
+
+describe("action labels", () => {
+  it.each([
+    ["quote", "trade", "Get a quote"],
+    ["quote", "food", "Get a quote"],
+    ["quote", "beauty", "Get a quote"],
+    ["booking", "food", "Book a table"],
+    ["booking", "beauty", "Book an appointment"],
+    ["booking", "wellness", "Book an appointment"],
+    ["booking", "health", "Book an appointment"],
+    ["booking", "pet_care", "Book an appointment"],
+    ["booking", "fitness", "Book a class"],
+    ["booking", "education", "Book a lesson"],
+    ["booking", "trade", "Book a visit"],
+    ["booking", "home_services", "Book a visit"],
+    ["booking", "auto", "Book a service"],
+    ["booking", "retail", "Book online"],
+    ["booking", "other", "Book online"],
+    ["order", "food", "Order online"],
+    ["order", "retail", "Shop online"],
+    ["order", "other", "Order online"],
+  ] as const)("%s for a %s business reads %s", (action, kind, label) => {
+    expect(actionLabel(action, kind)).toBe(label);
+  });
+
+  it("a quote never implies a service: it is 'Get a quote' for every kind", () => {
+    const kinds = [
+      "trade",
+      "home_services",
+      "beauty",
+      "wellness",
+      "food",
+      "fitness",
+      "health",
+      "auto",
+      "retail",
+      "education",
+      "pet_care",
+      "other",
+    ] as const;
+
+    expect(new Set(kinds.map((kind) => actionLabel("quote", kind)))).toEqual(
+      new Set(["Get a quote"]),
+    );
+  });
+
+  it("a restaurant's header, action bar and booking section all read 'Book a table'", async () => {
+    const site = siteWith([
+      { ...HERO, media_id: null },
+      { ...BOOKING, layout: "button" },
+    ]);
+    site.business.kind = "food";
+    site.primary_action = "booking";
+    const doc = await page(site);
+
+    expect(text(doc.querySelector("[data-header-action] a"))).toBe(
+      "Book a table",
+    );
+    expect(text(doc.querySelector("[data-action-bar] a"))).toBe("Book a table");
+    expect(text(doc.querySelector("#booking a"))).toBe("Book a table");
+  });
+
+  it("an order action links to the order page, and its placeholder stops a publish", async () => {
+    const site = siteWith([{ ...HERO, media_id: null }]);
+    site.primary_action = "order";
+    site.business.order_url = "https://order.example/fictional-falls";
+    const doc = await page(site);
+
+    expect(
+      doc.querySelector("[data-header-action] a")?.getAttribute("href"),
+    ).toBe("https://order.example/fictional-falls");
+    expect(text(doc.querySelector("[data-action-bar] a"))).toBe("Order online");
+
+    site.business.order_url = placeholder("n");
+    const preview = await page(site);
+    expect(
+      text(preview.querySelector("[data-action-bar] [data-placeholder]")),
+    ).toBe("Needs: n");
+    await expect(render(site, "", "publish")).rejects.toThrow(
+      new UnpublishablePlaceholderError("business.order_url", "n"),
+    );
+  });
+});
+
+describe("the footer, by where the business serves", () => {
+  const footerOf = async (serves: "at_location" | "on_site" | "both") => {
+    const site = siteWith([{ ...HERO, media_id: null }]);
+    site.business.serves = serves;
+    return (await page(site)).querySelector("footer");
+  };
+
+  it("at_location: the address and a directions link, no service areas", async () => {
+    const footer = await footerOf("at_location");
+
+    expect(text(footer?.querySelector("address") ?? null)).toContain(
+      "1 Example Lane",
+    );
+    expect(text(footer)).toContain("Get directions");
+    expect(text(footer)).not.toContain("Service areas");
+    expect(text(footer)).not.toContain("North Example");
+  });
+
+  it("on_site: the service areas, and the address nowhere on the page", async () => {
+    const site = siteWith([
+      { ...HERO, media_id: null },
+      { ...AREAS, layout: "stacked" },
+    ]);
+    site.business.serves = "on_site";
+    const doc = await page(site);
+
+    // The file holds an address, but a business that only goes to its
+    // customers never shows it: no address, no directions, anywhere.
+    expect(site.business.address).not.toBeNull();
+    expect(doc.querySelector("address")).toBeNull();
+    expect(text(doc.body)).not.toContain("1 Example Lane");
+    expect(text(doc.body)).not.toContain("Get directions");
+    expect(text(doc.querySelector("footer"))).toContain("North Example");
+  });
+
+  it("both: the address with directions, and the service areas", async () => {
+    const footer = await footerOf("both");
+
+    expect(footer?.querySelector("address")).not.toBeNull();
+    expect(text(footer)).toContain("Get directions");
+    expect(text(footer)).toContain("North Example");
+  });
+
+  it("builds the directions link from the address, or uses maps_url", async () => {
+    const site = siteWith([{ ...HERO, media_id: null }]);
+    const built = (await page(site)).querySelector("footer [data-directions]");
+
+    expect(built?.getAttribute("href")).toBe(
+      MAPS_SEARCH +
+        encodeURIComponent(
+          "1 Example Lane, Fictional Falls, Example State 00000",
+        ),
+    );
+    expect(built?.getAttribute("target")).toBe("_blank");
+    expect(built?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(built?.className).toContain("min-h-tap min-w-tap");
+
+    site.business.maps_url = "https://maps.example/fictional-falls";
+    const own = (await page(site)).querySelector("footer [data-directions]");
+    expect(own?.getAttribute("href")).toBe(
+      "https://maps.example/fictional-falls",
+    );
+  });
+});
+
+describe("the location section", () => {
+  it("split puts the details beside the storefront photo, with a button-sized directions link", async () => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, LOCATION]));
+    const section = doc.getElementById("find-us");
+    const directions = [...(section?.querySelectorAll("a") ?? [])].find(
+      (link) => text(link).includes("Get directions"),
+    );
+
+    expect(section?.querySelector(".md\\:grid-cols-2 > img")).not.toBeNull();
+    expect(directions?.className).toContain("min-h-tap min-w-tap");
+    expect(directions?.className).toContain("w-full");
+    expect(directions?.getAttribute("target")).toBe("_blank");
+  });
+
+  it("split without a photo is a centred column of details", async () => {
+    const doc = await page(siteWith([{ ...LOCATION, image_id: null }]));
+
+    expect(doc.querySelector("#find-us img")).toBeNull();
+    expect(
+      doc.querySelector("#find-us .mx-auto.md\\:w-2\\/3 address"),
+    ).not.toBeNull();
+  });
+
+  it("card is one centred card in the other tone, with no photo even when one is set", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        { ...LOCATION, layout: "card" },
+      ]),
+    );
+    const card = doc.querySelector("#find-us [data-location-card]");
+
+    expect(doc.querySelector("#find-us img")).toBeNull();
+    expect(card?.className).toContain("bg-background");
+    expect(card?.querySelector("address")).not.toBeNull();
+    expect(card?.querySelector("dl")).not.toBeNull();
+  });
+
+  it("without a heading keeps 'Find us' for screen readers", async () => {
+    const doc = await page(siteWith([{ ...LOCATION, heading: null }]));
+    const heading = doc.getElementById("find-us-heading");
+
+    expect(text(heading)).toBe("Find us");
+    expect(heading?.className).toBe("sr-only");
+  });
+});
+
+describe("the price list", () => {
+  it("links to each group from a row of tap-sized links, when there is more than one", async () => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, PRICES]));
+    const links = [...doc.querySelectorAll("#prices [data-group-links] a")];
+
+    expect(links.map((link) => text(link))).toEqual(["Call-outs", "Fitting"]);
+    for (const link of links) {
+      expect(link.className).toContain("min-h-tap min-w-tap");
+      const target = link.getAttribute("href")?.slice(1) ?? "";
+      expect(doc.getElementById(target)?.textContent).toContain(text(link));
+    }
+    // A wrapping row of links, never a scrolling one.
+    expect(
+      doc.querySelector("#prices [data-group-links]")?.className,
+    ).toContain("flex-wrap");
+  });
+
+  it("shows no group links with a single group", async () => {
+    const doc = await page(
+      siteWith([{ ...PRICES, groups: [PRICES.groups[0]] }]),
+    );
+
+    expect(doc.querySelector("#prices [data-group-links]")).toBeNull();
+  });
+
+  it("keeps each price on its line: the name may wrap, the price never shrinks or wraps", async () => {
+    const long = {
+      ...PRICES,
+      groups: [
+        {
+          name: "Starters",
+          items: [
+            {
+              name: "Slow-roasted heritage carrots with brown butter, hazelnut crumb and whipped goat's curd",
+              price: "Market price",
+            },
+          ],
+        },
+      ],
+    } as PriceListSection;
+    const doc = await page(siteWith([long]));
+    const row = doc.querySelector("#prices [data-price-item] > div");
+    const [name, leader, price] = [...(row?.children ?? [])];
+
+    expect(row?.className).toBe("flex items-baseline gap-2");
+    expect(name?.className).toBe("min-w-0");
+    expect(leader?.getAttribute("aria-hidden")).toBe("true");
+    expect(leader?.className).toContain("flex-1 border-b-2 border-dotted");
+    expect(price?.className).toBe("shrink-0 whitespace-nowrap");
+    for (const element of doc.querySelectorAll("#prices *")) {
+      expect(element.getAttribute("class") ?? "").not.toMatch(
+        /line-clamp|truncate|text-ellipsis|overflow-hidden|max-h-/,
+      );
+    }
+  });
+
+  it("columns puts items in two columns from lg; cards puts each group on a card", async () => {
+    const columns = await page(siteWith([PRICES]));
+    const cards = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        { ...PRICES, layout: "cards" },
+      ]),
+    );
+
+    expect(columns.querySelector("#prices ul.lg\\:grid-cols-2")).not.toBeNull();
+    const groupCards = [
+      ...cards.querySelectorAll("#prices > div > ul > li[id]"),
+    ];
+    expect(groupCards).toHaveLength(2);
+    expect(groupCards[0]?.className).toContain("shadow-card");
+    expect(groupCards[0]?.className).toContain("bg-background");
+  });
+
+  it("without a heading keeps 'Prices' for screen readers", async () => {
+    const doc = await page(siteWith([{ ...PRICES, heading: null }]));
+
+    expect(text(doc.getElementById("prices-heading"))).toBe("Prices");
+  });
 });

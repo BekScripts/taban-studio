@@ -74,3 +74,28 @@ export function quoteHref(site: SiteFile, page: Page): string {
   }
   return "#quote";
 }
+
+/** The address on one line, as a maps search reads it. */
+export function addressLine(address: {
+  readonly street: string;
+  readonly city: string;
+  readonly region: string;
+  readonly postal_code: string;
+}): string {
+  return `${address.street}, ${address.city}, ${address.region} ${address.postal_code}`;
+}
+
+/** The maps search the directions link opens when the file sets no maps_url. */
+export const MAPS_SEARCH = "https://www.google.com/maps/search/?api=1&query=";
+
+/**
+ * Where "Get directions" goes: the business's own `maps_url`, or a maps
+ * search for its address. A plain link a visitor chooses to follow; no map
+ * is ever embedded and nothing loads from a maps host.
+ */
+export function directionsHref(
+  address: Parameters<typeof addressLine>[0],
+  mapsUrl: string | null | undefined,
+): string {
+  return mapsUrl ?? MAPS_SEARCH + encodeURIComponent(addressLine(address));
+}
