@@ -135,7 +135,7 @@
         {
           "id": "services",
           "type": "services",
-          "layout": "list",
+          "layout": "tiles",
           "heading": "Services",
           "intro": "Every first visit starts with ten minutes of talking before anyone picks up scissors.",
           "items": [
