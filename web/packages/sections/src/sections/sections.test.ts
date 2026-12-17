@@ -31,7 +31,12 @@ import { PANELS } from "../blocks/backdrop.tsx";
 import { LAYOUTS, withOtherLayouts } from "../layouts.ts";
 import { UnpublishablePlaceholderError } from "../placeholders.ts";
 import type { RenderMode } from "../context.tsx";
-import { loadSample, render, THEME_IDS } from "../testing.tsx";
+import {
+  hiddenTextEscapingScroll,
+  loadSample,
+  render,
+  THEME_IDS,
+} from "../testing.tsx";
 import { FIELD_BORDER } from "./quote-form.tsx";
 
 const BOOKING_URL = "https://booking.example/fictional-falls-plumbing";
@@ -806,6 +811,29 @@ describe("reviews", () => {
       expect(card.className).toContain("w-5/6 shrink-0 snap-start");
     }
     expect(doc.querySelector("#reviews button")).toBeNull();
+  });
+
+  it("the carousel holds its cards' hidden text, so off-screen cards cannot widen the page", async () => {
+    const doc = await page(siteWith([REVIEWS]));
+    const region = doc.querySelector("#reviews [role=region]");
+
+    // Each card has hidden text: the rating in words, the link's purpose.
+    expect(region?.querySelectorAll(".sr-only").length).toBeGreaterThan(1);
+    expect(region?.classList.contains("relative")).toBe(true);
+    expect(hiddenTextEscapingScroll(doc)).toEqual([]);
+  });
+
+  it("the check for escaping hidden text catches a scroll row that is not positioned", () => {
+    const doc = parse(
+      '<div class="overflow-x-auto"><ul><li><span class="sr-only">Rated 5 out of 5</span></li></ul></div>' +
+        '<div class="overflow-x-auto"><ul><li class="relative"><span class="sr-only">held</span></li></ul></div>' +
+        '<div class="relative"><div class="overflow-x-auto"><span class="sr-only">outside is too far</span></div></div>',
+    );
+
+    expect(hiddenTextEscapingScroll(doc)).toEqual([
+      '"Rated 5 out of 5" in <div class="overflow-x-auto">',
+      '"outside is too far" in <div class="overflow-x-auto">',
+    ]);
   });
 
   it("the grid is not a scrolling region", async () => {

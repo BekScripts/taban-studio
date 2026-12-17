@@ -1,0 +1,122 @@
+---
+type: reference
+title: Fixture sites
+---
+
+# Fixture sites
+
+Three complete, fictional client sites, kept in `fixtures/sites/`. They are
+the test data for anything that needs a realistic site: the builder, the team
+app, the AI pipeline and the publish flow. Unlike `contracts/examples/valid/full.json`,
+which exists to exercise every field, each fixture holds no placeholder and
+builds in publish mode.
+
+## The sites
+
+| Folder | Business | Trade | Theme | Primary action | Pages |
+| --- | --- | --- | --- | --- | --- |
+| `copperlark-plumbing` | Copperlark Plumbing | plumber | `bold` | call | Home, Services, Contact |
+| `fern-and-fade-studio` | Fern & Fade Studio | hair salon | `warm` | booking | Home, Our work, Visit |
+| `clovermint-lawn-co` | Clovermint Lawn Co. | lawn care | `clean`, with a primary colour override | quote | Home, Quote and hours |
+
+Each folder holds:
+
+- `site.json`: the site file;
+- `media/`: every file its storage keys name.
+
+## What each one covers
+
+Between them the fixtures use every section type in both of its layouts. A
+test fails if a layout loses its last fixture.
+
+| Section | Layout | Copperlark | Fern & Fade | Clovermint |
+| --- | --- | --- | --- | --- |
+| `hero` | `centered` | yes, without media | yes, with an image | yes, with an image |
+| `hero` | `split` | yes | | |
+| `services` | `grid` | yes, text only | | yes, an image on every card |
+| `services` | `list` | yes | yes | |
+| `about` | `split` | yes | | |
+| `about` | `stacked` | | yes | |
+| `reviews` | `carousel` | yes | | yes |
+| `reviews` | `grid` | | yes | |
+| `gallery` | `grid` | | | yes, with a video and no heading |
+| `gallery` | `masonry` | | yes | |
+| `service_area_hours` | `side_by_side` | yes | | yes |
+| `service_area_hours` | `stacked` | | yes | |
+| `cta_band` | `full_width` | yes | | |
+| `cta_band` | `inset` | yes, no image | | yes, over an image |
+| `quote_form` | `split` | yes | | |
+| `quote_form` | `centered` | | | yes |
+| `booking` | `button` | | yes | |
+| `booking` | `embed` | | yes | |
+| `faq` | `accordion` | yes | | yes |
+| `faq` | `two_column` | | yes | |
+
+Other things worth knowing when picking a fixture:
+
+- **Copperlark** has the fewest images (two) and a call button everywhere.
+- **Fern & Fade** has a street address, a booking URL, two social links, a
+  review without a rating, and portrait, square and landscape images in one
+  gallery. Its booking embed frames `booking.example`, which never loads.
+- **Clovermint** overrides the theme's primary colour, has the only video,
+  and has no social links or address.
+
+## How they stay fictional
+
+- Place names are invented; no real town or district appears.
+- Phone numbers are in the reserved 555-01XX range.
+- Every email address and link is on a reserved `.example` domain.
+- Reviews are by invented people and use the `client_provided` source, so no
+  fixture claims a review from a real review site.
+- Each business's `about` text says it is fictional test data.
+
+Tests on the Python side check all of these.
+
+## Media
+
+The media is generated, not photographed. Each image is a gradient with a few
+boxes and a label such as "Copperlark: van", at the size the site file gives;
+the video is two seconds of the same picture. Every file is under 150 KB, and
+the files are committed.
+
+`make fixtures-media` regenerates them with `scripts/generate_fixture_media.py`,
+which reads each `site.json` and writes one file per media asset. It needs
+`ffmpeg` on the machine and installs nothing. Run it after changing a
+fixture's media list. The output is the same on every run with the same
+`ffmpeg` build.
+
+## Building them
+
+```bash
+make build-fixtures
+```
+
+This builds all three in publish mode into `build/fixtures/<slug>/` (ignored
+by git), each with `https://<slug>.example` as its address. To look at one:
+
+```bash
+uv run python -m http.server 8765 --directory build/fixtures/copperlark-plumbing
+```
+
+Serve one site per port: pages use addresses from the site's root, so the
+three cannot be served from one folder.
+
+## Reflow check
+
+```bash
+make check-reflow
+```
+
+Builds the fixtures, opens every page in headless Chrome at 320, 375 and
+414px, and fails if any page is wider than the screen. It needs Chrome on
+the machine, so it is not part of `make check`. Run it after any change to a
+section.
+
+## Tests
+
+| Test | Checks |
+| --- | --- |
+| `tests/integration/test_fixture_sites.py` | each parses with `parse_site_file`, `find_placeholders` is empty, the fictional rules above, media files present and small |
+| `web/packages/site-types/src/fixtures.test.ts` | each is valid against the JSON Schema; together they cover all twenty layouts |
+| `web/packages/sections/src/render.test.ts`, `a11y.test.ts` | every page of each fixture, in every theme, passes the page rules and axe-core |
+| `web/apps/builder/src/fixtures.test.ts` | each builds in publish mode: every page, no script, sitemap, robots, the icon, and every local link, image and video leads to a file |

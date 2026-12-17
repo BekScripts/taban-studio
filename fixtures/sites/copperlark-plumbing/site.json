@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "business": {
+    "name": "Copperlark Plumbing",
+    "trade": "plumber",
+    "tagline": "Leaks, drains and boilers, fixed the same day where we can.",
+    "about": "Copperlark Plumbing is a fictional two-van plumbing business, invented as test data for Solise Digitals.",
+    "phone": "+15555550111",
+    "lead_email": "jobs@copperlark-plumbing.example",
+    "service_areas": [
+      "Tinwhistle Hollow",
+      "Marrowgate East",
+      "Pennywick Flats",
+      "Anywhere within 25 miles of the workshop"
+    ],
+    "hours": {
+      "periods": [
+        { "day": "mon", "opens": "07:30", "closes": "18:00" },
+        { "day": "tue", "opens": "07:30", "closes": "18:00" },
+        { "day": "wed", "opens": "07:30", "closes": "18:00" },
+        { "day": "thu", "opens": "07:30", "closes": "18:00" },
+        { "day": "fri", "opens": "07:30", "closes": "18:00" },
+        { "day": "sat", "opens": "08:00", "closes": "13:00" }
+      ],
+      "note": "Burst pipe outside these hours? Call anyway: the phone is answered until 10 PM."
+    },
+    "social": {
+      "facebook": "https://social.example/copperlark-plumbing"
+    }
+  },
+  "theme": { "id": "bold" },
+  "primary_action": "call",
+  "media": [
+    {
+      "id": "van",
+      "kind": "image",
+      "storage_key": "van.jpg",
+      "alt": "A copper-coloured van parked outside a brick workshop",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "team",
+      "kind": "image",
+      "storage_key": "team.jpg",
+      "alt": "Two plumbers carrying a toolbox between them",
+      "width": 1200,
+      "height": 900
+    }
+  ],
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Copperlark Plumbing | Plumbers in Tinwhistle Hollow",
+        "description": "Leaks, blocked drains and boiler repairs in Tinwhistle Hollow and nearby. Fixed prices agreed before we start. Call (555) 555-0111."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "split",
+          "heading": "A plumber who turns up when they said they would",
+          "subheading": "Leaks, blocked drains and boiler repairs across Tinwhistle Hollow. You get a price before we pick up a tool.",
+          "media_id": "van"
+        },
+        {
+          "id": "services",
+          "type": "services",
+          "layout": "grid",
+          "heading": "What we fix",
+          "intro": "Most jobs are done in one visit. If we need a part, we tell you when it will arrive.",
+          "items": [
+            {
+              "name": "Leaks and burst pipes",
+              "description": "We find the leak, stop it, and repair the pipe. If the ceiling got wet, we tell you what to dry and for how long."
+            },
+            {
+              "name": "Blocked drains",
+              "description": "Sinks, showers, toilets and outside drains cleared, with a camera check if the same drain keeps blocking."
+            },
+            {
+              "name": "Boiler repairs",
+              "description": "No heat or no hot water. We carry the common parts for most household boilers in the van."
+            },
+            {
+              "name": "Taps, toilets and showers",
+              "description": "Dripping taps, running toilets and weak showers repaired or replaced, usually within the hour."
+            }
+          ]
+        },
+        {
+          "id": "about",
+          "type": "about",
+          "layout": "split",
+          "heading": "Two vans, two plumbers",
+          "body": "Copperlark is Dana and Rui. We answer the phone ourselves, so the person you describe the problem to is the person who comes to fix it.\n\nWe price each job before we start and the price does not change once we have agreed it. If we find something else while we are there, we show you and you decide.",
+          "image_id": "team"
+        },
+        {
+          "id": "reviews",
+          "type": "reviews",
+          "layout": "carousel",
+          "heading": "What customers told us",
+          "items": [
+            {
+              "reviewer_name": "Marigold Thistlewick",
+              "text": "The kitchen tap had dripped for a year. Rui fixed it in twenty minutes and showed me the worn washer.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Osric Featherby",
+              "text": "Called at 7 in the morning with water coming through the hall ceiling. Dana was here before 8 and the price was what she said on the phone.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Petra Quillon",
+              "text": "They could not fix the boiler on the first visit because a part had to be ordered. They said so straight away and came back two days later, as promised.",
+              "rating": 4,
+              "source": "client_provided"
+            }
+          ]
+        },
+        {
+          "id": "call-us",
+          "type": "cta_band",
+          "layout": "full_width",
+          "heading": "Water where it should not be?",
+          "text": "Call now. If we can't come today, we will tell you how to make it safe until we can."
+        }
+      ]
+    },
+    {
+      "slug": "services",
+      "nav_label": "Services",
+      "seo": {
+        "title": "Plumbing services and prices | Copperlark Plumbing",
+        "description": "What Copperlark Plumbing does and how we price it: leaks, drains, boilers, taps and bathrooms. No call-out fee on weekdays."
+      },
+      "sections": [
+        {
+          "id": "services-hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Plumbing services",
+          "subheading": "Every job is priced before it starts. Here is what we do most often."
+        },
+        {
+          "id": "all-services",
+          "type": "services",
+          "layout": "list",
+          "heading": "Jobs we do every week",
+          "items": [
+            {
+              "name": "Emergency leak repair",
+              "description": "A burst or leaking pipe, made safe on the first visit and repaired properly, not patched."
+            },
+            {
+              "name": "Drain clearing",
+              "description": "Blockages cleared by rod or jet. A camera inspection is included when a drain has blocked more than once."
+            },
+            {
+              "name": "Boiler repair and servicing",
+              "description": "Fault finding, repairs and a yearly service, with a written note of what we checked."
+            },
+            {
+              "name": "Bathroom plumbing",
+              "description": "New taps, toilets, basins and showers fitted to your existing pipework."
+            },
+            {
+              "name": "Outside taps and water butts",
+              "description": "An outside tap fitted in about an hour, with a shut-off valve indoors for the winter."
+            }
+          ]
+        },
+        {
+          "id": "faq",
+          "type": "faq",
+          "layout": "accordion",
+          "heading": "Questions people ask us",
+          "items": [
+            {
+              "question": "Do you charge a call-out fee?",
+              "answer": "Not on weekdays between 7:30 AM and 6 PM. Outside those hours there is a fixed call-out fee, and we tell you the amount on the phone before we set off."
+            },
+            {
+              "question": "How do you price a job?",
+              "answer": "We look at the problem and give you one price for the whole job, parts included.\n\nIf we find something unexpected, we stop and show you. Nothing is added to the bill without your say-so."
+            },
+            {
+              "question": "Can you come today?",
+              "answer": "Often, yes. Call before 10 AM and we can usually fit a small job in the same day. Leaks always come first."
+            },
+            {
+              "question": "How can I pay?",
+              "answer": "By card or bank transfer when the job is finished. We send a receipt by email the same day."
+            }
+          ]
+        },
+        {
+          "id": "services-call",
+          "type": "cta_band",
+          "layout": "inset",
+          "heading": "Not sure what the problem is?",
+          "text": "Describe it on the phone. We can usually tell you what it is likely to be and what it is likely to cost."
+        }
+      ]
+    },
+    {
+      "slug": "contact",
+      "nav_label": "Contact",
+      "seo": {
+        "title": "Contact Copperlark Plumbing | Hours and service area",
+        "description": "Where Copperlark Plumbing works and when we are open. Ask for a quote online or call (555) 555-0111."
+      },
+      "sections": [
+        {
+          "id": "area-hours",
+          "type": "service_area_hours",
+          "layout": "side_by_side",
+          "heading": "Where and when we work"
+        },
+        {
+          "id": "quote",
+          "type": "quote_form",
+          "layout": "split",
+          "heading": "Ask for a quote",
+          "intro": "Tell us what is wrong and when you are in. We reply the same working day, usually within two hours."
+        }
+      ]
+    }
+  ]
+}

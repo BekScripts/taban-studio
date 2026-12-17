@@ -53,6 +53,11 @@ export interface RenderContext {
   readonly resolveVideo: VideoResolver;
   /** The footer's copyright year. Defaults to the current year. */
   readonly year?: number;
+  /**
+   * The address of the site's SVG icon, such as `/favicon.svg`. When given,
+   * every page's head links it; the caller writes the file.
+   */
+  readonly faviconHref?: string;
 }
 
 /** Everything a component may read while a page renders. */

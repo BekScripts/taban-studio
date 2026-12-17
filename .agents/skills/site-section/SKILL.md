@@ -114,7 +114,7 @@ These are fixed. If a design cannot meet one, stop and ask.
 - **Accessible, mobile first.** Landmarks, headings in order, every link and
   control `min-h-tap min-w-tap` (at least 44px tall and 44px wide, so a
   short label such as "Yelp" is still easy to tap), visible focus (the base styles draw it in
-  `--color-primary`), and text that reflows at 320px. Style the phone layout
+  `--color-primary`), and text that reflows at 320px (`make check-reflow`). Style the phone layout
   first and add `md:` for wider screens.
 
 ### Reviews
@@ -148,13 +148,32 @@ adds nothing of its own.
 ### A carousel
 
 A carousel is one row that scrolls sideways: `overflow-x-auto snap-x
-snap-mandatory` on the container, `shrink-0 snap-start` on each card. On
+snap-mandatory relative` on the container (see the next rule for
+`relative`), `shrink-0 snap-start` on each card. On
 phones a card is `w-5/6`, so the next one shows at the edge and people see
 there is more. The container is `role="region"` with an `aria-label` that
 differs from the section's heading (two landmarks with one name fail
 axe-core) and `tabindex="0"`, so a keyboard can reach and scroll it; the
 base styles draw its focus outline. No script, no autoplay, no arrow
 buttons.
+
+### A scroll container is `relative`
+
+**Any element that scrolls (`overflow-x-auto`, `overflow-auto`) must also be
+`relative`.** Visually hidden text (`VisuallyHidden`, `sr-only`) is
+absolutely positioned. Inside a scroll container with no positioned ancestor,
+the hidden text of items that are scrolled out of view is laid out against
+the page instead, escapes the container's overflow, and makes the whole page
+scroll sideways on a phone. It only shows with more items than fit, so a
+sample with two cards hides it.
+
+- The page test fails on any `sr-only` element inside a scroll container
+  without a positioned ancestor at or inside that container
+  (`hiddenTextEscapingScroll` in `src/testing.tsx`).
+- That test checks structure, because jsdom has no layout. **Run
+  `make check-reflow` after any change to a section.** It builds the fixture
+  sites, opens every page in headless Chrome at 320, 375 and 414px, and
+  fails if any page is wider than the screen.
 
 ### A form
 
@@ -265,9 +284,11 @@ Tests live beside the code, as `*.test.ts` or `*.test.tsx`.
 - **Page checks run for you.** `src/render.test.ts` and `src/a11y.test.ts`
   render every page of both valid samples in every theme, in both modes
   where possible, and the full sample again with every section in its
-  other layout (`withOtherLayouts`). They check one `h1` and heading order,
-  landmarks, no hex colour or arbitrary value, every class inside the theme
-  tokens, tap targets, no script, and no axe-core violations. A new section
+  other layout (`withOtherLayouts`), and every page of the three fixture
+  sites, which hold realistic amounts of content. They check one `h1` and
+  heading order, landmarks, no hex colour or arbitrary value, every class
+  inside the theme tokens, tap targets, hidden text held inside scroll
+  containers, no script, and no axe-core violations. A new section
   in `valid/full.json` is covered in both layouts by adding it there.
 - **Section behaviour** goes in `src/sections/sections.test.ts`, which
   renders pages built from small fixtures. Add the type to its tables:
@@ -309,6 +330,7 @@ compile JSX. Nothing else uses the loader.
 - [ ] An embed has a title and the new-tab link under it
 - [ ] Text over an image only through `Backdrop`, on a panel in `PANELS`
 - [ ] Headings through `Heading`; no level chosen by hand
-- [ ] Links and controls `min-h-tap min-w-tap`; reflows at 320px
+- [ ] Links and controls `min-h-tap min-w-tap`
+- [ ] Anything that scrolls is `relative`; `make check-reflow` passes
 - [ ] Section tests for each layout and placeholder; `make check` passes
 - [ ] `make sections-preview` looked at in every theme at both widths

@@ -14,10 +14,10 @@ export const CSS_SLOT = '<style data-css=""></style>';
 
 /**
  * A whole page: the theme's custom properties on `<html>`, the head from the
- * page's SEO fields, then the skip link, header, sections and footer.
+ * page's SEO fields and the caller's icon, if it has one, then the skip link, header, sections and footer.
  */
 export function Document(): ReactNode {
-  const { site, page } = useRenderState();
+  const { site, page, context } = useRenderState();
   const variables = themeVariables(site.theme.id, site.theme);
   return (
     <html lang="en" style={variables}>
@@ -26,6 +26,9 @@ export function Document(): ReactNode {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{page.seo.title}</title>
         <meta name="description" content={page.seo.description} />
+        {context.faviconHref === undefined ? null : (
+          <link rel="icon" type="image/svg+xml" href={context.faviconHref} />
+        )}
         <style data-css="" />
       </head>
       <body>

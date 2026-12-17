@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+/**
+ * The fixture sites in `fixtures/sites/`: each builds in publish mode, from
+ * its committed media, through the real Python validation, into a site where
+ * every local address leads to a file.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import type { SiteFile } from "@solise/site-types";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { buildSite } from "./build.ts";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const FIXTURES = join(root, "fixtures/sites");
+const slugs = readdirSync(FIXTURES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+
+let work: string;
+
+beforeAll(async () => {
+  work = await mkdtemp(join(tmpdir(), "solise-fixtures-"));
+});
+
+afterAll(async () => {
+  await rm(work, { recursive: true, force: true });
+});
+
+/** The file a local address names: a folder's address is its index.html. */
+function fileFor(address: string): string {
+  const path = address.split("#")[0]?.split("?")[0] ?? "";
+  const trimmed = path.replace(/^\//, "");
+  return trimmed === "" || trimmed.endsWith("/")
+    ? `${trimmed}index.html`
+    : trimmed;
+}
+
+it("there are three fixture sites", () => {
+  expect(slugs).toEqual([
+    "clovermint-lawn-co",
+    "copperlark-plumbing",
+    "fern-and-fade-studio",
+  ]);
+});
+
+describe.each(slugs)("%s", (slug) => {
+  const site = JSON.parse(
+    readFileSync(join(FIXTURES, slug, "site.json"), "utf8"),
+  ) as SiteFile;
+  const baseUrl = `https://${slug}.example`;
+  let out: string;
+  let files: readonly string[];
+  const pages = new Map<string, Document>();
+
+  beforeAll(async () => {
+    const result = await buildSite({
+      sitePath: join(FIXTURES, slug, "site.json"),
+      mediaDir: join(FIXTURES, slug, "media"),
+      outDir: join(work, slug),
+      baseUrl,
+      year: 2026,
+    });
+    out = result.outDir;
+    files = result.files;
+    for (const file of files.filter((name) => name.endsWith(".html"))) {
+      pages.set(
+        file,
+        new DOMParser().parseFromString(
+          readFileSync(join(out, file), "utf8"),
+          "text/html",
+        ),
+      );
+    }
+  });
+
+  it("builds every page in publish mode, with no placeholder badge", () => {
+    expect([...pages.keys()].sort()).toEqual(
+      site.pages
+        .map((page) =>
+          page.slug === "" ? "index.html" : `${page.slug}/index.html`,
+        )
+        .sort(),
+    );
+    expect(site.pages.length).toBeGreaterThanOrEqual(2);
+    expect(site.pages.length).toBeLessThanOrEqual(3);
+    for (const doc of pages.values()) {
+      expect(doc.querySelector("[data-placeholder]")).toBeNull();
+    }
+  });
+
+  it("has no script", () => {
+    for (const [file, doc] of pages) {
+      expect(doc.querySelector("script"), file).toBeNull();
+      expect(readFileSync(join(out, file), "utf8")).not.toMatch(/<script/i);
+    }
+  });
+
+  it("writes the sitemap, robots.txt and the icon", () => {
+    expect(files).toContain("favicon.svg");
+    expect(readFileSync(join(out, "robots.txt"), "utf8")).toBe(
+      `User-agent: *\nAllow: /\n\nSitemap: ${baseUrl}/sitemap.xml\n`,
+    );
+    const sitemap = readFileSync(join(out, "sitemap.xml"), "utf8");
+    expect(sitemap.match(/<loc>[^<]+<\/loc>/g)).toEqual(
+      site.pages.map(
+        (page) =>
+          `<loc>${baseUrl}/${page.slug === "" ? "" : `${page.slug}/`}</loc>`,
+      ),
+    );
+  });
+
+  it("leads to a file from every local link, image, video and icon", () => {
+    let followed = 0;
+    for (const [file, doc] of pages) {
+      const addresses: string[] = [];
+      for (const element of doc.querySelectorAll("[href], [src], [poster]")) {
+        for (const name of ["href", "src", "poster"]) {
+          const value = element.getAttribute(name);
+          if (value !== null) addresses.push(value);
+        }
+      }
+      for (const element of doc.querySelectorAll("[srcset], [imagesrcset]")) {
+        const set =
+          element.getAttribute("srcset") ?? element.getAttribute("imagesrcset");
+        for (const source of (set ?? "").split(", ")) {
+          addresses.push(source.split(" ")[0] ?? "");
+        }
+      }
+
+      for (const address of addresses) {
+        if (address.startsWith("#")) {
+          // A link within the page: its target must be on the page.
+          expect(
+            doc.getElementById(address.slice(1)),
+            `${file}: ${address}`,
+          ).not.toBeNull();
+        } else if (address.startsWith("/")) {
+          const target = fileFor(address);
+          expect(files, `${file}: ${address}`).toContain(target);
+          const fragment = address.split("#")[1];
+          if (fragment !== undefined) {
+            expect(
+              pages.get(target)?.getElementById(fragment),
+              `${file}: ${address}`,
+            ).not.toBeNull();
+          }
+          followed += 1;
+        } else {
+          // Everything else leaves the site: a phone number or a reserved
+          // example domain. Nothing is relative to the page.
+          expect(address, `${file}: ${address}`).toMatch(
+            /^(tel:\+155555501\d\d$|https:\/\/[a-z0-9.-]+\.example\/)/,
+          );
+        }
+      }
+    }
+    expect(followed).toBeGreaterThan(10);
+  });
+
+  it("links the icon and gives every image width, height and alt", () => {
+    for (const doc of pages.values()) {
+      expect(
+        doc.head.querySelector('link[rel="icon"]')?.getAttribute("href"),
+      ).toBe("/favicon.svg");
+      for (const image of doc.querySelectorAll("img")) {
+        expect(Number(image.getAttribute("width"))).toBeGreaterThan(0);
+        expect(Number(image.getAttribute("height"))).toBeGreaterThan(0);
+        expect(image.getAttribute("alt")).toBeTruthy();
+      }
+    }
+  });
+});
