@@ -26,3 +26,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0010](0010-static-section-rendering.md) | Static section rendering, styled through theme properties | Accepted |
 | [0011](0011-plain-node-static-builder.md) | A plain Node static builder, not Astro | Accepted |
 | [0012](0012-self-hosted-fonts.md) | Self-hosted web fonts, with metric-matched fallbacks | Accepted |
+| [0013](0013-scrim-for-the-cover-hero.md) | A scrim for the cover hero: one exception to the solid-panel rule | Accepted |

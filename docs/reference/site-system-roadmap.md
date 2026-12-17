@@ -137,7 +137,7 @@ solise-digitals/
 - [ ] **1.7 Design quality pass** (L). Generated sites must look as clean, modern and professional as GoDaddy, Wix and Squarespace output, while keeping Lighthouse at 95+ performance and 100 accessibility with no client JavaScript.
     - [x] **1.7a Typography and polish.** Self-hosted fonts per theme, fluid type scale, spacing, card depth, filled primary buttons, icons.
     - [x] **1.7b Layout polish.** Three-column grids, alternating section backgrounds, no dead space on desktop, a sticky action bar on phones, a sticky header on desktop.
-    - [ ] **1.7c New pieces.** A full-width photo hero layout, a highlights strip, an optional icon per service (schema additions).
+    - [x] **1.7c New pieces.** A full-width photo hero layout, a highlights strip, an optional icon per service (schema additions).
     - [ ] **1.7d More range.** More themes and a third layout for the most-used sections.
 
 ### Phase 2 — Back end and team app

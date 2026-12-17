@@ -50,6 +50,22 @@ ratio and the minimum, if a theme breaks one.
 - A section that puts any other colour on any other background is adding a
   pair: add it to `CONTRAST_PAIRS` first, and every theme must pass it.
 
+## The scrim
+
+Each theme has a `scrim`: the dark veil the `cover` hero draws over its
+photograph, with a `colour`, an `opacity` (0.5 or more) and a `text` colour
+(ADR 0013). `scrim_contrast` blends the scrim over pure white and pure black,
+and `text` must reach 4.5:1 against both;
+`test_scrim_text_reads_over_the_lightest_and_darkest_photo[<id>]` fails if
+it does not. The scrim's colour, solid, must also reach 4.5:1 against
+`text`, because the button on a scrim is lettered in it.
+
+- Pick a near-black tinted towards the theme, an opacity of about 0.6, and
+  a near white. Check before writing code:
+  `uv run python -c "from solise_domain import THEMES, scrim_contrast as s; print(s(THEMES['warm']))"`.
+- Overrides never touch the scrim. It becomes `--color-scrim` (with its
+  opacity, as `rgb(r g b / a)`), `--color-on-scrim` and `--color-scrim-solid`.
+
 ## Overrides
 
 A site file may override `primary_colour` and `accent_colour`.
@@ -140,6 +156,7 @@ Removing or renaming a token breaks every section that uses it: search
 - [ ] New tokens have a description, bounds and a value in every theme
 - [ ] CSS name added to both `CSS_PROPERTIES` and `themeVariables`
 - [ ] Accent used only as a fill; focus uses primary
+- [ ] A new theme defines its scrim, and both scrim tests pass
 - [ ] `make contracts` run and its output committed
 - [ ] A new font has a licences row, fallback numbers that pass, and fits the budget
 - [ ] `make check-reflow` passes after any change to a size or a font

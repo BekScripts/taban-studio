@@ -41,7 +41,9 @@ const html = await renderPage(site, "", {
    file models, through the `site-schema-change` skill, and appear in
    `valid/full.json`. A component never invents a field.
 2. **The component.** `src/sections/<type>.tsx`, one function per section
-   type that switches on `section.layout`. Build it from the building blocks.
+   type that switches on `section.layout`. A type has two layouts or more
+   (`hero` has three); `withLayoutsShifted` in `src/layouts.ts` steps the
+   samples through all of them for the tests and the catalog. Build it from the building blocks.
    Add it to the switch in `src/sections.tsx` and its name to
    `sectionNames` in `src/index.ts`. The switch is exhaustive: once the
    schema has the new type, the type check fails until the switch has a case
@@ -173,7 +175,9 @@ Both are part of the shell (`src/shell/`), on every page.
   with a border under it. Link targets get `scroll-margin-top`, so a
   section reached by a link is not hidden under it.
 - **On phones the header is the wordmark and the menu button** and scrolls
-  away. A long business name wraps beside the menu button; it is never
+  away. The open menu's links are positioned under the whole header row
+  (`absolute top-full`, with the header as their parent), so the wordmark
+  and the button never move when it opens. A long business name wraps beside the menu button; it is never
   truncated.
 - **On phones the primary action is in the action bar**: one full-width
   filled button fixed to the bottom of the screen, inside the footer. It is
@@ -293,6 +297,58 @@ axe-core) and `tabindex="0"`, so a keyboard can reach and scroll it; the
 base styles draw its focus outline. No script, no autoplay, no arrow
 buttons.
 
+### The cover hero's scrim
+
+The `cover` hero draws its text straight over the photograph, on a scrim
+(ADR 0013). It is the only place that may.
+
+- The scrim is one `div` over the whole picture: `absolute inset-0 -z-10
+  bg-scrim`, after the image, `aria-hidden`. Never a gradient, and never
+  over part of the picture.
+- **Only the scrim's colours go on it.** Text is `text-on-scrim`. The button
+  is `PrimaryAction variant="scrim"`: filled with the scrim's text colour and
+  lettered in the scrim's own. Never `text-text`, `text-muted-text`,
+  `text-primary` or the primary button: a test fails on any of them inside
+  the cover.
+- The scrim's colour, opacity and text colour are theme tokens (the
+  `site-theme` skill). The worst-case test blends the scrim over white and
+  over black and holds the text to 4.5:1 against both. A site file's colour
+  overrides never change them.
+- The cover is `min-h-cover` tall (about two thirds of the screen, between
+  22rem and 44rem). `make check-reflow` checks that its heading, subheading
+  and button are all on the first screen at 375 by 667 and 1280 by 720,
+  clear of the sticky header and the action bar.
+- Without a picture a cover is drawn as `centered`. A video shows its
+  poster.
+
+### Highlights
+
+Three to six short reasons to choose the business (`highlights`), as a
+`strip` (icons and labels in one compact row; `Section compact`) or as
+`cards` (icon, label and detail in the card grid).
+
+- **The component adds no words.** No counts, no "trusted by", no default
+  text: only the labels and details in the site file. An item is a fact the
+  business supplied; it is never a licence, an award, a statistic, a
+  guarantee or a years-in-business claim unless the intake states it.
+- An item without an icon gets a tick. Without a heading the section keeps
+  "Highlights" for screen readers only.
+
+### Icons from the site file
+
+A service item and a highlight item may name an `icon` from the fixed list in
+`solise-domain` (`ICON_NAMES`). `scripts/generate-icons.ts` reads that list
+from the schema, so the generated module always holds every name; a test
+fails if it does not.
+
+- **All or none, and pictures win.** The services grid shows icons only when
+  every item has one and no item has a picture. The services list swaps its
+  tick for the item's icon only when every item has one.
+- To add an icon to the list: add the name to `IconName` in
+  `packages/solise-domain/src/solise_domain/site_file/icons.py` (it must be a
+  file in `lucide-static/icons`), run `make contracts`, then
+  `pnpm --filter @solise/sections run icons` from `web/`.
+
 ### A scroll container is `relative`
 
 **Any element that scrolls (`overflow-x-auto`, `overflow-auto`) must also be
@@ -362,7 +418,8 @@ axe-core runs in jsdom, which has no layout, so it **cannot check contrast
 for text drawn over an image**. That is checked by arithmetic instead.
 
 **Text over a picture always sits on a panel from `Backdrop`, never on the
-picture itself.** Each panel in `PANELS` (`src/blocks/backdrop.tsx`) names
+picture itself.** There is one approved exception, the `cover` hero's scrim,
+described below; nothing else may use it. Each panel in `PANELS` (`src/blocks/backdrop.tsx`) names
 its fill, its opacity, and every colour drawn on it with the contrast it
 needs. `src/blocks/backdrop.test.ts` blends the fill at its opacity over a
 pure white and a pure black pixel, the two extremes a picture can show, and
@@ -397,12 +454,12 @@ Internal to the package (`src/blocks/index.ts`); they work only inside
 
 | Block | Props | Does |
 | --- | --- | --- |
-| `Section` | `section`, `band?` (`primary`, `plain`), `bleed?`, `children` | `<section>` labelled by its heading; spacing, content width, and the tone its position gives it. `band` is only for the call to action band. `bleed` leaves spacing and width to a child that fills the section edge to edge |
+| `Section` | `section`, `band?` (`primary`, `plain`), `bleed?`, `compact?`, `children` | `<section>` labelled by its heading; spacing, content width, and the tone its position gives it. `band` is only for the call to action band. `bleed` leaves spacing and width to a child that fills the section edge to edge |
 | `useCardClasses()` | | the classes of a card in the current section: the other tone, border, radius, shadow |
 | `cardGrid(count, twoColumns?)` | | list and item classes for a grid of cards: up to three columns, short last rows centred |
 | `Heading` | `text`, `id?`, `sub?`, `visuallyHidden?` | level from the section's position (the heading rule) |
 | `Text` | `value`, `tone?` (`body`, `lead`, `muted`), `as?` | escaped text, or the placeholder badge |
-| `Button` | `href?`, `children`, `variant?` (`primary`, `secondary`, `inverse`) | a link drawn with the theme's `--button-*` properties. Without `href` it is a form's submit `<button>`, drawn the same. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
+| `Button` | `href?`, `children`, `variant?` (`primary`, `secondary`, `inverse`, `scrim`), `full?` | a link drawn with the theme's `--button-*` properties. Without `href` it is a form's submit `<button>`, drawn the same. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
 | `Image` | `mediaId`, `priority?`, `fit?` (`natural`, `cover`), `sizes?`, `className?` | an image through `resolveMedia`, lazy unless `priority`, with `srcset` and `sizes` when the resolver gives several widths. `cover` fills the frame behind its content |
 | `Backdrop` | `mediaId`, `panel`, `belowOnPhones?`, `priority?`, `frameClassName?`, `panelClassName?`, `children` | content over a picture, on a solid panel from `PANELS`. `belowOnPhones` puts the picture under the content on phones. Hero and cta band |
 | `OpeningHoursList` | `hours` | Monday to Sunday as a two-column list, one line per period, then the note. Footer and service area and hours |
@@ -490,7 +547,8 @@ compile JSX. The builder runs under the same loader.
 - [ ] Reviews shown whole and unchanged; no average, count or other summary figure
 - [ ] Form fields labelled, typed, with `autocomplete`; names unchanged; no `action`
 - [ ] An embed has a title and the new-tab link under it
-- [ ] Text over an image only through `Backdrop`, on a panel in `PANELS`
+- [ ] Text over an image only through `Backdrop`, on a panel in `PANELS` (the cover hero's scrim is the one exception)
+- [ ] Icons named in the site file: all or none, and pictures win
 - [ ] Headings through `Heading`; no level, size or line height chosen by hand
 - [ ] Icons through `Icon`, beside text that says the same thing
 - [ ] Cards, hover and section space from the utilities above

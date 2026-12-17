@@ -26,15 +26,18 @@ Each folder holds:
 
 ## What each one covers
 
-Between them the fixtures use every section type in both of its layouts. A
+Between them the fixtures use every section type in every one of its layouts. A
 test fails if a layout loses its last fixture.
 
 | Section | Layout | Copperlark | Fern & Fade | Clovermint |
 | --- | --- | --- | --- | --- |
-| `hero` | `centered` | yes, without media | yes, with an image | yes, with an image |
-| `hero` | `split` | yes | | |
-| `services` | `grid` | yes, text only | | yes, an image on every card |
-| `services` | `list` | yes | yes | |
+| `hero` | `centered` | yes, without media | | yes, with an image |
+| `hero` | `split` | | yes | |
+| `hero` | `cover` | yes | | |
+| `highlights` | `strip` | yes, no heading | | yes, with a heading |
+| `highlights` | `cards` | | yes | |
+| `services` | `grid` | yes, an icon on every card | | yes, an image on every card |
+| `services` | `list` | yes, with icons | yes, with icons | |
 | `about` | `split` | yes | | |
 | `about` | `stacked` | | yes | |
 | `reviews` | `carousel` | yes | | yes |
@@ -54,12 +57,14 @@ test fails if a layout loses its last fixture.
 
 Other things worth knowing when picking a fixture:
 
-- **Copperlark** has the fewest images (two) and a call button everywhere.
+- **Copperlark** has the fewest images (two), a call button everywhere, a
+  cover hero and an icon on every service.
 - **Fern & Fade** has a street address, a booking URL, two social links, a
   review without a rating, and portrait, square and landscape images in one
   gallery. Its booking embed frames `booking.example`, which never loads.
 - **Clovermint** overrides the theme's primary colour, has the only video,
-  and has no social links or address.
+  and has no social links or address. Its services have images and no
+  icons.
 
 ## How they stay fictional
 
@@ -69,6 +74,8 @@ Other things worth knowing when picking a fixture:
 - Reviews are by invented people and use the `client_provided` source, so no
   fixture claims a review from a real review site.
 - Each business's `about` text says it is fictional test data.
+- Highlights are plain statements about how the invented business works.
+  None is a licence, an award, a number or a guarantee.
 
 Tests on the Python side check all of these.
 
@@ -123,6 +130,6 @@ section.
 | Test | Checks |
 | --- | --- |
 | `tests/integration/test_fixture_sites.py` | each parses with `parse_site_file`, `find_placeholders` is empty, the fictional rules above, media files present and small |
-| `web/packages/site-types/src/fixtures.test.ts` | each is valid against the JSON Schema; together they cover all twenty layouts |
+| `web/packages/site-types/src/fixtures.test.ts` | each is valid against the JSON Schema; together they cover every layout in the schema |
 | `web/packages/sections/src/render.test.ts`, `a11y.test.ts` | every page of each fixture, in every theme, passes the page rules and axe-core |
 | `web/apps/builder/src/fixtures.test.ts` | each builds in publish mode: every page, no script, sitemap, robots, the icon, and every local link, image and video leads to a file |
