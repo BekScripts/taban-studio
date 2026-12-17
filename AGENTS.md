@@ -207,7 +207,8 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make build-site SITE=… MEDIA=… OUT=…` | Build a static site folder from a site file and a media folder |
 | `make build-fixtures` | Build the three fixture sites in publish mode into `build/fixtures/` |
 | `make fixtures-media` | Regenerate the fixture sites' media with ffmpeg |
-| `make check-reflow` | Build the fixtures and fail if any page scrolls sideways at 320, 375 or 414px (needs Chrome). Run after any sections change |
+| `make catalog` | Build the section catalog into `build/catalog/`: every section, layout and theme, from the fixtures |
+| `make check-reflow` | Build the fixtures and the catalog, and fail if any page scrolls sideways at 320, 375 or 414px (needs Chrome). Run after any sections change |
 | `make sync` | Reinstall both sides after dependency changes |
 | `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
 

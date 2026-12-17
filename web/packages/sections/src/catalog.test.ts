@@ -1,0 +1,299 @@
+// @vitest-environment jsdom
+/**
+ * The section catalog, rendered from the three fixture sites with stand-in
+ * media. What it must show is read from the site file schema, so a section
+ * type or layout added to the schema fails here until the catalog shows it.
+ */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { themes } from "@solise/site-types";
+import type { SiteFile } from "@solise/site-types";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { renderCatalog } from "./index.ts";
+import type { CatalogPage, CatalogSource } from "./index.ts";
+import { fakeMediaResolver, fakeVideoResolver } from "./fake-media.ts";
+import {
+  fixtureSlugs,
+  hiddenTextEscapingScroll,
+  loadFixture,
+} from "./testing.tsx";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const schema = JSON.parse(
+  readFileSync(join(root, "contracts/site-file.schema.json"), "utf8"),
+) as {
+  readonly $defs: Readonly<
+    Record<
+      string,
+      {
+        readonly properties?: {
+          readonly type?: { readonly const?: string };
+          readonly layout?: { readonly enum?: readonly string[] };
+        };
+      }
+    >
+  >;
+};
+
+/** Every section type and its layouts, as the schema declares them. */
+const declared = Object.values(schema.$defs).flatMap((definition) => {
+  const type = definition.properties?.type?.const;
+  const layouts = definition.properties?.layout?.enum;
+  return type && layouts ? [{ type, layouts }] : [];
+});
+const THEME_IDS = Object.keys(themes);
+const slug = (name: string): string => name.replaceAll("_", "-");
+
+function sources(): CatalogSource[] {
+  return fixtureSlugs().map((name) => {
+    const site = loadFixture(name);
+    return {
+      slug: name,
+      site,
+      resolveMedia: fakeMediaResolver(site),
+      resolveVideo: fakeVideoResolver(site),
+    };
+  });
+}
+
+let pages: CatalogPage[];
+const docs = new Map<string, Document>();
+
+beforeAll(async () => {
+  pages = await renderCatalog(sources(), { year: 2026 });
+  for (const page of pages) {
+    docs.set(
+      page.path,
+      new DOMParser().parseFromString(page.html, "text/html"),
+    );
+  }
+});
+
+function doc(path: string): Document {
+  const found = docs.get(path);
+  if (found === undefined) throw new Error(`The catalog has no ${path}.`);
+  return found;
+}
+
+describe("the catalog's pages", () => {
+  it("are an index, a page per section type, a frame per sample and the full pages", () => {
+    const paths = pages.map((page) => page.path);
+
+    expect(declared).toHaveLength(10);
+    expect(paths).toContain("index.html");
+    expect(paths.filter((path) => path.startsWith("sections/")).sort()).toEqual(
+      declared.map(({ type }) => `sections/${slug(type)}/index.html`).sort(),
+    );
+    expect(paths.filter((path) => path.startsWith("frames/"))).toHaveLength(
+      declared.flatMap(({ layouts }) => layouts).length * THEME_IDS.length,
+    );
+    expect(paths.filter((path) => path.startsWith("pages/")).sort()).toEqual(
+      fixtureSlugs()
+        .flatMap((name) =>
+          THEME_IDS.map((id) => `pages/${name}/${id}/index.html`),
+        )
+        .sort(),
+    );
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it("have no script, no event handler, and ask not to be indexed", () => {
+    for (const page of pages) {
+      const parsed = doc(page.path);
+
+      expect(page.html, page.path).not.toMatch(/<script|\son[a-z]+=/i);
+      expect(parsed.querySelector("script"), page.path).toBeNull();
+      expect(
+        parsed.querySelector('meta[name="robots"]')?.getAttribute("content"),
+        page.path,
+      ).toBe("noindex");
+    }
+  });
+
+  it("put <meta charset> first, within the first 200 bytes", () => {
+    for (const page of pages) {
+      expect(
+        doc(page.path).head.firstElementChild?.getAttribute("charset"),
+        page.path,
+      ).toBe("utf-8");
+      expect(Buffer.from(page.html).indexOf("<meta charSet=")).toBeLessThan(
+        200,
+      );
+    }
+  });
+
+  it("lead somewhere from every link and frame", () => {
+    const paths = new Set(pages.map((page) => page.path));
+    let followed = 0;
+    for (const page of pages.filter(
+      (each) => !each.path.startsWith("pages/"),
+    )) {
+      for (const element of doc(page.path).querySelectorAll(
+        ".cat a[href], .cat-frame iframe[src]",
+      )) {
+        const address =
+          element.getAttribute("href") ?? element.getAttribute("src") ?? "";
+        if (address.startsWith("#")) {
+          expect(
+            doc(page.path).getElementById(address.slice(1)),
+            `${page.path}: ${address}`,
+          ).not.toBeNull();
+        } else {
+          expect(paths, `${page.path}: ${address}`).toContain(
+            address === "/" ? "index.html" : `${address.slice(1)}index.html`,
+          );
+        }
+        followed += 1;
+      }
+    }
+    expect(followed).toBeGreaterThan(100);
+  });
+
+  it("are the same on every run", async () => {
+    expect(await renderCatalog(sources(), { year: 2026 })).toEqual(pages);
+  });
+
+  it("keep visually hidden text inside scroll containers", () => {
+    for (const page of pages) {
+      expect(hiddenTextEscapingScroll(doc(page.path)), page.path).toEqual([]);
+    }
+  });
+});
+
+describe("the index", () => {
+  it("lists the ten section types and every full-page view, each with a link", () => {
+    const links = [...doc("index.html").querySelectorAll("a")].map((link) =>
+      link.getAttribute("href"),
+    );
+
+    for (const { type } of declared) {
+      expect(links).toContain(`/sections/${slug(type)}/`);
+    }
+    for (const name of fixtureSlugs()) {
+      for (const id of THEME_IDS) {
+        expect(links).toContain(`/pages/${name}/${id}/`);
+      }
+    }
+  });
+});
+
+describe.each(declared)("the $type page", ({ type, layouts }) => {
+  const path = `sections/${slug(type)}/index.html`;
+
+  it.each(
+    layouts.flatMap((layout) => THEME_IDS.map((id) => [layout, id] as const)),
+  )("shows the %s layout in the %s theme, labelled", (layout, id) => {
+    const sample = doc(path).querySelector(
+      `[data-sample="${type}/${layout}/${id}"]`,
+    );
+    const section = sample?.querySelector(".cat-scope > section");
+
+    expect(sample?.querySelector(".cat-label")?.textContent).toContain(
+      `${type} · ${layout} · ${id}`,
+    );
+    expect(section?.id).toBe(`${slug(type)}-${slug(layout)}-${id}`);
+    // Drawn inside that theme's scope, whose properties the page defines.
+    const scope = [...(section?.parentElement?.classList ?? [])].find((name) =>
+      name.startsWith("cat-theme-"),
+    );
+    expect(scope).toContain(`cat-theme-${id}`);
+    expect(doc(path).querySelector("style[data-theme]")?.textContent).toContain(
+      `.${scope ?? ""}{--color-background:`,
+    );
+    // And alone in a frame, for the 375px view on wide screens.
+    const frame = sample?.querySelector(".cat-frame iframe");
+    expect(frame?.getAttribute("src")).toBe(
+      `/frames/${slug(type)}/${slug(layout)}-${id}/`,
+    );
+    expect(frame?.getAttribute("title")).toBeTruthy();
+    const framed = doc(`frames/${slug(type)}/${slug(layout)}-${id}/index.html`);
+    expect(framed.body.classList.contains("cat-scope")).toBe(true);
+    expect(framed.body.querySelector(":scope > section")?.outerHTML).toBe(
+      section?.outerHTML,
+    );
+  });
+
+  it("gives every sample its own ids", () => {
+    const ids = [...doc(path).querySelectorAll("[id]")].map(({ id }) => id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("has a way back and a link to each theme's samples", () => {
+    const bar = doc(path).querySelector(".cat-bar");
+    const links = [...(bar?.querySelectorAll("a") ?? [])].map((link) =>
+      link.getAttribute("href"),
+    );
+
+    expect(links).toEqual(["/", ...THEME_IDS.map((id) => `#${id}`)]);
+  });
+
+  it("keeps its chrome apart: no label or bar is an ancestor of a sample", () => {
+    expect(doc(path).querySelector(".cat .cat-scope")).toBeNull();
+    expect(doc(path).body.className).toBe("");
+  });
+
+  it("draws the heading at its real level", () => {
+    const heading = doc(path).querySelector(".cat-scope > section :is(h1, h2)");
+
+    expect(heading?.tagName).toBe(type === "hero" ? "H1" : "H2");
+  });
+});
+
+describe("a full-page view", () => {
+  it.each(
+    fixtureSlugs().flatMap((name) =>
+      THEME_IDS.map((id) => [name, id] as const),
+    ),
+  )("of %s in %s holds the whole home page in that theme", (name, id) => {
+    const parsed = doc(`pages/${name}/${id}/index.html`);
+    const view = parsed.querySelector(`[data-full-page="${name}/${id}"]`);
+    const home = loadFixture(name).pages.find((page) => page.slug === "");
+
+    expect(view?.className).toContain(`cat-scope cat-theme-${id}`);
+    expect([...(view?.children ?? [])].map((child) => child.tagName)).toEqual([
+      "HEADER",
+      "MAIN",
+      "FOOTER",
+    ]);
+    expect(
+      [...(view?.querySelectorAll("main > section") ?? [])].map(
+        (section) => section.id,
+      ),
+    ).toEqual(home?.sections.map((section) => section.id));
+    expect(view?.querySelector("footer")?.textContent).toContain("© 2026");
+  });
+
+  it("keeps a fixture's colour override in its own theme only", () => {
+    const own = doc("pages/clovermint-lawn-co/clean/index.html");
+    const other = doc("pages/clovermint-lawn-co/warm/index.html");
+
+    expect(own.querySelector("style[data-theme]")?.textContent).toContain(
+      "--color-primary:#1f6b3a;",
+    );
+    expect(other.querySelector("style[data-theme]")?.textContent).toContain(
+      `--color-primary:${themes.warm.colours.primary};`,
+    );
+  });
+});
+
+describe("a section type no fixture has", () => {
+  it("stops the catalog, naming the type", async () => {
+    const without = sources().map((source) => {
+      const site = structuredClone(source.site);
+      for (const page of site.pages) {
+        page.sections = page.sections.filter(
+          (section) => section.type !== "faq",
+        ) as SiteFile["pages"][number]["sections"];
+      }
+      return { ...source, site };
+    });
+
+    await expect(renderCatalog(without)).rejects.toThrow(
+      /no source site has a faq section/,
+    );
+  });
+});

@@ -4,7 +4,7 @@ import { themes } from "@solise/site-types";
 import type { SiteFile, ThemeColours, ThemeId } from "@solise/site-types";
 import { describe, expect, it } from "vitest";
 
-import { resolveColours, themeVariables } from "./index";
+import { resolveColours, themeCss, themeVariables } from "./index";
 
 const root = new URL("../../../../", import.meta.url);
 
@@ -149,6 +149,38 @@ describe("override parity with Python's resolve_theme", () => {
       expect(variables["--color-on-primary"]).toBe(entry.colours.on_primary);
       expect(variables["--color-accent"]).toBe(entry.colours.accent);
       expect(variables["--color-on-accent"]).toBe(entry.colours.on_accent);
+    },
+  );
+});
+
+describe("themeCss", () => {
+  it("writes every property as one rule for the selector", () => {
+    const css = themeCss(":root", "warm");
+    const variables = themeVariables("warm");
+
+    expect(css.startsWith(":root{")).toBe(true);
+    expect(css.endsWith("}")).toBe(true);
+    for (const [property, value] of Object.entries(variables)) {
+      expect(css).toContain(`${property}:${value}`);
+    }
+    expect(css.match(/\{|\}/g)).toHaveLength(2);
+  });
+
+  it("applies colour overrides", () => {
+    expect(themeCss(":root", "clean", { primary_colour: "#FFD23F" })).toContain(
+      "--color-primary:#ffd23f;",
+    );
+  });
+
+  it.each(["red", "#fff", "#12345g", "#123456;color:red", "</style>"])(
+    "refuses the override %s",
+    (colour) => {
+      expect(() =>
+        themeCss(":root", "clean", { primary_colour: colour }),
+      ).toThrow(/must be written as #rrggbb/);
+      expect(() =>
+        themeCss(":root", "clean", { accent_colour: colour }),
+      ).toThrow(/must be written as #rrggbb/);
     },
   );
 });

@@ -3,8 +3,7 @@
  * out. Validate, render once to learn which media the pages use, prepare
  * that media, render for real, then move the finished folder into place.
  */
-import { mkdir, mkdtemp, readdir, rename, rm, rmdir } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import { renderPage, UnpublishablePlaceholderError } from "@solise/sections";
 import type { RenderMode } from "@solise/sections";
@@ -12,8 +11,9 @@ import type { SiteFile } from "@solise/site-types";
 
 import { BuildError } from "./errors.ts";
 import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";
-import { prepareMedia, recordMedia, resolvers, writeFiles } from "./media.ts";
+import { prepareMedia, recordMedia, resolvers } from "./media.ts";
 import type { OutputFile } from "./media.ts";
+import { isEmptyOrAbsent, writeOutput } from "./output.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
 import { validateWithPython } from "./validate.ts";
 import type { SiteFileValidator } from "./validate.ts";
@@ -76,15 +76,6 @@ function checkBaseUrl(
     );
   }
   return url.href.replace(/\/+$/, "");
-}
-
-async function isEmptyOrAbsent(folder: string): Promise<boolean> {
-  try {
-    return (await readdir(folder)).length === 0;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
-    throw error;
-  }
 }
 
 /** A page's file inside the output folder. */
@@ -182,38 +173,6 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
-  await mkdir(dirname(outDir), { recursive: true });
-  const staging = await mkdtemp(join(dirname(outDir), `.${basename(outDir)}-`));
-  try {
-    await writeFiles(staging, files);
-    await moveIntoPlace(staging, outDir);
-  } catch (error) {
-    await rm(staging, { recursive: true, force: true });
-    throw error;
-  }
+  await writeOutput(outDir, files);
   return { outDir, files: files.map((file) => file.path) };
-}
-
-/**
- * Puts the finished folder where the output folder goes. An output folder
- * being replaced (`clean`) is moved aside first and removed only after the
- * new one is in place; if the swap fails it is moved back.
- */
-async function moveIntoPlace(staging: string, outDir: string): Promise<void> {
-  if (await isEmptyOrAbsent(outDir)) {
-    await rmdir(outDir).catch((error: unknown) => {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    });
-    await rename(staging, outDir);
-    return;
-  }
-  const old = `${staging}-old`;
-  await rename(outDir, old);
-  try {
-    await rename(staging, outDir);
-  } catch (error) {
-    await rename(old, outDir);
-    throw error;
-  }
-  await rm(old, { recursive: true, force: true });
 }

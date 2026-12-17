@@ -23,7 +23,7 @@ function unknownSection(section: never): never {
  * a new section type in the schema fails the type check here until it has a
  * component.
  */
-function PageSection({
+export function PageSection({
   section,
 }: {
   readonly section: SiteSection;

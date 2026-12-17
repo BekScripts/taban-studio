@@ -101,6 +101,12 @@ uv run python -m http.server 8765 --directory build/fixtures/copperlark-plumbing
 Serve one site per port: pages use addresses from the site's root, so the
 three cannot be served from one folder.
 
+## The section catalog
+
+`make catalog` draws every section type in both layouts and all three themes
+from these fixtures. See
+[View the section catalog](../how-to/view-the-section-catalog.md).
+
 ## Reflow check
 
 ```bash

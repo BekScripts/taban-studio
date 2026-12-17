@@ -49,6 +49,7 @@ nav:
       - Add a shared package: how-to/add-a-shared-package.md
       - Add a configuration setting: how-to/add-a-setting.md
       - Build a static site: how-to/build-a-site.md
+      - View the section catalog: how-to/view-the-section-catalog.md
   - Reference:
       - reference/index.md
       - Configuration: reference/configuration.md

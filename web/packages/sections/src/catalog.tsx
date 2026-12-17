@@ -1,0 +1,470 @@
+/**
+ * The section catalog: every section type in every layout and theme, and
+ * each source site's home page in every theme, as a set of static pages for
+ * judging design work on a phone.
+ *
+ * It draws sections with the same components, state and CSS build as
+ * `renderPage`, so it cannot drift from real sites. What differs is the
+ * document around them: several themes share one page, so each sample sits
+ * in a scope that sets that theme's custom properties, where a site sets
+ * them once on `:root`. The catalog's own chrome (bars, labels, links) has
+ * a small fixed style of its own and is never an ancestor of a sample, so
+ * nothing it sets is inherited by a section.
+ */
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Page, Section, SiteFile, ThemeId } from "@solise/site-types";
+import { themes } from "@solise/site-types";
+
+import { RenderStateContext, SectionPositionContext } from "./context.tsx";
+import type { MediaResolver, RenderState, VideoResolver } from "./context.tsx";
+import { buildCss, classNamesIn } from "./css/build.ts";
+import { LAYOUTS, withOtherLayouts } from "./layouts.ts";
+import { indexPlaceholders } from "./placeholders.ts";
+import { PageSection } from "./sections.tsx";
+import { PageBody } from "./shell/document.tsx";
+import { themeCss } from "./theme.ts";
+
+/** A complete site the catalog takes its content from, with its media. */
+export interface CatalogSource {
+  /** A short name for addresses and labels, such as the fixture's folder. */
+  readonly slug: string;
+  /** A site file with no placeholders: the catalog renders in publish mode. */
+  readonly site: SiteFile;
+  readonly resolveMedia: MediaResolver;
+  readonly resolveVideo: VideoResolver;
+}
+
+export interface CatalogOptions {
+  /** The footer's copyright year in full-page views. Defaults to this year. */
+  readonly year?: number;
+}
+
+/** One catalog page: its path inside the output folder, and its HTML. */
+export interface CatalogPage {
+  readonly path: string;
+  readonly html: string;
+}
+
+type SectionType = Section["type"];
+
+const THEME_IDS = Object.keys(themes) as ThemeId[];
+const SECTION_TYPES = Object.keys(LAYOUTS) as SectionType[];
+
+/** What each section type is called in the catalog. */
+const TITLES: Readonly<Record<SectionType, string>> = {
+  hero: "Hero",
+  services: "Services",
+  about: "About",
+  reviews: "Reviews",
+  gallery: "Gallery",
+  service_area_hours: "Service area and hours",
+  cta_band: "Call to action band",
+  quote_form: "Quote form",
+  booking: "Booking",
+  faq: "FAQ",
+};
+
+/**
+ * The catalog's own style. Fixed, not themed, and deliberately unlike any
+ * theme (small monospace on slate), so chrome is never mistaken for a
+ * section. `.cat-scope` repeats what the base styles give `<body>` on a
+ * real page, for a sample's scope. The 375px frame shows only from 48rem
+ * up; on a phone the page itself is the phone-width rendering.
+ */
+const CHROME_CSS = [
+  ".cat{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#1f2933;background:#eef1f4;letter-spacing:0;font-weight:400}",
+  ".cat a{color:#0b4f9c;text-decoration:underline;display:inline-flex;align-items:center;min-height:44px;min-width:44px}",
+  ".cat-bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding:4px 12px;background:#1f2933;color:#fff}",
+  ".cat-bar a{color:#fff}",
+  ".cat-title{font-size:15px;font-weight:700;padding:10px 0;margin-right:auto}",
+  ".cat-group{padding:20px 12px 8px;font-size:15px;font-weight:700;border-top:4px solid #1f2933}",
+  ".cat-label{padding:8px 12px;background:#d5dce4;border-top:1px solid #1f2933;border-bottom:1px solid #1f2933}",
+  ".cat-list{padding:4px 12px 16px}",
+  ".cat-list li{border-bottom:1px solid #d5dce4}",
+  ".cat-list a{display:flex}",
+  ".cat-note{padding:12px;max-width:60ch}",
+  ".cat-frame{display:none}",
+  "@media (min-width:48rem){.cat-frame{display:block;padding:12px}.cat-frame iframe{display:block;width:375px;height:640px;border:1px solid #1f2933;background:#fff}}",
+  ".cat-scope{background-color:var(--color-background);color:var(--color-text);font-family:var(--font-body);font-size:var(--text-body);line-height:var(--line-height-body)}",
+].join("");
+
+const THEME_SLOT = '<style data-theme=""></style>';
+const CHROME_SLOT = '<style data-catalog=""></style>';
+const CSS_SLOT = '<style data-css=""></style>';
+
+/** A theme as a sample sees it: which scope class, and which CSS rule. */
+interface Scope {
+  readonly className: string;
+  readonly css: string;
+}
+
+/**
+ * The site in a theme. Its colour overrides are kept only in its own theme:
+ * they were validated against that theme's backgrounds alone.
+ */
+function inTheme(site: SiteFile, id: ThemeId): SiteFile {
+  return { ...site, theme: site.theme.id === id ? site.theme : { id } };
+}
+
+function scopeFor(site: SiteFile): Scope {
+  const { id, primary_colour: primary, accent_colour: accent } = site.theme;
+  const className = ["cat-theme", id, primary, accent]
+    .filter((part) => part != null)
+    .join("-")
+    .replaceAll("#", "")
+    .toLowerCase();
+  return { className, css: themeCss(`.${className}`, id, site.theme) };
+}
+
+/** A catalog document: the fixed head, then the body given. */
+async function document(
+  title: string,
+  scopes: readonly Scope[],
+  body: ReactNode,
+  bodyClassName?: string,
+): Promise<string> {
+  const markup = renderToStaticMarkup(
+    <html lang="en">
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <style data-theme="" />
+        <style data-catalog="" />
+        <title>{title}</title>
+        <style data-css="" />
+      </head>
+      <body className={bodyClassName}>{body}</body>
+    </html>,
+  );
+  const themeRules = [...new Set(scopes.map((scope) => scope.css))].join("");
+  const css = await buildCss(classNamesIn(markup));
+  const html = markup
+    .replace(THEME_SLOT, () => `<style data-theme="">${themeRules}</style>`)
+    .replace(CHROME_SLOT, () => `<style data-catalog="">${CHROME_CSS}</style>`)
+    .replace(CSS_SLOT, () => `<style data-css="">${css}</style>`);
+  return `<!doctype html>${html}`;
+}
+
+function Bar({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children?: ReactNode;
+}): ReactNode {
+  return (
+    <div className="cat cat-bar">
+      <h1 className="cat-title">{title}</h1>
+      {children}
+    </div>
+  );
+}
+
+function ThemeLinks({
+  href,
+}: {
+  readonly href: (id: ThemeId) => string;
+}): ReactNode {
+  return THEME_IDS.map((id) => (
+    <a key={id} href={href(id)}>
+      {id}
+    </a>
+  ));
+}
+
+/** Where a section type's sample comes from. */
+interface Sample {
+  readonly source: CatalogSource;
+  /** The source's site, with this section in the layout wanted. */
+  readonly site: SiteFile;
+  readonly page: Page;
+  readonly section: Section;
+}
+
+/**
+ * The sample for a section type in a layout: from the first source that
+ * uses that layout, or else the first that has the type at all, switched to
+ * the layout with `withOtherLayouts`.
+ *
+ * @throws Error if no source has a section of this type, so a type added to
+ *   the schema cannot be left out of the catalog unnoticed.
+ */
+function sampleFor(
+  sources: readonly CatalogSource[],
+  type: SectionType,
+  layout: string,
+): Sample {
+  const candidates = sources.flatMap((source) =>
+    [source.site, withOtherLayouts(source.site)].flatMap((site) =>
+      site.pages.flatMap((page) =>
+        page.sections
+          .filter(
+            (section) =>
+              section.type === type &&
+              section.layout === layout &&
+              section.hidden !== true,
+          )
+          .map((section) => ({ source, site, page, section })),
+      ),
+    ),
+  );
+  // Sources that use the layout as written come before switched copies.
+  const native = candidates.find(({ site, source }) => site === source.site);
+  const sample = native ?? candidates[0];
+  if (sample === undefined) {
+    throw new Error(
+      `The catalog has no ${type} section in the ${layout} layout: no source site has a ${type} section. Add one to a fixture.`,
+    );
+  }
+  return sample;
+}
+
+/** The sample's site in a theme, with the section given an id of its own. */
+function themedSample(
+  sample: Sample,
+  id: ThemeId,
+): { readonly state: RenderState; readonly section: Section } {
+  const site = structuredClone(inTheme(sample.site, id));
+  const page = site.pages.find(({ slug }) => slug === sample.page.slug);
+  const section = page?.sections.find(
+    (candidate) => candidate.id === sample.section.id,
+  );
+  if (page === undefined || section === undefined) {
+    throw new Error(`The catalog lost the section ${sample.section.id}.`);
+  }
+  // Six samples of one section share a page: each needs its own id.
+  section.id = `${section.type.replaceAll("_", "-")}-${section.layout.replaceAll("_", "-")}-${id}`;
+  const state: RenderState = {
+    site,
+    page,
+    context: {
+      mode: "publish",
+      resolveMedia: sample.source.resolveMedia,
+      resolveVideo: sample.source.resolveVideo,
+    },
+    placeholders: indexPlaceholders(site),
+  };
+  return { state, section };
+}
+
+/**
+ * One section, drawn by the library. A hero is drawn as a page's first
+ * section, the only place it is used, so its heading has its real size;
+ * every other section is drawn as a later one.
+ */
+function SectionSample({
+  state,
+  section,
+}: {
+  readonly state: RenderState;
+  readonly section: Section;
+}): ReactNode {
+  return (
+    <RenderStateContext value={state}>
+      <SectionPositionContext
+        value={{ id: section.id, first: section.type === "hero" }}
+      >
+        <PageSection section={section} />
+      </SectionPositionContext>
+    </RenderStateContext>
+  );
+}
+
+const slugOf = (name: string): string => name.replaceAll("_", "-");
+const sectionHref = (type: SectionType): string => `/sections/${slugOf(type)}/`;
+const frameHref = (type: SectionType, layout: string, id: ThemeId): string =>
+  `/frames/${slugOf(type)}/${slugOf(layout)}-${id}/`;
+const pageHref = (slug: string, id: ThemeId): string => `/pages/${slug}/${id}/`;
+const fileOf = (href: string): string => `${href.slice(1)}index.html`;
+
+/** A section type's page, and the 375px frame for each of its samples. */
+async function sectionPages(
+  sources: readonly CatalogSource[],
+  type: SectionType,
+): Promise<CatalogPage[]> {
+  const pages: CatalogPage[] = [];
+  const scopes: Scope[] = [];
+  const groups: ReactNode[] = [];
+  for (const id of THEME_IDS) {
+    const samples: ReactNode[] = [];
+    for (const layout of LAYOUTS[type]) {
+      const sample = sampleFor(sources, type, layout);
+      const { state, section } = themedSample(sample, id);
+      const scope = scopeFor(state.site);
+      scopes.push(scope);
+      const label = `${type} · ${layout} · ${id}`;
+      samples.push(
+        <div key={layout} data-sample={`${type}/${layout}/${id}`}>
+          <p className="cat cat-label">
+            {label} <span>(from {sample.source.slug})</span>
+          </p>
+          <div className={`cat-scope ${scope.className}`}>
+            <SectionSample state={state} section={section} />
+          </div>
+          <div className="cat cat-frame">
+            <p>The same at 375px:</p>
+            <iframe
+              src={frameHref(type, layout, id)}
+              title={`${label} at 375px`}
+              loading="lazy"
+            />
+          </div>
+        </div>,
+      );
+      pages.push({
+        path: fileOf(frameHref(type, layout, id)),
+        html: await document(
+          label,
+          [scope],
+          <SectionSample state={state} section={section} />,
+          `cat-scope ${scope.className}`,
+        ),
+      });
+    }
+    groups.push(
+      <div key={id}>
+        <h2 id={id} className="cat cat-group">
+          {id}
+        </h2>
+        {samples}
+      </div>,
+    );
+  }
+  pages.unshift({
+    path: fileOf(sectionHref(type)),
+    html: await document(
+      `${TITLES[type]} · Section catalog`,
+      scopes,
+      <>
+        <Bar title={TITLES[type]}>
+          <a href="/">All sections</a>
+          <ThemeLinks href={(id) => `#${id}`} />
+        </Bar>
+        {groups}
+      </>,
+    ),
+  });
+  return pages;
+}
+
+/** A source's home page in each theme, whole: header, sections and footer. */
+async function fullPages(
+  source: CatalogSource,
+  year: number,
+): Promise<CatalogPage[]> {
+  const pages: CatalogPage[] = [];
+  for (const id of THEME_IDS) {
+    const site = inTheme(source.site, id);
+    const page = site.pages.find(({ slug }) => slug === "");
+    if (page === undefined) {
+      throw new Error(`The catalog source ${source.slug} has no home page.`);
+    }
+    const state: RenderState = {
+      site,
+      page,
+      context: {
+        mode: "publish",
+        resolveMedia: source.resolveMedia,
+        resolveVideo: source.resolveVideo,
+        year,
+      },
+      placeholders: indexPlaceholders(site),
+    };
+    const scope = scopeFor(site);
+    pages.push({
+      path: fileOf(pageHref(source.slug, id)),
+      html: await document(
+        `${site.business.name} in ${id} · Section catalog`,
+        [scope],
+        <>
+          <Bar title={`${site.business.name} · ${id}`}>
+            <a href="/">All sections</a>
+            <ThemeLinks href={(other) => pageHref(source.slug, other)} />
+          </Bar>
+          <div
+            className={`cat-scope ${scope.className}`}
+            data-full-page={`${source.slug}/${id}`}
+          >
+            <RenderStateContext value={state}>
+              <PageBody />
+            </RenderStateContext>
+          </div>
+        </>,
+      ),
+    });
+  }
+  return pages;
+}
+
+function index(sources: readonly CatalogSource[]): Promise<string> {
+  return document(
+    "Section catalog",
+    [],
+    <>
+      <Bar title="Section catalog" />
+      <p className="cat cat-note">
+        Every section type in both layouts and all {THEME_IDS.length} themes,
+        drawn by the section library from the fixture sites.
+      </p>
+      <h2 className="cat cat-group">Sections</h2>
+      <ul className="cat cat-list">
+        {SECTION_TYPES.map((type) => (
+          <li key={type}>
+            <a href={sectionHref(type)}>
+              {TITLES[type]} ({LAYOUTS[type].join(", ")})
+            </a>
+          </li>
+        ))}
+      </ul>
+      <h2 className="cat cat-group">Whole home pages</h2>
+      <ul className="cat cat-list">
+        {sources.flatMap((source) =>
+          THEME_IDS.map((id) => (
+            <li key={`${source.slug}-${id}`}>
+              <a href={pageHref(source.slug, id)}>
+                {source.site.business.name} in {id}
+                {source.site.theme.id === id ? " (its own theme)" : ""}
+              </a>
+            </li>
+          )),
+        )}
+      </ul>
+    </>,
+  );
+}
+
+/**
+ * Renders the section catalog.
+ *
+ * - `index.html`: the ten section types and the full-page views.
+ * - `sections/<type>/index.html`: every layout of the type in every theme,
+ *   each labelled, at the width of the screen.
+ * - `frames/<type>/<layout>-<theme>/index.html`: one sample alone, which
+ *   the type's page shows in a 375px frame on wide screens.
+ * - `pages/<source>/<theme>/index.html`: a source's home page in a theme.
+ *
+ * Every page is static, has no script, and asks not to be indexed. The same
+ * sources give the same pages.
+ *
+ * @param sources - Complete sites, in the order of preference for samples.
+ * @throws Error if no source has a section of some type in the schema.
+ * @throws UnpublishablePlaceholderError if a source holds a placeholder.
+ */
+export async function renderCatalog(
+  sources: readonly CatalogSource[],
+  options: CatalogOptions = {},
+): Promise<CatalogPage[]> {
+  const year = options.year ?? new Date().getFullYear();
+  const pages: CatalogPage[] = [
+    { path: "index.html", html: await index(sources) },
+  ];
+  for (const type of SECTION_TYPES) {
+    pages.push(...(await sectionPages(sources, type)));
+  }
+  for (const source of sources) {
+    pages.push(...(await fullPages(source, year)));
+  }
+  return pages;
+}
