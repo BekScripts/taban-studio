@@ -1,16 +1,7 @@
 import type { ReactNode } from "react";
 import type { AboutSection } from "@solise/site-types";
 
-import { Heading, Image, Section } from "../blocks/index.ts";
-import { Fill } from "../fill.tsx";
-
-/** The body's paragraphs: the text split at each blank line. */
-function paragraphs(body: string): string[] {
-  return body
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
-}
+import { Heading, Image, Paragraphs, Section } from "../blocks/index.ts";
 
 /**
  * The business's story: a heading, the body text, and an image if set.
@@ -29,14 +20,7 @@ export function About({
   const text = (
     <div className="flex flex-col gap-3">
       <Heading text={section.heading} />
-      <Fill value={section.body}>
-        {(body) =>
-          paragraphs(body).map((paragraph, index) => (
-            // The paragraphs are fixed for a render.
-            <p key={index}>{paragraph}</p>
-          ))
-        }
-      </Fill>
+      <Paragraphs value={section.body} />
     </div>
   );
 

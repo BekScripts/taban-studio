@@ -55,9 +55,11 @@
   --radius-button: var(--button-radius);
   --container-content: var(--content-width);
 
-  /* The only fixed sizes. Not design tokens: the minimum tap target (44px)
-     and the width where the phone layout gives way to the wide one. */
+  /* The only fixed sizes. Not design tokens: the minimum tap target (44px),
+     the least height a booking embed needs to be usable (600px), and the
+     width where the phone layout gives way to the wide one. */
   --spacing-tap: 2.75rem;
+  --spacing-embed: 37.5rem;
   --breakpoint-md: 48rem;
 }
 
@@ -72,6 +74,28 @@
    values lined up beside them. */
 @utility grid-cols-label {
   grid-template-columns: max-content 1fr;
+}
+
+/* A <summary>'s open and closed marker (the FAQ accordion): a plus sign
+   after the question, a minus sign while its <details> is open, in place of
+   the browser's disclosure triangle. The second string is the marker's
+   alternative text: none, because <details> already says whether it is
+   open. */
+@utility marker-plus {
+  list-style: none;
+  &::-webkit-details-marker {
+    display: none;
+  }
+  &::after {
+    content: "+";
+    content: "+" / "";
+    font-size: var(--text-heading);
+    line-height: 1;
+  }
+  details[open] > &::after {
+    content: "\2212";
+    content: "\2212" / "";
+  }
 }
 
 @layer base {

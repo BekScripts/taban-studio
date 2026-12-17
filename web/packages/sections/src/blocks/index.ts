@@ -12,6 +12,7 @@ export type { HeadingProps } from "./heading.tsx";
 export { Image } from "./image.tsx";
 export type { ImageProps } from "./image.tsx";
 export { OpeningHoursList } from "./opening-hours.tsx";
+export { Paragraphs } from "./paragraphs.tsx";
 export { headingId, Section } from "./section.tsx";
 export type { SectionProps, SectionTone } from "./section.tsx";
 export { ServiceAreaList } from "./service-areas.tsx";
