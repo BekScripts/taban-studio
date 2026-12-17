@@ -2,7 +2,10 @@
  * The reflow check: opens every page of every built site in headless Chrome
  * at phone widths and fails if any page is wider than the screen, which
  * means it scrolls sideways. It also counts the lines of every page's main
- * heading: at most four on a 375px phone and three on a 1280px desktop.
+ * heading: at most four on a 375px phone and three on a 1280px desktop. And
+ * on phone widths, with each page scrolled to its very bottom, it checks
+ * that the footer's last line of text ends above the action bar, which is
+ * fixed over the bottom of the screen.
  * `make check-reflow` builds the fixture sites and the catalog and runs it;
  * run it after any change to a section.
  *
@@ -36,6 +39,8 @@ const CHROME_CANDIDATES = [
   "/usr/bin/chromium-browser",
 ];
 const DEFAULT_WIDTHS = [320, 375, 414, 768, 1024];
+/** The widths at which the action bar shows and must not cover the footer. */
+const BAR_WIDTHS = [320, 375, 414];
 /** The most lines a page's main heading may take, by screen width. */
 const HEADLINE_LIMITS: readonly (readonly [number, number])[] = [
   [375, 4],
@@ -203,6 +208,40 @@ class Tab {
     };
   }
 
+  /**
+   * On the page now loaded, scrolled to its very bottom: where the footer's
+   * last text ends and where the action bar begins, in pixels from the top
+   * of the screen. Null when the page has no action bar on show.
+   */
+  async measureBar(): Promise<{ textBottom: number; barTop: number } | null> {
+    const reply = await this.send("Runtime.evaluate", {
+      expression: `(async () => {
+        const bar = document.querySelector("[data-action-bar]");
+        const footer = document.querySelector("footer");
+        if (!bar || !footer || getComputedStyle(bar).display === "none") return "null";
+        scrollTo(0, document.documentElement.scrollHeight);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        let textBottom = 0;
+        const walker = document.createTreeWalker(footer, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (bar.contains(node) || !node.textContent.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            if (rect.width > 0 && rect.height > 0) textBottom = Math.max(textBottom, rect.bottom);
+          }
+        }
+        return JSON.stringify({ textBottom: Math.round(textBottom * 10) / 10, barTop: Math.round(bar.getBoundingClientRect().top * 10) / 10 });
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    return JSON.parse(String(reply.result?.result?.value)) as {
+      textBottom: number;
+      barTop: number;
+    } | null;
+  }
+
   close(): void {
     this.#socket.close();
   }
@@ -265,10 +304,12 @@ async function main(argv: readonly string[]): Promise<number> {
   let wide = 0;
   let measured = 0;
   let long = 0;
+  let covered = 0;
+  let barsChecked = 0;
   try {
     const tab = await Tab.open(DEBUG_PORT);
     console.log(
-      `site, page, ${widths.map((w) => `${String(w)}px`).join(", ")}, ${HEADLINE_LIMITS.map(([w]) => `h1 lines at ${String(w)}px`).join(", ")}`,
+      `site, page, ${widths.map((w) => `${String(w)}px`).join(", ")}, ${HEADLINE_LIMITS.map(([w]) => `h1 lines at ${String(w)}px`).join(", ")}, footer text bottom / action bar top at ${BAR_WIDTHS.map((w) => `${String(w)}px`).join(", ")}`,
     );
     for (const folder of sites) {
       const site = basename(folder);
@@ -276,6 +317,7 @@ async function main(argv: readonly string[]): Promise<number> {
       const { port } = server.address() as AddressInfo;
       for (const page of await pagesOf(folder)) {
         const cells: string[] = [];
+        const bars: string[] = [];
         for (const width of widths) {
           const { scrollWidth, clientWidth } = await tab.measure(
             `http://127.0.0.1:${String(port)}${page}`,
@@ -285,6 +327,17 @@ async function main(argv: readonly string[]): Promise<number> {
           const fits = scrollWidth <= clientWidth;
           if (!fits) wide += 1;
           cells.push(`${String(scrollWidth)}${fits ? "" : " TOO WIDE"}`);
+          if (BAR_WIDTHS.includes(width)) {
+            const bar = await tab.measureBar();
+            if (bar !== null) {
+              barsChecked += 1;
+              const clear = bar.textBottom <= bar.barTop;
+              if (!clear) covered += 1;
+              bars.push(
+                `${String(bar.textBottom)} / ${String(bar.barTop)}${clear ? "" : " COVERED"}`,
+              );
+            }
+          }
         }
         for (const [width, limit] of HEADLINE_LIMITS) {
           const { headlineLines } = await tab.measure(
@@ -297,7 +350,7 @@ async function main(argv: readonly string[]): Promise<number> {
             `${String(headlineLines)}${fits ? "" : " TOO MANY LINES"}`,
           );
         }
-        console.log(`${site}, ${page}, ${cells.join(", ")}`);
+        console.log(`${site}, ${page}, ${[...cells, ...bars].join(", ")}`);
       }
       server.close();
     }
@@ -308,6 +361,15 @@ async function main(argv: readonly string[]): Promise<number> {
     await rm(profile, { recursive: true, force: true });
   }
 
+  if (covered > 0) {
+    console.error(
+      `check-reflow: on ${String(covered)} of ${String(barsChecked)} phone screens the action bar covers the footer's last line.`,
+    );
+  } else if (barsChecked > 0) {
+    console.log(
+      `check-reflow: the footer's last line is clear of the action bar on all ${String(barsChecked)} phone screens with one.`,
+    );
+  }
   if (long > 0) {
     console.error(
       `check-reflow: ${String(long)} main headings take too many lines (at most ${HEADLINE_LIMITS.map(([w, l]) => `${String(l)} at ${String(w)}px`).join(", ")}).`,
@@ -322,7 +384,7 @@ async function main(argv: readonly string[]): Promise<number> {
   console.log(
     `check-reflow: all ${String(measured)} measurements fit: no page scrolls sideways.`,
   );
-  return long > 0 ? 1 : 0;
+  return long > 0 || covered > 0 ? 1 : 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));
