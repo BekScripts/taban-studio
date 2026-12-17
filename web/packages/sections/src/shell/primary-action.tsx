@@ -19,7 +19,7 @@ export function PrimaryAction({
   variant = "primary",
   full = false,
 }: {
-  /** `inverse` on a primary-colour background. */
+  /** `inverse` on a primary-colour background; `scrim` over a cover photo. */
   readonly variant?: ButtonVariant;
   /** As wide as its container: the action bar on phones. */
   readonly full?: boolean;

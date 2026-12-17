@@ -56,11 +56,22 @@ theme, and the override contrast rule, follow the `site-theme` skill.
 ## Add a section type
 
 1. A class in `sections.py` extending `_Section`, with
-   `type: Literal["<name>"]` and `layout: Literal["<a>", "<b>"]`: two
-   descriptive layout names. Task 1.3 builds exactly the layouts declared here.
+   `type: Literal["<name>"]` and `layout: Literal["<a>", "<b>"]`: at least
+   two descriptive layout names. The section library builds exactly the
+   layouts declared here (the `site-section` skill), and its catalog needs a
+   fixture that uses the new type.
 2. Add it to `SECTION_TYPES` and to the `Section` union, and export it from
    `solise_domain/__init__.py` and `web/packages/site-types/src/index.ts`.
 3. Add it to `valid/full.json`, which uses every section type.
+
+## Icons
+
+A service item and a highlight item take an optional `icon`, an `IconName`
+from `site_file/icons.py`. To offer another icon, add its name there (a
+Lucide icon name, a plain word), run `make contracts`, then regenerate the
+section library's icon module (the `site-section` skill, "Icons from the
+site file"). Adding a name needs no new version; removing or renaming one
+does.
 
 ## Add or rename a layout
 

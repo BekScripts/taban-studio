@@ -1,7 +1,7 @@
 """Sections: the ordered building blocks of a page.
 
-Each section type declares its allowed layouts as a `Literal` of two names. The
-section library (task 1.3) builds exactly these, and nothing else is valid.
+Each section type declares its allowed layouts as a `Literal` of names. The
+section library builds exactly these, and nothing else is valid.
 Header and footer are not sections: every page renders them from the business
 and the page list.
 """
@@ -12,7 +12,8 @@ from typing import Annotated, Literal, NamedTuple, get_args
 from pydantic import Field
 
 from solise_domain.site_file._base import SiteModel
-from solise_domain.site_file._types import Heading, LongText, ShortText, Slug
+from solise_domain.site_file._types import Heading, LongText, ShortText, Slug, Title
+from solise_domain.site_file.icons import IconName
 from solise_domain.site_file.media import MediaKind
 from solise_domain.site_file.placeholders import Fillable
 from solise_domain.site_file.reviews import Review
@@ -50,7 +51,10 @@ class HeroSection(_Section):
     """The opening banner of a page."""
 
     type: Literal["hero"]
-    layout: Literal["centered", "split"] = Field(description="How the hero is arranged.")
+    layout: Literal["centered", "split", "cover"] = Field(
+        description="How the hero is arranged. cover: the image fills the section, with the "
+        "text over it; without an image it is drawn as centered."
+    )
     heading: Fillable[Heading] = Field(description="The main headline.")
     subheading: Fillable[ShortText] | None = Field(default=None, description="A supporting line.")
     media_id: Slug | None = Field(default=None, description="A background image or video.")
@@ -69,6 +73,11 @@ class ServiceItem(SiteModel):
         default=None, description="A sentence or two on what it covers."
     )
     image_id: Slug | None = Field(default=None, description="An image of the service.")
+    icon: IconName | None = Field(
+        default=None,
+        description="An icon for the service. Shown only when every service in the section "
+        "has one and none has an image.",
+    )
 
 
 class ServicesSection(_Section):
@@ -85,6 +94,40 @@ class ServicesSection(_Section):
         for index, item in enumerate(self.items):
             if item.image_id is not None:
                 yield MediaReference(f"items[{index}].image_id", item.image_id, IMAGE_ONLY)
+
+
+class HighlightItem(SiteModel):
+    """One reason to choose the business: a fact the business supplied.
+
+    Never a licence, an award, a statistic, a guarantee or a years-in-business
+    claim unless the intake states it. A fact that is missing is a
+    placeholder, never a plausible guess.
+    """
+
+    label: Fillable[Title] = Field(description="A few words, e.g. 'Same-day visits'.")
+    detail: Fillable[ShortText] | None = Field(
+        default=None, description="One sentence more. Shown in the cards layout only."
+    )
+    icon: IconName | None = Field(default=None, description="An icon for the item.")
+
+
+class HighlightsSection(_Section):
+    """Three to six short reasons to choose the business.
+
+    Every item is a fact supplied by the business. An item must never be a
+    licence, an award, a statistic, a guarantee or a years-in-business claim
+    unless the intake states it.
+    """
+
+    type: Literal["highlights"]
+    layout: Literal["strip", "cards"] = Field(
+        description="strip: one compact row of icons and labels. cards: a card per item, "
+        "with its detail."
+    )
+    heading: Fillable[Heading] | None = Field(default=None, description="The section heading.")
+    items: list[HighlightItem] = Field(
+        min_length=3, max_length=6, description="The highlights, in display order: three to six."
+    )
 
 
 class AboutSection(_Section):
@@ -188,6 +231,7 @@ class FaqSection(_Section):
 
 SECTION_TYPES: tuple[type[_Section], ...] = (
     HeroSection,
+    HighlightsSection,
     ServicesSection,
     AboutSection,
     ReviewsSection,
@@ -201,6 +245,7 @@ SECTION_TYPES: tuple[type[_Section], ...] = (
 
 Section = Annotated[
     HeroSection
+    | HighlightsSection
     | ServicesSection
     | AboutSection
     | ReviewsSection

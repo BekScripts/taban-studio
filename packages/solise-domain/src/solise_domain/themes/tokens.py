@@ -87,6 +87,25 @@ class FluidSize(_TokenModel):
         return self
 
 
+class ThemeScrim(_TokenModel):
+    """The dark veil drawn over a photograph so text can sit on it, and its text colour.
+
+    The one place text is drawn on a picture without a solid panel (ADR 0013).
+    The scrim covers the whole picture. A test blends it, at its opacity, over
+    a pure white and a pure black pixel, the two extremes a photo can show,
+    and `text` must reach 4.5:1 against both results. A site file's colour
+    overrides never change it.
+    """
+
+    colour: TokenColour = Field(description="The scrim's colour: a dark one.")
+    opacity: float = Field(
+        ge=0.5, le=1, description="How much of the picture the scrim hides, from 0.5 to 1."
+    )
+    text: TokenColour = Field(
+        description="Text, icons and the button's fill on the scrim: near white."
+    )
+
+
 class TypeScale(_TokenModel):
     """Six fluid font sizes, from small to display, each larger than the one before."""
 
@@ -228,6 +247,7 @@ class ThemeTokens(_TokenModel):
     """Every token one theme defines."""
 
     colours: ThemeColours = Field(description="The colour roles.")
+    scrim: ThemeScrim = Field(description="The veil over a cover photograph, and its text.")
     typography: ThemeTypography = Field(description="Fonts, line heights and sizes.")
     space: tuple[Rem, ...] = Field(
         min_length=7,

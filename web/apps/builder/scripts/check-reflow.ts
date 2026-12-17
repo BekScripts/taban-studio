@@ -5,7 +5,10 @@
  * heading: at most four on a 375px phone and three on a 1280px desktop. And
  * on phone widths, with each page scrolled to its very bottom, it checks
  * that the footer's last line of text ends above the action bar, which is
- * fixed over the bottom of the screen.
+ * fixed over the bottom of the screen. And for a cover hero it checks that
+ * the heading, the line under it and the button are all on the first screen
+ * of a small phone (375 by 667) and a small laptop (1280 by 720), clear of
+ * the sticky header and the action bar.
  * `make check-reflow` builds the fixture sites and the catalog and runs it;
  * run it after any change to a section.
  *
@@ -41,6 +44,11 @@ const CHROME_CANDIDATES = [
 const DEFAULT_WIDTHS = [320, 375, 414, 768, 1024];
 /** The widths at which the action bar shows and must not cover the footer. */
 const BAR_WIDTHS = [320, 375, 414];
+/** The screens a cover hero's text must fit on without scrolling. */
+const FIRST_SCREENS: readonly (readonly [number, number])[] = [
+  [375, 667],
+  [1280, 720],
+];
 /** The most lines a page's main heading may take, by screen width. */
 const HEADLINE_LIMITS: readonly (readonly [number, number])[] = [
   [375, 4],
@@ -242,6 +250,52 @@ class Tab {
     } | null;
   }
 
+  /**
+   * On a screen of this size, before any scrolling: whether a cover hero's
+   * heading, subheading and button are all fully on show, below a sticky
+   * header and above the action bar. Null when the page does not open with
+   * a cover hero (a catalog page that shows one further down does not count).
+   */
+  async measureFirstScreen(
+    url: string,
+    width: number,
+    height: number,
+  ): Promise<{ fits: boolean; lowest: number; limit: number } | null> {
+    await this.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width < 768,
+    });
+    const loaded = new Promise<void>((done) => {
+      this.#onLoad = done;
+    });
+    await this.send("Page.navigate", { url });
+    await loaded;
+    const reply = await this.send("Runtime.evaluate", {
+      expression: `document.fonts.ready.then(() => {
+        const cover = document.querySelector("main > section:first-child [data-hero-cover], body > section:first-child [data-hero-cover]");
+        if (!cover) return "null";
+        const shown = (element) => element && getComputedStyle(element).display !== "none";
+        const header = document.querySelector("header");
+        const bar = document.querySelector("[data-action-bar]");
+        const top = header && getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+        const limit = shown(bar) ? bar.getBoundingClientRect().top : innerHeight;
+        const parts = [...cover.querySelectorAll("h1, p, a")].map((part) => part.getBoundingClientRect());
+        const lowest = Math.max(...parts.map((part) => part.bottom));
+        const highest = Math.min(...parts.map((part) => part.top));
+        return JSON.stringify({ fits: parts.length >= 2 && highest >= top && lowest <= limit, lowest: Math.round(lowest), limit: Math.round(limit) });
+      })`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    return JSON.parse(String(reply.result?.result?.value)) as {
+      fits: boolean;
+      lowest: number;
+      limit: number;
+    } | null;
+  }
+
   close(): void {
     this.#socket.close();
   }
@@ -306,6 +360,8 @@ async function main(argv: readonly string[]): Promise<number> {
   let long = 0;
   let covered = 0;
   let barsChecked = 0;
+  let cut = 0;
+  let coversChecked = 0;
   try {
     const tab = await Tab.open(DEBUG_PORT);
     console.log(
@@ -350,7 +406,24 @@ async function main(argv: readonly string[]): Promise<number> {
             `${String(headlineLines)}${fits ? "" : " TOO MANY LINES"}`,
           );
         }
-        console.log(`${site}, ${page}, ${[...cells, ...bars].join(", ")}`);
+        const covers: string[] = [];
+        for (const [width, height] of FIRST_SCREENS) {
+          const first = await tab.measureFirstScreen(
+            `http://127.0.0.1:${String(port)}${page}`,
+            width,
+            height,
+          );
+          if (first !== null) {
+            coversChecked += 1;
+            if (!first.fits) cut += 1;
+            covers.push(
+              `cover text ends at ${String(first.lowest)} of ${String(first.limit)} on ${String(width)}x${String(height)}${first.fits ? "" : " CUT OFF"}`,
+            );
+          }
+        }
+        console.log(
+          `${site}, ${page}, ${[...cells, ...bars, ...covers].join(", ")}`,
+        );
       }
       server.close();
     }
@@ -370,6 +443,15 @@ async function main(argv: readonly string[]): Promise<number> {
       `check-reflow: the footer's last line is clear of the action bar on all ${String(barsChecked)} phone screens with one.`,
     );
   }
+  if (cut > 0) {
+    console.error(
+      `check-reflow: on ${String(cut)} of ${String(coversChecked)} first screens a cover hero's text or button is cut off.`,
+    );
+  } else if (coversChecked > 0) {
+    console.log(
+      `check-reflow: every cover hero's heading, subheading and button fit on all ${String(coversChecked)} first screens checked.`,
+    );
+  }
   if (long > 0) {
     console.error(
       `check-reflow: ${String(long)} main headings take too many lines (at most ${HEADLINE_LIMITS.map(([w, l]) => `${String(l)} at ${String(w)}px`).join(", ")}).`,
@@ -384,7 +466,7 @@ async function main(argv: readonly string[]): Promise<number> {
   console.log(
     `check-reflow: all ${String(measured)} measurements fit: no page scrolls sideways.`,
   );
-  return long > 0 || covered > 0 ? 1 : 0;
+  return long > 0 || covered > 0 || cut > 0 ? 1 : 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));

@@ -98,3 +98,42 @@ def check_theme(tokens: ThemeTokens) -> list[ContrastCheck]:
         Empty when the theme passes every pair.
     """
     return [check for check in contrast_checks(tokens) if not check.passes]
+
+
+SCRIM_MINIMUM = 4.5
+"""The least contrast text on the scrim must have, whatever the picture shows."""
+
+
+def blend(colour: str, opacity: float, under: str) -> str:
+    """Return the colour seen when `colour` is drawn at `opacity` over `under`.
+
+    Args:
+        colour: The colour on top, written as `#rrggbb`.
+        opacity: How opaque it is, from 0 to 1.
+        under: The colour beneath, written as `#rrggbb`.
+
+    Returns:
+        The blended colour, written as `#rrggbb`.
+    """
+    channels = (
+        round(int(colour[i : i + 2], 16) * opacity + int(under[i : i + 2], 16) * (1 - opacity))
+        for i in (1, 3, 5)
+    )
+    return "#" + "".join(f"{channel:02x}" for channel in channels)
+
+
+def scrim_contrast(tokens: ThemeTokens) -> tuple[float, float]:
+    """Measure the scrim's text against the scrim over the two extremes of a photo.
+
+    Args:
+        tokens: A theme's tokens.
+
+    Returns:
+        The contrast ratio of the scrim's text against the scrim blended over
+        a pure white pixel, then over a pure black one. Both must reach
+        `SCRIM_MINIMUM`.
+    """
+    scrim = tokens.scrim
+    over_white = blend(scrim.colour, scrim.opacity, "#ffffff")
+    over_black = blend(scrim.colour, scrim.opacity, "#000000")
+    return contrast_ratio(scrim.text, over_white), contrast_ratio(scrim.text, over_black)

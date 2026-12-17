@@ -14,6 +14,7 @@ from solise_domain.themes.tokens import (
     FontFace,
     ThemeColours,
     ThemeLayout,
+    ThemeScrim,
     ThemeShape,
     ThemeTokens,
     ThemeTypography,
@@ -96,6 +97,7 @@ _CLEAN = ThemeTokens(
         accent="#c2410c",
         on_accent="#ffffff",
     ),
+    scrim=ThemeScrim(colour="#0f172a", opacity=0.62, text="#ffffff"),
     typography=ThemeTypography(
         heading_font=_stack(INTER, SYSTEM_SANS),
         body_font=_stack(INTER, SYSTEM_SANS),
@@ -131,6 +133,7 @@ _WARM = ThemeTokens(
         accent="#b5531c",
         on_accent="#ffffff",
     ),
+    scrim=ThemeScrim(colour="#2a1a12", opacity=0.64, text="#fffaf3"),
     typography=ThemeTypography(
         heading_font=_stack(FRAUNCES, SYSTEM_SERIF),
         body_font=_stack(SOURCE_SANS, SYSTEM_SANS),
@@ -166,6 +169,7 @@ _BOLD = ThemeTokens(
         accent="#3ddc97",
         on_accent="#111318",
     ),
+    scrim=ThemeScrim(colour="#0b0d11", opacity=0.6, text="#ffffff"),
     typography=ThemeTypography(
         heading_font=_stack(ARCHIVO, SYSTEM_SANS),
         body_font=_stack(INTER, SYSTEM_SANS),

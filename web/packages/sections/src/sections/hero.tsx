@@ -24,6 +24,10 @@ import { PrimaryAction } from "../shell/primary-action.tsx";
  *   solid background panel.
  * - `split`: text and picture side by side from `md:` up, stacked on phones
  *   with the text first.
+ * - `cover`: the picture fills the section edge to edge, about two thirds of
+ *   the screen tall, under a dark scrim, with the text over it in the
+ *   scrim's text colour and a button to match (ADR 0013). Without a picture
+ *   it is drawn as `centered`.
  */
 export function Hero({
   section,
@@ -34,7 +38,9 @@ export function Hero({
   const priority = useSectionPosition()?.first ?? false;
   const imageId =
     section.media_id == null ? null : stillImageId(site, section.media_id);
-  const centered = section.layout === "centered";
+  // A cover with no picture to cover is drawn as the centred layout.
+  const cover = section.layout === "cover" && imageId !== null;
+  const centered = section.layout === "centered" || section.layout === "cover";
 
   const text = (
     <>
@@ -42,9 +48,33 @@ export function Hero({
       {section.subheading == null ? null : (
         <Text value={section.subheading} tone="lead" />
       )}
-      <PrimaryAction />
+      <PrimaryAction variant={cover ? "scrim" : "primary"} />
     </>
   );
+
+  if (cover) {
+    return (
+      <Section section={section} bleed={true}>
+        <div
+          data-hero-cover=""
+          className="relative isolate flex min-h-cover items-center overflow-hidden"
+        >
+          <Image mediaId={imageId} priority={priority} fit="cover" />
+          {/* The scrim: over the whole picture, so text can sit anywhere. */}
+          <div
+            data-scrim=""
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-scrim"
+          />
+          <div className="mx-auto w-full max-w-content px-4 py-section">
+            <div className="flex flex-col items-start gap-4 text-on-scrim md:w-2/3">
+              {text}
+            </div>
+          </div>
+        </div>
+      </Section>
+    );
+  }
 
   if (centered) {
     return (

@@ -13,14 +13,37 @@
       "region": "Example State",
       "postal_code": "00000"
     },
-    "service_areas": ["Brindlemere", "The Old Dyeworks Quarter"],
+    "service_areas": [
+      "Brindlemere",
+      "The Old Dyeworks Quarter"
+    ],
     "hours": {
       "periods": [
-        { "day": "tue", "opens": "10:00", "closes": "18:00" },
-        { "day": "wed", "opens": "10:00", "closes": "18:00" },
-        { "day": "thu", "opens": "12:00", "closes": "20:00" },
-        { "day": "fri", "opens": "10:00", "closes": "18:00" },
-        { "day": "sat", "opens": "09:00", "closes": "16:00" }
+        {
+          "day": "tue",
+          "opens": "10:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "wed",
+          "opens": "10:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "thu",
+          "opens": "12:00",
+          "closes": "20:00"
+        },
+        {
+          "day": "fri",
+          "opens": "10:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "sat",
+          "opens": "09:00",
+          "closes": "16:00"
+        }
       ],
       "note": "Thursday evenings are kept for colour appointments."
     },
@@ -30,7 +53,9 @@
       "facebook": "https://social.example/fern-and-fade-studio"
     }
   },
-  "theme": { "id": "warm" },
+  "theme": {
+    "id": "warm"
+  },
   "primary_action": "booking",
   "media": [
     {
@@ -102,7 +127,7 @@
         {
           "id": "hero",
           "type": "hero",
-          "layout": "centered",
+          "layout": "split",
           "heading": "Hair that still looks good when you do it yourself",
           "subheading": "Cuts and colour planned around how you wear your hair on an ordinary day.",
           "media_id": "studio"
@@ -116,19 +141,23 @@
           "items": [
             {
               "name": "Cut and finish",
-              "description": "A wash, a cut and a blow-dry. Allow an hour, or ninety minutes for a restyle."
+              "description": "A wash, a cut and a blow-dry. Allow an hour, or ninety minutes for a restyle.",
+              "icon": "scissors"
             },
             {
               "name": "Colour",
-              "description": "Full colour, highlights or a gloss. A patch test is needed 48 hours before a first colour appointment."
+              "description": "Full colour, highlights or a gloss. A patch test is needed 48 hours before a first colour appointment.",
+              "icon": "paintbrush"
             },
             {
               "name": "Curl cut",
-              "description": "Cut dry, curl by curl, then washed and set so you can see the shape before you leave."
+              "description": "Cut dry, curl by curl, then washed and set so you can see the shape before you leave.",
+              "icon": "sparkles"
             },
             {
               "name": "Fringe trim",
-              "description": "Ten minutes between cuts, free for regular clients."
+              "description": "Ten minutes between cuts, free for regular clients.",
+              "icon": "clock"
             }
           ]
         },
@@ -139,6 +168,29 @@
           "heading": "A small studio on purpose",
           "body": "Fern & Fade has four chairs and three stylists: Imre, Sunniva and Tal. We book one client per stylist at a time, so nobody is left under a dryer while someone else is squeezed in.\n\nWe will tell you honestly if a colour will not suit the upkeep you want, or if your hair needs a rest before it is lightened again.",
           "image_id": "stylists"
+        },
+        {
+          "id": "why-fern-and-fade",
+          "type": "highlights",
+          "layout": "cards",
+          "heading": "How we work",
+          "items": [
+            {
+              "label": "One client per stylist",
+              "detail": "Nobody is left waiting under a dryer while someone else is fitted in.",
+              "icon": "users"
+            },
+            {
+              "label": "A talk before every first cut",
+              "detail": "Ten minutes on how you wear your hair, before anyone picks up scissors.",
+              "icon": "heart"
+            },
+            {
+              "label": "Honest advice on colour",
+              "detail": "We say so if a colour will not suit the upkeep you want.",
+              "icon": "paintbrush"
+            }
+          ]
         },
         {
           "id": "reviews",

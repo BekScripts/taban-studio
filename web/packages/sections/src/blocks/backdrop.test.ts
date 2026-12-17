@@ -14,6 +14,8 @@ import { themes } from "@solise/site-types";
 import type { ThemeColours, ThemeId } from "@solise/site-types";
 import { describe, expect, it } from "vitest";
 
+import { themeVariables } from "../theme.ts";
+
 import { PANELS } from "./backdrop.tsx";
 
 type Rgb = readonly [number, number, number];
@@ -119,6 +121,64 @@ describe.each(Object.entries(PANELS))("the %s panel", (_name, panel) => {
     },
   );
 });
+
+describe.each(Object.keys(themes) as (keyof typeof themes)[])(
+  "the %s theme's scrim over a cover photograph",
+  (id) => {
+    const { colour, opacity, text } = themes[id].scrim;
+    const extremes = [
+      ["a pure white pixel", blend(rgb(colour), opacity, WHITE)],
+      ["a pure black pixel", blend(rgb(colour), opacity, BLACK)],
+    ] as const;
+
+    it.each(extremes)(
+      "keeps its text at 4.5:1 or more over %s",
+      (_label, under) => {
+        expect(contrast(rgb(text), under)).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+
+    it.each(extremes)(
+      "keeps the button's fill at 4.5:1 or more against the scrim over %s",
+      (_label, under) => {
+        // The button on a scrim is filled with the scrim's text colour, so
+        // it stands out from the scrim exactly as the text does.
+        expect(contrast(rgb(text), under)).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+
+    it("letters the button in the scrim's own colour, solid, at 4.5:1 or more", () => {
+      expect(contrast(rgb(colour), rgb(text))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("is the same whatever colours a site file overrides", () => {
+      const plain = themeVariables(id);
+      const overridden = themeVariables(id, {
+        primary_colour: "#123456",
+        accent_colour: "#fedcba",
+      });
+
+      for (const property of [
+        "--color-scrim",
+        "--color-on-scrim",
+        "--color-scrim-solid",
+      ] as const) {
+        expect(overridden[property]).toBe(plain[property]);
+      }
+      expect(plain["--color-on-scrim"]).toBe(text);
+      expect(plain["--color-scrim-solid"]).toBe(colour);
+      const [red, green, blue] = rgb(colour);
+      expect(plain["--color-scrim"]).toBe(
+        `rgb(${String(red)} ${String(green)} ${String(blue)} / ${String(opacity)})`,
+      );
+    });
+
+    it("is dark enough to count as a veil, not a tint", () => {
+      expect(opacity).toBeGreaterThanOrEqual(0.5);
+      expect(luminance(rgb(colour))).toBeLessThan(0.05);
+    });
+  },
+);
 
 describe("the worst-case arithmetic", () => {
   it("fails a translucent dark overlay too weak for white text", () => {

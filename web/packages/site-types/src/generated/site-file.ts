@@ -239,6 +239,7 @@ export interface Page {
   sections: [
     (
       | HeroSection
+      | HighlightsSection
       | ServicesSection
       | AboutSection
       | ReviewsSection
@@ -251,6 +252,7 @@ export interface Page {
     ),
     ...(
       | HeroSection
+      | HighlightsSection
       | ServicesSection
       | AboutSection
       | ReviewsSection
@@ -285,9 +287,9 @@ export interface HeroSection {
    */
   id: string;
   /**
-   * How the hero is arranged.
+   * How the hero is arranged. cover: the image fills the section, with the text over it; without an image it is drawn as centered.
    */
-  layout: "centered" | "split";
+  layout: "centered" | "split" | "cover";
   /**
    * A background image or video.
    */
@@ -297,6 +299,151 @@ export interface HeroSection {
    */
   subheading?: (string | Placeholder) | null;
   type: "hero";
+}
+/**
+ * Three to six short reasons to choose the business.
+ *
+ * Every item is a fact supplied by the business. An item must never be a
+ * licence, an award, a statistic, a guarantee or a years-in-business claim
+ * unless the intake states it.
+ */
+export interface HighlightsSection {
+  /**
+   * The section heading.
+   */
+  heading?: (string | Placeholder) | null;
+  /**
+   * Kept in the file but not rendered.
+   */
+  hidden?: boolean;
+  /**
+   * Unique across the whole site file.
+   */
+  id: string;
+  /**
+   * The highlights, in display order: three to six.
+   *
+   * @minItems 3
+   * @maxItems 6
+   */
+  items:
+    | [HighlightItem, HighlightItem, HighlightItem]
+    | [HighlightItem, HighlightItem, HighlightItem, HighlightItem]
+    | [
+        HighlightItem,
+        HighlightItem,
+        HighlightItem,
+        HighlightItem,
+        HighlightItem,
+      ]
+    | [
+        HighlightItem,
+        HighlightItem,
+        HighlightItem,
+        HighlightItem,
+        HighlightItem,
+        HighlightItem,
+      ];
+  /**
+   * strip: one compact row of icons and labels. cards: a card per item, with its detail.
+   */
+  layout: "strip" | "cards";
+  type: "highlights";
+}
+/**
+ * One reason to choose the business: a fact the business supplied.
+ *
+ * Never a licence, an award, a statistic, a guarantee or a years-in-business
+ * claim unless the intake states it. A fact that is missing is a
+ * placeholder, never a plausible guess.
+ */
+export interface HighlightItem {
+  /**
+   * One sentence more. Shown in the cards layout only.
+   */
+  detail?: (string | Placeholder) | null;
+  /**
+   * An icon for the item.
+   */
+  icon?:
+    | (
+        | "wrench"
+        | "droplet"
+        | "flame"
+        | "thermometer"
+        | "zap"
+        | "plug"
+        | "hammer"
+        | "paintbrush"
+        | "key"
+        | "car"
+        | "truck"
+        | "scissors"
+        | "sparkles"
+        | "leaf"
+        | "trees"
+        | "flower"
+        | "sun"
+        | "snowflake"
+        | "home"
+        | "building"
+        | "shield-check"
+        | "clock"
+        | "calendar-check"
+        | "phone"
+        | "map-pin"
+        | "star"
+        | "heart"
+        | "thumbs-up"
+        | "badge-check"
+        | "users"
+        | "tag"
+        | "receipt"
+        | "recycle"
+        | "bug"
+        | "wind"
+        | "camera"
+        | "package"
+        | "ruler"
+        | "lightbulb"
+        | "hand-coins"
+        | "utensils"
+        | "coffee"
+        | "pizza"
+        | "cake"
+        | "wine"
+        | "chef-hat"
+        | "soup"
+        | "salad"
+        | "ice-cream-cone"
+        | "store"
+        | "shopping-bag"
+        | "gift"
+        | "brush"
+        | "palette"
+        | "gem"
+        | "hand"
+        | "smile"
+        | "bath"
+        | "dumbbell"
+        | "bike"
+        | "paw-print"
+        | "baby"
+        | "stethoscope"
+        | "graduation-cap"
+        | "music"
+        | "shirt"
+        | "washing-machine"
+        | "credit-card"
+        | "wifi"
+        | "accessibility"
+        | "parking-circle"
+      )
+    | null;
+  /**
+   * A few words, e.g. 'Same-day visits'.
+   */
+  label: string | Placeholder;
 }
 /**
  * The services the business offers.
@@ -338,6 +485,84 @@ export interface ServiceItem {
    * A sentence or two on what it covers.
    */
   description?: (string | Placeholder) | null;
+  /**
+   * An icon for the service. Shown only when every service in the section has one and none has an image.
+   */
+  icon?:
+    | (
+        | "wrench"
+        | "droplet"
+        | "flame"
+        | "thermometer"
+        | "zap"
+        | "plug"
+        | "hammer"
+        | "paintbrush"
+        | "key"
+        | "car"
+        | "truck"
+        | "scissors"
+        | "sparkles"
+        | "leaf"
+        | "trees"
+        | "flower"
+        | "sun"
+        | "snowflake"
+        | "home"
+        | "building"
+        | "shield-check"
+        | "clock"
+        | "calendar-check"
+        | "phone"
+        | "map-pin"
+        | "star"
+        | "heart"
+        | "thumbs-up"
+        | "badge-check"
+        | "users"
+        | "tag"
+        | "receipt"
+        | "recycle"
+        | "bug"
+        | "wind"
+        | "camera"
+        | "package"
+        | "ruler"
+        | "lightbulb"
+        | "hand-coins"
+        | "utensils"
+        | "coffee"
+        | "pizza"
+        | "cake"
+        | "wine"
+        | "chef-hat"
+        | "soup"
+        | "salad"
+        | "ice-cream-cone"
+        | "store"
+        | "shopping-bag"
+        | "gift"
+        | "brush"
+        | "palette"
+        | "gem"
+        | "hand"
+        | "smile"
+        | "bath"
+        | "dumbbell"
+        | "bike"
+        | "paw-print"
+        | "baby"
+        | "stethoscope"
+        | "graduation-cap"
+        | "music"
+        | "shirt"
+        | "washing-machine"
+        | "credit-card"
+        | "wifi"
+        | "accessibility"
+        | "parking-circle"
+      )
+    | null;
   /**
    * An image of the service.
    */

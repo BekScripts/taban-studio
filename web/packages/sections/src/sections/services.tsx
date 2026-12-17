@@ -20,7 +20,11 @@ import {
  *   `md:` up. Images top the cards only when every service has one;
  *   otherwise every card is text only, so no card is left mostly empty
  *   beside a taller one with a picture.
- * - `list`: a list with dividers and a tick beside each service, text only.
+ * - `list`: a list with dividers and a tick beside each service, or each
+ *   service's own icon when every one has one. No pictures.
+ *
+ * In the grid, a card shows its service's icon above the name when every
+ * service has an icon and none has a picture.
  */
 export function Services({
   section,
@@ -32,6 +36,12 @@ export function Services({
   // Two rows of two read better than three and one.
   const columns = cardGrid(section.items.length, [4]);
   const withImages = section.items.every((item) => item.image_id != null);
+  // Icons are all or none too. The list shows no pictures, so an icon on
+  // every service is enough there. In the grid a picture on any service
+  // wins: a grid of cards never mixes pictures, icons and bare text.
+  const listIcons = section.items.every((item) => item.icon != null);
+  const gridIcons =
+    listIcons && section.items.every((item) => item.image_id == null);
   return (
     <Section section={section}>
       <div className={grid ? undefined : "mx-auto md:w-2/3"}>
@@ -56,6 +66,12 @@ export function Services({
                     className="aspect-3/2 w-full rounded-small object-cover"
                   />
                 )}
+                {!gridIcons || item.icon == null ? null : (
+                  <Icon
+                    name={item.icon}
+                    className="text-heading text-primary"
+                  />
+                )}
                 <ServiceText item={item} />
               </li>
             ))}
@@ -65,7 +81,7 @@ export function Services({
             {section.items.map((item, index) => (
               <li key={index} className="flex items-start gap-3 py-5">
                 <Icon
-                  name="check"
+                  name={listIcons && item.icon != null ? item.icon : "check"}
                   className="mt-1 text-subheading text-primary"
                 />
                 <div className="flex flex-col gap-2">

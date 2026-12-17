@@ -15,12 +15,36 @@
     ],
     "hours": {
       "periods": [
-        { "day": "mon", "opens": "07:30", "closes": "18:00" },
-        { "day": "tue", "opens": "07:30", "closes": "18:00" },
-        { "day": "wed", "opens": "07:30", "closes": "18:00" },
-        { "day": "thu", "opens": "07:30", "closes": "18:00" },
-        { "day": "fri", "opens": "07:30", "closes": "18:00" },
-        { "day": "sat", "opens": "08:00", "closes": "13:00" }
+        {
+          "day": "mon",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "tue",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "wed",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "thu",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "fri",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "sat",
+          "opens": "08:00",
+          "closes": "13:00"
+        }
       ],
       "note": "Burst pipe outside these hours? Call anyway: the phone is answered until 10 PM."
     },
@@ -28,7 +52,9 @@
       "facebook": "https://social.example/copperlark-plumbing"
     }
   },
-  "theme": { "id": "bold" },
+  "theme": {
+    "id": "bold"
+  },
   "primary_action": "call",
   "media": [
     {
@@ -60,10 +86,33 @@
         {
           "id": "hero",
           "type": "hero",
-          "layout": "split",
+          "layout": "cover",
           "heading": "A plumber who turns up when they said they would",
           "subheading": "Leaks, blocked drains and boiler repairs across Tinwhistle Hollow. You get a price before we pick up a tool.",
           "media_id": "van"
+        },
+        {
+          "id": "why-copperlark",
+          "type": "highlights",
+          "layout": "strip",
+          "items": [
+            {
+              "label": "Same-day visits for leaks",
+              "icon": "clock"
+            },
+            {
+              "label": "A price before we start",
+              "icon": "receipt"
+            },
+            {
+              "label": "The plumber answers the phone",
+              "icon": "phone"
+            },
+            {
+              "label": "We clean up when we finish",
+              "icon": "sparkles"
+            }
+          ]
         },
         {
           "id": "services",
@@ -74,19 +123,23 @@
           "items": [
             {
               "name": "Leaks and burst pipes",
-              "description": "We find the leak, stop it, and repair the pipe. If the ceiling got wet, we tell you what to dry and for how long."
+              "description": "We find the leak, stop it, and repair the pipe. If the ceiling got wet, we tell you what to dry and for how long.",
+              "icon": "droplet"
             },
             {
               "name": "Blocked drains",
-              "description": "Sinks, showers, toilets and outside drains cleared, with a camera check if the same drain keeps blocking."
+              "description": "Sinks, showers, toilets and outside drains cleared, with a camera check if the same drain keeps blocking.",
+              "icon": "wind"
             },
             {
               "name": "Boiler repairs",
-              "description": "No heat or no hot water. We carry the common parts for most household boilers in the van."
+              "description": "No heat or no hot water. We carry the common parts for most household boilers in the van.",
+              "icon": "flame"
             },
             {
               "name": "Taps, toilets and showers",
-              "description": "Dripping taps, running toilets and weak showers repaired or replaced, usually within the hour."
+              "description": "Dripping taps, running toilets and weak showers repaired or replaced, usually within the hour.",
+              "icon": "wrench"
             }
           ]
         },
@@ -156,23 +209,28 @@
           "items": [
             {
               "name": "Emergency leak repair",
-              "description": "A burst or leaking pipe, made safe on the first visit and repaired properly, not patched."
+              "description": "A burst or leaking pipe, made safe on the first visit and repaired properly, not patched.",
+              "icon": "droplet"
             },
             {
               "name": "Drain clearing",
-              "description": "Blockages cleared by rod or jet. A camera inspection is included when a drain has blocked more than once."
+              "description": "Blockages cleared by rod or jet. A camera inspection is included when a drain has blocked more than once.",
+              "icon": "wind"
             },
             {
               "name": "Boiler repair and servicing",
-              "description": "Fault finding, repairs and a yearly service, with a written note of what we checked."
+              "description": "Fault finding, repairs and a yearly service, with a written note of what we checked.",
+              "icon": "flame"
             },
             {
               "name": "Bathroom plumbing",
-              "description": "New taps, toilets, basins and showers fitted to your existing pipework."
+              "description": "New taps, toilets, basins and showers fitted to your existing pipework.",
+              "icon": "wrench"
             },
             {
               "name": "Outside taps and water butts",
-              "description": "An outside tap fitted in about an hour, with a shut-off valve indoors for the winter."
+              "description": "An outside tap fitted in about an hour, with a shut-off valve indoors for the winter.",
+              "icon": "sun"
             }
           ]
         },

@@ -15,16 +15,39 @@
     ],
     "hours": {
       "periods": [
-        { "day": "mon", "opens": "08:00", "closes": "17:00" },
-        { "day": "tue", "opens": "08:00", "closes": "17:00" },
-        { "day": "wed", "opens": "08:00", "closes": "17:00" },
-        { "day": "thu", "opens": "08:00", "closes": "17:00" },
-        { "day": "fri", "opens": "08:00", "closes": "17:00" }
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "tue",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "wed",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "thu",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "fri",
+          "opens": "08:00",
+          "closes": "17:00"
+        }
       ],
       "note": "We mow in light rain. In heavy rain your visit moves to the next dry day."
     }
   },
-  "theme": { "id": "clean", "primary_colour": "#1f6b3a" },
+  "theme": {
+    "id": "clean",
+    "primary_colour": "#1f6b3a"
+  },
   "primary_action": "quote",
   "media": [
     {
@@ -101,6 +124,34 @@
           "heading": "A tidy lawn, without giving up your Saturday",
           "subheading": "We mow, edge and clear up every week or fortnight, on the same day each time.",
           "media_id": "striped-lawn"
+        },
+        {
+          "id": "why-clovermint",
+          "type": "highlights",
+          "layout": "strip",
+          "heading": "Why customers stay",
+          "items": [
+            {
+              "label": "The same day each visit",
+              "icon": "calendar-check"
+            },
+            {
+              "label": "The same crew each time",
+              "icon": "users"
+            },
+            {
+              "label": "Clippings taken away",
+              "icon": "recycle"
+            },
+            {
+              "label": "A message if rain moves your visit",
+              "icon": "sun"
+            },
+            {
+              "label": "No contract",
+              "icon": "thumbs-up"
+            }
+          ]
         },
         {
           "id": "services",

@@ -87,6 +87,26 @@ export const fullExample: SiteFile = {
           media_id: "van-tour",
         },
         {
+          id: "highlights",
+          type: "highlights",
+          layout: "strip",
+          heading: "Why people call us",
+          items: [
+            {
+              label: "Same-day visits",
+              detail: "Call before 10 AM and we come the same day.",
+              icon: "clock",
+            },
+            {
+              label: "Prices agreed first",
+              icon: "receipt",
+            },
+            {
+              label: "We tidy up after ourselves",
+            },
+          ],
+        },
+        {
           id: "services",
           type: "services",
           layout: "grid",
@@ -100,6 +120,7 @@ export const fullExample: SiteFile = {
             },
             {
               name: "Leak repair",
+              icon: "droplet",
             },
           ],
         },

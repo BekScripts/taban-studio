@@ -8,11 +8,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildCatalog } from "./catalog.ts";
 import { main } from "./catalog-cli.ts";
 import { BuildError } from "./errors.ts";
+
+// These tests build whole sites: Python validation, image encoding and
+// dozens of pages. On a loaded or two-core machine one build can pass
+// Vitest's default five seconds, so they get room.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const FIXTURES = join(root, "fixtures/sites");
@@ -35,11 +40,11 @@ afterAll(async () => {
 });
 
 describe("the built catalog", () => {
-  it("holds the index, ten section pages, the full pages and robots.txt", async () => {
+  it("holds the index, a page per section type, the full pages and robots.txt", async () => {
     expect(files).toContain("index.html");
     expect(
       files.filter((file) => /^sections\/[a-z-]+\/index\.html$/.test(file)),
-    ).toHaveLength(10);
+    ).toHaveLength(11);
     expect(files.filter((file) => file.startsWith("pages/"))).toHaveLength(9);
     expect(await readFile(join(out, "robots.txt"), "utf8")).toBe(
       "User-agent: *\nDisallow: /\n",

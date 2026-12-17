@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  contentIconNames,
   generateIconsModule,
-  ICON_NAMES,
+  iconNames,
 } from "../../scripts/generate-icons.ts";
 import { ICONS } from "./generated.ts";
 
@@ -25,15 +26,27 @@ describe("the generated icons", () => {
   });
 
   it("hold every icon in use, each with shapes and no script or link", () => {
-    expect(Object.keys(ICONS).sort()).toEqual([...ICON_NAMES].sort());
+    expect(Object.keys(ICONS).sort()).toEqual(iconNames());
     for (const shapes of Object.values(ICONS)) {
       expect(shapes.length).toBeGreaterThan(0);
       for (const [element, attributes] of shapes) {
-        expect(["path", "circle", "rect", "line"]).toContain(element);
+        expect(["path", "circle", "rect", "line", "polyline"]).toContain(
+          element,
+        );
         expect(Object.keys(attributes).join(" ")).not.toMatch(
           /href|on[a-z]+|style/,
         );
       }
+    }
+  });
+
+  it("hold every icon a site file may name on a service or a highlight", () => {
+    const names = contentIconNames();
+
+    expect(names.length).toBeGreaterThanOrEqual(60);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) {
+      expect(Object.keys(ICONS), name).toContain(name);
     }
   });
 });

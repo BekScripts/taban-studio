@@ -23,6 +23,9 @@
   --color-on-primary: var(--color-on-primary);
   --color-accent: var(--color-accent);
   --color-on-accent: var(--color-on-accent);
+  --color-scrim: var(--color-scrim);
+  --color-on-scrim: var(--color-on-scrim);
+  --color-scrim-solid: var(--color-scrim-solid);
   --color-button-background: var(--button-background);
   --color-button-text: var(--button-text);
   --color-button-border: var(--button-border);
@@ -98,6 +101,13 @@
       transform: translateY(-1px);
     }
   }
+}
+
+/* A cover hero's height: about two thirds of the screen, never so short
+   that it stops feeling like a cover nor so tall that it fills a big
+   monitor. Its content always fits: the box grows if the text needs more. */
+@utility min-h-cover {
+  min-height: clamp(22rem, 66vh, 44rem);
 }
 
 /* The wordmark: the theme's heading weight, which has no utility because

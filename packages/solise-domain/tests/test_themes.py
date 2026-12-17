@@ -5,11 +5,15 @@ from pydantic import ValidationError
 
 from solise_domain import (
     CONTRAST_PAIRS,
+    SCRIM_MINIMUM,
     THEMES,
     ThemeId,
     ThemeTokens,
+    blend,
     check_theme,
     contrast_checks,
+    contrast_ratio,
+    scrim_contrast,
     theme_tokens_json_schema,
 )
 
@@ -192,3 +196,43 @@ def test_every_theme_loads_at_most_two_font_files(theme_id: ThemeId) -> None:
     assert typography.heading_font.startswith(typography.heading_face.family) or (
         typography.heading_font.startswith(f'"{typography.heading_face.family}"')
     )
+
+
+@pytest.mark.parametrize("theme_id", get_args(ThemeId))
+def test_scrim_text_reads_over_the_lightest_and_darkest_photo(theme_id: ThemeId) -> None:
+    over_white, over_black = scrim_contrast(THEMES[theme_id])
+
+    assert over_white >= SCRIM_MINIMUM, f"over white: {over_white:.2f}"
+    assert over_black >= SCRIM_MINIMUM, f"over black: {over_black:.2f}"
+
+
+@pytest.mark.parametrize("theme_id", get_args(ThemeId))
+def test_scrim_button_text_reads_on_its_fill(theme_id: ThemeId) -> None:
+    scrim = THEMES[theme_id].scrim
+
+    # The button on a scrim is filled with the scrim's text colour and
+    # lettered in the scrim's own colour, solid.
+    assert contrast_ratio(scrim.colour, scrim.text) >= SCRIM_MINIMUM
+
+
+def test_blend_mixes_a_colour_over_another_by_its_opacity() -> None:
+    assert blend("#000000", 0.5, "#ffffff") == "#808080"
+    assert blend("#000000", 1, "#ffffff") == "#000000"
+    assert blend("#102030", 0.6, "#000000") == "#0a131d"
+
+
+def test_a_scrim_too_thin_to_read_over_white_is_caught() -> None:
+    data = _tokens_data()
+    data["scrim"] = {"colour": "#000000", "opacity": 0.5, "text": "#ffffff"}
+
+    over_white, _ = scrim_contrast(ThemeTokens.model_validate(data))
+
+    assert over_white < SCRIM_MINIMUM
+
+
+def test_scrim_opacity_has_a_floor() -> None:
+    data = _tokens_data()
+    data["scrim"]["opacity"] = 0.3
+
+    with pytest.raises(ValidationError, match=r"greater than or equal to 0\.5"):
+        ThemeTokens.model_validate(data)

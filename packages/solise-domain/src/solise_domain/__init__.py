@@ -21,6 +21,7 @@ from solise_domain.site_file.business import (
 )
 from solise_domain.site_file.errors import SiteFileError, SiteFileIssue
 from solise_domain.site_file.find import PlaceholderLocation, find_placeholders
+from solise_domain.site_file.icons import ICON_NAMES, IconName
 from solise_domain.site_file.json_schema import site_file_json_schema
 from solise_domain.site_file.media import ImageAsset, MediaAsset, MediaKind, VideoAsset
 from solise_domain.site_file.migrations import CURRENT_SCHEMA_VERSION
@@ -37,6 +38,8 @@ from solise_domain.site_file.sections import (
     FaqSection,
     GallerySection,
     HeroSection,
+    HighlightItem,
+    HighlightsSection,
     QuoteFormSection,
     ReviewsSection,
     Section,
@@ -49,10 +52,13 @@ from solise_domain.themes._contrast import best_on_colour, contrast_ratio, floor
 from solise_domain.themes.catalogue import THEMES, ThemeId
 from solise_domain.themes.checks import (
     CONTRAST_PAIRS,
+    SCRIM_MINIMUM,
     ContrastCheck,
     ContrastPair,
+    blend,
     check_theme,
     contrast_checks,
+    scrim_contrast,
 )
 from solise_domain.themes.json_schema import theme_tokens_json_schema
 from solise_domain.themes.resolve import apply_overrides, passing_primary_shade, resolve_theme
@@ -62,6 +68,7 @@ from solise_domain.themes.tokens import (
     FontFace,
     ThemeColours,
     ThemeLayout,
+    ThemeScrim,
     ThemeShape,
     ThemeTokens,
     ThemeTypography,
@@ -71,6 +78,8 @@ from solise_domain.themes.tokens import (
 __all__ = [
     "CONTRAST_PAIRS",
     "CURRENT_SCHEMA_VERSION",
+    "ICON_NAMES",
+    "SCRIM_MINIMUM",
     "SECTION_LAYOUTS",
     "THEMES",
     "AboutSection",
@@ -87,6 +96,9 @@ __all__ = [
     "FontFace",
     "GallerySection",
     "HeroSection",
+    "HighlightItem",
+    "HighlightsSection",
+    "IconName",
     "ImageAsset",
     "MediaAsset",
     "MediaKind",
@@ -114,6 +126,7 @@ __all__ = [
     "ThemeColours",
     "ThemeId",
     "ThemeLayout",
+    "ThemeScrim",
     "ThemeShape",
     "ThemeTokens",
     "ThemeTypography",
@@ -122,6 +135,7 @@ __all__ = [
     "Weekday",
     "apply_overrides",
     "best_on_colour",
+    "blend",
     "check_theme",
     "contrast_checks",
     "contrast_ratio",
@@ -130,6 +144,7 @@ __all__ = [
     "parse_site_file",
     "passing_primary_shade",
     "resolve_theme",
+    "scrim_contrast",
     "site_file_json_schema",
     "theme_tokens_json_schema",
 ]

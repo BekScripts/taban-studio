@@ -162,6 +162,22 @@ function colourVariables(colours: ThemeColours): Record<CssProperty, string> {
   };
 }
 
+/**
+ * The scrim over a cover photograph: its colour at its opacity, the text
+ * colour on it, and its colour with no transparency (the letters of a button
+ * filled with the text colour). Colour overrides never reach these.
+ */
+function scrimVariables(tokens: ThemeTokens): Record<CssProperty, string> {
+  const { colour, opacity, text } = tokens.scrim;
+  const channel = (start: number): string =>
+    String(Number.parseInt(colour.slice(start, start + 2), 16));
+  return {
+    "--color-scrim": `rgb(${channel(1)} ${channel(3)} ${channel(5)} / ${String(opacity)})`,
+    "--color-on-scrim": text,
+    "--color-scrim-solid": colour,
+  };
+}
+
 function typeVariables(tokens: ThemeTokens): Record<CssProperty, string> {
   const { typography } = tokens;
   const { scale } = typography;
@@ -221,6 +237,7 @@ export function themeVariables(
   );
   return {
     ...colourVariables(colours),
+    ...scrimVariables(tokens),
     ...typeVariables(tokens),
     ...space,
     ...shapeVariables(tokens, colours),
