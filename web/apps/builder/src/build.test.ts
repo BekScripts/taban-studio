@@ -142,6 +142,7 @@ describe("a preview build of the full sample", () => {
     expect(await listFiles(out)).toEqual(files);
     expect(files.filter((file) => !file.startsWith("media/"))).toEqual([
       "contact/index.html",
+      "favicon.svg",
       "index.html",
       "robots.txt",
     ]);
@@ -290,7 +291,12 @@ describe("a publish build", () => {
       validate: readAsIs,
     });
 
-    expect(files).toEqual(["index.html", "robots.txt", "sitemap.xml"]);
+    expect(files).toEqual([
+      "favicon.svg",
+      "index.html",
+      "robots.txt",
+      "sitemap.xml",
+    ]);
     expect(await readFile(join(outDir, "robots.txt"), "utf8")).toBe(
       `User-agent: *\nAllow: /\n\nSitemap: ${BASE_URL}/sitemap.xml\n`,
     );

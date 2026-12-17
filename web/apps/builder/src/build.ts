@@ -11,6 +11,7 @@ import type { RenderMode } from "@solise/sections";
 import type { SiteFile } from "@solise/site-types";
 
 import { BuildError } from "./errors.ts";
+import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";
 import { prepareMedia, recordMedia, resolvers, writeFiles } from "./media.ts";
 import type { OutputFile } from "./media.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
@@ -147,10 +148,19 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
       resolve(options.mediaDir),
       recorder.used(),
     );
-    const pages = await renderAll(site, { mode, year, ...resolvers(prepared) });
+    const pages = await renderAll(site, {
+      mode,
+      year,
+      faviconHref: FAVICON_HREF,
+      ...resolvers(prepared),
+    });
 
     files = [...pages, ...prepared.files];
     const encoder = new TextEncoder();
+    files.push({
+      path: FAVICON_FILE,
+      bytes: encoder.encode(faviconSvg(site)),
+    });
     files.push({
       path: "robots.txt",
       bytes: encoder.encode(robotsTxt(mode, baseUrl)),
