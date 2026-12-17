@@ -68,8 +68,10 @@ These are fixed. If a design cannot meet one, stop and ask.
   not loaded, so `text-lg`, `p-8` or `bg-red-500` build nothing, and a test
   fails on them. Never write a hex colour, a `style` attribute or an
   arbitrary value (`p-[13px]`). The only fixed sizes are `min-h-tap` and
-  `min-w-tap` (44px), `min-h-embed` (600px, the booking frame) and the
-  `md:` breakpoint.
+  `min-w-tap` (44px), `min-h-embed` (600px, the booking frame) and the two
+  breakpoints: `md:` (768px), where the phone layout gives way to the wide
+  one, and `lg:` (1024px), **for column counts only**. Never use `lg:` for
+  type, spacing or anything else.
 
   Not every Tailwind utility builds without its default theme. Bare numbers
   and fractions do: `grid-cols-2`, `col-span-2`, `w-2/3`, `aspect-2/1`,
@@ -123,6 +125,63 @@ These are fixed. If a design cannot meet one, stop and ask.
   `--color-primary`), and text that reflows at 320px (`make check-reflow`). Style the phone layout
   first and add `md:` for wider screens.
 
+### Tone comes from position
+
+**A section never chooses the colour it sits on.** Sections alternate
+between the background and the surface tone by their position on the page
+(`sectionTones` in `src/tones.ts`), so two neighbours never share one. The
+first section, and so a hero, is on the background. A hidden section does
+not count.
+
+- `Section` reads the tone from the section's position and paints it. Never
+  pass a tone or add `bg-surface` to a section.
+- **A card uses the other tone**, so it always reads as a card:
+  `useCardClasses()` gives the fill, border, radius and shadow. Never write
+  `bg-surface` or `bg-background` on a card by hand.
+- A section moves from one tone to the other when the team reorders a page,
+  so everything in it must read on both: text, muted text, primary-coloured
+  text and icons. A test checks those pairs on both tones in every theme
+  and every accepted colour override.
+- Only the call to action band keeps its own treatment
+  (`band="primary"` or `band="plain"` on `Section`). It is left out of the
+  count, and the sections either side of it alternate as if it were absent.
+- A page test fails if two neighbouring sections share a tone.
+
+### Columns and wide screens
+
+- **A grid of cards** takes its classes from `cardGrid(count)`
+  (`src/blocks/columns.ts`): one column on phones, two from `md:`, three
+  from `lg:` when there are three or more. A short last row is centred, so a
+  card is never left alone at the edge. Pass the counts that should stay at
+  two columns (`cardGrid(count, [4])`: two rows of two).
+- The gallery is two columns on phones, three from `md:`, and four from
+  `lg:` with eight items or more. The two-column FAQ stays at two.
+- **No dead space at 1280px.** A layout that does not fill the content
+  width is centred in it (`mx-auto md:w-2/3`), never left against the left
+  edge with a third of the screen empty. Look at every layout in the catalog
+  at 1280px.
+- A carousel's cards fill the row when they all fit; when they do not, their
+  widths make the row end part-way through a card (`carouselWidth` in
+  `reviews.tsx`), which shows there is more.
+
+### The header and the action bar
+
+Both are part of the shell (`src/shell/`), on every page.
+
+- **From `md:` up the header sticks to the top**, on a solid background
+  with a border under it. Link targets get `scroll-margin-top`, so a
+  section reached by a link is not hidden under it.
+- **On phones the header is the wordmark and the menu button** and scrolls
+  away. A long business name wraps beside the menu button; it is never
+  truncated.
+- **On phones the primary action is in the action bar**: one full-width
+  filled button fixed to the bottom of the screen, inside the footer. It is
+  hidden from `md:` up and in print, keeps clear of the phone's home
+  indicator (`env(safe-area-inset-bottom)`), and the footer is padded by
+  its height (`pb-bar`). The page's `scroll-padding-bottom` stops a focused
+  field or a link target from landing behind it.
+- A section must not add anything else that is `fixed` or `sticky`.
+
 ### Type, spacing and depth
 
 - **Never set a font size, a line height or letter spacing by hand.**
@@ -134,8 +193,8 @@ These are fixed. If a design cannot meet one, stop and ask.
   uses `py-section` itself. Gaps inside a section use the `--space-*` steps.
 - **Running text is `max-w-text`** (about 68 characters). `Text` as a
   paragraph and `Paragraphs` apply it.
-- **A card is `rounded-large border border-border shadow-card`** on
-  `bg-background` or `bg-surface`. In `bold` the shadow is a ring that reads
+- **A card is `useCardClasses()`**: `rounded-large border border-border
+  shadow-card` on the tone its section is not on. In `bold` the shadow is a ring that reads
   on a dark page, so never draw a card with a shadow and no border colour of
   its own.
 - **Hover is `lift`**: a deeper shadow and, unless the visitor asked for
@@ -222,7 +281,7 @@ sample with two cards hides it.
   (`hiddenTextEscapingScroll` in `src/testing.tsx`).
 - That test checks structure, because jsdom has no layout. **Run
   `make check-reflow` after any change to a section.** It builds the fixture
-  sites, opens every page in headless Chrome at 320, 375 and 414px, and
+  sites, opens every page in headless Chrome at 320, 375, 414, 768 and 1024px, and
   fails if any page is wider than the screen.
 
 ### A form
@@ -311,7 +370,9 @@ Internal to the package (`src/blocks/index.ts`); they work only inside
 
 | Block | Props | Does |
 | --- | --- | --- |
-| `Section` | `section`, `tone?` (`background`, `surface`, `primary`), `bleed?`, `children` | `<section>` labelled by its heading; spacing, content width and colour. `primary` sets `on_primary` text. `bleed` leaves spacing and width to a child that fills the section edge to edge |
+| `Section` | `section`, `band?` (`primary`, `plain`), `bleed?`, `children` | `<section>` labelled by its heading; spacing, content width, and the tone its position gives it. `band` is only for the call to action band. `bleed` leaves spacing and width to a child that fills the section edge to edge |
+| `useCardClasses()` | | the classes of a card in the current section: the other tone, border, radius, shadow |
+| `cardGrid(count, twoColumns?)` | | list and item classes for a grid of cards: up to three columns, short last rows centred |
 | `Heading` | `text`, `id?`, `sub?`, `visuallyHidden?` | level from the section's position (the heading rule) |
 | `Text` | `value`, `tone?` (`body`, `lead`, `muted`), `as?` | escaped text, or the placeholder badge |
 | `Button` | `href?`, `children`, `variant?` (`primary`, `secondary`, `inverse`) | a link drawn with the theme's `--button-*` properties. Without `href` it is a form's submit `<button>`, drawn the same. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
@@ -406,6 +467,9 @@ compile JSX. The builder runs under the same loader.
 - [ ] Headings through `Heading`; no level, size or line height chosen by hand
 - [ ] Icons through `Icon`, beside text that says the same thing
 - [ ] Cards, hover and section space from the utilities above
+- [ ] No tone chosen by the section; cards through `useCardClasses()`
+- [ ] Grids through `cardGrid`; `lg:` for column counts only
+- [ ] Nothing left against the left edge at 1280px with empty space beside it
 - [ ] Links and controls `min-h-tap min-w-tap`
 - [ ] Anything that scrolls is `relative`; `make check-reflow` passes
 - [ ] Section tests for each layout and placeholder; `make check` passes

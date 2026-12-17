@@ -134,6 +134,11 @@ solise-digitals/
 - [x] **1.4 Static builder** (M). Creates `web/apps/builder`: site file to a static site folder with optimized images, per-page titles, sitemap, robots. Runs from one command so the back end can call it. Done when: a fixture site scores at least 95 mobile performance and 100 accessibility in Lighthouse.
 - [x] **1.5 Fixture sites** (S). Three fictional businesses (plumber, salon, lawn care) as site files, used as test data from here on. Done when: all three build cleanly.
 - [x] **1.6 Section catalog** (S). A page showing every section, layout and theme combination, for design review. Done when: Aziz can review the whole library on a phone.
+- [ ] **1.7 Design quality pass** (L). Generated sites must look as clean, modern and professional as GoDaddy, Wix and Squarespace output, while keeping Lighthouse at 95+ performance and 100 accessibility with no client JavaScript.
+    - [x] **1.7a Typography and polish.** Self-hosted fonts per theme, fluid type scale, spacing, card depth, filled primary buttons, icons.
+    - [x] **1.7b Layout polish.** Three-column grids, alternating section backgrounds, no dead space on desktop, a sticky action bar on phones, a sticky header on desktop.
+    - [ ] **1.7c New pieces.** A full-width photo hero layout, a highlights strip, an optional icon per service (schema additions).
+    - [ ] **1.7d More range.** More themes and a third layout for the most-used sections.
 
 ### Phase 2 — Back end and team app
 *Goal: the team can create a client, fill in details, and shape the site by hand with live preview.*

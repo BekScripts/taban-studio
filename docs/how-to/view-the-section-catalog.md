@@ -90,8 +90,8 @@ not published anywhere.
 make check-reflow
 ```
 
-This rebuilds the fixtures and the catalog and opens every page at 320, 375
-and 414px in headless Chrome. It fails if any page is wider than the screen.
+This rebuilds the fixtures and the catalog and opens every page at 320, 375,
+414, 768 and 1024px in headless Chrome. It fails if any page is wider than the screen.
 
 ## See also
 
