@@ -4,7 +4,7 @@
  *
  * `buildSite` validates the site file with Python's parser, renders every
  * page with `@solise/sections`, writes the images at several widths, copies
- * the videos, and adds a default icon, `sitemap.xml` and `robots.txt`. `make build-site`
+ * the videos and the theme's fonts, and adds a default icon, `sitemap.xml` and `robots.txt`. `make build-site`
  * runs it through `src/cli.ts`.
  */
 export { buildSite } from "./build.ts";

@@ -7,10 +7,15 @@
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-import { renderCatalog, UnpublishablePlaceholderError } from "@solise/sections";
+import {
+  FONT_FILES,
+  renderCatalog,
+  UnpublishablePlaceholderError,
+} from "@solise/sections";
 import type { CatalogSource } from "@solise/sections";
 
 import { BuildError } from "./errors.ts";
+import { prepareFonts } from "./fonts.ts";
 import { prepareMedia, resolvers } from "./media.ts";
 import type { OutputFile } from "./media.ts";
 import { writeOutput } from "./output.ts";
@@ -78,9 +83,14 @@ export async function buildCatalog(
     sources.push({ slug, site, ...resolvers(prepared) });
   }
 
+  // The catalog shows every theme, so it holds every font file.
+  const fonts = await prepareFonts(FONT_FILES);
+  for (const file of fonts.files) files.set(file.path, file);
+
   const encoder = new TextEncoder();
   try {
     const pages = await renderCatalog(sources, {
+      resolveFont: fonts.resolveFont,
       ...(options.year !== undefined && { year: options.year }),
     });
     for (const page of pages) {

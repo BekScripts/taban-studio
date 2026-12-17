@@ -1,8 +1,10 @@
 /**
  * The reflow check: opens every page of every built site in headless Chrome
  * at phone widths and fails if any page is wider than the screen, which
- * means it scrolls sideways. `make check-reflow` builds the fixture sites
- * and runs it; run it after any change to a section.
+ * means it scrolls sideways. It also counts the lines of every page's main
+ * heading: at most four on a 375px phone and three on a 1280px desktop.
+ * `make check-reflow` builds the fixture sites and the catalog and runs it;
+ * run it after any change to a section.
  *
  *   node scripts/check-reflow.ts [--root <folder of built sites>] \
  *     [--site <one built site>]... [--widths 320,375,414] \
@@ -34,6 +36,11 @@ const CHROME_CANDIDATES = [
   "/usr/bin/chromium-browser",
 ];
 const DEFAULT_WIDTHS = [320, 375, 414];
+/** The most lines a page's main heading may take, by screen width. */
+const HEADLINE_LIMITS: readonly (readonly [number, number])[] = [
+  [375, 4],
+  [1280, 3],
+];
 const DEBUG_PORT = 9347;
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -155,11 +162,18 @@ class Tab {
     });
   }
 
-  /** A page's scroll width and screen width, at a screen this wide. */
+  /**
+   * A page's scroll width and screen width, and the most lines any of its
+   * `h1`s takes, at a screen this wide, once its fonts have loaded.
+   */
   async measure(
     url: string,
     width: number,
-  ): Promise<{ scrollWidth: number; clientWidth: number }> {
+  ): Promise<{
+    scrollWidth: number;
+    clientWidth: number;
+    headlineLines: number;
+  }> {
     await this.send("Emulation.setDeviceMetricsOverride", {
       width,
       height: 800,
@@ -173,13 +187,19 @@ class Tab {
     await loaded;
     await sleep(100);
     const reply = await this.send("Runtime.evaluate", {
-      expression:
-        "JSON.stringify({scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth})",
+      expression: `document.fonts.ready.then(() => JSON.stringify({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+        headlineLines: Math.max(0, ...[...document.querySelectorAll("h1")].map((heading) =>
+          Math.round(heading.getBoundingClientRect().height / parseFloat(getComputedStyle(heading).lineHeight)))),
+      }))`,
+      awaitPromise: true,
       returnByValue: true,
     });
     return JSON.parse(String(reply.result?.result?.value)) as {
       scrollWidth: number;
       clientWidth: number;
+      headlineLines: number;
     };
   }
 
@@ -244,10 +264,11 @@ async function main(argv: readonly string[]): Promise<number> {
   );
   let wide = 0;
   let measured = 0;
+  let long = 0;
   try {
     const tab = await Tab.open(DEBUG_PORT);
     console.log(
-      `site, page, ${widths.map((w) => `${String(w)}px`).join(", ")}`,
+      `site, page, ${widths.map((w) => `${String(w)}px`).join(", ")}, ${HEADLINE_LIMITS.map(([w]) => `h1 lines at ${String(w)}px`).join(", ")}`,
     );
     for (const folder of sites) {
       const site = basename(folder);
@@ -265,6 +286,17 @@ async function main(argv: readonly string[]): Promise<number> {
           if (!fits) wide += 1;
           cells.push(`${String(scrollWidth)}${fits ? "" : " TOO WIDE"}`);
         }
+        for (const [width, limit] of HEADLINE_LIMITS) {
+          const { headlineLines } = await tab.measure(
+            `http://127.0.0.1:${String(port)}${page}`,
+            width,
+          );
+          const fits = headlineLines <= limit;
+          if (!fits) long += 1;
+          cells.push(
+            `${String(headlineLines)}${fits ? "" : " TOO MANY LINES"}`,
+          );
+        }
         console.log(`${site}, ${page}, ${cells.join(", ")}`);
       }
       server.close();
@@ -276,6 +308,11 @@ async function main(argv: readonly string[]): Promise<number> {
     await rm(profile, { recursive: true, force: true });
   }
 
+  if (long > 0) {
+    console.error(
+      `check-reflow: ${String(long)} main headings take too many lines (at most ${HEADLINE_LIMITS.map(([w, l]) => `${String(l)} at ${String(w)}px`).join(", ")}).`,
+    );
+  }
   if (wide > 0) {
     console.error(
       `check-reflow: ${String(wide)} of ${String(measured)} measurements are wider than the screen. Those pages scroll sideways.`,
@@ -285,7 +322,7 @@ async function main(argv: readonly string[]): Promise<number> {
   console.log(
     `check-reflow: all ${String(measured)} measurements fit: no page scrolls sideways.`,
   );
-  return 0;
+  return long > 0 ? 1 : 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));
