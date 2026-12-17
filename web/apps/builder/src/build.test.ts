@@ -648,3 +648,46 @@ describe("validation by the Python parser", () => {
     );
   });
 });
+
+describe("a version 1 site file", () => {
+  // Written before business.kind and business.serves existed: no address
+  // and no service areas, so the migration gives it one placeholder area.
+  const V1_MINIMAL = join(
+    root,
+    "packages/solise-domain/tests/data/v1/sample-minimal.json",
+  );
+
+  it("is migrated by Python and builds in preview, showing the placeholder area", async () => {
+    const { outDir } = await buildSite({
+      sitePath: V1_MINIMAL,
+      mediaDir: media,
+      outDir: freshOut(),
+      mode: "preview",
+      year: 2026,
+      validate: validateWithPython,
+    });
+    const footer = parse(join(outDir, "index.html")).querySelector("footer");
+
+    expect(footer?.querySelector("[data-placeholder]")?.textContent).toContain(
+      "Owner to confirm the places the business serves",
+    );
+  });
+
+  it("is refused in publish, naming the placeholder area", async () => {
+    const outDir = freshOut();
+
+    await expect(
+      buildSite({
+        sitePath: V1_MINIMAL,
+        mediaDir: media,
+        outDir,
+        baseUrl: BASE_URL,
+        year: 2026,
+        validate: validateWithPython,
+      }),
+    ).rejects.toThrow(
+      /Cannot publish: business\.service_areas\[0\] is a placeholder \(Owner to confirm the places the business serves\)/,
+    );
+    await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+  });
+});

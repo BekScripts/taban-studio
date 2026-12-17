@@ -5,7 +5,8 @@
  * heading: at most four on a 375px phone and three on a 1280px desktop. And
  * on phone widths, with each page scrolled to its very bottom, it checks
  * that the footer's last line of text ends above the action bar, which is
- * fixed over the bottom of the screen. And for a cover hero it checks that
+ * fixed over the bottom of the screen, and that every price on a price list
+ * ends inside the screen, however long its item's name. And for a cover hero it checks that
  * the heading, the line under it and the button are all on the first screen
  * of a small phone (375 by 667) and a small laptop (1280 by 720), clear of
  * the sticky header and the action bar.
@@ -186,6 +187,8 @@ class Tab {
     scrollWidth: number;
     clientWidth: number;
     headlineLines: number;
+    prices: number;
+    pricesOff: number;
   }> {
     await this.send("Emulation.setDeviceMetricsOverride", {
       width,
@@ -205,6 +208,11 @@ class Tab {
         clientWidth: document.documentElement.clientWidth,
         headlineLines: Math.max(0, ...[...document.querySelectorAll("h1")].map((heading) =>
           Math.round(heading.getBoundingClientRect().height / parseFloat(getComputedStyle(heading).lineHeight)))),
+        prices: document.querySelectorAll("[data-price]").length,
+        pricesOff: [...document.querySelectorAll("[data-price]")].filter((price) => {
+          const box = price.getBoundingClientRect();
+          return box.left < 0 || box.right > document.documentElement.clientWidth;
+        }).length,
       }))`,
       awaitPromise: true,
       returnByValue: true,
@@ -213,6 +221,8 @@ class Tab {
       scrollWidth: number;
       clientWidth: number;
       headlineLines: number;
+      prices: number;
+      pricesOff: number;
     };
   }
 
@@ -361,6 +371,8 @@ async function main(argv: readonly string[]): Promise<number> {
   let covered = 0;
   let barsChecked = 0;
   let cut = 0;
+  let pricesOff = 0;
+  let pricesChecked = 0;
   let coversChecked = 0;
   try {
     const tab = await Tab.open(DEBUG_PORT);
@@ -375,10 +387,20 @@ async function main(argv: readonly string[]): Promise<number> {
         const cells: string[] = [];
         const bars: string[] = [];
         for (const width of widths) {
-          const { scrollWidth, clientWidth } = await tab.measure(
+          const pageMeasure = await tab.measure(
             `http://127.0.0.1:${String(port)}${page}`,
             width,
           );
+          const { scrollWidth, clientWidth } = pageMeasure;
+          if (BAR_WIDTHS.includes(width) && pageMeasure.prices > 0) {
+            pricesChecked += pageMeasure.prices;
+            pricesOff += pageMeasure.pricesOff;
+            if (pageMeasure.pricesOff > 0) {
+              cells.push(
+                `${String(pageMeasure.pricesOff)} PRICES OFF SCREEN at ${String(width)}px`,
+              );
+            }
+          }
           measured += 1;
           const fits = scrollWidth <= clientWidth;
           if (!fits) wide += 1;
@@ -443,6 +465,15 @@ async function main(argv: readonly string[]): Promise<number> {
       `check-reflow: the footer's last line is clear of the action bar on all ${String(barsChecked)} phone screens with one.`,
     );
   }
+  if (pricesOff > 0) {
+    console.error(
+      `check-reflow: ${String(pricesOff)} of ${String(pricesChecked)} prices run off a phone screen.`,
+    );
+  } else if (pricesChecked > 0) {
+    console.log(
+      `check-reflow: every price is on screen: ${String(pricesChecked)} prices checked at 320, 375 and 414px.`,
+    );
+  }
   if (cut > 0) {
     console.error(
       `check-reflow: on ${String(cut)} of ${String(coversChecked)} first screens a cover hero's text or button is cut off.`,
@@ -466,7 +497,7 @@ async function main(argv: readonly string[]): Promise<number> {
   console.log(
     `check-reflow: all ${String(measured)} measurements fit: no page scrolls sideways.`,
   );
-  return long > 0 || covered > 0 || cut > 0 ? 1 : 0;
+  return long > 0 || covered > 0 || cut > 0 || pricesOff > 0 ? 1 : 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));
