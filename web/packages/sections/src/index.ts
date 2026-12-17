@@ -15,6 +15,8 @@ export type {
   RenderContext,
   RenderMode,
   ResolvedImage,
+  ResolvedVideo,
+  VideoResolver,
 } from "./context.tsx";
 export {
   isPlaceholder,
@@ -26,13 +28,18 @@ export { resolveColours, themeVariables } from "./theme.ts";
 export type { CssProperty, ThemeOverrides, ThemeVariables } from "./theme.ts";
 
 /**
- * The section types the library draws. The others render as a heading only
- * until task 1.3c.
+ * The section types the library draws: every type the site file schema
+ * declares. A test holds this list to the schema.
  */
 export const sectionNames: readonly string[] = [
   "hero",
   "services",
   "about",
-  "cta_band",
+  "reviews",
+  "gallery",
   "service_area_hours",
+  "cta_band",
+  "quote_form",
+  "booking",
+  "faq",
 ];

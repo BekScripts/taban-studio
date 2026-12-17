@@ -1,0 +1,114 @@
+import type { ReactNode } from "react";
+import type { Review, ReviewsSection } from "@solise/site-types";
+
+import { Heading, Section, VisuallyHidden } from "../blocks/index.ts";
+
+/** How each review source is named on the page. */
+const SOURCES: Readonly<Record<Review["source"], string>> = {
+  google: "Google",
+  yelp: "Yelp",
+  facebook: "Facebook",
+  angi: "Angi",
+  client_provided: "Provided by the business",
+};
+
+const MOST_STARS = 5;
+
+/**
+ * A review's star rating: the stars are decoration, hidden from screen
+ * readers, and the rating is said in words beside them.
+ */
+function Stars({ rating }: { readonly rating: number }): ReactNode {
+  return (
+    <p>
+      <span aria-hidden="true" className="text-lead text-primary">
+        {"★".repeat(rating)}
+        {"☆".repeat(MOST_STARS - rating)}
+      </span>
+      <VisuallyHidden>
+        Rated {rating} out of {MOST_STARS}
+      </VisuallyHidden>
+    </p>
+  );
+}
+
+/**
+ * One review, exactly as stored: the whole text with its line breaks, never
+ * shortened or clamped. The source links to the original review when the
+ * site file has its address.
+ */
+function ReviewCard({ review }: { readonly review: Review }): ReactNode {
+  const source = SOURCES[review.source];
+  return (
+    <figure className="flex h-full flex-col gap-3 rounded-large border border-border bg-surface p-5">
+      {review.rating == null ? null : <Stars rating={review.rating} />}
+      <blockquote>
+        <p className="whitespace-pre-line">{review.text}</p>
+      </blockquote>
+      <figcaption className="mt-auto flex flex-wrap items-center gap-x-3">
+        <span className="font-heading">{review.reviewer_name}</span>
+        {review.source_url == null ? (
+          <span className="text-small text-muted-text">{source}</span>
+        ) : (
+          <a
+            href={review.source_url}
+            className="inline-flex min-h-tap min-w-tap items-center text-small"
+          >
+            {source}
+            <VisuallyHidden>
+              : the review by {review.reviewer_name}
+            </VisuallyHidden>
+          </a>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * What customers said: a heading, then each review in the site file's
+ * order. Nothing is summed up: no average rating and no review count.
+ *
+ * - `carousel`: one row that scrolls sideways and snaps to each card, with
+ *   no script, autoplay or arrow buttons. On phones a card is five sixths
+ *   of the width, so the next one shows at the edge. The row can be focused
+ *   and scrolled with the keyboard.
+ * - `grid`: cards of equal height, one column on phones and two from `md:`
+ *   up.
+ */
+export function Reviews({
+  section,
+}: {
+  readonly section: ReviewsSection;
+}): ReactNode {
+  return (
+    <Section section={section}>
+      <Heading text={section.heading} />
+      {section.layout === "carousel" ? (
+        <div
+          role="region"
+          aria-label="Customer reviews: scroll sideways for more"
+          tabIndex={0}
+          className="mt-6 snap-x snap-mandatory overflow-x-auto p-1"
+        >
+          <ul className="flex gap-5">
+            {section.items.map((review, index) => (
+              // The list is fixed for a render, so the index is a stable key.
+              <li key={index} className="w-5/6 shrink-0 snap-start md:w-2/5">
+                <ReviewCard review={review} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <ul className="mt-6 grid gap-5 md:grid-cols-2">
+          {section.items.map((review, index) => (
+            <li key={index}>
+              <ReviewCard review={review} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
