@@ -1,54 +1,28 @@
 import type { ReactNode } from "react";
 import type { Section as SiteSection } from "@solise/site-types";
 
-import { Heading } from "./blocks/heading.tsx";
-import { Section } from "./blocks/section.tsx";
 import { SectionPositionContext, useRenderState } from "./context.tsx";
 import { About } from "./sections/about.tsx";
+import { Booking } from "./sections/booking.tsx";
 import { CtaBand } from "./sections/cta-band.tsx";
+import { Faq } from "./sections/faq.tsx";
+import { Gallery } from "./sections/gallery.tsx";
 import { Hero } from "./sections/hero.tsx";
+import { QuoteForm } from "./sections/quote-form.tsx";
+import { Reviews } from "./sections/reviews.tsx";
 import { ServiceAreaHours } from "./sections/service-area-hours.tsx";
 import { Services } from "./sections/services.tsx";
 
-/**
- * A screen-reader heading for a section whose site file heading is absent
- * (only a gallery's is optional), so every section has one and the page
- * always has its `h1`.
- */
-const UNTITLED: Readonly<Record<SiteSection["type"], string>> = {
-  hero: "Introduction",
-  services: "Services",
-  about: "About",
-  reviews: "Reviews",
-  gallery: "Gallery",
-  service_area_hours: "Service area and hours",
-  cta_band: "Get in touch",
-  quote_form: "Request a quote",
-  booking: "Book online",
-  faq: "Questions",
-};
-
-/**
- * A section type that has no component yet: its wrapper and heading only.
- * Task 1.3c replaces each remaining one with the real section.
- */
-function SectionStub({
-  section,
-}: {
-  readonly section: SiteSection;
-}): ReactNode {
-  return (
-    <Section section={section}>
-      {section.heading == null ? (
-        <Heading text={UNTITLED[section.type]} visuallyHidden={true} />
-      ) : (
-        <Heading text={section.heading} />
-      )}
-    </Section>
-  );
+/** Unreachable while the switch below covers every section type. */
+function unknownSection(section: never): never {
+  throw new Error(`No component for section ${JSON.stringify(section)}.`);
 }
 
-/** One section, drawn by its type's component. */
+/**
+ * One section, drawn by its type's component. The switch covers every type:
+ * a new section type in the schema fails the type check here until it has a
+ * component.
+ */
 function PageSection({
   section,
 }: {
@@ -65,8 +39,18 @@ function PageSection({
       return <CtaBand section={section} />;
     case "service_area_hours":
       return <ServiceAreaHours section={section} />;
+    case "reviews":
+      return <Reviews section={section} />;
+    case "gallery":
+      return <Gallery section={section} />;
+    case "quote_form":
+      return <QuoteForm section={section} />;
+    case "booking":
+      return <Booking section={section} />;
+    case "faq":
+      return <Faq section={section} />;
     default:
-      return <SectionStub section={section} />;
+      return unknownSection(section);
   }
 }
 

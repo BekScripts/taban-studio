@@ -13,7 +13,7 @@ import type { SiteFile, ThemeId } from "@solise/site-types";
 
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
 import type { RenderMode, SectionPosition } from "./context.tsx";
-import { fakeMediaResolver } from "./fake-media.ts";
+import { fakeMediaResolver, fakeVideoResolver } from "./fake-media.ts";
 import { withOtherLayouts } from "./layouts.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { renderPage } from "./render.tsx";
@@ -93,6 +93,7 @@ export function render(
   return renderPage(site, slug, {
     mode,
     resolveMedia: fakeMediaResolver(site),
+    resolveVideo: fakeVideoResolver(site),
     year: 2026,
   });
 }
@@ -116,6 +117,7 @@ export function renderBlock(
     context: {
       mode: options.mode ?? "preview",
       resolveMedia: fakeMediaResolver(site),
+      resolveVideo: fakeVideoResolver(site),
     },
     placeholders: indexPlaceholders(site),
   };

@@ -69,7 +69,11 @@ describe.each(cases.map((testCase) => [testCase.name]))("%s", (name) => {
   });
 
   it("makes every link and control a 44px tap target, tall and wide", () => {
-    for (const element of page(name).querySelectorAll("a, summary, button")) {
+    // A field outside the tab order is the quote form's hidden honeypot.
+    const controls = page(name).querySelectorAll(
+      'a, summary, button, textarea, select, input:not([tabindex="-1"])',
+    );
+    for (const element of controls) {
       expect(element.classList.contains("min-h-tap"), element.outerHTML).toBe(
         true,
       );

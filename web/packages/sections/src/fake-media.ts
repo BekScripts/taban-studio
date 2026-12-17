@@ -1,11 +1,12 @@
 /**
- * A stand-in for the real media resolver, for tests and the preview: each
- * image becomes a plain grey box of its stored size. Not exported; task 1.4
+ * Stand-ins for the real media resolvers, for tests and the preview: each
+ * image becomes a plain grey box of its stored size, and each video an empty
+ * source that plays nothing. Not exported; task 1.4
  * supplies the real resolver.
  */
 import type { SiteFile } from "@solise/site-types";
 
-import type { MediaResolver } from "./context.tsx";
+import type { MediaResolver, VideoResolver } from "./context.tsx";
 
 function box(width: number, height: number): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}"><rect width="100%" height="100%" fill="gray"/></svg>`;
@@ -27,5 +28,21 @@ export function fakeMediaResolver(site: SiteFile): MediaResolver {
       height: asset.height,
       alt: asset.alt,
     };
+  };
+}
+
+/**
+ * Resolves a site's video ids to an empty video of the stored size; throws
+ * on an unknown id. Nothing loads: gallery videos use `preload="none"`.
+ */
+export function fakeVideoResolver(site: SiteFile): VideoResolver {
+  return (id) => {
+    const asset = site.media?.find((candidate) => candidate.id === id);
+    if (asset?.kind !== "video") {
+      throw new Error(
+        `No video with id ${JSON.stringify(id)} in the site's media.`,
+      );
+    }
+    return { src: "data:video/mp4,", width: asset.width, height: asset.height };
   };
 }

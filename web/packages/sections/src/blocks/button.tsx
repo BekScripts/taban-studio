@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 export interface ButtonProps {
-  readonly href: string;
+  /** Where the link goes. Leave out for a form's submit button. */
+  readonly href?: string;
   readonly children: ReactNode;
   /**
    * `primary` follows the theme's button style (solid, outline or pill);
@@ -25,13 +26,21 @@ const VARIANTS: Readonly<Record<ButtonVariant, string>> = {
 
 /**
  * A link drawn as a button, from the theme's `--button-*` properties. At
- * least 44px tall, with the focus outline every link has.
+ * least 44px tall and wide, with the focus outline every link has. Without
+ * an `href` it is a form's submit button, drawn the same way.
  */
 export function Button({
   href,
   children,
   variant = "primary",
 }: ButtonProps): ReactNode {
+  if (href === undefined) {
+    return (
+      <button type="submit" className={`${VARIANTS[variant]} cursor-pointer`}>
+        {children}
+      </button>
+    );
+  }
   return (
     <a href={href} className={VARIANTS[variant]}>
       {children}

@@ -54,6 +54,10 @@ styling, and Astro for the builder.
   - The static builder (task 1.4) supplies the real resolver; tests and the
     preview use a fake one.
   - Images below the first screen load lazily.
+  - Videos have a resolver of their own, added in task 1.3c (2026-12-17):
+    `context.resolveVideo(id)` returns `src`, `width` and `height` for a
+    `<video>`. The poster goes through `resolveMedia`, and the description
+    comes from the site file.
 - **Two render modes.**
   - In `preview`, a placeholder shows as a "Needs: …" badge.
   - In `publish`, rendering one throws `UnpublishablePlaceholderError`,
