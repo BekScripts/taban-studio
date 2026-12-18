@@ -32,6 +32,10 @@ def api_routes(app: FastAPI) -> Iterator[Route]:
     Since FastAPI 0.165, an included router stays one lazy entry in `app.routes`;
     `iter_route_contexts` expands it the way FastAPI itself does, with the
     router's dependencies merged into each route's dependant.
+
+    `iter_route_contexts` is FastAPI internals: it is not in `fastapi.routing`'s
+    `__all__` and has no docstring. If an upgrade removes or changes it, rewrite
+    this walk against whatever FastAPI then offers. Never delete the guard.
     """
     for context in iter_route_contexts(app.routes):
         route = context.original_route
