@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol
 
@@ -27,7 +28,7 @@ import structlog
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     from jwt.algorithms import AllowedPublicKeys
 
@@ -39,7 +40,12 @@ MIN_RSA_BITS = 2048
 
 
 class KeySourceError(Exception):
-    """A key source could not supply the key set. Sources raise this, and only this."""
+    """A key source could not supply the key set.
+
+    Sources raise this for a failure they expect, such as the network being
+    down. Any other exception from a source is a failed fetch too, logged with
+    its traceback because it points at a bug.
+    """
 
 
 class KeysUnavailableError(Exception):
@@ -223,10 +229,19 @@ class KeyStore:
     async def _fetch(self) -> None:
         try:
             try:
-                document = await self._source.fetch_jwks()
+                # Typed as object: a buggy source may return anything, and it is checked below.
+                document: object = await self._source.fetch_jwks()
             except KeySourceError as error:
                 log.error("signing keys unreachable", error=str(error))
                 raise KeysUnavailableError("keys_unreachable") from error
+            except Exception as error:
+                # Not an expected failure, so the traceback is kept; the request
+                # still gets 503 and the back-off starts, never a 500 per request.
+                log.exception("signing key source failed")
+                raise KeysUnavailableError("key_source_failed") from error
+            if not isinstance(document, Mapping):
+                log.error("signing keys are not a key set", kind=type(document).__name__)
+                raise KeysUnavailableError("keys_unreachable")
             keys, skipped = usable_keys(document)
             if skipped:
                 log.warning("signing keys skipped", skipped=skipped)

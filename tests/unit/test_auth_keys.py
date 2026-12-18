@@ -4,10 +4,13 @@ import asyncio
 
 import httpx2
 import pytest
+import structlog
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
 from jwt.algorithms import RSAAlgorithm
 
-from auth_kit import DROP, FakeClock, FakeKeySource, Issuer, auth_app, bearer
+from auth_kit import DROP, FakeClock, FakeKeySource, Issuer, auth_app, auth_settings, bearer
+from solise_digitals.app import create_app
 from solise_digitals.auth import AuthError, KeyStore, TokenVerifier
 from solise_digitals.auth.keys import KeysUnavailableError, usable_keys
 
@@ -305,3 +308,54 @@ async def test_the_verifier_reports_back_off_as_unavailable() -> None:
 
     assert caught.value.reason == "backing_off"
     assert source.calls == 1
+
+
+class BrokenSource:
+    """A source with a bug: it raises something other than KeySourceError."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def fetch_jwks(self) -> dict[str, object]:
+        self.calls += 1
+        raise RuntimeError("bug in the key source")
+
+
+@pytest.mark.unit
+async def test_an_unexpected_error_from_the_source_is_a_failed_fetch() -> None:
+    source, clock = BrokenSource(), FakeClock()
+    keys = KeyStore(source, clock=clock)
+
+    with structlog.testing.capture_logs() as logs:
+        with pytest.raises(KeysUnavailableError, match="key_source_failed"):
+            await keys.key_for(ISSUER.kid)
+        with pytest.raises(KeysUnavailableError, match="backing_off"):
+            await keys.key_for(ISSUER.kid)
+
+    failure = next(entry for entry in logs if entry["event"] == "signing key source failed")
+    assert failure["exc_info"] is True
+    assert source.calls == 1
+
+
+@pytest.mark.unit
+def test_requests_get_503_not_500_when_the_source_has_a_bug() -> None:
+    source = BrokenSource()
+    app = create_app(auth_settings(), jwks=source)
+
+    with TestClient(app) as client:
+        statuses = [
+            client.get("/v1/me", headers=bearer(ISSUER.token())).status_code for _ in range(5)
+        ]
+
+    assert statuses == [503] * 5
+    assert source.calls == 1
+
+
+@pytest.mark.unit
+async def test_a_source_answer_that_is_not_a_mapping_is_a_failed_fetch() -> None:
+    source, clock = FakeKeySource(), FakeClock()
+    source.document = [ISSUER.jwk()]  # type: ignore[assignment]  # a wrong shape on purpose
+    keys = KeyStore(source, clock=clock)
+
+    with pytest.raises(KeysUnavailableError, match="keys_unreachable"):
+        await keys.key_for(ISSUER.kid)
