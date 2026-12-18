@@ -26,6 +26,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `site-schema-change` | adding or changing a field, section type or layout in the site file, or touching `contracts/` |
 | `site-theme` | adding or changing a theme or a theme token, a colour, contrast, or a CSS custom property |
 | `site-section` | adding or changing a section, a layout, the header, footer or navigation, or a building block in `web/packages/sections` |
+| `site-effect` | adding or changing a visual effect: an entrance, a reveal, a scroll-linked or hover effect, or what `theme.motion` turns on |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -52,6 +53,7 @@ next one. The skill is written from what the task learned, in the same PR.
 | `site-schema-change` | a field or type in the site file, and regenerating contracts | task 1.1 |
 | `site-theme` | a theme | task 1.2 |
 | `site-section` | a section or a section layout | task 1.3 |
+| `site-effect` | a CSS-only visual effect | task 1.11a |
 | `api-endpoint` | a route in `solise_digitals` | task 2.1 |
 | `database-change` | a table, migration or repository | task 2.3 |
 | `generation-step` | a step in the AI pipeline, with its evaluation | task 3.1 |

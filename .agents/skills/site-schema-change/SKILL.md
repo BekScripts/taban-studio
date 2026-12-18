@@ -92,6 +92,10 @@ section (`video`), a new optional field (`captions` on a video), and
 absent `motion` meant `subtle`, every existing file would have started
 moving when rebuilt: a change of meaning, and a new version. Task 1.10 kept it too: an optional `booking_url` on a team member, and a
 video link pattern that accepts more forms, which loosens a constraint.
+Task 1.11a kept it again: `theme.palette` is optional (absent: the theme's
+own colours), `editorial` is a new value of `ThemeId` (loosening), and
+`before_after` is a new section. A rule that a palette must be made for the
+theme applies only to the new field, so no existing file breaks.
 
 Ask: **would a file that is valid today become invalid, or change meaning?**
 
