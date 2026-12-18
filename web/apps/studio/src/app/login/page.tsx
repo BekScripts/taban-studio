@@ -1,0 +1,54 @@
+/**
+ * `/login`: the only page a signed-out visitor can reach.
+ *
+ * Email and password; accounts are created by an admin in the Supabase
+ * dashboard, so there is no sign-up and no password reset here. The form
+ * posts to `/auth/sign-in`, which sends the visitor back with `?error=` when
+ * signing in fails. A wrong email and a wrong password get the same message.
+ */
+import { LoginForm } from "../../components/login-form.tsx";
+import { safeNext } from "../../lib/safe-next.ts";
+import styles from "../page-shell.module.css";
+
+export const metadata = { title: "Sign in" };
+
+type Search = Record<string, string | string[] | undefined>;
+
+const MESSAGES: Readonly<Record<string, string>> = {
+  credentials: "That email and password don't match an account.",
+  "rate-limited": "Too many attempts. Wait a minute, then try again.",
+  unavailable: "Sign-in isn't reachable right now. Try again shortly.",
+  unexpected: "Sign-in didn't work. Try again.",
+};
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Search>;
+}) {
+  const params = await searchParams;
+  const one = (name: string): string | undefined => {
+    const value = params[name];
+    return typeof value === "string" ? value : undefined;
+  };
+  const error = one("error");
+  const notice =
+    (error === undefined
+      ? undefined
+      : (MESSAGES[error] ?? MESSAGES.unexpected)) ??
+    (one("ended") === "1" ? "Your session ended. Sign in again." : undefined) ??
+    (one("signed-out") === "1" ? "You've signed out." : undefined);
+
+  return (
+    <main className={styles.page}>
+      <h1>Sign in to Solise Studio</h1>
+      {notice === undefined ? null : (
+        <p role="alert" tabIndex={-1} autoFocus>
+          {notice}
+        </p>
+      )}
+      <LoginForm next={safeNext(one("next"))} />
+      <p className={styles.muted}>No account? Ask an admin to add you.</p>
+    </main>
+  );
+}

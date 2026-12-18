@@ -1,0 +1,66 @@
+/**
+ * What a page shows when the API can't give it what it needs: one message per
+ * kind of failure, announced to screen readers, with a way to try again.
+ * Never signs anyone out.
+ */
+import type { ShownFailure } from "../lib/respond.ts";
+import { safeNext } from "../lib/safe-next.ts";
+
+import styles from "./problem.module.css";
+
+export function Problem({
+  failure,
+  retry,
+}: {
+  readonly failure: ShownFailure;
+  /** The page to try again, inside the app. */
+  readonly retry: string;
+}) {
+  const { title, body, reference } = describe(failure);
+  return (
+    <section className={styles.problem} aria-labelledby="problem-title">
+      <h1 id="problem-title">{title}</h1>
+      <p role="alert">{body}</p>
+      {reference === undefined ? null : (
+        <p>
+          Reference: <code>{reference}</code>
+        </p>
+      )}
+      <p>
+        <a href={safeNext(retry)}>Try again</a>
+      </p>
+    </section>
+  );
+}
+
+function describe(failure: ShownFailure): {
+  title: string;
+  body: string;
+  reference?: string;
+} {
+  switch (failure.kind) {
+    case "unavailable":
+      return {
+        title: "We can't check your sign-in right now",
+        body: "Try again in a moment. You're still signed in.",
+        reference: failure.requestId,
+      };
+    case "internal":
+      return {
+        title: "Something went wrong on our side",
+        body: "Try again. If it keeps happening, quote the reference below.",
+        reference: failure.requestId,
+      };
+    case "api-unreachable":
+      return {
+        title: "The Solise API isn't reachable",
+        body: "Try again in a moment. You're still signed in.",
+      };
+    case "problem":
+      return {
+        title: "That didn't work",
+        body: failure.problem.detail,
+        reference: failure.problem.request_id,
+      };
+  }
+}

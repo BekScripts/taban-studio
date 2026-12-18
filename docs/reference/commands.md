@@ -11,7 +11,7 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 
 | Target | Runs |
 | --- | --- |
-| `make setup` | `uv sync --all-packages --all-groups`, `pnpm install --frozen-lockfile` in `web/`, `pre-commit install --install-hooks` (the commit and push hooks, with their environments built), links agent skills, creates `.env` |
+| `make setup` | `uv sync --all-packages --all-groups`, `pnpm install --frozen-lockfile` in `web/`, `pre-commit install --install-hooks` (the commit and push hooks, with their environments built), links agent skills, creates `.env` and `web/apps/studio/.env.local` from their examples when absent |
 | `make sync` | `uv sync --all-packages --all-groups`, then `pnpm install --frozen-lockfile` in `web/` |
 | `make check` | `check-python`, `check-web`, then `check-contracts`; fails if any fails |
 | `make signoff` | `scripts/signoff.py`: refuses unless `gh` is installed and signed in, the working tree is clean and `HEAD` is on `origin`; then runs `make check` and, if it passes, posts the commit status `local/make-check` = `success` ("make check passed locally") for `HEAD` with `gh api` |

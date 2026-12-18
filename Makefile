@@ -44,6 +44,9 @@ setup:  ## First-time setup: install everything, the git hooks, and the agent sk
 	$(UV) run pre-commit install --install-hooks
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
+	@test -f web/apps/studio/.env.local || \
+	  (cp web/apps/studio/.env.example web/apps/studio/.env.local && \
+	   echo "created web/apps/studio/.env.local from its .env.example")
 	@echo "Ready. Run 'make check' to verify."
 
 sync:  ## Reinstall the workspace after dependency changes

@@ -1,0 +1,8 @@
+.problem {
+  max-width: 36rem;
+}
+
+.problem code {
+  font-size: 0.95em;
+  word-break: break-all;
+}
