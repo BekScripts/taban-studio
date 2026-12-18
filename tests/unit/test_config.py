@@ -175,3 +175,52 @@ def test_a_bad_team_fails_at_startup(
 
     with pytest.raises(ValueError, match=complaint):
         Settings()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://abc.supabase.co/auth/v1",
+        "https://abc.supabase.co/?region=eu",
+        "https://abc.supabase.co/#keys",
+        "https://admin@abc.supabase.co",
+        "https://admin:hunter2-not-real@abc.supabase.co",
+    ],
+)
+def test_supabase_url_must_be_the_bare_project_url(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setenv("SUPABASE_URL", url)
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    with pytest.raises(ValueError, match="must be the bare project URL") as caught:
+        Settings()
+
+    assert "hunter2" not in str(caught.value)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("url", ["https://abc.supabase.co", "https://abc.supabase.co/"])
+def test_a_bare_project_url_with_or_without_a_slash_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setenv("SUPABASE_URL", url)
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    assert Settings().auth_configured is True
+
+
+@pytest.mark.unit
+def test_a_rejected_setting_is_not_repeated_in_the_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co")
+    monkeypatch.setenv("AUTH_ISSUER", "https://abc.supabase.co/auth/v1?k=hunter2-not-real")
+
+    with pytest.raises(ValueError, match="partly configured") as caught:
+        Settings()
+
+    assert "hunter2" not in str(caught.value)

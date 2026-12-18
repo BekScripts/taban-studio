@@ -34,6 +34,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="forbid",
         frozen=True,
+        # A rejected value is not repeated in the error: it may hold a credential.
+        hide_input_in_errors=True,
     )
 
     environment: Environment = "local"
@@ -77,6 +79,24 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_url_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("supabase_url")
+    @classmethod
+    def _url_is_bare(cls, url: HttpUrl | None) -> HttpUrl | None:
+        # The keys path is appended to it, and httpx2 logs each URL it requests,
+        # password included, so anything but the bare project URL is refused.
+        if url is not None and (
+            url.path not in (None, "/")
+            or url.query is not None
+            or url.fragment is not None
+            or url.username is not None
+            or url.password is not None
+        ):
+            raise ValueError(
+                "SUPABASE_URL must be the bare project URL, such as https://<ref>.supabase.co, "
+                "with no path, query, fragment, user name or password"
+            )
+        return url
 
     @model_validator(mode="after")
     def _auth_is_all_or_nothing(self) -> Settings:
