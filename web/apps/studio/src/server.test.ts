@@ -659,6 +659,35 @@ describe("signing in", () => {
     }
   });
 
+  it.each([
+    "constructor",
+    "__proto__",
+    "toString",
+    "hasOwnProperty",
+    "valueOf",
+  ])(
+    "answers an unknown error code (%s) with the generic message",
+    async (code) => {
+      const response = await call(`/login?error=${code}`);
+      const html = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(html).toMatch(
+        /role="alert"[^>]*>Sign-in didn(&#x27;|')t work\. Try again\./,
+      );
+    },
+  );
+
+  it.each(["constructor", "__proto__", "toString"])(
+    "ignores a query parameter named %s",
+    async (name) => {
+      const response = await call(`/login?${name}=1&next=/clients`);
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('name="next" value="/clients"');
+    },
+  );
+
   it("goes back to the page first asked for, inside the app", async () => {
     const { response } = await signIn(stack.users.member, "/?from=link");
 

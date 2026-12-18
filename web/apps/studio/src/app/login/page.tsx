@@ -14,12 +14,18 @@ export const metadata = { title: "Sign in" };
 
 type Search = Record<string, string | string[] | undefined>;
 
-const MESSAGES: Readonly<Record<string, string>> = {
-  credentials: "That email and password don't match an account.",
-  "rate-limited": "Too many attempts. Wait a minute, then try again.",
-  unavailable: "Sign-in isn't reachable right now. Try again shortly.",
-  unexpected: "Sign-in didn't work. Try again.",
-};
+const UNEXPECTED = "Sign-in didn't work. Try again.";
+
+/**
+ * A Map, not an object: `?error=constructor` must not find an inherited
+ * property, which React would refuse to render.
+ */
+const MESSAGES: ReadonlyMap<string, string> = new Map([
+  ["credentials", "That email and password don't match an account."],
+  ["rate-limited", "Too many attempts. Wait a minute, then try again."],
+  ["unavailable", "Sign-in isn't reachable right now. Try again shortly."],
+  ["unexpected", UNEXPECTED],
+]);
 
 export default async function LoginPage({
   searchParams,
@@ -28,14 +34,12 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const one = (name: string): string | undefined => {
-    const value = params[name];
+    const value = Object.hasOwn(params, name) ? params[name] : undefined;
     return typeof value === "string" ? value : undefined;
   };
   const error = one("error");
   const notice =
-    (error === undefined
-      ? undefined
-      : (MESSAGES[error] ?? MESSAGES.unexpected)) ??
+    (error === undefined ? undefined : (MESSAGES.get(error) ?? UNEXPECTED)) ??
     (one("ended") === "1" ? "Your session ended. Sign in again." : undefined) ??
     (one("signed-out") === "1" ? "You've signed out." : undefined);
 
