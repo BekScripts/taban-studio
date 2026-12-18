@@ -30,6 +30,7 @@ EXPECTED = {
     "clovermint-lawn-co": ("Clovermint Lawn Co.", "lawn care", "clean", "quote"),
     "quillfeather-kitchen": ("Quillfeather Kitchen", "neighbourhood restaurant", "rich", "order"),
     "lumenpetal-nail-studio": ("Lumenpetal Nail Studio", "nail salon", "soft", "booking"),
+    "ironquill-barbers": ("Ironquill Barbers", "barber", "editorial", "booking"),
 }
 
 KIND_AND_SERVES = {
@@ -38,6 +39,7 @@ KIND_AND_SERVES = {
     "clovermint-lawn-co": ("home_services", "on_site"),
     "quillfeather-kitchen": ("food", "at_location"),
     "lumenpetal-nail-studio": ("beauty", "at_location"),
+    "ironquill-barbers": ("beauty", "at_location"),
 }
 
 
@@ -49,7 +51,7 @@ def _site(slug: str) -> SiteFile:
     return parse_site_file(json.loads(_raw(slug)))
 
 
-def test_the_five_fixtures_are_present() -> None:
+def test_the_six_fixtures_are_present() -> None:
     assert sorted(EXPECTED) == SLUGS == sorted(KIND_AND_SERVES)
 
 
@@ -129,3 +131,9 @@ def test_fixture_media_has_a_portrait_a_square_and_a_video() -> None:
     assert any(asset.kind == "image" and asset.height > asset.width for asset in assets)
     assert any(asset.kind == "image" and asset.height == asset.width for asset in assets)
     assert any(asset.kind == "video" for asset in assets)
+
+
+def test_a_palette_is_used_by_two_fixtures_or_more() -> None:
+    palettes = [_site(slug).theme.palette for slug in SLUGS]
+
+    assert len([palette for palette in palettes if palette is not None]) >= 2
