@@ -139,6 +139,11 @@ check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, the
 	@$(WEB) --silent --filter @solise/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
 
+studio:  ## Run the API and the team app together for local work; Ctrl-C stops both. Reads .env and web/apps/studio/.env.local
+	@trap 'kill $$api 2>/dev/null' EXIT; \
+	$(UV) run solise-digitals & api=$$!; \
+	cd web && NEXT_TELEMETRY_DISABLED=1 $(PNPM) --filter @solise/studio run dev
+
 check-studio-browser:  ## Build the team app and drive it in headless Chrome against the test API and a fake Supabase Auth: sign-in by keyboard, axe, reflow, back button, hosts (needs Chrome)
 	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @solise/studio run check-browser
 
