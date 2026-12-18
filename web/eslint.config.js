@@ -41,10 +41,37 @@ export default defineConfig(
       ],
     },
   },
-  // The API is called only through @solise/api-client (ADR 0019): nothing else
-  // imports openapi-fetch or the generated API types.
+  // The API is called only through @solise/api-client (ADR 0019), and the
+  // team app reaches that only through @solise/services: nothing else imports
+  // openapi-fetch, the generated API types or the client itself.
   {
-    ignores: ["packages/api-client/**"],
+    ignores: ["packages/api-client/**", "packages/services/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "openapi-fetch",
+              message: "Call the API through @solise/api-client.",
+            },
+            {
+              name: "@solise/api-client",
+              message: "Screens call the API through @solise/services.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["**/api-client/src/**", "@solise/api-client/*"],
+              message: "Import from @solise/api-client only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["packages/services/**"],
     rules: {
       "no-restricted-imports": [
         "error",
