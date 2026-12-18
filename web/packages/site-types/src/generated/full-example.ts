@@ -269,6 +269,30 @@ export const fullExample: SiteFile = {
             },
           ],
         },
+        {
+          id: "team",
+          type: "team",
+          layout: "grid",
+          heading: "Who you'll meet",
+          intro: "The two people who answer the phone and do the work.",
+          members: [
+            {
+              name: "Ada Inventa",
+              role: "Owner and plumber",
+              bio: "Runs the business and takes most of the call-outs.",
+              photo_id: "member-ada",
+            },
+            {
+              name: "Bo Madeup",
+              role: "Apprentice plumber",
+              bio: {
+                placeholder: true,
+                note: "Owner to supply a line about Bo",
+              },
+              photo_id: "member-bo",
+            },
+          ],
+        },
       ],
     },
   ],
@@ -305,6 +329,22 @@ export const fullExample: SiteFile = {
       width: 1920,
       height: 1080,
       poster_id: "van-photo",
+    },
+    {
+      id: "member-ada",
+      kind: "image",
+      storage_key: "examples/fictional-falls/ada.jpg",
+      alt: "Ada Inventa in work overalls",
+      width: 800,
+      height: 800,
+    },
+    {
+      id: "member-bo",
+      kind: "image",
+      storage_key: "examples/fictional-falls/bo.jpg",
+      width: 800,
+      height: 1000,
+      alt: "Bo Madeup beside the van",
     },
   ],
 };

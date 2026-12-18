@@ -49,7 +49,9 @@ function ActionBar(): ReactNode {
 /**
  * The foot of every page: the name and tagline, the phone, where to find
  * the business or where it works (by `business.serves`), opening hours,
- * social links, and the year. No "powered by" line.
+ * social links, and the year. No "powered by" line. One column on phones,
+ * two from `md:` and three from `lg:`: three columns at 768px are too
+ * narrow for "Wednesday" and a whole opening period on one line.
  */
 export function Footer(): ReactNode {
   const { site, context } = useRenderState();
@@ -67,7 +69,7 @@ export function Footer(): ReactNode {
   const year = context.year ?? new Date().getFullYear();
   return (
     <footer className="border-t border-border bg-surface pb-bar md:pb-0">
-      <div className="mx-auto grid max-w-content gap-5 px-4 py-6 md:grid-cols-3">
+      <div className="mx-auto grid max-w-content gap-5 px-4 py-6 md:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-2">
           <h2 className={TITLE}>{business.name}</h2>
           <Text value={business.tagline} tone="muted" />

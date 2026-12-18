@@ -123,6 +123,8 @@ beforeAll(async () => {
   await flatImage(join(folder, "van.jpg"), 1600, 1067, "#7a8ca8");
   await flatImage(join(folder, "drain.jpg"), 1200, 800, "#6f9a68");
   await flatImage(join(folder, "team.jpg"), 1200, 1200, "#b98a6c");
+  await flatImage(join(folder, "ada.jpg"), 800, 800, "#a88a7a");
+  await flatImage(join(folder, "bo.jpg"), 800, 1000, "#8a7aa8");
   await writeFile(
     join(folder, "van-tour.mp4"),
     "fictional test media, not a video\n",
@@ -169,6 +171,10 @@ describe("a preview build of the full sample", () => {
       "media/drain-photo-1200-HASH.webp",
       "media/drain-photo-480-HASH.webp",
       "media/drain-photo-800-HASH.webp",
+      "media/member-ada-480-HASH.webp",
+      "media/member-ada-800-HASH.webp",
+      "media/member-bo-480-HASH.webp",
+      "media/member-bo-800-HASH.webp",
       "media/team-photo-1200-HASH.webp",
       "media/team-photo-480-HASH.webp",
       "media/team-photo-800-HASH.webp",

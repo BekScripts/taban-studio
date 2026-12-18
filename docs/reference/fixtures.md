@@ -5,7 +5,7 @@ title: Fixture sites
 
 # Fixture sites
 
-Four complete, fictional client sites, kept in `fixtures/sites/`. They are
+Five complete, fictional client sites, kept in `fixtures/sites/`. They are
 the test data for anything that needs a realistic site: the builder, the team
 app, the AI pipeline and the publish flow. Unlike `contracts/examples/valid/full.json`,
 which exists to exercise every field, each fixture holds no placeholder and
@@ -19,6 +19,7 @@ builds in publish mode.
 | `fern-and-fade-studio` | Fern & Fade Studio | hair salon | `warm` | booking | Home, Our work, Visit |
 | `clovermint-lawn-co` | Clovermint Lawn Co. | lawn care | `clean`, with a primary colour override | quote | Home, Quote and hours |
 | `quillfeather-kitchen` | Quillfeather Kitchen | neighbourhood restaurant | `rich` | order | Home, Menu, Visit |
+| `lumenpetal-nail-studio` | Lumenpetal Nail Studio | nail salon | `soft` | booking | Home, Prices, Visit |
 
 Where each meets its customers (`business.kind` and `serves`, ADR 0014):
 
@@ -28,6 +29,7 @@ Where each meets its customers (`business.kind` and `serves`, ADR 0014):
 | `fern-and-fade-studio` | `beauty` | `at_location` | the address with directions |
 | `clovermint-lawn-co` | `home_services` | `on_site` | service areas; no address |
 | `quillfeather-kitchen` | `food` | `at_location` | the address with directions |
+| `lumenpetal-nail-studio` | `beauty` | `at_location` | the address with directions |
 
 Each folder holds:
 
@@ -39,39 +41,41 @@ Each folder holds:
 Between them the fixtures use every section type in every one of its layouts. A
 test fails if a layout loses its last fixture.
 
-| Section | Layout | Copperlark | Fern & Fade | Clovermint | Quillfeather |
-| --- | --- | --- | --- | --- | --- |
-| `about` | `split` | yes |  |  | yes |
-| `about` | `stacked` |  | yes |  |  |
-| `about` | `overlap` |  |  | yes |  |
-| `booking` | `embed` |  | yes |  |  |
-| `booking` | `button` |  | yes |  | yes |
-| `cta_band` | `full_width` | yes |  |  |  |
-| `cta_band` | `inset` | yes |  |  |  |
-| `cta_band` | `split` |  |  | yes | yes |
-| `faq` | `accordion` | yes |  | yes | yes |
-| `faq` | `two_column` |  | yes |  |  |
-| `gallery` | `grid` |  |  | yes |  |
-| `gallery` | `masonry` |  | yes |  | yes |
-| `hero` | `centered` | yes |  | yes | yes |
-| `hero` | `split` |  | yes |  |  |
-| `hero` | `cover` | yes |  |  | yes |
-| `highlights` | `strip` | yes |  | yes | yes |
-| `highlights` | `cards` |  | yes |  |  |
-| `location` | `split` |  |  |  | yes |
-| `location` | `card` |  |  |  | yes |
-| `price_list` | `columns` |  |  |  | yes |
-| `price_list` | `cards` |  |  |  | yes |
-| `quote_form` | `split` | yes |  |  |  |
-| `quote_form` | `centered` |  |  | yes |  |
-| `reviews` | `carousel` | yes |  |  |  |
-| `reviews` | `grid` |  | yes |  |  |
-| `reviews` | `featured` |  |  | yes | yes |
-| `service_area_hours` | `side_by_side` | yes |  | yes |  |
-| `service_area_hours` | `stacked` |  | yes |  |  |
-| `services` | `grid` | yes |  | yes |  |
-| `services` | `list` | yes |  |  |  |
-| `services` | `tiles` |  | yes |  |  |
+| Section | Layout | Copperlark | Fern & Fade | Clovermint | Quillfeather | Lumenpetal |
+| --- | --- | --- | --- | --- | --- | --- |
+| `about` | `split` | yes |  |  | yes |  |
+| `about` | `stacked` |  | yes |  |  |  |
+| `about` | `overlap` |  |  | yes |  |  |
+| `booking` | `embed` |  | yes |  |  | yes |
+| `booking` | `button` |  | yes |  | yes |  |
+| `cta_band` | `full_width` | yes |  |  |  |  |
+| `cta_band` | `inset` | yes |  |  |  | yes |
+| `cta_band` | `split` |  |  | yes | yes |  |
+| `faq` | `accordion` | yes |  | yes | yes | yes |
+| `faq` | `two_column` |  | yes |  |  |  |
+| `gallery` | `grid` |  |  | yes |  | yes |
+| `gallery` | `masonry` |  | yes |  | yes |  |
+| `hero` | `centered` | yes |  | yes | yes | yes |
+| `hero` | `split` |  | yes |  |  | yes |
+| `hero` | `cover` | yes |  |  | yes |  |
+| `highlights` | `strip` | yes |  | yes | yes |  |
+| `highlights` | `cards` |  | yes |  |  |  |
+| `location` | `split` |  |  |  | yes | yes |
+| `location` | `card` |  |  |  | yes |  |
+| `price_list` | `columns` |  |  |  | yes |  |
+| `price_list` | `cards` |  |  |  | yes | yes |
+| `quote_form` | `split` | yes |  |  |  |  |
+| `quote_form` | `centered` |  |  | yes |  |  |
+| `reviews` | `carousel` | yes |  |  |  | yes |
+| `reviews` | `grid` |  | yes |  |  |  |
+| `reviews` | `featured` |  |  | yes | yes |  |
+| `service_area_hours` | `side_by_side` | yes |  | yes |  |  |
+| `service_area_hours` | `stacked` |  | yes |  |  |  |
+| `services` | `grid` | yes |  | yes |  |  |
+| `services` | `list` | yes |  |  |  |  |
+| `services` | `tiles` |  | yes |  |  | yes |
+| `team` | `grid` |  |  |  |  | yes |
+| `team` | `list` |  | yes |  |  |  |
 
 Other things worth knowing when picking a fixture:
 
@@ -79,13 +83,20 @@ Other things worth knowing when picking a fixture:
   lists (food in columns with four group links, drinks as cards, one
   deliberately long dish name), a location card and a location split,
   "Order online" as its main action and "Book a table" on its booking
-  section.
+  section. Its Friday has two opening periods, and its four-photo masonry
+  gallery is ordered so its two columns end close together.
+- **Lumenpetal** is the nail salon: a team grid with a square photo for each
+  of its three technicians, services as tiles with icons, a price list as
+  cards with a duration on most items and a "from" price, a location split
+  with a storefront photo, a booking embed, and "Book an appointment" as its
+  main action.
 
 - **Copperlark** has the fewest images (two), a call button everywhere, a
   cover hero and an icon on every service.
 - **Fern & Fade** is a salon customers visit: a street address with
   directions and no service areas, its button "Book an appointment", a
-  booking URL, two social links, a
+  booking URL, its three stylists as a team list with no photos (one with
+  no bio), two social links, a
   review without a rating, and portrait, square and landscape images in one
   gallery. Its booking embed frames `booking.example`, which never loads.
 - **Clovermint** overrides the theme's primary colour, has the only video,
@@ -124,7 +135,7 @@ fixture's media list. The output is the same on every run with the same
 make build-fixtures
 ```
 
-This builds all three in publish mode into `build/fixtures/<slug>/` (ignored
+This builds all five in publish mode into `build/fixtures/<slug>/` (ignored
 by git), each with `https://<slug>.example` as its address. To look at one:
 
 ```bash
@@ -132,7 +143,7 @@ uv run python -m http.server 8765 --directory build/fixtures/copperlark-plumbing
 ```
 
 Serve one site per port: pages use addresses from the site's root, so the
-three cannot be served from one folder.
+sites cannot be served from one folder.
 
 ## The section catalog
 
@@ -146,10 +157,15 @@ from these fixtures. See
 make check-reflow
 ```
 
-Builds the fixtures, opens every page in headless Chrome at 320, 375, 414,
-768 and 1024px, and fails if any page is wider than the screen. It needs Chrome on
-the machine, so it is not part of `make check`. Run it after any change to a
-section.
+Builds the fixtures and the catalog, opens every page in headless Chrome at
+320, 375, 414, 768 and 1024px, and fails if any page is wider than the
+screen. It also fails if a footer's last line sits under the action bar, a
+price runs off a phone screen, a cover hero's text is cut off its first
+screen, a main heading takes too many lines, or an opening period wraps or
+runs past the edge of its box. Pages are shared out among up to six headless
+browsers that run side by side, each site served once; the whole run takes
+under a minute. It needs Chrome on the machine, so it is not part of
+`make check`. Run it after any change to a section.
 
 ## Tests
 

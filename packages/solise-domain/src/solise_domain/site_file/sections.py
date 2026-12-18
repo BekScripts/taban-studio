@@ -312,6 +312,56 @@ class PriceListSection(_Section):
     )
 
 
+class TeamMember(SiteModel):
+    """One person on the team, as the business names them.
+
+    Every member is a real person the business named, with the role it gave.
+    Never invent a person, a role, a qualification or a years-of-experience
+    claim. A name or role the intake does not give is a placeholder.
+    """
+
+    name: Fillable[Title] = Field(description="The person's name, as the business gives it.")
+    role: Fillable[Title] = Field(
+        description="Their role, as the business states it: 'Senior stylist', 'Head chef'."
+    )
+    bio: Fillable[ShortText] | None = Field(
+        default=None,
+        description="A few sentences about them, from the business or the person. No invented "
+        "qualifications or years of experience.",
+    )
+    photo_id: Slug | None = Field(
+        default=None,
+        description="A photo of them, cropped square. Shown only when every member in the "
+        "section has one.",
+    )
+
+
+class TeamSection(_Section):
+    """The people customers meet: stylists, therapists, chefs, coaches.
+
+    Members are real people named by the business. Never invent a person, a
+    role, a qualification or a years-of-experience claim; a missing name or
+    role is a placeholder, never a guess.
+    """
+
+    type: Literal["team"]
+    layout: Literal["grid", "list"] = Field(
+        description="grid: a card per person, photo on top. list: compact rows, a small round "
+        "photo beside the name and role."
+    )
+    heading: Fillable[Heading] | None = Field(default=None, description="The section heading.")
+    intro: Fillable[ShortText] | None = Field(default=None, description="A line under the heading.")
+    members: list[TeamMember] = Field(
+        min_length=1, max_length=24, description="The people, in display order: one to 24."
+    )
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield each member's photo."""
+        for index, member in enumerate(self.members):
+            if member.photo_id is not None:
+                yield MediaReference(f"members[{index}].photo_id", member.photo_id, IMAGE_ONLY)
+
+
 class FaqItem(SiteModel):
     """One question and its answer."""
 
@@ -342,6 +392,7 @@ SECTION_TYPES: tuple[type[_Section], ...] = (
     FaqSection,
     LocationSection,
     PriceListSection,
+    TeamSection,
 )
 
 Section = Annotated[
@@ -357,7 +408,8 @@ Section = Annotated[
     | BookingSection
     | FaqSection
     | LocationSection
-    | PriceListSection,
+    | PriceListSection
+    | TeamSection,
     Field(discriminator="type"),
 ]
 """Any section, told apart by its `type`."""

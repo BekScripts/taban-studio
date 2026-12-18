@@ -15,6 +15,7 @@ import { QuoteForm } from "./sections/quote-form.tsx";
 import { Reviews } from "./sections/reviews.tsx";
 import { ServiceAreaHours } from "./sections/service-area-hours.tsx";
 import { Services } from "./sections/services.tsx";
+import { Team } from "./sections/team.tsx";
 import { sectionTones } from "./tones.ts";
 
 /** Unreachable while the switch below covers every section type. */
@@ -59,6 +60,8 @@ export function PageSection({
       return <Location section={section} />;
     case "price_list":
       return <PriceList section={section} />;
+    case "team":
+      return <Team section={section} />;
     default:
       return unknownSection(section);
   }

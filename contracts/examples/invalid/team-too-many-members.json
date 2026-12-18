@@ -1,0 +1,174 @@
+{
+  "schema_version": 2,
+  "business": {
+    "name": "Fictional Falls Plumbing Co.",
+    "trade": "plumber",
+    "kind": "trade",
+    "serves": "on_site",
+    "tagline": "Leaks fixed, drains cleared, no fuss.",
+    "about": "A fictional plumbing business used to test the Solise Digitals site file.",
+    "phone": "+15555550142",
+    "lead_email": "leads@example.com",
+    "service_areas": [
+      "Fictional Falls"
+    ],
+    "hours": {
+      "periods": [
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "tue",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "wed",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "thu",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "fri",
+          "opens": "08:00",
+          "closes": "16:00"
+        }
+      ]
+    }
+  },
+  "theme": {
+    "id": "clean"
+  },
+  "primary_action": "call",
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Fictional Falls Plumbing Co.",
+        "description": "A fictional plumber in Fictional Falls, used as a test fixture."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Plumbing help in Fictional Falls"
+        },
+        {
+          "id": "team",
+          "type": "team",
+          "layout": "grid",
+          "members": [
+            {
+              "name": "Person 1",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 2",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 3",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 4",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 5",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 6",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 7",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 8",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 9",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 10",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 11",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 12",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 13",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 14",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 15",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 16",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 17",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 18",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 19",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 20",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 21",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 22",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 23",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 24",
+              "role": "Plumber"
+            },
+            {
+              "name": "Person 25",
+              "role": "Plumber"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

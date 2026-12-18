@@ -43,6 +43,8 @@ export type {
   ServicesSection,
   SiteFile,
   SocialLinks,
+  TeamMember,
+  TeamSection,
   Theme,
   VideoAsset,
 } from "./generated/site-file";

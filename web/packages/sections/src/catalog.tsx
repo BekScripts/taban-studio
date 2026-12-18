@@ -75,6 +75,7 @@ const TITLES: Readonly<Record<SectionType, string>> = {
   faq: "FAQ",
   location: "Location",
   price_list: "Price list",
+  team: "Team",
 };
 
 /**

@@ -144,6 +144,10 @@ not count.
   so everything in it must read on both: text, muted text, primary-coloured
   text and icons. A test checks those pairs on both tones in every theme
   and every accepted colour override.
+- Every other section, `team` included, takes its tone from its position
+  like any other: a `team` grid's cards and a `location` card are in the
+  other tone through `useCardClasses()`, and a `team` list's rows are on
+  the section's own tone with a border between them.
 - Only the call to action band keeps its own treatment
   (`band="primary"` or `band="plain"` on `Section`). It is left out of the
   count, and the sections either side of it alternate as if it were absent.
@@ -158,7 +162,15 @@ not count.
   edge. Pass the counts that should stay at
   two columns (`cardGrid(count, [4])`: two rows of two).
 - The gallery is two columns on phones, three from `md:`, and four from
-  `lg:` with eight items or more. The two-column FAQ stays at two.
+  `lg:` with eight items or more. A masonry gallery never has more columns
+  than half its items, rounded up (`masonryColumns` in `gallery.tsx`), so
+  four photos are two columns of two at every width. The two-column FAQ
+  stays at two.
+- **A `team` grid** uses the tile row (`tiles`, `tile`), not `cardGrid`,
+  because its phone count depends on the team: one to a row on phones for
+  one or two people, two from three; two from `md:`; three from `lg:`, four
+  from `lg:` with eight or more. A short last row is centred and the cards
+  in a row are as tall as the tallest.
 - **No dead space at 1280px.** A layout that does not fill the content
   width is centred in it (`mx-auto md:w-2/3`), never left against the left
   edge with a third of the screen empty. Look at every layout in the catalog
@@ -279,9 +291,11 @@ adds nothing of its own.
   object-cover`), two columns on phones and three from `md:` up. 4:3 is the
   shape of most phone photos, so the crop loses little, and it matches the
   about `split` image.
-- `masonry`: CSS columns (`columns-2 md:columns-3`), each tile at its own
-  shape (`h-auto w-full`) with `break-inside-avoid`. No script. Columns
-  fill top to bottom, then left to right.
+- `masonry`: CSS columns, each tile at its own shape (`h-auto w-full`) with
+  `break-inside-avoid`. No script. Columns fill top to bottom, then left to
+  right. At most `ceil(items / 2)` columns (`masonryColumns`), never more
+  than the grid's counts. With mixed shapes the columns can still end at
+  different heights; the order of the photos decides how evenly.
 - The heading is optional; without one the section keeps "Gallery" for
   screen readers only.
 
@@ -383,8 +397,51 @@ describes the action the site file already names.
 full-width "Get directions" button, its phone, its opening hours (the
 shared `OpeningHoursList`) and the section's own notes on parking or
 access. `split` sets the details beside a storefront photo; `card` puts them
-on one centred card, never with a photo. Without a heading it keeps "Find
-us" for screen readers.
+on one centred card, never with a photo, the hours under the address at
+every width (two columns in a card left each time range too narrow). Without
+a heading it keeps "Find us" for screen readers.
+
+### Opening hours
+
+Every list of opening hours is `OpeningHoursList`: the footer, the service
+area and hours section and `location`.
+
+- **A period never breaks inside itself.** Each is its own
+  `span.block.whitespace-nowrap` marked `data-period`, so "5:00 PM –
+  10:00 PM" is one line, and a day with two periods is two lines.
+- From `md:` the list is two aligned columns (`grid-cols-label`). On phones
+  each day is a row (`flex flex-wrap`, `md:contents`) with its times pushed
+  to the right; in a box too narrow for both (a card on a 320px phone) the
+  times drop under the day instead of running past the box's edge.
+- `make check-reflow` fails if any period wraps, or runs past the edge of
+  the box its list sits in, at any width it measures. The page-width check
+  alone cannot see the second: a period can leave its card and still stop
+  inside the screen.
+- A container that holds the hours must leave room for "Wednesday" and a
+  whole period: the footer is one column on phones, two from `md:` and three
+  only from `lg:`.
+
+### Team
+
+`team` shows the people customers meet: each member's name, role and, if
+given, a short bio.
+
+- **Members are real people named by the business.** Never invent a person,
+  a role, a qualification or a years-of-experience claim. A missing name or
+  role is a placeholder. The renderer adds no words about anyone: a test
+  checks the section's text is exactly the site file's.
+- `grid`: a card per person, the photo on top, square (`aspect-square
+  object-cover`), then the name (`h3`), the role (muted) and the bio in
+  small text, since the cards can be two to a row on a phone. The grid's
+  counts are under "Columns and wide screens".
+- `list`: compact rows, a small round photo (`size-7 rounded-full`) beside
+  the name and role, the bio below. One column on phones, two from `lg:`.
+- **Photos are all or none**, like service card images. Without a photo on
+  every member, a grid card shows the person's initials in a
+  `bg-primary text-on-primary` circle (`aria-hidden`: the name is right
+  below it) and a list row shows no picture.
+- A photo's alt text is its media's alt, which the site file requires.
+- Without a heading it keeps "Our team" for screen readers.
 
 ### Price lists
 
@@ -450,7 +507,10 @@ sample with two cards hides it.
 - That test checks structure, because jsdom has no layout. **Run
   `make check-reflow` after any change to a section.** It builds the fixture
   sites, opens every page in headless Chrome at 320, 375, 414, 768 and 1024px, and
-  fails if any page is wider than the screen.
+  fails if any page is wider than the screen. Pages are shared out among
+  several headless browsers side by side (`--workers`, six at most), each
+  with one tab always in front, and each site is served once; the whole
+  run, builds included, takes under a minute.
 
 ### A form
 
@@ -547,7 +607,7 @@ Internal to the package (`src/blocks/index.ts`); they work only inside
 | `Button` | `href?`, `children`, `variant?` (`primary`, `secondary`, `inverse`, `scrim`), `full?` | a link drawn with the theme's `--button-*` properties. Without `href` it is a form's submit `<button>`, drawn the same. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
 | `Image` | `mediaId`, `priority?`, `fit?` (`natural`, `cover`), `sizes?`, `className?` | an image through `resolveMedia`, lazy unless `priority`, with `srcset` and `sizes` when the resolver gives several widths. `cover` fills the frame behind its content |
 | `Backdrop` | `mediaId`, `panel`, `belowOnPhones?`, `priority?`, `frameClassName?`, `panelClassName?`, `children` | content over a picture, on a solid panel from `PANELS`. `belowOnPhones` puts the picture under the content on phones. Hero and cta band |
-| `OpeningHoursList` | `hours` | Monday to Sunday as a two-column list, one line per period, then the note. Footer and service area and hours |
+| `OpeningHoursList` | `hours` | Monday to Sunday, one unbreakable line per period, then the note: two columns from `md:`, rows that may wrap on phones. Footer, service area and hours, and location |
 | `ServiceAreaList` | `areas` | the service areas, in order. Footer and service area and hours |
 | `Paragraphs` | `value` | longer text where a blank line starts a new paragraph, or the placeholder badge. About body and FAQ answer |
 | `Icon` | `name`, `filled?`, `className?` | a small inline SVG icon, hidden from screen readers. Used across the shell and most sections |
@@ -636,6 +696,8 @@ compile JSX. The builder runs under the same loader.
 - [ ] Icons named in the site file: all or none, and pictures win
 - [ ] Button words from `actionLabel`; no label implies an unstated service
 - [ ] Any address through `AddressWithDirections`; never shown for `on_site`
+- [ ] Opening hours through `OpeningHoursList`; its box leaves room for a whole period
+- [ ] People's names, roles and bios exactly as the site file has them; nothing added about anyone
 - [ ] Headings through `Heading`; no level, size or line height chosen by hand
 - [ ] Icons through `Icon`, beside text that says the same thing
 - [ ] Cards, hover and section space from the utilities above

@@ -44,9 +44,9 @@ describe("the built catalog", () => {
     expect(files).toContain("index.html");
     expect(
       files.filter((file) => /^sections\/[a-z-]+\/index\.html$/.test(file)),
-    ).toHaveLength(13);
-    // Each of the four fixtures' home pages in each of the five themes.
-    expect(files.filter((file) => file.startsWith("pages/"))).toHaveLength(20);
+    ).toHaveLength(14);
+    // Each of the five fixtures' home pages in each of the five themes.
+    expect(files.filter((file) => file.startsWith("pages/"))).toHaveLength(25);
     expect(await readFile(join(out, "robots.txt"), "utf8")).toBe(
       "User-agent: *\nDisallow: /\n",
     );
