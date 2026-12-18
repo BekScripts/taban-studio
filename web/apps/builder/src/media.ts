@@ -7,8 +7,10 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 
+import { backgroundVideo } from "@solise/sections";
 import type {
   MediaResolver,
+  ResolvedCaptions,
   ResolvedImage,
   ResolvedVideo,
   VideoResolver,
@@ -29,6 +31,36 @@ const SHAPE_TOLERANCE = 0.01;
 
 /** The folder inside the output that holds every media file. */
 const MEDIA_FOLDER = "media";
+
+/** One megabyte and one kilobyte, as file sizes are shown: 1,000,000 and 1,000 bytes. */
+const MB = 1_000_000;
+const KB = 1_000;
+
+/**
+ * The largest file of each kind a site may send (ADR 0015). A build over any
+ * of them fails, naming the media and the file.
+ *
+ * - `backgroundVideo`: a cover hero's background video, which plays by
+ *   itself after the page has loaded.
+ * - `sectionVideo`: a video section's file or a gallery video, which loads
+ *   only when the visitor presses play.
+ * - `image`: each WebP file the build writes for an image, posters included,
+ *   at every width: what a visitor downloads.
+ * - `captions`: a WebVTT captions file.
+ */
+export const BUDGETS = {
+  backgroundVideo: 4 * MB,
+  sectionVideo: 8 * MB,
+  image: 300 * KB,
+  captions: 100 * KB,
+} as const;
+
+/** A size for a message: "4.6 MB", "312 KB". */
+export function formatSize(bytes: number): string {
+  return bytes >= MB
+    ? `${(bytes / MB).toFixed(1)} MB`
+    : `${String(Math.ceil(bytes / KB))} KB`;
+}
 
 function contentHash(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex").slice(0, 8);
@@ -100,8 +132,8 @@ export function recordMedia(site: SiteFile): MediaRecorder {
 export async function locateMedia(
   mediaDir: string,
   asset: MediaAsset,
+  key: string = asset.storage_key,
 ): Promise<string> {
-  const key = asset.storage_key;
   const refuse = (why: string): BuildError =>
     new BuildError(
       `Media "${asset.id}": the storage key ${JSON.stringify(key)} ${why}. Storage keys must stay inside the media folder.`,
@@ -192,6 +224,11 @@ async function prepareImage(
       .webp({ quality: QUALITY })
       .toBuffer({ resolveWithObject: true });
     const name = `${asset.id}-${String(info.width)}-${contentHash(data)}.webp`;
+    if (data.byteLength > BUDGETS.image) {
+      throw new BuildError(
+        `Media "${asset.id}": the ${String(info.width)}px image written from ${JSON.stringify(asset.storage_key)} is ${formatSize(data.byteLength)}; an image may be at most ${formatSize(BUDGETS.image)} at each width. Use a smaller or simpler picture.`,
+      );
+    }
     files.push({ path: `${MEDIA_FOLDER}/${name}`, bytes: data });
     variants.push({
       url: `/${MEDIA_FOLDER}/${name}`,
@@ -218,14 +255,61 @@ async function prepareImage(
 }
 
 /**
- * A video, copied byte for byte under a hashed name. Its width and height
- * are the site file's: reading them from the file is task 2.5's work.
+ * A video's WebVTT captions, copied under a hashed name, after checking it
+ * is a WebVTT file within its budget.
+ */
+async function prepareCaptions(
+  asset: Extract<MediaAsset, { kind: "video" }>,
+  mediaDir: string,
+): Promise<{
+  readonly captions: ResolvedCaptions;
+  readonly file: OutputFile;
+} | null> {
+  const { captions } = asset;
+  if (captions == null) return null;
+  const bytes = await readFile(
+    await locateMedia(mediaDir, asset, captions.storage_key),
+  );
+  if (bytes.byteLength > BUDGETS.captions) {
+    throw new BuildError(
+      `Media "${asset.id}": the captions file ${JSON.stringify(captions.storage_key)} is ${formatSize(bytes.byteLength)}; a captions file may be at most ${formatSize(BUDGETS.captions)}.`,
+    );
+  }
+  const text = new TextDecoder().decode(bytes).replace(/^\uFEFF/, "");
+  if (!/^WEBVTT(?:[ \t\r\n]|$)/.test(text)) {
+    throw new BuildError(
+      `Media "${asset.id}": the captions file ${JSON.stringify(captions.storage_key)} is not WebVTT: it must begin with "WEBVTT".`,
+    );
+  }
+  const name = `${asset.id}-captions-${contentHash(bytes)}.vtt`;
+  return {
+    captions: {
+      src: `/${MEDIA_FOLDER}/${name}`,
+      language: captions.language,
+      label: captions.label,
+    },
+    file: { path: `${MEDIA_FOLDER}/${name}`, bytes },
+  };
+}
+
+/**
+ * A video, copied byte for byte under a hashed name, after checking it is
+ * within its budget: a background video's, or a section video's. Its width
+ * and height are the site file's: reading them from the file is task 2.5's
+ * work.
  */
 async function prepareVideo(
   asset: Extract<MediaAsset, { kind: "video" }>,
   file: string,
+  background: boolean,
 ): Promise<{ readonly video: ResolvedVideo; readonly file: OutputFile }> {
   const bytes = await readFile(file);
+  const budget = background ? BUDGETS.backgroundVideo : BUDGETS.sectionVideo;
+  if (bytes.byteLength > budget) {
+    throw new BuildError(
+      `Media "${asset.id}": ${JSON.stringify(asset.storage_key)} is ${formatSize(bytes.byteLength)}; ${background ? "a background video" : "a section or gallery video"} may be at most ${formatSize(budget)}.`,
+    );
+  }
   const extension = extname(asset.storage_key).toLowerCase();
   if (!/^\.[a-z0-9]+$/.test(extension)) {
     throw new BuildError(
@@ -256,6 +340,11 @@ export async function prepareMedia(
   const images = new Map<string, ResolvedImage>();
   const videos = new Map<string, ResolvedVideo>();
   const files: OutputFile[] = [];
+  // A video that is a page's background video meets the stricter budget,
+  // wherever else it is used.
+  const backgrounds = new Set(
+    site.pages.flatMap((page) => backgroundVideo(site, page)?.id ?? []),
+  );
   for (const id of ids) {
     const asset = find(site, id);
     const file = await locateMedia(mediaDir, asset);
@@ -264,9 +353,16 @@ export async function prepareMedia(
       images.set(id, prepared.image);
       files.push(...prepared.files);
     } else {
-      const prepared = await prepareVideo(asset, file);
-      videos.set(id, prepared.video);
+      const prepared = await prepareVideo(asset, file, backgrounds.has(id));
+      const captions = await prepareCaptions(asset, mediaDir);
+      videos.set(
+        id,
+        captions === null
+          ? prepared.video
+          : { ...prepared.video, captions: captions.captions },
+      );
       files.push(prepared.file);
+      if (captions !== null) files.push(captions.file);
     }
   }
   return { images, videos, files };

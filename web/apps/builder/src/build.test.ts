@@ -25,6 +25,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildSite } from "./build.ts";
 import type { BuildOptions } from "./build.ts";
 import { BuildError } from "./errors.ts";
+import { BUDGETS } from "./media.ts";
 import { validateWithPython } from "./validate.ts";
 
 // These tests build whole sites: Python validation, image encoding and
@@ -129,6 +130,10 @@ beforeAll(async () => {
     join(folder, "van-tour.mp4"),
     "fictional test media, not a video\n",
   );
+  await writeFile(
+    join(folder, "van-tour.en.vtt"),
+    "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nA fictional van tour.\n",
+  );
 });
 
 afterAll(async () => {
@@ -166,7 +171,8 @@ describe("a preview build of the full sample", () => {
     expect(
       files
         .filter((file) => file.startsWith("media/"))
-        .map((file) => file.replace(/-[0-9a-f]{8}\./, "-HASH.")),
+        .map((file) => file.replace(/-[0-9a-f]{8}\./, "-HASH."))
+        .sort(),
     ).toEqual([
       "media/drain-photo-1200-HASH.webp",
       "media/drain-photo-480-HASH.webp",
@@ -183,6 +189,7 @@ describe("a preview build of the full sample", () => {
       "media/van-photo-480-HASH.webp",
       "media/van-photo-800-HASH.webp",
       "media/van-tour-HASH.mp4",
+      "media/van-tour-captions-HASH.vtt",
     ]);
   });
 
@@ -264,8 +271,10 @@ describe("a preview build of the full sample", () => {
     expect(images.length).toBeGreaterThan(1);
   });
 
-  it("copies the video byte for byte and resolves its poster", async () => {
-    const video = parse(join(out, "index.html")).querySelector("video");
+  it("copies the video byte for byte and resolves its poster at the width the gallery draws it", async () => {
+    const video = parse(join(out, "index.html")).querySelector(
+      "#gallery video",
+    );
     const src = video?.getAttribute("src") ?? "";
 
     expect(src).toMatch(/^\/media\/van-tour-[0-9a-f]{8}\.mp4$/);
@@ -273,7 +282,7 @@ describe("a preview build of the full sample", () => {
       "fictional test media, not a video\n",
     );
     expect(video?.getAttribute("poster")).toMatch(
-      /^\/media\/van-photo-1600-\w+\.webp$/,
+      /^\/media\/van-photo-800-\w+\.webp$/,
     );
     expect(files).toContain((video?.getAttribute("poster") ?? "").slice(1));
   });
@@ -424,6 +433,154 @@ describe("the copyright year", () => {
   });
 });
 
+describe("size budgets", () => {
+  /** A file of `bytes` bytes at a key inside the media folder. */
+  async function fileOf(key: string, bytes: number, start = ""): Promise<void> {
+    const path = join(media, key);
+    await mkdir(dirname(path), { recursive: true });
+    const body = Buffer.alloc(bytes, 0x20);
+    body.write(start);
+    await writeFile(path, body);
+  }
+
+  /** The full sample with van-tour's file (or captions) at another key. */
+  const withVideo = (
+    change: (
+      asset: Extract<NonNullable<SiteFile["media"]>[number], { kind: "video" }>,
+    ) => void,
+    cover = false,
+  ) =>
+    siteFrom(FULL, (site) => {
+      for (const asset of site.media ?? []) {
+        if (asset.kind === "video") change(asset);
+      }
+      if (cover) {
+        const hero = site.pages[0].sections[0];
+        if (hero.type === "hero") {
+          hero.layout = "cover";
+          hero.media_id = "van-tour";
+        }
+      }
+    });
+
+  it("refuses a background video over 4 MB, naming it", async () => {
+    await fileOf("big/background.mp4", BUDGETS.backgroundVideo + 1);
+    const build = buildSite(
+      preview({
+        validate: withVideo((asset) => {
+          asset.storage_key = "big/background.mp4";
+        }, true),
+      }),
+    );
+
+    await expect(build).rejects.toThrow(
+      'Media "van-tour": "big/background.mp4" is 4.0 MB; a background video may be at most 4.0 MB.',
+    );
+  });
+
+  it("lets a section video be up to 8 MB, and refuses one over", async () => {
+    await fileOf("big/section-ok.mp4", BUDGETS.backgroundVideo + 1);
+    await fileOf("big/section.mp4", BUDGETS.sectionVideo + 1);
+
+    await expect(
+      buildSite(
+        preview({
+          validate: withVideo((asset) => {
+            asset.storage_key = "big/section-ok.mp4";
+          }),
+        }),
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      buildSite(
+        preview({
+          validate: withVideo((asset) => {
+            asset.storage_key = "big/section.mp4";
+          }),
+        }),
+      ),
+    ).rejects.toThrow(
+      /Media "van-tour": "big\/section.mp4" is 8.0 MB; a section or gallery video may be at most 8.0 MB/,
+    );
+  });
+
+  it("refuses an image whose written file is over 300 KB at any width", async () => {
+    const path = join(media, "big/noise.png");
+    await mkdir(dirname(path), { recursive: true });
+    const noise = Buffer.alloc(1600 * 1067 * 3);
+    for (let index = 0; index < noise.length; index += 1) {
+      noise[index] = (index * 2654435761) >>> 24;
+    }
+    await sharp(noise, { raw: { width: 1600, height: 1067, channels: 3 } })
+      .png()
+      .toFile(path);
+
+    await expect(
+      buildSite(
+        preview({
+          validate: siteFrom(FULL, (site) => {
+            for (const asset of site.media ?? []) {
+              if (asset.id === "van-photo") asset.storage_key = "big/noise.png";
+            }
+          }),
+        }),
+      ),
+    ).rejects.toThrow(
+      /Media "van-photo": the \d+px image written from "big\/noise.png" is \d+ KB; an image may be at most 300 KB at each width/,
+    );
+  });
+
+  it("refuses captions that are not WebVTT, or over 100 KB", async () => {
+    await fileOf("big/not.vtt", 200, "1\n00:00:00,000 --> 00:00:01,000\nSRT\n");
+    await fileOf("big/huge.vtt", BUDGETS.captions + 1, "WEBVTT\n");
+
+    await expect(
+      buildSite(
+        preview({
+          validate: withVideo((asset) => {
+            asset.captions = {
+              storage_key: "big/not.vtt",
+              language: "en",
+              label: "English",
+            };
+          }),
+        }),
+      ),
+    ).rejects.toThrow(
+      /"big\/not.vtt" is not WebVTT: it must begin with "WEBVTT"/,
+    );
+    await expect(
+      buildSite(
+        preview({
+          validate: withVideo((asset) => {
+            asset.captions = {
+              storage_key: "big/huge.vtt",
+              language: "en",
+              label: "English",
+            };
+          }),
+        }),
+      ),
+    ).rejects.toThrow(
+      /"big\/huge.vtt" is 101 KB; a captions file may be at most 100 KB/,
+    );
+  });
+
+  it("copies the captions and gives every player of the video its track", async () => {
+    const { outDir } = await buildSite(preview());
+    for (const page of ["index.html", "contact/index.html"]) {
+      for (const track of parse(join(outDir, page)).querySelectorAll(
+        "video track",
+      )) {
+        const src = track.getAttribute("src") ?? "";
+        expect(src).toMatch(/^\/media\/van-tour-captions-[0-9a-f]{8}\.vtt$/);
+        expect(await readFile(join(outDir, src), "utf8")).toMatch(/^WEBVTT/);
+        expect(track.getAttribute("srclang")).toBe("en");
+      }
+    }
+  });
+});
+
 describe("media files", () => {
   /** The full sample with the hero image's storage key changed. */
   const withKey = (key: string) =>
@@ -516,7 +673,9 @@ describe("media files", () => {
     const validate = siteFrom(FULL, (site) => {
       for (const page of site.pages) {
         for (const section of page.sections) {
-          if (section.type === "gallery") section.hidden = true;
+          if (section.type === "gallery" || section.type === "video") {
+            section.hidden = true;
+          }
         }
       }
     });
