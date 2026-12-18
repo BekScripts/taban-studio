@@ -21,7 +21,11 @@ class HealthStatus(BaseModel):
     status: Literal["ok"] = "ok"
 
 
-@router.get("/health")
+@router.get(
+    "/health",
+    summary="Liveness check",
+    description="Answers 200 while the API is serving requests. Needs no sign-in.",
+)
 def health() -> HealthStatus:
     """Report that the API is up.
 

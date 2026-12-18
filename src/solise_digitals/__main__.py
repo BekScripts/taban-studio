@@ -33,7 +33,11 @@ def main() -> int:
         port=settings.api_port,
     )
 
-    uvicorn.run(create_app(), host=settings.api_host, port=settings.api_port)
+    # Uvicorn's access log is off: it records the query string. The app logs one
+    # "request handled" line per request instead, with the path only.
+    uvicorn.run(
+        create_app(settings), host=settings.api_host, port=settings.api_port, access_log=False
+    )
     return 0
 
 

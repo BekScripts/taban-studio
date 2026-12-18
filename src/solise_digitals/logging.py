@@ -8,12 +8,52 @@ rather than formatting it into the message.
 from __future__ import annotations
 
 import logging
+import re
 from typing import TYPE_CHECKING
 
 import structlog
 
 if TYPE_CHECKING:
+    from collections.abc import MutableMapping
+
     from solise_digitals.config import Settings
+
+JWT_PATTERN = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")
+"""Anything shaped like a JSON Web Token: a base64url JSON header, a payload, a signature."""
+
+REDACTED = "[redacted token]"
+
+
+def redact_tokens(
+    logger: object, method_name: str, event_dict: MutableMapping[str, object]
+) -> MutableMapping[str, object]:
+    """Replace anything shaped like a sign-in token in a log entry.
+
+    Nothing is meant to log a token. This processor is the second line of
+    defence: it runs after tracebacks are formatted, so it also covers an
+    exception message that happens to quote one.
+
+    Args:
+        logger: The wrapped logger (unused).
+        method_name: The log method called (unused).
+        event_dict: The log entry.
+
+    Returns:
+        The entry with every token-shaped string replaced.
+    """
+    for key, value in event_dict.items():
+        event_dict[key] = _redact(value)
+    return event_dict
+
+
+def _redact(value: object) -> object:
+    if isinstance(value, str):
+        return JWT_PATTERN.sub(REDACTED, value)
+    if isinstance(value, dict):
+        return {key: _redact(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_redact(item) for item in value]
+    return value
 
 
 def configure_logging(settings: Settings) -> None:
@@ -31,10 +71,13 @@ def configure_logging(settings: Settings) -> None:
         force=True,
     )
 
+    # Plain tracebacks in both modes, by design: a rich traceback prints each
+    # frame's local variables, which can include a token or personal data.
+    # format_exc_info below renders the traceback before either renderer sees it.
     renderer: structlog.typing.Processor = (
         structlog.processors.JSONRenderer()
         if settings.log_json
-        else structlog.dev.ConsoleRenderer()
+        else structlog.dev.ConsoleRenderer(exception_formatter=structlog.dev.plain_traceback)
     )
 
     structlog.configure(
@@ -44,6 +87,7 @@ def configure_logging(settings: Settings) -> None:
             structlog.processors.StackInfoRenderer(),
             structlog.processors.TimeStamper(fmt="iso", utc=True),
             structlog.processors.format_exc_info,
+            redact_tokens,
             renderer,
         ],
         wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, settings.log_level)),
