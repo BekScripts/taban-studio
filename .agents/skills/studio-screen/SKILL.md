@@ -1,0 +1,152 @@
+---
+name: studio-screen
+description: Add or change a screen (a page or route handler) in the team app, web/apps/studio. Covers where it goes, protection by default with requireMember(), getting data through @solise/services, showing failures with <Problem>, client components only for small widgets, URLs from the request only through safeNext, the security headers and nonce, tests (unit and the built-server test), accessibility, and the real-browser check. Use whenever the task mentions the team app, the studio, a screen, a page, a form, a route handler under web/apps/studio, Next.js, or @solise/services.
+---
+
+# Team app screens
+
+Every screen is added the same way. The home page,
+`web/apps/studio/src/app/(team)/page.tsx`, is the template: read it first.
+ADR 0020 records how sign-in and the session work, and why.
+
+## Where a screen goes
+
+| It is | Put it in |
+| --- | --- |
+| a page for team members | `src/app/(team)/<name>/page.tsx` |
+| a form's handler or another endpoint for team members | `src/app/(team)/<name>/route.ts` |
+| its styles | a CSS Module beside it: `<name>.module.css` |
+| a widget that needs the browser (a button state, a confirm) | `src/components/<name>.tsx` with `"use client"` |
+
+`(team)` is a route group: it adds nothing to the URL, and its layout draws
+the header and the navigation area. Add the screen's link to that area.
+
+Only `/login`, the three `/auth/*` handlers, `/robots.txt`, `/icon.svg` and
+`/not-on-team` live outside `(team)`. They are the public and session lists
+in `src/lib/routes.ts`. A new public page needs an ADR, because it changes
+ADR 0020.
+
+## Protected by default, in three layers
+
+1. **The proxy** (`src/proxy.ts`) sends a visitor without a session to
+   `/login`. It refuses any non-GET request whose `Origin` isn't
+   `STUDIO_ORIGIN` (403), so a handler never checks the origin itself. It is
+   a convenience, not the gate.
+2. **`requireMember()`** is the first call in **every** `page.tsx` and
+   `route.ts` under `(team)`. It asks the API who the token belongs to.
+   React's `cache()` makes the layout's and the page's calls one request to
+   the API. Never rely on the layout: Next.js doesn't re-run it between the
+   pages under it.
+3. **The API** checks every token and the team.
+
+`src/routes.test.ts` fails if a page or handler outside the lists doesn't
+contain `await requireMember()`. It is a tripwire, not the gate.
+
+**Never add a `loading.tsx`** above or inside `(team)`. Nothing may stream
+before the membership check, or a redirect stops being a real redirect.
+
+## Data through `@solise/services`
+
+Screens get data only from `@solise/services`; only it imports
+`@solise/api-client` (ESLint enforces it). Get data in the server component,
+after the gate:
+
+```tsx
+export default async function HomePage() {
+  const gate = await requireMember();
+  if (!gate.ok) return <Problem failure={gate.failure} retry={gate.path} />;
+  const { member } = gate;
+  return (
+    <section aria-labelledby="home-title">
+      <h1 id="home-title">You're signed in</h1>
+      …
+    </section>
+  );
+}
+```
+
+A new API call is a function in `@solise/services` (`src/services.ts`),
+returning an `Outcome`. Build the services per request, as `requireMember()`
+does; never keep a client in a module variable. Nothing user-specific may be
+shared between requests, and no API call is cached.
+
+## Failures
+
+Every call returns an `Outcome`. `settle()` in `src/lib/respond.ts` is the
+one place a failure becomes behaviour:
+
+| Failure | What happens |
+| --- | --- |
+| `session-expired` | redirect to `/auth/refresh`, which refreshes once and comes back once |
+| `sign-in` | redirect to `/login?ended=1` |
+| `not-on-team` | redirect to `/not-on-team` |
+| `unavailable`, `internal`, `api-unreachable` | the page renders `<Problem>`: a message, the request id, "Try again"; never a sign-out |
+| `problem` | the screen handles it: field errors for a form |
+
+A route handler can refresh in place: give its `TokenSource` a `refresh`, and
+`call()` refreshes once and retries once.
+
+## Rules every screen keeps
+
+- **Server components by default.** A client component is a small widget
+  that never holds a token or fetches data. `src/settings.ts`,
+  `src/lib/session.ts`, `src/lib/respond.ts` and `@solise/services` are marked
+  `server-only`: importing one into a client component fails the build.
+- **URLs from the request only through `safeNext`.** Never put a query value,
+  a header or a path into a `Link`, an `href`, a form `action`, a hidden field
+  or a redirect without passing it through `safeNext` (`src/lib/safe-next.ts`).
+  It is the one place a URL value may become somewhere the app sends someone.
+- **Look up by URL values with a `Map`** (or `Object.hasOwn`), never by
+  indexing an object: `?x=constructor` finds an inherited property.
+- **Bound every input** a handler reads: its body size before parsing, each
+  field's length before using it. See `/auth/sign-in`.
+- **Settings** come from `settings()`, never `process.env`. A new setting is
+  a check in `src/settings.ts` and a line in `.env.example`. None is ever sent
+  to the browser: no `NEXT_PUBLIC_`.
+- **No third-party host.** The content security policy allows only the app
+  itself; no font, script, image or analytics from anywhere else.
+- **Never log** a token, a password or an email address.
+
+## Accessibility
+
+- Every field has a `<label>`. Errors go in a `role="alert"` region; on a page
+  that reports an error after a post, give it `tabIndex={-1}` and `autoFocus`,
+  as the login page does.
+- One `<h1>` per page, and landmarks: the `(team)` layout gives `header`,
+  `nav` and `main`.
+- Everything works by keyboard alone, with a visible focus outline (from
+  `globals.css`).
+- Nothing scrolls sideways from 320px up: use `minmax(0, 1fr)`,
+  `overflow-wrap: anywhere` (already global), and no fixed widths.
+- Light theme only, with the colours in `globals.css`.
+
+## Tests
+
+- **Unit** (`*.test.ts` beside the code): services mapping, pure helpers.
+  Render a server component with `renderToStaticMarkup` when it has logic.
+- **The built-server test** (`src/server.test.ts`) builds the app and runs it
+  against the real API and the fake Supabase Auth over HTTP. For a new screen,
+  add:
+  - signed in: it renders with its data;
+  - each failure it can meet;
+  - for a handler: refused from another origin. The walk already covers that
+    for every route.
+
+  The signed-out walk, the non-member walk and the headers already cover every
+  new route; run them, don't copy them.
+- **axe**: add the page to the jsdom axe test in `src/server.test.ts`, and to
+  `scripts/check-browser.ts` for contrast.
+- **The real browser**: `make check-studio-browser` (needs Chrome). Run it
+  after any change to a page's layout or flow.
+
+## Checklist
+
+- [ ] Page or handler under `src/app/(team)/`, linked from the navigation area
+- [ ] `await requireMember()` first; `<Problem>` for the failures it hands back
+- [ ] Data through `@solise/services`, built per request; nothing cached or shared
+- [ ] No `loading.tsx`; client components only for small widgets
+- [ ] Every URL value through `safeNext`; lookups by URL value via a `Map`
+- [ ] Inputs bounded before use; nothing logged that identifies anyone
+- [ ] Labels, one `h1`, `role="alert"` errors, keyboard and 320px checked
+- [ ] Tests added to `src/server.test.ts`; axe covers the page
+- [ ] `make check` passes; `make check-studio-browser` passes

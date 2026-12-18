@@ -45,6 +45,25 @@ rejected — a typo'd variable name is silently unused.
 `get_settings()` caches a single instance for the process lifetime. Tests call
 `get_settings.cache_clear()` to reset it.
 
+## The team app
+
+The team app, `web/apps/studio`, has its own settings, read by
+`web/apps/studio/src/settings.ts` alone, from the environment or from
+`web/apps/studio/.env.local`. Every one stays on the team app's server: none
+is sent to the browser, and there is no `NEXT_PUBLIC_` variable. The server
+refuses to start, naming every wrong setting and never its value, if one is
+missing or invalid.
+
+| Variable | Type | Example | Description |
+| --- | --- | --- | --- |
+| `SUPABASE_URL` | bare URL | `https://<ref>.supabase.co` | The Supabase project the team app signs in with. https unless the host is a loopback address; no path, query, user name or password. |
+| `SUPABASE_PUBLISHABLE_KEY` | str | `sb_publishable_…` | The project's publishable key, sent as `apikey` to Supabase Auth. |
+| `SOLISE_API_URL` | URL | `http://127.0.0.1:8000` | Where the team app's server calls the API. https unless loopback. |
+| `STUDIO_ORIGIN` | bare URL | `http://localhost:3000` | The team app's own origin, as the browser sees it. Posts from any other origin are refused, and redirects are built on it. https unless loopback. |
+
+`NODE_ENV` is set by Next.js; `next dev` allows its own tools in the content
+security policy. See [ADR 0020](../adr/0020-team-app-sign-in-and-session.md).
+
 ## Related
 
 - [Add a configuration setting](../how-to/add-a-setting.md)

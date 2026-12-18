@@ -28,6 +28,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `site-section` | adding or changing a section, a layout, the header, footer or navigation, or a building block in `web/packages/sections` |
 | `site-effect` | adding or changing a visual effect: an entrance, a reveal, a scroll-linked or hover effect, or what `theme.motion` turns on |
 | `api-endpoint` | adding or changing a route in the API, an error code, or how the web side calls the API |
+| `studio-screen` | adding or changing a page, form or route handler in the team app (`web/apps/studio`), or a call in `@solise/services` |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -56,6 +57,7 @@ next one. The skill is written from what the task learned, in the same PR.
 | `site-section` | a section or a section layout | task 1.3 |
 | `site-effect` | a CSS-only visual effect | task 1.11a |
 | `api-endpoint` | a route in `solise_digitals` | task 2.1 |
+| `studio-screen` | a screen in the team app | task 2.2 |
 | `database-change` | a table, migration or repository | task 2.3 |
 | `generation-step` | a step in the AI pipeline, with its evaluation | task 3.1 |
 | `publish-target` | a hosting target | task 4.3 |
@@ -111,8 +113,9 @@ solise-digitals/
 **Nothing here is created ahead of need.** A web package or app, or a new
 Python package, is created by the task that first needs it, following the
 `frontend-package` or `python-package` skill. The tree above is the destination,
-not the starting point. Today `web/` holds `apps/builder/`, `packages/sections/`,
-`packages/site-types/`, `packages/api-client/` and `mockups/`, and `contracts/`
+not the starting point. Today `web/` holds `apps/builder/`, `apps/studio/`,
+`packages/sections/`, `packages/site-types/`, `packages/api-client/`,
+`packages/services/`, `packages/headless-chrome/` and `mockups/`, and `contracts/`
 holds the site file schema, the theme catalogue with its token schema and
 override cases, the API's OpenAPI spec, and the hand-written `examples/`.
 
