@@ -33,3 +33,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0017](0017-palettes.md) | Palettes: three colours, derived into each theme, curated per theme | Accepted |
 | [0018](0018-api-authentication.md) | API sign-in: Supabase tokens checked against published keys, and a team list | Accepted |
 | [0019](0019-api-errors-and-generated-client.md) | API errors as problem details, and a client generated from the spec | Accepted |
+| [0020](0020-team-app-sign-in-and-session.md) | The team app's sign-in and session: on the server, in httpOnly cookies | Accepted |

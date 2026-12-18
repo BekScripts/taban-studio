@@ -44,6 +44,7 @@ nav:
   - Tutorials:
       - tutorials/index.md
       - Set up your machine: tutorials/set-up-your-machine.md
+      - Sign in to the team app locally: tutorials/sign-in-locally.md
   - How-to:
       - how-to/index.md
       - Add a shared package: how-to/add-a-shared-package.md
@@ -84,3 +85,4 @@ nav:
       - 0017 Palettes: adr/0017-palettes.md
       - 0018 API sign-in: adr/0018-api-authentication.md
       - 0019 API errors and generated client: adr/0019-api-errors-and-generated-client.md
+      - 0020 Team app sign-in and session: adr/0020-team-app-sign-in-and-session.md
