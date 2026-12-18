@@ -2,7 +2,7 @@
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
-        build-site build-fixtures fixtures-media check-reflow catalog
+        build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio
 
 UV := uv
 
@@ -138,6 +138,9 @@ catalog:  ## Build the section catalog from the fixtures into build/catalog/
 check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, then fail if any page scrolls sideways from 320 to 1024px, or an opening period wraps (needs Chrome)
 	@$(WEB) --silent --filter @solise/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
+
+check-studio-browser:  ## Build the team app and drive it in headless Chrome against the test API and a fake Supabase Auth: sign-in by keyboard, axe, reflow, back button, hosts (needs Chrome)
+	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @solise/studio run check-browser
 
 fixtures-media:  ## Regenerate the fixture sites' media with ffmpeg (the files are committed)
 	$(UV) run scripts/generate_fixture_media.py

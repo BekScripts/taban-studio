@@ -130,7 +130,12 @@ export default defineConfig(
   },
   {
     files: ["apps/studio/**"],
-    ignores: ["apps/studio/src/settings.ts", "apps/studio/**/*.test.ts"],
+    // Tests and scripts start child processes and pass them an environment.
+    ignores: [
+      "apps/studio/src/settings.ts",
+      "apps/studio/**/*.test.ts",
+      "apps/studio/scripts/**",
+    ],
     rules: {
       "no-restricted-properties": [
         "error",

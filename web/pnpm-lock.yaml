@@ -72,6 +72,9 @@ importers:
         specifier: 0.0.1
         version: 0.0.1
     devDependencies:
+      '@solise/headless-chrome':
+        specifier: workspace:*
+        version: link:../../packages/headless-chrome
       '@types/react':
         specifier: 19.3.4
         version: 19.3.4
