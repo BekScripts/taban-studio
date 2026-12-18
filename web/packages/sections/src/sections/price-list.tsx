@@ -112,7 +112,7 @@ export function PriceList({
         </ul>
       )}
       {cards ? (
-        <ul className={`mt-6 ${columns.list}`}>
+        <ul data-cards="" className={`mt-6 ${columns.list}`}>
           {section.groups.map((group, index) => (
             <li
               key={index}

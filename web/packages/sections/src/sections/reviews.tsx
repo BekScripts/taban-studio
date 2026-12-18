@@ -123,7 +123,7 @@ function Featured({
         </div>
       </div>
       {rest.length === 0 ? null : (
-        <ul className={`mt-5 ${columns.list}`}>
+        <ul data-cards="" className={`mt-5 ${columns.list}`}>
           {rest.map((review, index) => (
             // The list is fixed for a render, so the index is a stable key.
             <li key={index} className={columns.item(index) || undefined}>
@@ -197,7 +197,7 @@ export function Reviews({
       ) : section.layout === "featured" ? (
         <Featured items={section.items} />
       ) : (
-        <ul className={`mt-6 ${columns.list}`}>
+        <ul data-cards="" className={`mt-6 ${columns.list}`}>
           {section.items.map((review, index) => (
             <li key={index} className={columns.item(index) || undefined}>
               <ReviewCard review={review} />

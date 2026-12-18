@@ -13,7 +13,13 @@
  */
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Page, Section, SiteFile, ThemeId } from "@solise/site-types";
+import type {
+  Motion,
+  Page,
+  Section,
+  SiteFile,
+  ThemeId,
+} from "@solise/site-types";
 import { themes } from "@solise/site-types";
 
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
@@ -76,6 +82,7 @@ const TITLES: Readonly<Record<SectionType, string>> = {
   location: "Location",
   price_list: "Price list",
   team: "Team",
+  video: "Video",
 };
 
 /**
@@ -92,6 +99,8 @@ const CHROME_CSS = [
   ".cat-bar a{color:#fff}",
   ".cat-title{font:inherit;font-size:15px;font-weight:700;letter-spacing:0;padding:10px 0;margin-right:auto}",
   ".cat-group{padding:20px 12px 8px;font-size:15px;font-weight:700;border-top:4px solid #1f2933}",
+  ".cat-lead{display:flex;align-items:flex-end;min-height:100vh;padding:12px;background:#eef1f4}",
+  ".cat-tail{min-height:100vh;background:#eef1f4}",
   ".cat-label{padding:8px 12px;background:#d5dce4;border-top:1px solid #1f2933;border-bottom:1px solid #1f2933}",
   ".cat-list{padding:4px 12px 16px}",
   ".cat-list li{border-bottom:1px solid #d5dce4}",
@@ -117,10 +126,14 @@ interface Scope {
 
 /**
  * The site in a theme. Its colour overrides are kept only in its own theme:
- * they were validated against that theme's backgrounds alone.
+ * they were validated against that theme's backgrounds alone. Its motion is
+ * left out, so the theme views hold still; the motion views set it.
  */
 function inTheme(site: SiteFile, id: ThemeId): SiteFile {
-  return { ...site, theme: site.theme.id === id ? site.theme : { id } };
+  // Still, whatever the source's setting: the motion views add it back.
+  const theme = site.theme.id === id ? { ...site.theme } : { id };
+  delete theme.motion;
+  return { ...site, theme };
 }
 
 function scopeFor(site: SiteFile): Scope {
@@ -319,6 +332,15 @@ const sectionHref = (type: SectionType): string => `/sections/${slugOf(type)}/`;
 const frameHref = (type: SectionType, layout: string, id: ThemeId): string =>
   `/frames/${slugOf(type)}/${slugOf(layout)}-${id}/`;
 const pageHref = (slug: string, id: ThemeId): string => `/pages/${slug}/${id}/`;
+/** The settings the catalog shows moving; `none` is every other view. */
+const MOTIONS: readonly Exclude<Motion, "none">[] = ["subtle", "lively"];
+const motionFrameHref = (
+  type: SectionType,
+  layout: string,
+  motion: Motion,
+): string => `/frames/${slugOf(type)}/${slugOf(layout)}-motion-${motion}/`;
+const motionPageHref = (slug: string, motion: Motion): string =>
+  `/pages/${slug}/motion-${motion}/`;
 const fileOf = (href: string): string => `${href.slice(1)}index.html`;
 
 /** A section type's page, and the 375px frame for each of its samples. */
@@ -374,6 +396,61 @@ async function sectionPages(
       </div>,
     );
   }
+  // Motion: each layout in its source's own theme, in a phone frame that
+  // scrolls, with a screen of space above so the section is not the first
+  // thing on the page (a first section never moves), and below so a hero
+  // can be scrolled past.
+  const moving: ReactNode[] = [];
+  for (const layout of LAYOUTS[type]) {
+    const sample = sampleFor(sources, type, layout);
+    for (const motion of MOTIONS) {
+      const { state, section } = themedSample(sample, sample.site.theme.id);
+      state.site.theme = { ...state.site.theme, motion };
+      const scope = scopeFor(state.site);
+      const label = `${type} · ${layout} · motion ${motion}`;
+      const href = motionFrameHref(type, layout, motion);
+      moving.push(
+        <div
+          key={`${layout}-${motion}`}
+          data-sample={`${type}/${layout}/motion-${motion}`}
+        >
+          <p className="cat cat-label">
+            {label} <span>(from {sample.source.slug})</span>{" "}
+            <a href={href}>Open it full screen</a>
+          </p>
+          <div className="cat cat-frame">
+            <p>At 375px, scroll inside the frame:</p>
+            <iframe src={href} title={`${label} at 375px`} loading="lazy" />
+          </div>
+        </div>,
+      );
+      pages.push({
+        path: fileOf(href),
+        html: await document(
+          label,
+          [scope],
+          <>
+            {section.type === "hero" ? null : (
+              <div className="cat cat-lead">
+                Scroll down: the section eases in.
+              </div>
+            )}
+            <SectionSample state={state} section={section} />
+            <div className="cat cat-tail" />
+          </>,
+          `cat-scope ${scope.className}`,
+        ),
+      });
+    }
+  }
+  groups.push(
+    <div key="motion">
+      <h2 id="motion" className="cat cat-group">
+        motion
+      </h2>
+      {moving}
+    </div>,
+  );
   pages.unshift({
     path: fileOf(sectionHref(type)),
     html: await document(
@@ -383,6 +460,7 @@ async function sectionPages(
         <Bar title={TITLES[type]}>
           <a href="/">All sections</a>
           <ThemeLinks href={(id) => `#${id}`} />
+          <a href="#motion">motion</a>
         </Bar>
         {groups}
       </>,
@@ -391,14 +469,25 @@ async function sectionPages(
   return pages;
 }
 
-/** A source's home page in each theme, whole: header, sections and footer. */
+/**
+ * A source's home page in each theme, whole: header, sections and footer.
+ * Then in its own theme with each motion setting, as it moves on a site.
+ */
 async function fullPages(
   source: CatalogSource,
   year: number,
 ): Promise<CatalogPage[]> {
   const pages: CatalogPage[] = [];
-  for (const id of THEME_IDS) {
-    const site = inTheme(source.site, id);
+  const views: { id: ThemeId; motion?: Motion }[] = [
+    ...THEME_IDS.map((id) => ({ id })),
+    ...MOTIONS.map((motion) => ({ id: source.site.theme.id, motion })),
+  ];
+  for (const { id, motion } of views) {
+    const themed = inTheme(source.site, id);
+    const site =
+      motion === undefined
+        ? themed
+        : { ...themed, theme: { ...themed.theme, motion } };
     const page = site.pages.find(({ slug }) => slug === "");
     if (page === undefined) {
       throw new Error(`The catalog source ${source.slug} has no home page.`);
@@ -415,19 +504,24 @@ async function fullPages(
       placeholders: indexPlaceholders(site),
     };
     const scope = scopeFor(site);
+    const name = motion === undefined ? id : `motion ${motion}`;
     pages.push({
-      path: fileOf(pageHref(source.slug, id)),
+      path: fileOf(
+        motion === undefined
+          ? pageHref(source.slug, id)
+          : motionPageHref(source.slug, motion),
+      ),
       html: await document(
-        `${site.business.name} in ${id} · Section catalog`,
+        `${site.business.name} in ${name} · Section catalog`,
         [scope],
         <>
-          <Bar title={`${site.business.name} · ${id}`}>
+          <Bar title={`${site.business.name} · ${name}`}>
             <a href="/">All sections</a>
             <ThemeLinks href={(other) => pageHref(source.slug, other)} />
           </Bar>
           <div
             className={`cat-scope ${scope.className}`}
-            data-full-page={`${source.slug}/${id}`}
+            data-full-page={`${source.slug}/${motion === undefined ? id : `motion-${motion}`}`}
           >
             <RenderStateContext value={state}>
               <PageBody />
@@ -473,6 +567,18 @@ function index(sources: readonly CatalogSource[]): Promise<string> {
           )),
         )}
       </ul>
+      <h2 className="cat cat-group">Whole home pages, moving</h2>
+      <ul className="cat cat-list">
+        {sources.flatMap((source) =>
+          MOTIONS.map((motion) => (
+            <li key={`${source.slug}-${motion}`}>
+              <a href={motionPageHref(source.slug, motion)}>
+                {source.site.business.name} with {motion} motion
+              </a>
+            </li>
+          )),
+        )}
+      </ul>
     </>,
   );
 }
@@ -486,6 +592,9 @@ function index(sources: readonly CatalogSource[]): Promise<string> {
  * - `frames/<type>/<layout>-<theme>/index.html`: one sample alone, which
  *   the type's page shows in a 375px frame on wide screens.
  * - `pages/<source>/<theme>/index.html`: a source's home page in a theme.
+ * - `frames/<type>/<layout>-motion-<setting>/index.html` and
+ *   `pages/<source>/motion-<setting>/index.html`: the same with `subtle` and
+ *   `lively` motion, in the source's own theme, with room to scroll.
  *
  * Every page is static, has no script, and asks not to be indexed. The same
  * sources give the same pages.

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { useSectionPosition } from "../context.tsx";
+import { useRenderState, useSectionPosition } from "../context.tsx";
 import { otherTone } from "../tones.ts";
 import type { Tone } from "../tones.ts";
 
@@ -61,9 +61,26 @@ export function useCardClasses(): string {
 }
 
 /**
+ * The motion class for the section being drawn: `motion-subtle` or
+ * `motion-lively` from `theme.motion`, or nothing for `none`, for the page's
+ * first visible section (it is on the first screen), and outside a page.
+ */
+export function useMotionClass(): string | undefined {
+  const { site } = useRenderState();
+  const position = useSectionPosition();
+  const motion = site.theme.motion ?? "none";
+  if (motion === "none" || position === null || position.first) {
+    return undefined;
+  }
+  return `motion-${motion}`;
+}
+
+/**
  * The outer wrapper of every section: vertical spacing, the theme's content
  * width, and its tone. Labelled by its heading. The tone comes from where
- * the section sits on the page, never from the section.
+ * the section sits on the page, never from the section. With motion on, the
+ * content wrapper carries the motion class, so its blocks and cards ease in
+ * as they scroll into view; a `bleed` section has no wrapper and no motion.
  */
 export function Section({
   section,
@@ -73,6 +90,7 @@ export function Section({
   children,
 }: SectionProps): ReactNode {
   const tone = useTone();
+  const motion = useMotionClass();
   const fill =
     band === "primary"
       ? "bg-primary text-on-primary"
@@ -91,7 +109,15 @@ export function Section({
       {bleed ? (
         children
       ) : (
-        <div className="mx-auto max-w-content px-4">{children}</div>
+        <div
+          className={
+            motion === undefined
+              ? "mx-auto max-w-content px-4"
+              : `mx-auto max-w-content px-4 ${motion}`
+          }
+        >
+          {children}
+        </div>
       )}
     </section>
   );

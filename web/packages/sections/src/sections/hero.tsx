@@ -4,19 +4,21 @@ import type { HeroSection } from "@solise/site-types";
 import {
   Backdrop,
   Heading,
+  Icon,
   Image,
   Section,
   SIZES,
   Text,
 } from "../blocks/index.ts";
 import { useRenderState, useSectionPosition } from "../context.tsx";
-import { stillImageId } from "../media.ts";
+import { backgroundVideo, stillImageId } from "../media.ts";
 import { PrimaryAction } from "../shell/primary-action.tsx";
 
 /**
  * The first impression: the headline, a supporting line, the site's primary
- * action (the same button as the header's) and the hero picture. A video
- * shows its poster image only. When the hero is the first visible section,
+ * action (the same button as the header's) and the hero picture. A video's
+ * poster is the picture (and see the background video below). When the
+ * hero is the first visible section,
  * its picture is the page's one eager, high-priority image.
  *
  * - `centered`: the text centred. On phones the picture sits below it; from
@@ -28,14 +30,27 @@ import { PrimaryAction } from "../shell/primary-action.tsx";
  *   the screen tall, under a dark scrim, with the text over it in the
  *   scrim's text colour and a button to match (ADR 0013). Without a picture
  *   it is drawn as `centered`.
+ *
+ * A `cover` hero that is the page's first visible section, whose media is a
+ * video with a poster, has a background video (ADR 0015): the poster is drawn
+ * as the picture, and over it, under the scrim, the video, muted and
+ * looping, with a pause and play button. Both stay `hidden` until the hero
+ * video script has the video playing, after the page has loaded, and never
+ * for reduced motion or data saving. Without the script the hero is its
+ * poster and nothing moves. With `lively` motion the picture drifts slowly
+ * as the page scrolls.
  */
 export function Hero({
   section,
 }: {
   readonly section: HeroSection;
 }): ReactNode {
-  const { site } = useRenderState();
+  const { site, page, context } = useRenderState();
   const priority = useSectionPosition()?.first ?? false;
+  const video = priority ? backgroundVideo(site, page) : null;
+  // Only a first-section cover drifts: it is what the page opens on.
+  const parallax =
+    priority && site.theme.motion === "lively" ? "motion-parallax" : undefined;
   const imageId =
     section.media_id == null ? null : stillImageId(site, section.media_id);
   // A cover with no picture to cover is drawn as the centred layout.
@@ -59,7 +74,25 @@ export function Hero({
           data-hero-cover=""
           className="relative isolate flex min-h-cover items-center overflow-hidden"
         >
-          <Image mediaId={imageId} priority={priority} fit="cover" />
+          <Image
+            mediaId={imageId}
+            priority={priority}
+            fit="cover"
+            className={parallax ?? ""}
+          />
+          {video === null ? null : (
+            <video
+              data-hero-video=""
+              src={context.resolveVideo(video.id).src}
+              muted={true}
+              loop={true}
+              playsInline={true}
+              preload="none"
+              hidden={true}
+              aria-hidden="true"
+              className={`absolute inset-0 -z-10 h-full w-full object-cover motion-reduce:hidden${parallax === undefined ? "" : ` ${parallax}`}`}
+            />
+          )}
           {/* The scrim: over the whole picture, so text can sit anywhere. */}
           <div
             data-scrim=""
@@ -71,6 +104,25 @@ export function Hero({
               {text}
             </div>
           </div>
+          {video === null ? null : (
+            // Filled and lettered like the scrim button, with its outline,
+            // so it shows over any frame of the video (ADR 0013, 0015).
+            <button
+              type="button"
+              data-video-toggle=""
+              data-state="playing"
+              hidden={true}
+              aria-label="Pause the background video"
+              className="absolute right-4 bottom-4 flex min-h-tap min-w-tap items-center justify-center rounded-full border border-on-scrim bg-on-scrim text-subheading text-scrim-solid focus-visible:outline-on-scrim"
+            >
+              <span>
+                <Icon name="pause" filled={true} />
+              </span>
+              <span hidden={true}>
+                <Icon name="play" filled={true} />
+              </span>
+            </button>
+          )}
         </div>
       </Section>
     );

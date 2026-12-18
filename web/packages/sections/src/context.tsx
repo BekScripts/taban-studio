@@ -40,6 +40,17 @@ export interface ResolvedVideo {
   readonly width: number;
   /** Intrinsic height in pixels. */
   readonly height: number;
+  /** The captions file, when the video has one: a `<track>` for every player. */
+  readonly captions?: ResolvedCaptions;
+}
+
+/** A video's WebVTT captions, ready for a `<track kind="captions">`. */
+export interface ResolvedCaptions {
+  readonly src: string;
+  /** A language tag for `srclang`, such as `en`. */
+  readonly language: string;
+  /** The name the player's captions menu shows. */
+  readonly label: string;
 }
 
 /**

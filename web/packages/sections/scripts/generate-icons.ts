@@ -23,7 +23,9 @@ export const SHELL_ICON_NAMES = [
   "external-link",
   "map-pin",
   "menu",
+  "pause",
   "phone",
+  "play",
   "star",
 ] as const;
 

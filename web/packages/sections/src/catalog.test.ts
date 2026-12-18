@@ -83,19 +83,23 @@ describe("the catalog's pages", () => {
   it("are an index, a page per section type, a frame per sample and the full pages", () => {
     const paths = pages.map((page) => page.path);
 
-    expect(declared).toHaveLength(14);
+    expect(declared).toHaveLength(15);
     expect(paths).toContain("index.html");
     expect(paths.filter((path) => path.startsWith("sections/")).sort()).toEqual(
       declared.map(({ type }) => `sections/${slug(type)}/index.html`).sort(),
     );
+    // A frame per layout and theme, and per layout and motion setting.
     expect(paths.filter((path) => path.startsWith("frames/"))).toHaveLength(
-      declared.flatMap(({ layouts }) => layouts).length * THEME_IDS.length,
+      declared.flatMap(({ layouts }) => layouts).length *
+        (THEME_IDS.length + 2),
     );
     expect(paths.filter((path) => path.startsWith("pages/")).sort()).toEqual(
       fixtureSlugs()
-        .flatMap((name) =>
-          THEME_IDS.map((id) => `pages/${name}/${id}/index.html`),
-        )
+        .flatMap((name) => [
+          ...THEME_IDS.map((id) => `pages/${name}/${id}/index.html`),
+          `pages/${name}/motion-subtle/index.html`,
+          `pages/${name}/motion-lively/index.html`,
+        ])
         .sort(),
     );
     expect(new Set(paths).size).toBe(paths.length);
@@ -235,7 +239,35 @@ describe.each(declared)("the $type page", ({ type, layouts }) => {
       link.getAttribute("href"),
     );
 
-    expect(links).toEqual(["/", ...THEME_IDS.map((id) => `#${id}`)]);
+    expect(links).toEqual(["/", ...THEME_IDS.map((id) => `#${id}`), "#motion"]);
+  });
+
+  it("shows each layout moving, subtle and lively, in a frame with room to scroll", () => {
+    const frames = [
+      ...doc(path).querySelectorAll("#motion ~ [data-sample] iframe"),
+    ];
+    expect(frames.length).toBeGreaterThanOrEqual(4);
+    let moved = 0;
+    for (const frame of frames) {
+      const src = frame.getAttribute("src") ?? "";
+      expect(src).toMatch(/-motion-(subtle|lively)\/$/);
+      const motion = src.includes("subtle") ? "subtle" : "lively";
+      const framed = doc(`${src.slice(1)}index.html`);
+      expect(framed.querySelector(".cat-tail")).not.toBeNull();
+      // A hero opens the page, so its blocks never move (a lively cover
+      // hero's picture drifts instead), and a section drawn edge to edge
+      // (a full-width band) has no content wrapper to move. Every other
+      // section's content wrapper carries the setting.
+      const wrapper = framed.querySelector(
+        ".cat-scope > section > .max-w-content",
+      );
+      if (type !== "hero" && wrapper !== null) {
+        expect(wrapper.classList.contains(`motion-${motion}`), src).toBe(true);
+        moved += 1;
+      }
+    }
+    // Every type but the hero has a layout that moves.
+    expect(moved > 0).toBe(type !== "hero");
   });
 
   it("keeps its chrome apart: no label or bar is an ancestor of a sample", () => {

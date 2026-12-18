@@ -23,4 +23,5 @@ export type { SectionBand, SectionProps } from "./section.tsx";
 export { ServiceAreaList } from "./service-areas.tsx";
 export { Text } from "./text.tsx";
 export type { TextProps } from "./text.tsx";
+export { CaptionsTrack, posterSrc, VideoPlayer } from "./video.tsx";
 export { VisuallyHidden } from "./visually-hidden.tsx";

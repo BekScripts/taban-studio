@@ -63,7 +63,7 @@ export function Highlights({
           ))}
         </ul>
       ) : (
-        <ul className={`${columns.list}${titled ? " mt-6" : ""}`}>
+        <ul data-cards="" className={`${columns.list}${titled ? " mt-6" : ""}`}>
           {section.items.map((item, index) => (
             <li
               key={index}

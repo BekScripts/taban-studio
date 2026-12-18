@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
-import type { GallerySection, VideoAsset } from "@solise/site-types";
+import type { GallerySection } from "@solise/site-types";
 
-import { Heading, Image, Section, SIZES } from "../blocks/index.ts";
+import {
+  Heading,
+  Image,
+  Section,
+  SIZES,
+  VideoPlayer,
+} from "../blocks/index.ts";
 import { useRenderState } from "../context.tsx";
 
 /** From this many items, a gallery takes a fourth column on wide screens. */
@@ -35,37 +41,6 @@ export function masonryColumns(count: number): string {
 }
 
 /**
- * A video with the browser's own controls. Nothing downloads until the
- * visitor presses play, and it never plays or repeats by itself. Its poster
- * is the image the site file names; its description is its accessible name.
- */
-function Video({
-  asset,
-  className,
-}: {
-  readonly asset: VideoAsset;
-  readonly className: string;
-}): ReactNode {
-  const { context } = useRenderState();
-  const video = context.resolveVideo(asset.id);
-  const poster =
-    asset.poster_id == null ? undefined : context.resolveMedia(asset.poster_id);
-  return (
-    <video
-      src={video.src}
-      width={video.width}
-      height={video.height}
-      poster={poster?.src}
-      aria-label={asset.alt ?? undefined}
-      controls={true}
-      preload="none"
-      playsInline={true}
-      className={className}
-    />
-  );
-}
-
-/**
  * Photos and videos of the business's work, in the site file's order. The
  * heading is optional; without one the section keeps a heading for screen
  * readers only.
@@ -90,7 +65,7 @@ export function Gallery({
   const tiles = section.media_ids.map((id) => {
     const asset = site.media?.find((candidate) => candidate.id === id);
     return asset?.kind === "video" ? (
-      <Video asset={asset} className={shape} />
+      <VideoPlayer asset={asset} posterWidth={800} className={shape} />
     ) : (
       <Image mediaId={id} sizes={SIZES.tile} className={shape} />
     );
@@ -104,6 +79,7 @@ export function Gallery({
       )}
       {section.layout === "grid" ? (
         <ul
+          data-cards=""
           className={`mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 ${many ? "lg:grid-cols-4" : ""}`.trim()}
         >
           {tiles.map((tile, index) => (
@@ -113,6 +89,7 @@ export function Gallery({
         </ul>
       ) : (
         <ul
+          data-cards=""
           className={`mt-6 gap-3 ${masonryColumns(section.media_ids.length)}`}
         >
           {tiles.map((tile, index) => (

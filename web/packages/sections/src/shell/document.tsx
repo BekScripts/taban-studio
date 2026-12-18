@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { useRenderState } from "../context.tsx";
 import { themeFontFiles } from "../fonts.ts";
+import { backgroundVideo } from "../media.ts";
 import { PageSections } from "../sections.tsx";
 import { Footer } from "./footer.tsx";
 import { Header } from "./header.tsx";
@@ -75,6 +76,10 @@ export function Document(): ReactNode {
           Skip to content
         </a>
         <PageBody />
+        {/* The hero video script's slot (ADR 0015), filled by renderPage. */}
+        {backgroundVideo(site, page) === null ? null : (
+          <script data-hero-video="" />
+        )}
       </body>
     </html>
   );

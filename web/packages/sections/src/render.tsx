@@ -5,13 +5,15 @@ import { RenderStateContext } from "./context.tsx";
 import type { RenderContext, RenderState } from "./context.tsx";
 import { buildCss, classNamesIn } from "./css/build.ts";
 import { fontCss } from "./fonts.ts";
+import { HERO_VIDEO_SCRIPT, HERO_VIDEO_SLOT } from "./hero-video-script.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { CSS_SLOT, Document, THEME_SLOT } from "./shell/document.tsx";
 import { themeCss } from "./theme.ts";
 
 /**
  * Renders one page of a site file as a complete, static HTML document: no
- * JavaScript, every style from the theme's custom properties, and the CSS for
+ * JavaScript but the hero video script on a page with a background video
+ * (ADR 0015), every style from the theme's custom properties, and the CSS for
  * exactly the classes the page uses inlined in the head. The theme's
  * properties are a `:root` rule in the head, after `<meta charset>`.
  *
@@ -55,6 +57,10 @@ export async function renderPage(
   const theme = fonts + themeCss(":root", site.theme.id, site.theme);
   const document = markup
     .replace(THEME_SLOT, () => `<style data-theme="">${theme}</style>`)
-    .replace(CSS_SLOT, () => `<style data-css="">${css}</style>`);
+    .replace(CSS_SLOT, () => `<style data-css="">${css}</style>`)
+    .replace(
+      HERO_VIDEO_SLOT,
+      () => `<script data-hero-video="">${HERO_VIDEO_SCRIPT}</script>`,
+    );
   return `<!doctype html>${document}`;
 }
