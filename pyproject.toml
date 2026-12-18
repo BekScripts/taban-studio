@@ -29,6 +29,7 @@ dependencies = [
     "structlog>=24.4",
     "fastapi>=0.165.1",
     "uvicorn>=0.55.0",
+    "pyjwt[crypto]>=2.15.1",
 ]
 
 [project.scripts]
