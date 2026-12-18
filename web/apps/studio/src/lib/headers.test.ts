@@ -55,7 +55,7 @@ describe("the other headers", () => {
     applySecurityHeaders(headers, "abc", PRODUCTION);
 
     expect(Object.fromEntries(headers)).toMatchObject({
-      "referrer-policy": "no-referrer",
+      "referrer-policy": "same-origin",
       "x-content-type-options": "nosniff",
       "x-robots-tag": "noindex, nofollow",
       "cross-origin-opener-policy": "same-origin",

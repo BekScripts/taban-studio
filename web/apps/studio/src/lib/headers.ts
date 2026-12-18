@@ -49,7 +49,10 @@ export function contentSecurityPolicy(
 
 /** The headers every response carries, apart from the content security policy. */
 export const FIXED_HEADERS: Readonly<Record<string, string>> = {
-  "Referrer-Policy": "no-referrer",
+  // Not "no-referrer": with it, browsers send `Origin: null` on the app's own
+  // form posts, and the proxy's origin check refuses every sign-in.
+  // "same-origin" keeps the Origin there and sends nothing to other sites.
+  "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Robots-Tag": "noindex, nofollow",
   "Cross-Origin-Opener-Policy": "same-origin",
