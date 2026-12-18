@@ -79,3 +79,4 @@ nav:
       - 0013 Scrim for the cover hero: adr/0013-scrim-for-the-cover-hero.md
       - 0014 Site file version 2: adr/0014-site-file-version-2.md
       - 0015 The hero video script: adr/0015-hero-video-script.md
+      - 0016 Nothing loads before a tap: adr/0016-nothing-loads-before-a-tap.md

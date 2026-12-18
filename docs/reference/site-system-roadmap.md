@@ -124,6 +124,7 @@ solise-digitals/
 ### Phase 1 — Site file and section library
 *Goal: a hand-written site file renders as a complete, fast website. No AI yet.*
 *Milestone M1: "file in, site out".*
+*Status: done with task 1.10 (2026-12-18). Milestone M1 reached.*
 
 - [x] **1.1 Site file schema v1** (M). In `solise-domain`: Pydantic models for business facts, contact, hours, service area, pages, ordered sections with a layout choice each, theme, media references, SEO fields, call-to-action type. Versioned. Exports JSON Schema to `contracts/`; generates `web/packages/site-types`; a `make check` step (`check-contracts`) that fails when generated files are stale. **Skill shipped:** `site-schema-change`. Done when: valid and invalid sample files are covered by tests on both sides.
 - [x] **1.2 Theme system** (M). Tokens for color, type, spacing, corner style, button style. Three starter themes. Contrast checked automatically. **Skill shipped:** `site-theme`. Done when: switching theme changes every section with no per-section code.
@@ -143,6 +144,7 @@ solise-digitals/
     - [x] **1.8a Business kind, location and price list.** `business.kind` and `serves` (site file version 2, ADR 0014), an order action, action labels by kind, `location` and `price_list` sections, and a restaurant fixture.
     - [x] **1.8b Team and a nail salon.** A team section and a nail salon fixture.
 - [x] **1.9 Video and motion** (M). A `video` section (a file, or a YouTube or Vimeo link that loads nothing until followed), captions on every video, a background video in the cover hero with its pause button (ADR 0015), CSS scroll motion per site (`theme.motion`), and size budgets for video and images.
+- [x] **1.10 Book with a person, and nothing loads before a tap** (S). A booking link per team member ("Book with <first name>" where customers book a person), a booking embed that asks the provider for nothing until the visitor taps (ADR 0016), and video links from YouTube Shorts, unlisted Vimeo, Instagram and TikTok.
 
 ### Phase 2 — Back end and team app
 *Goal: the team can create a client, fill in details, and shape the site by hand with live preview.*

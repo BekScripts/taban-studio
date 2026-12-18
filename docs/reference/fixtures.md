@@ -101,7 +101,8 @@ Other things worth knowing when picking a fixture:
   `dining-room`) through the hero video script (ADR 0015), the only fixture
   page with a script, and it moves `lively`.
 - **Lumenpetal** is the nail salon: a team grid with a square photo for each
-  of its three technicians, services as tiles with icons, a price list as
+  of its three technicians and a "Book with <first name>" button to each
+  one's own booking page on `booking.example`, services as tiles with icons, a price list as
   cards with a duration on most items and a "from" price, a location split
   with a storefront photo, a booking embed, and "Book an appointment" as its
   main action. Its home page has a `video` section in `split`
@@ -118,7 +119,9 @@ Other things worth knowing when picking a fixture:
   booking URL, its three stylists as a team list with no photos (one with
   no bio), two social links, a
   review without a rating, and portrait, square and landscape images in one
-  gallery. Its booking embed frames `booking.example`, which never loads.
+  gallery. Its booking embed, like Lumenpetal's, is a panel that asks
+  `booking.example` for nothing until its "Show the booking calendar" button
+  is tapped (ADR 0016); the address never loads in any case.
 - **Clovermint** overrides the theme's primary colour, has the only video,
   and has no social links or address. Its services have images and no
   icons.
@@ -195,7 +198,8 @@ screen. It also fails if a footer's last line sits under the action bar, a
 price runs off a phone screen, a cover hero's text is cut off its first
 screen, a main heading takes too many lines, or an opening period wraps or
 runs past the edge of its box. It also fails if any page asks another host
-for anything but its booking embed; if a page with motion leaves an element
+for anything before a tap (ADR 0016), or a booking frame does not load the
+calendar after its button is tapped; if a page with motion leaves an element
 faded or out of place once it is shown, runs anything at load, or moves
 anything with reduced motion or without scroll-timeline support; or if the
 hero video does not play after load, or its button does not pause and play
