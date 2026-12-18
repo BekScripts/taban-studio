@@ -1127,6 +1127,10 @@ export interface TeamMember {
    */
   bio?: (string | Placeholder) | null;
   /**
+   * Their own booking page, where customers book with them. Shown as a button only when every member in the section has one.
+   */
+  booking_url?: string | null;
+  /**
    * The person's name, as the business gives it.
    */
   name: string | Placeholder;
@@ -1163,7 +1167,7 @@ export interface VideoSection {
    */
   layout: "wide" | "split";
   /**
-   * The video: a file from media, or a YouTube or Vimeo link.
+   * The video: a file from media, or a YouTube, Vimeo, Instagram or TikTok link.
    */
   source: VideoFile | VideoLink;
   /**
@@ -1186,7 +1190,7 @@ export interface VideoFile {
   media_id: string;
 }
 /**
- * A video on YouTube or Vimeo, opened on the provider's site.
+ * A video on YouTube, Vimeo, Instagram or TikTok, opened on the provider's site.
  *
  * The page holds only the local poster and a plain link: nothing from the
  * provider loads until the visitor follows it, in a new tab.
@@ -1201,7 +1205,7 @@ export interface VideoLink {
    */
   poster_id: string;
   /**
-   * The video's address on YouTube or Vimeo, in the provider's documented form: https://www.youtube.com/watch?v=<id>, https://youtu.be/<id> or https://vimeo.com/<number>.
+   * The video's address, as the provider's share button gives it: YouTube (youtube.com/watch?v=<id>, youtu.be/<id> or youtube.com/shorts/<id>, with its si or t parameter), Vimeo (vimeo.com/<number>, or vimeo.com/<number>/<hash> when unlisted), Instagram (instagram.com/p/<code> or /reel/<code>) or TikTok (tiktok.com/@<account>/video/<number> or vm.tiktok.com/<code>).
    */
   url: string;
 }

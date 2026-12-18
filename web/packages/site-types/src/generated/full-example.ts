@@ -282,6 +282,8 @@ export const fullExample: SiteFile = {
               role: "Owner and plumber",
               bio: "Runs the business and takes most of the call-outs.",
               photo_id: "member-ada",
+              booking_url:
+                "https://booking.example/fictional-falls-plumbing/ada",
             },
             {
               name: "Bo Madeup",
@@ -291,6 +293,8 @@ export const fullExample: SiteFile = {
                 note: "Owner to supply a line about Bo",
               },
               photo_id: "member-bo",
+              booking_url:
+                "https://booking.example/fictional-falls-plumbing/bo",
             },
           ],
         },

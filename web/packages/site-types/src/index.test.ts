@@ -55,6 +55,12 @@ const SCHEMA_RULES = [
   "unknown-schema-version.json",
   "unknown-theme.json",
   "video-link-not-a-provider.json",
+  "video-link-instagram-story.json",
+  "video-link-shorts-bad-id.json",
+  "video-link-tiktok-profile.json",
+  "video-link-vimeo-bad-hash.json",
+  "video-link-youtube-playlist.json",
+  "team-booking-url-not-https.json",
 ];
 // One gap in "integer": JSON.parse turns 800.0 into 800, so ajv accepts a
 // whole number written with a decimal point. Python rejects it (StrictInt).

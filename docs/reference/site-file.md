@@ -447,7 +447,7 @@ play, and a link opens the provider's page in a new tab.
 | `layout` | one of `wide`, `split` | yes | no | wide: the video across the content width, the heading and text above it. split: the text beside the video (stacked on phones). |
 | `heading` | text, 1 to 120 characters | no | yes | The section heading. |
 | `text` | text, 1 to 300 characters | no | yes | A line or two about the video. |
-| `source` | one of [VideoFile](#videofile), [VideoLink](#videolink) | yes | no | The video: a file from media, or a YouTube or Vimeo link. |
+| `source` | one of [VideoFile](#videofile), [VideoLink](#videolink) | yes | no | The video: a file from media, or a YouTube, Vimeo, Instagram or TikTok link. |
 
 ### Captions
 
@@ -539,6 +539,7 @@ claim. A name or role the intake does not give is a placeholder.
 | `role` | text, 1 to 60 characters | yes | yes | Their role, as the business states it: 'Senior stylist', 'Head chef'. |
 | `bio` | text, 1 to 300 characters | no | yes | A few sentences about them, from the business or the person. No invented qualifications or years of experience. |
 | `photo_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | A photo of them, cropped square. Shown only when every member in the section has one. |
+| `booking_url` | text, matching `^https://\S+$`, at most 2048 characters | no | no | Their own booking page, where customers book with them. Shown as a button only when every member in the section has one. |
 
 ### VideoFile
 
@@ -551,7 +552,7 @@ A video from the site's own media, played in the page.
 
 ### VideoLink
 
-A video on YouTube or Vimeo, opened on the provider's site.
+A video on YouTube, Vimeo, Instagram or TikTok, opened on the provider's site.
 
 The page holds only the local poster and a plain link: nothing from the
 provider loads until the visitor follows it, in a new tab.
@@ -559,7 +560,7 @@ provider loads until the visitor follows it, in a new tab.
 | Field | Type | Required | Placeholder | Description |
 | --- | --- | --- | --- | --- |
 | `kind` | `"link"` | yes | no | Always 'link'. |
-| `url` | text, matching `^(https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}\|https://youtu\.be/[A-Za-z0-9_-]{11}\|https://vimeo\.com/[0-9]{6,12})$`, at most 2048 characters | yes | no | The video's address on YouTube or Vimeo, in the provider's documented form: https://www.youtube.com/watch?v=<id>, https://youtu.be/<id> or https://vimeo.com/<number>. |
+| `url` | text, matching `^(https://(www\.)?youtube\.com/watch\?v=[A-Za-z0-9_-]{11}(&(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?\|si=[A-Za-z0-9_-]{1,64}))*\|https://youtu\.be/[A-Za-z0-9_-]{11}(\?(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?\|si=[A-Za-z0-9_-]{1,64})(&(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?\|si=[A-Za-z0-9_-]{1,64}))*)?\|https://(www\.)?youtube\.com/shorts/[A-Za-z0-9_-]{11}(\?si=[A-Za-z0-9_-]{1,64})?\|https://vimeo\.com/[0-9]{6,12}(/[0-9a-f]{6,20})?\|https://(www\.)?instagram\.com/(p\|reel)/[A-Za-z0-9_-]{5,40}/?(\?igsh=[A-Za-z0-9=_-]{1,64})?\|https://(www\.)?tiktok\.com/@[A-Za-z0-9._]{2,24}/video/[0-9]{8,24}\|https://vm\.tiktok\.com/[A-Za-z0-9]{5,16}/?)$`, at most 2048 characters | yes | no | The video's address, as the provider's share button gives it: YouTube (youtube.com/watch?v=<id>, youtu.be/<id> or youtube.com/shorts/<id>, with its si or t parameter), Vimeo (vimeo.com/<number>, or vimeo.com/<number>/<hash> when unlisted), Instagram (instagram.com/p/<code> or /reel/<code>) or TikTok (tiktok.com/@<account>/video/<number> or vm.tiktok.com/<code>). |
 | `poster_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | An image from media shown with a play button. The provider's own thumbnail is never fetched. |
 
 ### PriceItem

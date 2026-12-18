@@ -128,3 +128,50 @@ def test_formats_error_locations_as_site_file_paths(
 def test_an_issue_without_a_location_renders_as_its_message() -> None:
     assert str(SiteFileIssue("", "Broken.")) == "Broken."
     assert str(SiteFileIssue("theme.id", "Bad.")) == "theme.id: Bad."
+
+
+# The pattern as the schema publishes it, so both sides check the same one.
+VIDEO_LINK_PATTERN: str = site_file_json_schema()["$defs"]["VideoLink"]["properties"]["url"][
+    "pattern"
+]
+
+ACCEPTED_VIDEO_LINKS = [
+    "https://www.youtube.com/watch?v=FICTIONAL01",
+    "https://youtube.com/watch?v=FICTIONAL01&t=42s",
+    "https://www.youtube.com/watch?v=FICTIONAL01&si=AbC_d-1&t=1m30s",
+    "https://youtu.be/FICTIONAL01",
+    "https://youtu.be/FICTIONAL01?si=FiCtIoNal1&t=90",
+    "https://www.youtube.com/shorts/FICTIONAL01",
+    "https://youtube.com/shorts/FICTIONAL01?si=FiCtIoNal1",
+    "https://vimeo.com/100000001",
+    "https://vimeo.com/100000001/abc123def4",
+    "https://www.instagram.com/p/FiCtIoNaL1/",
+    "https://instagram.com/reel/FiCtIoNaL1",
+    "https://www.instagram.com/reel/FiCtIoNaL1/?igsh=ZmljdGlvbmFs",
+    "https://www.tiktok.com/@fictional.falls/video/7000000000000000001",
+    "https://vm.tiktok.com/ZMFiCtIoN/",
+]
+
+REFUSED_VIDEO_LINKS = [
+    "http://youtu.be/FICTIONAL01",
+    "https://www.youtube.com/watch?v=SHORT",
+    "https://www.youtube.com/watch?v=FICTIONAL01&list=PLfictional",
+    "https://www.youtube.com/shorts/FICTIONAL01?t=3",
+    'https://youtu.be/FICTIONAL01?si=a"b',
+    "https://vimeo.com/100000001/NOT-A-HASH",
+    "https://www.instagram.com/stories/fictional.falls/3000000000000000001/",
+    "https://www.instagram.com/fictional.falls/",
+    "https://www.tiktok.com/@fictional.falls",
+    "https://www.tiktok.com/@fictional.falls/photo/7000000000000000001",
+    "https://videos.example/watch?v=FICTIONAL01",
+]
+
+
+@pytest.mark.parametrize("url", ACCEPTED_VIDEO_LINKS)
+def test_a_video_link_accepts_each_providers_documented_form(url: str) -> None:
+    assert re.fullmatch(VIDEO_LINK_PATTERN, url)
+
+
+@pytest.mark.parametrize("url", REFUSED_VIDEO_LINKS)
+def test_a_video_link_refuses_anything_else(url: str) -> None:
+    assert re.fullmatch(VIDEO_LINK_PATTERN, url) is None

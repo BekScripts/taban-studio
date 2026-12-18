@@ -38,7 +38,19 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
     "captions-not-vtt": ("media[1].captions.storage_key", "ending in .vtt"),
     "unknown-motion": ("theme.motion", "'wild' is not allowed here"),
     "video-file-without-poster": ("pages[0].sections[1].source.media_id", "has no poster"),
-    "video-link-not-a-provider": ("pages[0].sections[1].source.url", "a YouTube or Vimeo address"),
+    "video-link-not-a-provider": ("pages[0].sections[1].source.url", "one video on YouTube"),
+    "video-link-instagram-story": (
+        "pages[0].sections[1].source.url",
+        "Instagram (a post or a reel)",
+    ),
+    "video-link-shorts-bad-id": ("pages[0].sections[1].source.url", "Shorts"),
+    "video-link-tiktok-profile": ("pages[0].sections[1].source.url", "tiktok.com/@<account>/video"),
+    "video-link-vimeo-bad-hash": ("pages[0].sections[1].source.url", "when unlisted"),
+    "video-link-youtube-playlist": ("pages[0].sections[1].source.url", "with si or t"),
+    "team-booking-url-not-https": (
+        "pages[0].sections[1].members[0].booking_url",
+        "an absolute https:// URL",
+    ),
     "video-section-image-media": ("pages[0].sections[1].source.media_id", "needs video"),
     "team-bio-too-long": ("pages[0].sections[1].members[0].bio", "at most 300 characters"),
     "team-no-members": ("pages[0].sections[1].members", "at least 1 item"),
@@ -74,7 +86,7 @@ def _load(path: Path) -> dict[str, Any]:
 
 
 def test_samples_are_present() -> None:
-    assert [path.stem for path in VALID] == ["at-location", "full", "minimal"]
+    assert [path.stem for path in VALID] == ["at-location", "full", "minimal", "video-links"]
     assert INVALID
 
 

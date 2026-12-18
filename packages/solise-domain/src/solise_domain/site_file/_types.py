@@ -26,11 +26,23 @@ CAPTIONS_KEY_PATTERN = rf"^({_KEY_SEGMENT}/)*[a-z0-9_-][a-z0-9._-]*\.vtt$"
 LANGUAGE_TAG_PATTERN = r"^[a-z]{2,3}(-[A-Z]{2})?$"
 # Only the providers' documented addresses for one video, so the section can
 # name the provider and nothing else is ever linked from a video section.
-VIDEO_LINK_PATTERN = (
-    r"^(https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}"
-    r"|https://youtu\.be/[A-Za-z0-9_-]{11}"
-    r"|https://vimeo\.com/[0-9]{6,12})$"
+# YouTube: watch, youtu.be and Shorts links, with the share (si) and start
+# time (t) parameters its share button adds. Vimeo: public and unlisted
+# (with a hash) videos. Instagram: posts and reels, with the share (igsh)
+# parameter. TikTok: a video on an account, and the short vm.tiktok.com link.
+# Written without lookarounds, so ECMAScript (ajv) reads it the same way.
+_YOUTUBE_ID = r"[A-Za-z0-9_-]{11}"
+_YOUTUBE_PARAM = r"(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?|si=[A-Za-z0-9_-]{1,64})"
+_VIDEO_LINK_FORMS = (
+    rf"https://(www\.)?youtube\.com/watch\?v={_YOUTUBE_ID}(&{_YOUTUBE_PARAM})*",
+    rf"https://youtu\.be/{_YOUTUBE_ID}(\?{_YOUTUBE_PARAM}(&{_YOUTUBE_PARAM})*)?",
+    rf"https://(www\.)?youtube\.com/shorts/{_YOUTUBE_ID}(\?si=[A-Za-z0-9_-]{{1,64}})?",
+    r"https://vimeo\.com/[0-9]{6,12}(/[0-9a-f]{6,20})?",
+    r"https://(www\.)?instagram\.com/(p|reel)/[A-Za-z0-9_-]{5,40}/?(\?igsh=[A-Za-z0-9=_-]{1,64})?",
+    r"https://(www\.)?tiktok\.com/@[A-Za-z0-9._]{2,24}/video/[0-9]{8,24}",
+    r"https://vm\.tiktok\.com/[A-Za-z0-9]{5,16}/?",
 )
+VIDEO_LINK_PATTERN = "^(" + "|".join(_VIDEO_LINK_FORMS) + ")$"
 
 PATTERN_HINTS: dict[str, str] = {
     SLUG_PATTERN: "lowercase letters, digits and single hyphens, for example 'drain-cleaning'",
@@ -54,8 +66,10 @@ PATTERN_HINTS: dict[str, str] = {
     ),
     LANGUAGE_TAG_PATTERN: "a language code, for example en or en-US",
     VIDEO_LINK_PATTERN: (
-        "a YouTube or Vimeo address for one video: https://www.youtube.com/watch?v=<id>,"
-        " https://youtu.be/<id> or https://vimeo.com/<number>"
+        "the address of one video on YouTube (watch, youtu.be or Shorts, with si or t),"
+        " Vimeo (vimeo.com/<number>, or /<number>/<hash> when unlisted), Instagram"
+        " (a post or a reel) or TikTok (tiktok.com/@<account>/video/<number> or"
+        " vm.tiktok.com/<code>)"
     ),
 }
 """A plain-language description of each pattern, used in error messages."""
