@@ -52,6 +52,8 @@ from solise_domain.site_file.sections import (
     ServiceAreaHoursSection,
     ServiceItem,
     ServicesSection,
+    TeamMember,
+    TeamSection,
 )
 from solise_domain.site_file.site import PrimaryAction, SiteFile, Theme
 from solise_domain.themes._contrast import best_on_colour, contrast_ratio, floor_ratio
@@ -134,6 +136,8 @@ __all__ = [
     "SiteFileError",
     "SiteFileIssue",
     "SocialLinks",
+    "TeamMember",
+    "TeamSection",
     "Theme",
     "ThemeColours",
     "ThemeId",

@@ -1163,7 +1163,8 @@
                 "quote_form": "#/$defs/QuoteFormSection",
                 "reviews": "#/$defs/ReviewsSection",
                 "service_area_hours": "#/$defs/ServiceAreaHoursSection",
-                "services": "#/$defs/ServicesSection"
+                "services": "#/$defs/ServicesSection",
+                "team": "#/$defs/TeamSection"
               },
               "propertyName": "type"
             },
@@ -1206,6 +1207,9 @@
               },
               {
                 "$ref": "#/$defs/PriceListSection"
+              },
+              {
+                "$ref": "#/$defs/TeamSection"
               }
             ]
           },
@@ -2092,6 +2096,167 @@
         }
       },
       "title": "SocialLinks",
+      "type": "object"
+    },
+    "TeamMember": {
+      "additionalProperties": false,
+      "description": "One person on the team, as the business names them.\n\nEvery member is a real person the business named, with the role it gave.\nNever invent a person, a role, a qualification or a years-of-experience\nclaim. A name or role the intake does not give is a placeholder.",
+      "properties": {
+        "bio": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A few sentences about them, from the business or the person. No invented qualifications or years of experience."
+        },
+        "name": {
+          "description": "The person's name, as the business gives it.",
+          "oneOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        },
+        "photo_id": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A photo of them, cropped square. Shown only when every member in the section has one."
+        },
+        "role": {
+          "description": "Their role, as the business states it: 'Senior stylist', 'Head chef'.",
+          "oneOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "role"
+      ],
+      "title": "TeamMember",
+      "type": "object"
+    },
+    "TeamSection": {
+      "additionalProperties": false,
+      "description": "The people customers meet: stylists, therapists, chefs, coaches.\n\nMembers are real people named by the business. Never invent a person, a\nrole, a qualification or a years-of-experience claim; a missing name or\nrole is a placeholder, never a guess.",
+      "properties": {
+        "heading": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The section heading."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line under the heading."
+        },
+        "layout": {
+          "description": "grid: a card per person, photo on top. list: compact rows, a small round photo beside the name and role.",
+          "enum": [
+            "grid",
+            "list"
+          ],
+          "type": "string"
+        },
+        "members": {
+          "description": "The people, in display order: one to 24.",
+          "items": {
+            "$ref": "#/$defs/TeamMember"
+          },
+          "maxItems": 24,
+          "minItems": 1,
+          "type": "array"
+        },
+        "type": {
+          "const": "team",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "members"
+      ],
+      "title": "TeamSection",
       "type": "object"
     },
     "Theme": {

@@ -82,6 +82,7 @@ JSON Schema cannot express these, so only `parse_site_file` checks them.
 | `faq` | `accordion`, `two_column` |
 | `location` | `split`, `card` |
 | `price_list` | `columns`, `cards` |
+| `team` | `grid`, `list` |
 
 ## Models
 
@@ -139,7 +140,7 @@ One page of the site.
 | `slug` | text, matching `^([a-z0-9]+(-[a-z0-9]+)*)?$`, at most 60 characters | yes | no | The page's path: empty for the home page, e.g. 'services' otherwise. Never a placeholder. |
 | `nav_label` | text, 1 to 30 characters | yes | no | The page's name in the navigation. |
 | `seo` | [Seo](#seo) | yes | no | Search and link-preview fields. |
-| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), [LocationSection](#locationsection), [PriceListSection](#pricelistsection), at least 1 | yes | no | The page's sections, in order. |
+| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), [LocationSection](#locationsection), [PriceListSection](#pricelistsection), [TeamSection](#teamsection), at least 1 | yes | no | The page's sections, in order. |
 
 ### ImageAsset
 
@@ -404,6 +405,24 @@ missing price is a placeholder, never a guess.
 | `intro` | text, 1 to 300 characters | no | yes | A line under the heading. |
 | `groups` | list of [PriceGroup](#pricegroup), at least 1 | yes | no | The groups, in display order: one to twelve. |
 
+### TeamSection
+
+The people customers meet: stylists, therapists, chefs, coaches.
+
+Members are real people named by the business. Never invent a person, a
+role, a qualification or a years-of-experience claim; a missing name or
+role is a placeholder, never a guess.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
+| `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
+| `type` | `"team"` | yes | no | Always `team`. |
+| `layout` | one of `grid`, `list` | yes | no | grid: a card per person, photo on top. list: compact rows, a small round photo beside the name and role. |
+| `heading` | text, 1 to 120 characters | no | yes | The section heading. |
+| `intro` | text, 1 to 300 characters | no | yes | A line under the heading. |
+| `members` | list of [TeamMember](#teammember), at least 1 | yes | no | The people, in display order: one to 24. |
+
 ### OpeningPeriod
 
 One span of opening time on one weekday.
@@ -469,6 +488,21 @@ A group of items on a price list: 'Starters', 'Gel manicures'.
 | `name` | text, 1 to 60 characters | yes | yes | The group's name. |
 | `note` | text, 1 to 300 characters | no | yes | A line under the name. |
 | `items` | list of [PriceItem](#priceitem), at least 1 | yes | no | The items, in display order: one to forty. |
+
+### TeamMember
+
+One person on the team, as the business names them.
+
+Every member is a real person the business named, with the role it gave.
+Never invent a person, a role, a qualification or a years-of-experience
+claim. A name or role the intake does not give is a placeholder.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `name` | text, 1 to 60 characters | yes | yes | The person's name, as the business gives it. |
+| `role` | text, 1 to 60 characters | yes | yes | Their role, as the business states it: 'Senior stylist', 'Head chef'. |
+| `bio` | text, 1 to 300 characters | no | yes | A few sentences about them, from the business or the person. No invented qualifications or years of experience. |
+| `photo_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | A photo of them, cropped square. Shown only when every member in the section has one. |
 
 ### PriceItem
 

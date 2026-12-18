@@ -279,6 +279,7 @@ export interface Page {
       | FaqSection
       | LocationSection
       | PriceListSection
+      | TeamSection
     ),
     ...(
       | HeroSection
@@ -294,6 +295,7 @@ export interface Page {
       | FaqSection
       | LocationSection
       | PriceListSection
+      | TeamSection
     )[],
   ];
   seo: Seo;
@@ -1051,6 +1053,68 @@ export interface PriceItem {
    * The price as the business writes it, up to 24 characters: '$14', 'from $45', 'Market price'. A fact from the business, never a guess: a placeholder until it is supplied.
    */
   price: string | Placeholder;
+}
+/**
+ * The people customers meet: stylists, therapists, chefs, coaches.
+ *
+ * Members are real people named by the business. Never invent a person, a
+ * role, a qualification or a years-of-experience claim; a missing name or
+ * role is a placeholder, never a guess.
+ */
+export interface TeamSection {
+  /**
+   * The section heading.
+   */
+  heading?: (string | Placeholder) | null;
+  /**
+   * Kept in the file but not rendered.
+   */
+  hidden?: boolean;
+  /**
+   * Unique across the whole site file.
+   */
+  id: string;
+  /**
+   * A line under the heading.
+   */
+  intro?: (string | Placeholder) | null;
+  /**
+   * grid: a card per person, photo on top. list: compact rows, a small round photo beside the name and role.
+   */
+  layout: "grid" | "list";
+  /**
+   * The people, in display order: one to 24.
+   *
+   * @minItems 1
+   * @maxItems 24
+   */
+  members: [TeamMember, ...TeamMember[]];
+  type: "team";
+}
+/**
+ * One person on the team, as the business names them.
+ *
+ * Every member is a real person the business named, with the role it gave.
+ * Never invent a person, a role, a qualification or a years-of-experience
+ * claim. A name or role the intake does not give is a placeholder.
+ */
+export interface TeamMember {
+  /**
+   * A few sentences about them, from the business or the person. No invented qualifications or years of experience.
+   */
+  bio?: (string | Placeholder) | null;
+  /**
+   * The person's name, as the business gives it.
+   */
+  name: string | Placeholder;
+  /**
+   * A photo of them, cropped square. Shown only when every member in the section has one.
+   */
+  photo_id?: string | null;
+  /**
+   * Their role, as the business states it: 'Senior stylist', 'Head chef'.
+   */
+  role: string | Placeholder;
 }
 /**
  * Search and link-preview fields.

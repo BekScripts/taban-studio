@@ -43,6 +43,9 @@ const SCHEMA_RULES = [
   "media-key-traversal.json",
   "rating-not-integer.json",
   "rating-out-of-range.json",
+  "team-bio-too-long.json",
+  "team-no-members.json",
+  "team-too-many-members.json",
   "unknown-field.json",
   "unknown-icon.json",
   "unknown-kind.json",
@@ -121,7 +124,7 @@ describe("generated types", () => {
 
     const types = new Set(sections.map((section) => section.type));
 
-    expect(types.size).toBe(13);
+    expect(types.size).toBe(14);
   });
 });
 

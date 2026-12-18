@@ -34,6 +34,9 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
     "price-group-too-many-items": ("pages[0].sections[1].groups[0].items", "at most 40 items"),
     "price-list-too-many-groups": ("pages[0].sections[1].groups", "at most 12 items"),
     "price-too-long": ("pages[0].sections[1].groups[0].items[0].price", "at most 24 characters"),
+    "team-bio-too-long": ("pages[0].sections[1].members[0].bio", "at most 300 characters"),
+    "team-no-members": ("pages[0].sections[1].members", "at least 1 item"),
+    "team-too-many-members": ("pages[0].sections[1].members", "at most 24 items"),
     "service-areas-missing-on-site": ("business.service_areas", "serves 'on_site'"),
     "unknown-kind": ("business.kind", "'plumbing' is not allowed here"),
     "duplicate-media-id": ("media[1].id", "more than one asset"),
@@ -121,6 +124,9 @@ def test_finds_exactly_the_placeholders_in_the_full_sample() -> None:
             "pages[1].sections[5].groups[0].items[1].price",
             "Owner to confirm the price of a drain survey",
         ),
+        PlaceholderLocation(
+            "pages[1].sections[6].members[1].bio", "Owner to supply a line about Bo"
+        ),
     ]
 
 
@@ -129,4 +135,4 @@ def test_full_sample_uses_every_section_type() -> None:
 
     types = {section["type"] for page in data["pages"] for section in page["sections"]}
 
-    assert len(types) == 13
+    assert len(types) == 14
