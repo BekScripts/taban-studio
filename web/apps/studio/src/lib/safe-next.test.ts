@@ -7,9 +7,10 @@ describe("safeNext", () => {
     ["/", "/"],
     ["/clients", "/clients"],
     ["/clients/42?tab=site", "/clients/42?tab=site"],
-    ["/a/./b/../c", "/a/c"],
-    // Dot segments can't climb out of the app's own origin.
-    ["/../../evil", "/evil"],
+    [
+      "/clients?next=//not-a-path-so-fine",
+      "/clients?next=//not-a-path-so-fine",
+    ],
   ])("keeps the path inside the app %s", (raw, kept) => {
     expect(safeNext(raw)).toBe(kept);
   });
@@ -38,6 +39,21 @@ describe("safeNext", () => {
     ["non-ASCII", "/clientś"],
     ["fragment", "/clients#top"],
     ["too long", `/${"a".repeat(2048)}`],
+    // Normalising any of these would produce //evil.example, another site.
+    ["a dot then two slashes", "/.//evil.example"],
+    ["two dots then two slashes", "/..//evil.example"],
+    ["a folder, dots, then two slashes", "/x/..//evil.example"],
+    ["an encoded dot then two slashes", "/%2e//evil.example"],
+    ["mixed dots then two slashes", "/.%2e//evil.example"],
+    ["a dot, two slashes and user info", "/.//@evil.example"],
+    ["out of the login page", "/login/..//evil.example"],
+    ["upper-case encoded dots", "/%2E%2E//evil.example"],
+    ["two slashes later in the path", "/clients//evil.example"],
+    ["a single dot segment", "/a/./b"],
+    ["a double dot segment", "/a/../b"],
+    ["an encoded dot segment", "/a/%2e/b"],
+    ["a trailing dot segment", "/a/.."],
+    ["dot segments climbing out", "/../../evil"],
     ["the login page", "/login"],
     ["the login page with a query", "/login?next=/"],
     ["a sign-in route", "/auth/sign-in"],

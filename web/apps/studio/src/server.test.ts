@@ -11,6 +11,7 @@
  * far slower than fast ones.
  */
 import { spawn } from "node:child_process";
+import { request as httpRequest } from "node:http";
 import type { ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -285,6 +286,83 @@ async function fake(
     body: body === undefined ? null : JSON.stringify(body),
   });
   return (await response.json()) as Record<string, number>;
+}
+
+/**
+ * A GET sent exactly as written. `fetch` normalises dot segments before
+ * sending, which would hide the very paths these tests attack with.
+ */
+function rawGet(
+  path: string,
+  jar?: Jar,
+): Promise<{
+  readonly status: number;
+  readonly location: string;
+  readonly body: string;
+}> {
+  const url = new URL(origin);
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        host: url.hostname,
+        port: url.port,
+        path,
+        method: "GET",
+        headers:
+          jar !== undefined && jar.size > 0 ? { cookie: jar.header } : {},
+      },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk: string) => (body += chunk));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            location: res.headers.location ?? "",
+            body,
+          });
+        });
+      },
+    );
+    req.once("error", reject);
+    req.end();
+  });
+}
+
+/** Paths that normalise to `//evil.example`, another site, if not refused. */
+const ESCAPES = [
+  "/.//evil.example",
+  "/..//evil.example",
+  "/x/..//evil.example",
+  "/%2e//evil.example",
+  "/.%2e//evil.example",
+  "/.//@evil.example",
+  "/login/..//evil.example",
+];
+
+/**
+ * Every URL a page renders where a browser would follow or submit it. Next.js
+ * also records the page's own address in its hydration data, percent-encoded
+ * inside a script; that is the current location, never a link, so it is not
+ * checked here.
+ */
+function renderedUrls(html: string): string[] {
+  return [
+    ...html.matchAll(
+      /\s(?:href|action|src|formaction|content|value)="([^"]*)"/g,
+    ),
+  ]
+    .map((match) => match[1] ?? "")
+    .filter(
+      (url) =>
+        url.startsWith("/") || /^[a-z]+:/i.test(url) || url.includes("evil"),
+    );
+}
+
+/** Whether a URL the app sent stays on the app. */
+function staysOnApp(url: string): boolean {
+  if (url === "") return true;
+  return new URL(url, origin).origin === origin && !url.startsWith("//");
 }
 
 function sleep(ms: number): Promise<void> {
@@ -601,6 +679,46 @@ describe("signing in", () => {
     expect(target(response)).toBe("/");
   });
 
+  it.each(ESCAPES)(
+    "never sends anyone off the app after signing in: next=%s",
+    async (way) => {
+      const { response } = await signIn(stack.users.member, way);
+
+      expect(target(response)).toBe("/");
+      expect(staysOnApp(response.headers.get("location") ?? "")).toBe(true);
+    },
+  );
+
+  it.each(ESCAPES)(
+    "never sends anyone off the app after a refresh: next=%s",
+    async (way) => {
+      const { jar } = await signIn(stack.users.member);
+
+      const response = await call(
+        `/auth/refresh?next=${encodeURIComponent(way)}`,
+        { jar },
+      );
+
+      expect(response.status).toBe(303);
+      expect(target(response)).toBe("/");
+    },
+  );
+
+  it.each(ESCAPES)(
+    "never puts an outside address in the login form: next=%s",
+    async (way) => {
+      const html = await (
+        await call(`/login?next=${encodeURIComponent(way)}`)
+      ).text();
+
+      expect(html).toContain('name="next" value="/"');
+      for (const url of renderedUrls(html)) {
+        expect([url, staysOnApp(url)]).toEqual([url, true]);
+      }
+      expect(renderedUrls(html).join(" ")).not.toContain("evil.example");
+    },
+  );
+
   it("never renders a way back from the URL except through safeNext", async () => {
     const html = await (
       await call(`/login?next=${encodeURIComponent('"><script>x</script>')}`)
@@ -719,6 +837,30 @@ describe("the session", () => {
     },
     30_000,
   );
+
+  it("never links off the app from the outage page, whatever the path", async () => {
+    const jar = await signInExpiring(stack.users.member);
+    await fake("outage", { mode: "error", keys: true });
+
+    // As a raw path, Next.js normalises each one itself with a same-origin 308
+    // before the proxy runs; as a query value, it reaches the 503 page.
+    const answers = [];
+    for (const way of ESCAPES) {
+      answers.push(await rawGet(way, jar));
+      answers.push(await rawGet(`/?next=${way}`, jar));
+    }
+    await fake("outage", { mode: "none" });
+
+    expect(answers.filter((answer) => answer.status === 503)).toHaveLength(
+      ESCAPES.length,
+    );
+    for (const answer of answers) {
+      expect(staysOnApp(answer.location)).toBe(true);
+      for (const url of renderedUrls(answer.body)) {
+        expect([url, staysOnApp(url)]).toEqual([url, true]);
+      }
+    }
+  }, 120_000);
 
   it("keeps a still-valid session through a Supabase outage, signing nobody out", async () => {
     await fake("token-lifetime", { seconds: 60 });
