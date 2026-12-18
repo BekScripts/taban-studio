@@ -157,6 +157,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: web
 
+      # The web tests call Python: the builder validates site files with it, and
+      # @solise/api-client's end-to-end test starts the API.
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --all-packages --all-groups
+
       - name: lint, format, types, tests
         run: make check-web PNPM=pnpm
 
