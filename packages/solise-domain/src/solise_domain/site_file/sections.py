@@ -13,6 +13,7 @@ from pydantic import Field
 
 from solise_domain.site_file._base import SiteModel
 from solise_domain.site_file._types import (
+    AltText,
     Duration,
     Heading,
     HttpsUrl,
@@ -429,6 +430,55 @@ class VideoSection(_Section):
             yield MediaReference("source.poster_id", self.source.poster_id, IMAGE_ONLY)
 
 
+class BeforeAfterPair(SiteModel):
+    """One job, before and after: two photos of the same thing, and what was done.
+
+    The caption is the business's own words about the job. Never invent a
+    result, a time or a promise ("transformed in one day"): a caption the
+    intake does not give is a placeholder.
+    """
+
+    before_id: Slug = Field(description="The id of the image showing it before.")
+    after_id: Slug = Field(description="The id of the image showing it after.")
+    caption: Fillable[Heading] = Field(
+        description="What was done, as the business states it, up to 120 characters."
+    )
+    before_alt: AltText | None = Field(
+        default=None,
+        description="Alt text for the before image here, in place of the image's own.",
+    )
+    after_alt: AltText | None = Field(
+        default=None,
+        description="Alt text for the after image here, in place of the image's own.",
+    )
+
+
+class BeforeAfterSection(_Section):
+    """Before-and-after photos of the business's work: one to six pairs.
+
+    Each image is labelled "Before" or "After" in text, never only by its
+    position. Captions are facts from the business, never an invented result.
+    """
+
+    type: Literal["before_after"]
+    layout: Literal["wipe", "side_by_side"] = Field(
+        description="wipe: the after photo sweeps across the before as the pair crosses the "
+        "screen (side by side without motion). side_by_side: the two photos next to each "
+        "other (stacked on phones)."
+    )
+    heading: Fillable[Heading] | None = Field(default=None, description="The section heading.")
+    intro: Fillable[ShortText] | None = Field(default=None, description="A line under the heading.")
+    pairs: list[BeforeAfterPair] = Field(
+        min_length=1, max_length=6, description="The pairs, in display order: one to six."
+    )
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield each pair's two images."""
+        for index, pair in enumerate(self.pairs):
+            yield MediaReference(f"pairs[{index}].before_id", pair.before_id, IMAGE_ONLY)
+            yield MediaReference(f"pairs[{index}].after_id", pair.after_id, IMAGE_ONLY)
+
+
 class FaqItem(SiteModel):
     """One question and its answer."""
 
@@ -461,6 +511,7 @@ SECTION_TYPES: tuple[type[_Section], ...] = (
     PriceListSection,
     TeamSection,
     VideoSection,
+    BeforeAfterSection,
 )
 
 Section = Annotated[
@@ -478,7 +529,8 @@ Section = Annotated[
     | LocationSection
     | PriceListSection
     | TeamSection
-    | VideoSection,
+    | VideoSection
+    | BeforeAfterSection,
     Field(discriminator="type"),
 ]
 """Any section, told apart by its `type`."""

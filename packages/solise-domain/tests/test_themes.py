@@ -104,7 +104,7 @@ def test_the_text_pairs_include_primary_on_background_and_surface() -> None:
         (("typography", "heading_face", "size_adjust"), 250, "less than or equal to 200"),
         (("layout", "text_width"), 120, "less than or equal to 90"),
         (("layout", "section_space"), 4, "valid dictionary"),
-        (("shape", "shadow"), "none", "'subtle', 'soft' or 'glow'"),
+        (("shape", "shadow"), "none", "'subtle', 'soft', 'glow' or 'flat'"),
         (("shape", "button_style"), "outline", "'solid' or 'pill'"),
         (("shape", "radius_small"), 2.0, "radius_small must not be larger"),
         (("shape", "button_style"), "ghost", "'solid' or 'pill'"),

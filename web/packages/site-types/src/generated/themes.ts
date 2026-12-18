@@ -121,9 +121,9 @@ export interface ThemeShape {
    */
   radius_small: number;
   /**
-   * How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; glow: a thin ring and a deep shadow, for a dark background.
+   * How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; glow: a thin ring and a deep shadow, for a dark background; flat: no shadow, the card held by its border alone.
    */
-  shadow: "subtle" | "soft" | "glow";
+  shadow: "subtle" | "soft" | "glow" | "flat";
 }
 /**
  * Fonts, line heights and sizes.
@@ -156,6 +156,10 @@ export interface ThemeTypography {
    */
   heading_weight: number;
   scale: TypeScale;
+  /**
+   * The face of headings drawn at subheading size (card titles, people's names, the wordmark, footer titles): heading, or body in bold, for a display face that is only for large sizes.
+   */
+  small_heading_face?: "heading" | "body";
 }
 /**
  * The web font for everything else.
@@ -188,7 +192,9 @@ export interface FontFace {
     | "cormorant"
     | "jost"
     | "playfair-display"
-    | "figtree";
+    | "figtree"
+    | "anton"
+    | "instrument-sans";
   /**
    * The fallback's `line-gap-override`, in percent.
    */
@@ -237,7 +243,9 @@ export interface FontFace1 {
     | "cormorant"
     | "jost"
     | "playfair-display"
-    | "figtree";
+    | "figtree"
+    | "anton"
+    | "instrument-sans";
   /**
    * The fallback's `line-gap-override`, in percent.
    */
@@ -346,7 +354,7 @@ export interface FluidSize6 {
 }
 
 /** The id of a theme in the catalogue. */
-export type ThemeId = "bold" | "clean" | "rich" | "soft" | "warm";
+export type ThemeId = "bold" | "clean" | "editorial" | "rich" | "soft" | "warm";
 
 /** The name of one colour token. */
 export type ColourRole = keyof ThemeColours;
@@ -450,6 +458,7 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
           at_phone: 1.25,
         },
       },
+      small_heading_face: "heading",
     },
   },
   clean: {
@@ -541,6 +550,99 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
           at_phone: 1.25,
         },
       },
+      small_heading_face: "heading",
+    },
+  },
+  editorial: {
+    colours: {
+      accent: "#ffcf33",
+      background: "#f3efe6",
+      border: "#857f73",
+      muted_text: "#4d4a44",
+      on_accent: "#121110",
+      on_primary: "#ffffff",
+      primary: "#b3261e",
+      surface: "#e6dfd0",
+      text: "#121110",
+    },
+    layout: {
+      content_width: 78,
+      section_space: {
+        at_desktop: 6.5,
+        at_phone: 3,
+      },
+      text_width: 62,
+    },
+    scrim: {
+      colour: "#121110",
+      opacity: 0.62,
+      text: "#ffffff",
+    },
+    shape: {
+      button_style: "solid",
+      radius_large: 0,
+      radius_small: 0,
+      shadow: "flat",
+    },
+    space: [0.25, 0.5, 0.75, 1, 1.5, 2.5, 4.5],
+    typography: {
+      body_face: {
+        ascent_override: 94.42,
+        descent_override: 24.33,
+        fallback_font: "Arial",
+        family: "Instrument Sans",
+        file: "instrument-sans",
+        line_gap_override: 0,
+        size_adjust: 102.74,
+        weight_max: 700,
+        weight_min: 400,
+      },
+      body_font:
+        '"Instrument Sans", "Instrument Sans Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      body_line_height: 1.55,
+      heading_face: {
+        ascent_override: 129.7,
+        descent_override: 36.29,
+        fallback_font: "Arial",
+        family: "Anton",
+        file: "anton",
+        line_gap_override: 0,
+        size_adjust: 90.69,
+        weight_max: 400,
+        weight_min: 400,
+      },
+      heading_font:
+        'Anton, "Anton Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      heading_letter_spacing: 0.01,
+      heading_line_height: 1,
+      heading_weight: 400,
+      scale: {
+        body: {
+          at_desktop: 1.0625,
+          at_phone: 1,
+        },
+        display: {
+          at_desktop: 4.5,
+          at_phone: 2.75,
+        },
+        heading: {
+          at_desktop: 3.25,
+          at_phone: 2,
+        },
+        lead: {
+          at_desktop: 1.3125,
+          at_phone: 1.125,
+        },
+        small: {
+          at_desktop: 0.875,
+          at_phone: 0.875,
+        },
+        subheading: {
+          at_desktop: 1.75,
+          at_phone: 1.375,
+        },
+      },
+      small_heading_face: "body",
     },
   },
   rich: {
@@ -632,6 +734,7 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
           at_phone: 1.25,
         },
       },
+      small_heading_face: "heading",
     },
   },
   soft: {
@@ -723,6 +826,7 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
           at_phone: 1.375,
         },
       },
+      small_heading_face: "heading",
     },
   },
   warm: {
@@ -814,6 +918,7 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = {
           at_phone: 1.25,
         },
       },
+      small_heading_face: "heading",
     },
   },
 };
@@ -932,6 +1037,62 @@ export const themeContrast: Readonly<
       foreground: "border",
       minimum: 3,
       ratio: 3.22,
+    },
+  ],
+  editorial: [
+    {
+      background: "background",
+      foreground: "text",
+      minimum: 4.5,
+      ratio: 16.43,
+    },
+    {
+      background: "surface",
+      foreground: "text",
+      minimum: 4.5,
+      ratio: 14.21,
+    },
+    {
+      background: "background",
+      foreground: "muted_text",
+      minimum: 4.5,
+      ratio: 7.69,
+    },
+    {
+      background: "surface",
+      foreground: "muted_text",
+      minimum: 4.5,
+      ratio: 6.65,
+    },
+    {
+      background: "background",
+      foreground: "primary",
+      minimum: 4.5,
+      ratio: 5.69,
+    },
+    {
+      background: "surface",
+      foreground: "primary",
+      minimum: 4.5,
+      ratio: 4.92,
+    },
+    {
+      background: "primary",
+      foreground: "on_primary",
+      minimum: 4.5,
+      ratio: 6.53,
+    },
+    {
+      background: "accent",
+      foreground: "on_accent",
+      minimum: 4.5,
+      ratio: 12.77,
+    },
+    {
+      background: "background",
+      foreground: "border",
+      minimum: 3,
+      ratio: 3.46,
     },
   ],
   rich: [

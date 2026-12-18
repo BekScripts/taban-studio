@@ -68,7 +68,8 @@ def _with_theme(site_data: dict[str, Any], **theme: str) -> dict[str, Any]:
 
 def test_rejects_an_unknown_theme_listing_the_valid_ids(site_data: dict[str, Any]) -> None:
     with pytest.raises(
-        SiteFileError, match=r"theme\.id: 'classic' .* 'clean', 'warm', 'bold', 'soft' or 'rich'"
+        SiteFileError,
+        match=r"theme\.id: 'classic' .* 'clean', 'warm', 'bold', 'soft', 'rich' or 'editorial'",
     ):
         parse_site_file(_with_theme(site_data, id="classic"))
 

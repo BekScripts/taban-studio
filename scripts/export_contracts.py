@@ -21,6 +21,7 @@ from pathlib import Path
 
 from solise_domain import (
     CONTRAST_PAIRS,
+    PALETTES,
     THEMES,
     FontFace,
     Theme,
@@ -28,6 +29,7 @@ from solise_domain import (
     apply_overrides,
     contrast_checks,
     floor_ratio,
+    palette_tokens,
     parse_site_file,
     scrim_contrast,
     site_file_json_schema,
@@ -128,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--docs", type=Path, help="write the site file reference page here")
     parser.add_argument("--themes", type=Path, help="write the theme catalogue here")
     parser.add_argument("--theme-schema", type=Path, help="write the theme tokens schema here")
+    parser.add_argument("--palettes", type=Path, help="write the palette catalogue here")
     parser.add_argument("--theme-cases", type=Path, help="write the override parity cases here")
     parser.add_argument("--theme-docs", type=Path, help="write the themes reference page here")
     parser.add_argument(
@@ -136,7 +139,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     schema = site_file_json_schema()
-    outputs = (args.schema, args.docs, args.themes, args.theme_schema, args.theme_cases)
+    outputs = (
+        args.schema,
+        args.docs,
+        args.themes,
+        args.theme_schema,
+        args.theme_cases,
+        args.palettes,
+    )
     if all(path is None for path in (*outputs, args.theme_docs)):
         print(_json(schema), end="")
         return 0
@@ -150,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         _write(args.themes, _json(theme_catalogue()))
     if args.theme_schema is not None:
         _write(args.theme_schema, _json(theme_tokens_json_schema()))
+    if args.palettes is not None:
+        _write(args.palettes, _json(palette_catalogue()))
     if args.theme_cases is not None:
         _write(args.theme_cases, _json(override_cases(sorted(args.examples.glob("*.json")))))
     if args.theme_docs is not None:
@@ -371,7 +383,17 @@ DERIVED_PROPERTIES: tuple[tuple[str, str], ...] = (
     (
         "--shadow-card",
         "`subtle`: a faint shadow. `soft`: a wider, softer one. "
-        "`glow`: a one-pixel ring in the border colour and a deep shadow.",
+        "`glow`: a one-pixel ring in the border colour and a deep shadow. "
+        "`flat`: none; the card is held by its border.",
+    ),
+    (
+        "--font-small-heading",
+        "`small_heading_face`: `heading_font`, or `body_font` for a display face kept to "
+        "large sizes. For headings at subheading size, the wordmark and footer titles.",
+    ),
+    (
+        "--small-heading-weight",
+        "`heading_weight`, or 700 when `small_heading_face` is `body`.",
     ),
     (
         "--color-scrim",
@@ -383,7 +405,11 @@ DERIVED_PROPERTIES: tuple[tuple[str, str], ...] = (
         "--color-scrim-solid",
         "`scrim.colour` with no transparency: the button's text on the scrim.",
     ),
-    ("--shadow-card-hover", "The same shadow, deeper: for a card or button under the pointer."),
+    (
+        "--shadow-card-hover",
+        "The same shadow, deeper: for a card or button under the pointer. `flat`: a "
+        "two-pixel ring in the text colour.",
+    ),
 )
 """Properties computed from `shape.button_style` and `shape.shadow`, which are
 choices rather than values."""
@@ -490,6 +516,49 @@ def theme_catalogue() -> JsonObject:
     }
 
 
+def palette_catalogue() -> JsonObject:
+    """Return every palette, with the colours and scrim it gives each theme it is made for.
+
+    The TypeScript side draws a palette from these resolved colours and never
+    derives them itself.
+
+    Returns:
+        `{id: {"mood", "tone", "deep", "accent", "themes": {theme: {"colours",
+        "scrim", "contrast"}}}}`, ratios rounded down to two decimal places.
+    """
+    catalogue: JsonObject = {}
+    for palette_id, palette in PALETTES.items():
+        themes: JsonObject = {}
+        for theme_id in palette.themes:
+            tokens = palette_tokens(palette_id, theme_id)
+            over_white, over_black = scrim_contrast(tokens)
+            themes[theme_id] = {
+                "colours": tokens.colours.model_dump(mode="json"),
+                "scrim": tokens.scrim.model_dump(mode="json"),
+                "contrast": [
+                    {
+                        "foreground": check.foreground,
+                        "background": check.background,
+                        "ratio": floor_ratio(check.ratio),
+                        "minimum": check.minimum,
+                    }
+                    for check in contrast_checks(tokens)
+                ],
+                "scrim_contrast": {
+                    "over_white": floor_ratio(over_white),
+                    "over_black": floor_ratio(over_black),
+                },
+            }
+        catalogue[palette_id] = {
+            "mood": palette.mood,
+            "tone": palette.tone,
+            "deep": palette.deep,
+            "accent": palette.accent,
+            "themes": themes,
+        }
+    return catalogue
+
+
 def override_cases(samples: list[Path]) -> list[JsonObject]:
     """List theme choices with the colours Python resolves them to.
 
@@ -507,6 +576,18 @@ def override_cases(samples: list[Path]) -> list[JsonObject]:
     for path in samples:
         site = parse_site_file(json.loads(path.read_text(encoding="utf-8")))
         themes.append((f"sample {path.name}", site.theme))
+    for palette_id, palette in PALETTES.items():
+        for theme_id in palette.themes:
+            themes.append(
+                (f"{theme_id} palette {palette_id}", Theme(id=theme_id, palette=palette_id))
+            )
+        first = palette.themes[0]
+        themes.append(
+            (
+                f"{first} palette {palette_id} accent #00ff00",
+                Theme(id=first, palette=palette_id, accent_colour="#00ff00"),
+            )
+        )
     for theme_id in THEMES:
         for colour in EDGE_OVERRIDE_COLOURS:
             themes.append(
@@ -518,7 +599,7 @@ def override_cases(samples: list[Path]) -> list[JsonObject]:
             "name": name,
             "theme": theme.model_dump(mode="json", exclude_none=True),
             "colours": apply_overrides(
-                theme.id, theme.primary_colour, theme.accent_colour
+                theme.id, theme.primary_colour, theme.accent_colour, palette=theme.palette
             ).colours.model_dump(mode="json"),
         }
         for name, theme in themes
@@ -553,7 +634,56 @@ def render_theme_reference() -> str:
     lines += ["", THEME_RULES.format(pairs="\n".join(pairs)).rstrip(), "", "## The themes", ""]
     for theme_id in THEMES:
         lines += _theme_section(theme_id)
+    lines += _palette_section()
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _palette_section() -> list[str]:
+    lines = [
+        "## Palettes",
+        "",
+        "A site file's `theme.palette` draws its theme in one of these palettes (ADR 0017): "
+        "the theme keeps its fonts, shapes and spacing, and takes its colours and scrim from "
+        "the palette. Each palette is made for the themes listed, and every pair listed "
+        "passes every contrast pair and the scrim checks. A primary or accent override "
+        "applies on top.",
+        "",
+        "| Palette | Mood | Tone | Deep | Accent | Made for |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    lines += [
+        _row(
+            f"`{palette_id}`",
+            palette.mood,
+            f"`{palette.tone}`",
+            f"`{palette.deep}`",
+            f"`{palette.accent}`",
+            ", ".join(f"`{theme}`" for theme in palette.themes),
+        )
+        for palette_id, palette in PALETTES.items()
+    ]
+    for palette_id, palette in PALETTES.items():
+        lines += ["", f"### `{palette_id}`", ""]
+        lines += ["| Theme | Colours | Weakest pair | Scrim over white / black |"]
+        lines += ["| --- | --- | --- | --- |"]
+        for theme_id in palette.themes:
+            tokens = palette_tokens(palette_id, theme_id)
+            checks = contrast_checks(tokens)
+            weakest = min(checks, key=lambda check: check.ratio / check.minimum)
+            over_white, over_black = scrim_contrast(tokens)
+            colours = ", ".join(
+                f"{role} `{value}`" for role, value in tokens.colours.model_dump().items()
+            )
+            lines.append(
+                _row(
+                    f"`{theme_id}`",
+                    colours,
+                    f"`{weakest.foreground}` on `{weakest.background}` "
+                    f"{floor_ratio(weakest.ratio):.2f}:1",
+                    f"{floor_ratio(over_white):.2f} / {floor_ratio(over_black):.2f}",
+                )
+            )
+    return lines
 
 
 def _theme_section(theme_id: ThemeId) -> list[str]:

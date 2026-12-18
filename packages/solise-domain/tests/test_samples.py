@@ -52,6 +52,11 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
         "an absolute https:// URL",
     ),
     "video-section-image-media": ("pages[0].sections[1].source.media_id", "needs video"),
+    "unknown-palette": ("theme.palette", "'neon' is not allowed here"),
+    "palette-not-allowed": ("theme.palette", "is not made for the 'rich' theme"),
+    "before-after-too-many-pairs": ("pages[0].sections[1].pairs", "at most 6 items"),
+    "before-after-same-image": ("pages[0].sections[1].pairs[0].after_id", "the same image"),
+    "before-after-video": ("pages[0].sections[1].pairs[0].after_id", "needs image"),
     "team-bio-too-long": ("pages[0].sections[1].members[0].bio", "at most 300 characters"),
     "team-no-members": ("pages[0].sections[1].members", "at least 1 item"),
     "team-too-many-members": ("pages[0].sections[1].members", "at most 24 items"),
@@ -148,6 +153,9 @@ def test_finds_exactly_the_placeholders_in_the_full_sample() -> None:
         PlaceholderLocation(
             "pages[1].sections[7].text", "Owner to supply a line about the van tour"
         ),
+        PlaceholderLocation(
+            "pages[1].sections[8].pairs[1].caption", "Owner to describe the second job"
+        ),
     ]
 
 
@@ -156,4 +164,4 @@ def test_full_sample_uses_every_section_type() -> None:
 
     types = {section["type"] for page in data["pages"] for section in page["sections"]}
 
-    assert len(types) == 15
+    assert len(types) == 16

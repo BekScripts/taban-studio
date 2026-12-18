@@ -302,6 +302,7 @@ export interface Page {
       | PriceListSection
       | TeamSection
       | VideoSection
+      | BeforeAfterSection
     ),
     ...(
       | HeroSection
@@ -319,6 +320,7 @@ export interface Page {
       | PriceListSection
       | TeamSection
       | VideoSection
+      | BeforeAfterSection
     )[],
   ];
   seo: Seo;
@@ -1210,6 +1212,90 @@ export interface VideoLink {
   url: string;
 }
 /**
+ * Before-and-after photos of the business's work: one to six pairs.
+ *
+ * Each image is labelled "Before" or "After" in text, never only by its
+ * position. Captions are facts from the business, never an invented result.
+ */
+export interface BeforeAfterSection {
+  /**
+   * The section heading.
+   */
+  heading?: (string | Placeholder) | null;
+  /**
+   * Kept in the file but not rendered.
+   */
+  hidden?: boolean;
+  /**
+   * Unique across the whole site file.
+   */
+  id: string;
+  /**
+   * A line under the heading.
+   */
+  intro?: (string | Placeholder) | null;
+  /**
+   * wipe: the after photo sweeps across the before as the pair crosses the screen (side by side without motion). side_by_side: the two photos next to each other (stacked on phones).
+   */
+  layout: "wipe" | "side_by_side";
+  /**
+   * The pairs, in display order: one to six.
+   *
+   * @minItems 1
+   * @maxItems 6
+   */
+  pairs:
+    | [BeforeAfterPair]
+    | [BeforeAfterPair, BeforeAfterPair]
+    | [BeforeAfterPair, BeforeAfterPair, BeforeAfterPair]
+    | [BeforeAfterPair, BeforeAfterPair, BeforeAfterPair, BeforeAfterPair]
+    | [
+        BeforeAfterPair,
+        BeforeAfterPair,
+        BeforeAfterPair,
+        BeforeAfterPair,
+        BeforeAfterPair,
+      ]
+    | [
+        BeforeAfterPair,
+        BeforeAfterPair,
+        BeforeAfterPair,
+        BeforeAfterPair,
+        BeforeAfterPair,
+        BeforeAfterPair,
+      ];
+  type: "before_after";
+}
+/**
+ * One job, before and after: two photos of the same thing, and what was done.
+ *
+ * The caption is the business's own words about the job. Never invent a
+ * result, a time or a promise ("transformed in one day"): a caption the
+ * intake does not give is a placeholder.
+ */
+export interface BeforeAfterPair {
+  /**
+   * Alt text for the after image here, in place of the image's own.
+   */
+  after_alt?: string | null;
+  /**
+   * The id of the image showing it after.
+   */
+  after_id: string;
+  /**
+   * Alt text for the before image here, in place of the image's own.
+   */
+  before_alt?: string | null;
+  /**
+   * The id of the image showing it before.
+   */
+  before_id: string;
+  /**
+   * What was done, as the business states it, up to 120 characters.
+   */
+  caption: string | Placeholder;
+}
+/**
  * Search and link-preview fields.
  */
 export interface Seo {
@@ -1237,11 +1323,30 @@ export interface Theme {
   /**
    * The theme's id: one of the themes in the catalogue.
    */
-  id: "clean" | "warm" | "bold" | "soft" | "rich";
+  id: "clean" | "warm" | "bold" | "soft" | "rich" | "editorial";
   /**
    * How sections move as the visitor scrolls. none: nothing moves. subtle: blocks and cards fade up a little as they come into view. lively: further, with a stagger across cards and a slow parallax on a cover hero's picture. Never for visitors who ask for reduced motion. Left out, it is none, so existing files do not change; a new site is written with subtle.
    */
   motion?: "none" | "subtle" | "lively";
+  /**
+   * A palette from the catalogue to draw the theme in: its colours and scrim come from the palette; its fonts, shapes and spacing stay. Each palette is made for some themes only. Left out, the theme's own colours. A primary or accent override applies on top.
+   */
+  palette?:
+    | (
+        | "harbour"
+        | "sage"
+        | "mint"
+        | "terracotta"
+        | "honey"
+        | "clay"
+        | "moss"
+        | "noir"
+        | "plum"
+        | "signal"
+        | "candy"
+        | "clinic"
+      )
+    | null;
   /**
    * Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface.
    */

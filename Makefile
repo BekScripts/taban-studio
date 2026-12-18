@@ -30,6 +30,7 @@ CONTRACTS_OUT ?= $(CURDIR)
 CONTRACT_PATHS := contracts/site-file.schema.json docs/reference/site-file.md \
                   contracts/themes.json contracts/theme-tokens.schema.json \
                   contracts/theme-override-cases.json docs/reference/themes.md \
+                  contracts/palettes.json \
                   web/packages/site-types/src/generated
 
 help:  ## Show this help
@@ -68,6 +69,7 @@ contracts:  ## Regenerate the site file and theme contracts, their reference pag
 	  --themes "$(CONTRACTS_OUT)/contracts/themes.json" \
 	  --theme-schema "$(CONTRACTS_OUT)/contracts/theme-tokens.schema.json" \
 	  --theme-cases "$(CONTRACTS_OUT)/contracts/theme-override-cases.json" \
+	  --palettes "$(CONTRACTS_OUT)/contracts/palettes.json" \
 	  --theme-docs "$(CONTRACTS_OUT)/docs/reference/themes.md" \
 	  --examples "$(CURDIR)/contracts/examples/valid"
 	$(WEB) --filter @solise/site-types run generate \
@@ -75,6 +77,7 @@ contracts:  ## Regenerate the site file and theme contracts, their reference pag
 	  --example "$(CURDIR)/contracts/examples/valid/full.json" \
 	  --themes "$(CONTRACTS_OUT)/contracts/themes.json" \
 	  --theme-schema "$(CONTRACTS_OUT)/contracts/theme-tokens.schema.json" \
+	  --palettes "$(CONTRACTS_OUT)/contracts/palettes.json" \
 	  --out "$(CONTRACTS_OUT)/web/packages/site-types/src/generated"
 
 check-contracts:  ## Fail if a generated contract file is stale (does not touch your files)

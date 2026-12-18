@@ -150,7 +150,8 @@
             "at_desktop": 1.625,
             "at_phone": 1.25
           }
-        }
+        },
+        "small_heading_face": "heading"
       }
     }
   },
@@ -305,7 +306,164 @@
             "at_desktop": 1.5,
             "at_phone": 1.25
           }
-        }
+        },
+        "small_heading_face": "heading"
+      }
+    }
+  },
+  "editorial": {
+    "contrast": [
+      {
+        "background": "background",
+        "foreground": "text",
+        "minimum": 4.5,
+        "ratio": 16.43
+      },
+      {
+        "background": "surface",
+        "foreground": "text",
+        "minimum": 4.5,
+        "ratio": 14.21
+      },
+      {
+        "background": "background",
+        "foreground": "muted_text",
+        "minimum": 4.5,
+        "ratio": 7.69
+      },
+      {
+        "background": "surface",
+        "foreground": "muted_text",
+        "minimum": 4.5,
+        "ratio": 6.65
+      },
+      {
+        "background": "background",
+        "foreground": "primary",
+        "minimum": 4.5,
+        "ratio": 5.69
+      },
+      {
+        "background": "surface",
+        "foreground": "primary",
+        "minimum": 4.5,
+        "ratio": 4.92
+      },
+      {
+        "background": "primary",
+        "foreground": "on_primary",
+        "minimum": 4.5,
+        "ratio": 6.53
+      },
+      {
+        "background": "accent",
+        "foreground": "on_accent",
+        "minimum": 4.5,
+        "ratio": 12.77
+      },
+      {
+        "background": "background",
+        "foreground": "border",
+        "minimum": 3.0,
+        "ratio": 3.46
+      }
+    ],
+    "tokens": {
+      "colours": {
+        "accent": "#ffcf33",
+        "background": "#f3efe6",
+        "border": "#857f73",
+        "muted_text": "#4d4a44",
+        "on_accent": "#121110",
+        "on_primary": "#ffffff",
+        "primary": "#b3261e",
+        "surface": "#e6dfd0",
+        "text": "#121110"
+      },
+      "layout": {
+        "content_width": 78.0,
+        "section_space": {
+          "at_desktop": 6.5,
+          "at_phone": 3.0
+        },
+        "text_width": 62
+      },
+      "scrim": {
+        "colour": "#121110",
+        "opacity": 0.62,
+        "text": "#ffffff"
+      },
+      "shape": {
+        "button_style": "solid",
+        "radius_large": 0.0,
+        "radius_small": 0.0,
+        "shadow": "flat"
+      },
+      "space": [
+        0.25,
+        0.5,
+        0.75,
+        1.0,
+        1.5,
+        2.5,
+        4.5
+      ],
+      "typography": {
+        "body_face": {
+          "ascent_override": 94.42,
+          "descent_override": 24.33,
+          "fallback_font": "Arial",
+          "family": "Instrument Sans",
+          "file": "instrument-sans",
+          "line_gap_override": 0.0,
+          "size_adjust": 102.74,
+          "weight_max": 700,
+          "weight_min": 400
+        },
+        "body_font": "\"Instrument Sans\", \"Instrument Sans Fallback\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "body_line_height": 1.55,
+        "heading_face": {
+          "ascent_override": 129.7,
+          "descent_override": 36.29,
+          "fallback_font": "Arial",
+          "family": "Anton",
+          "file": "anton",
+          "line_gap_override": 0.0,
+          "size_adjust": 90.69,
+          "weight_max": 400,
+          "weight_min": 400
+        },
+        "heading_font": "Anton, \"Anton Fallback\", system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "heading_letter_spacing": 0.01,
+        "heading_line_height": 1.0,
+        "heading_weight": 400,
+        "scale": {
+          "body": {
+            "at_desktop": 1.0625,
+            "at_phone": 1.0
+          },
+          "display": {
+            "at_desktop": 4.5,
+            "at_phone": 2.75
+          },
+          "heading": {
+            "at_desktop": 3.25,
+            "at_phone": 2.0
+          },
+          "lead": {
+            "at_desktop": 1.3125,
+            "at_phone": 1.125
+          },
+          "small": {
+            "at_desktop": 0.875,
+            "at_phone": 0.875
+          },
+          "subheading": {
+            "at_desktop": 1.75,
+            "at_phone": 1.375
+          }
+        },
+        "small_heading_face": "body"
       }
     }
   },
@@ -460,7 +618,8 @@
             "at_desktop": 1.5,
             "at_phone": 1.25
           }
-        }
+        },
+        "small_heading_face": "heading"
       }
     }
   },
@@ -615,7 +774,8 @@
             "at_desktop": 1.75,
             "at_phone": 1.375
           }
-        }
+        },
+        "small_heading_face": "heading"
       }
     }
   },
@@ -770,7 +930,8 @@
             "at_desktop": 1.5,
             "at_phone": 1.25
           }
-        }
+        },
+        "small_heading_face": "heading"
       }
     }
   }

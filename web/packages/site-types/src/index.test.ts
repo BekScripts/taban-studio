@@ -52,6 +52,8 @@ const SCHEMA_RULES = [
   "unknown-icon.json",
   "unknown-kind.json",
   "unknown-motion.json",
+  "unknown-palette.json",
+  "before-after-too-many-pairs.json",
   "unknown-schema-version.json",
   "unknown-theme.json",
   "video-link-not-a-provider.json",
@@ -75,6 +77,8 @@ const SCHEMA_RULES = [
 // - a primary colour override must reach 4.5:1 against the theme's background
 //   and surface
 // - a video section's file must be a video with a poster
+// - a palette must be made for the theme; a before-and-after pair needs two
+//   different images
 const PYTHON_ONLY = [
   "address-missing-at-location.json",
   "location-on-site.json",
@@ -93,6 +97,9 @@ const PYTHON_ONLY = [
   "unknown-poster-in-video.json",
   "video-file-without-poster.json",
   "video-section-image-media.json",
+  "palette-not-allowed.json",
+  "before-after-same-image.json",
+  "before-after-video.json",
 ];
 
 describe("valid samples", () => {
@@ -137,7 +144,7 @@ describe("generated types", () => {
 
     const types = new Set(sections.map((section) => section.type));
 
-    expect(types.size).toBe(15);
+    expect(types.size).toBe(16);
   });
 });
 
@@ -165,6 +172,7 @@ describe("generated themes", () => {
     expect(fromThemes.sort()).toEqual([
       "bold",
       "clean",
+      "editorial",
       "rich",
       "soft",
       "warm",

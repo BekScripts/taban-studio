@@ -21,7 +21,7 @@ from solise_domain.themes.tokens import (
     TypeScale,
 )
 
-ThemeId = Literal["clean", "warm", "bold", "soft", "rich"]
+ThemeId = Literal["clean", "warm", "bold", "soft", "rich", "editorial"]
 """The id of a theme in `THEMES`. A site file's `theme.id` must be one of these."""
 
 SYSTEM_SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -119,6 +119,32 @@ FIGTREE = FontFace(
     size_adjust=100.72,
     ascent_override=94.32,
     descent_override=24.82,
+    line_gap_override=0,
+)
+
+
+ANTON = FontFace(
+    family="Anton",
+    file="anton",
+    weight_min=400,
+    weight_max=400,
+    fallback_font="Arial",
+    size_adjust=90.69,
+    ascent_override=129.7,
+    descent_override=36.29,
+    line_gap_override=0,
+)
+"""A condensed poster face, one weight. Only for headings drawn at 24px or more
+on a phone: smaller headings in its theme use the body face in bold."""
+INSTRUMENT_SANS = FontFace(
+    family="Instrument Sans",
+    file="instrument-sans",
+    weight_min=400,
+    weight_max=700,
+    fallback_font="Arial",
+    size_adjust=102.74,
+    ascent_override=94.42,
+    descent_override=24.33,
     line_gap_override=0,
 )
 
@@ -317,7 +343,56 @@ _RICH = ThemeTokens(
     layout=ThemeLayout(content_width=72, section_space=_size(2.75, 5), text_width=68),
 )
 
+# Poster-style: fashion, barbers, tattoo studios, boutiques and bold brands.
+# Oversized condensed headlines, tight leading, square corners and flat colour
+# blocks on newsprint cream.
+_EDITORIAL = ThemeTokens(
+    colours=ThemeColours(
+        background="#f3efe6",
+        surface="#e6dfd0",
+        text="#121110",
+        muted_text="#4d4a44",
+        border="#857f73",
+        primary="#b3261e",
+        on_primary="#ffffff",
+        accent="#ffcf33",
+        on_accent="#121110",
+    ),
+    scrim=ThemeScrim(colour="#121110", opacity=0.62, text="#ffffff"),
+    typography=ThemeTypography(
+        heading_font=_stack(ANTON, SYSTEM_SANS),
+        body_font=_stack(INSTRUMENT_SANS, SYSTEM_SANS),
+        heading_face=ANTON,
+        body_face=INSTRUMENT_SANS,
+        heading_weight=400,
+        body_line_height=1.55,
+        heading_line_height=1.0,
+        heading_letter_spacing=0.01,
+        # Anton is for large headings only: a heading at subheading size
+        # (22px on a phone) is set in Instrument Sans, bold.
+        small_heading_face="body",
+        scale=TypeScale(
+            small=_size(0.875, 0.875),
+            body=_size(1, 1.0625),
+            lead=_size(1.125, 1.3125),
+            subheading=_size(1.375, 1.75),
+            heading=_size(2.0, 3.25),
+            display=_size(2.75, 4.5),
+        ),
+    ),
+    space=(0.25, 0.5, 0.75, 1, 1.5, 2.5, 4.5),
+    shape=ThemeShape(radius_small=0, radius_large=0, button_style="solid", shadow="flat"),
+    layout=ThemeLayout(content_width=78, section_space=_size(3, 6.5), text_width=62),
+)
+
 THEMES: Mapping[ThemeId, ThemeTokens] = MappingProxyType(
-    {"clean": _CLEAN, "warm": _WARM, "bold": _BOLD, "soft": _SOFT, "rich": _RICH}
+    {
+        "clean": _CLEAN,
+        "warm": _WARM,
+        "bold": _BOLD,
+        "soft": _SOFT,
+        "rich": _RICH,
+        "editorial": _EDITORIAL,
+    }
 )
 """Every theme, keyed by id. Read-only."""
