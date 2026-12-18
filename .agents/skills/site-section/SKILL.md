@@ -28,7 +28,8 @@ const html = await renderPage(site, "", {
 | `src/css/build.ts` | the only module that calls Tailwind |
 | `src/fill.tsx`, `src/placeholders.ts` | placeholder display and the publish guard |
 | `src/format.ts` | phone numbers, opening hours, page links |
-| `src/media.ts` | the still image for a media id (a video shows its poster) |
+| `src/media.ts` | the still image for a media id (a video shows its poster), and the page's background video |
+| `src/hero-video-script.ts` | the one script a site may carry: the background video's pause and play button (ADR 0015) |
 | `src/layouts.ts` | each type's two layouts, and `withOtherLayouts` for tests and the preview |
 | `src/fonts.ts` | which font files a theme needs, and the `@font-face` rules (ADR 0012) |
 | `src/icons/generated.ts` | GENERATED: the icons' drawing data |
@@ -60,7 +61,9 @@ These are fixed. If a design cannot meet one, stop and ask.
 - **Static HTML, no client JavaScript.** Nothing is hydrated. Interaction is
   HTML and CSS only: `<details>` for menus and FAQs, CSS scroll snap for a
   carousel. Never a `<script>`, an event handler or a hook that needs a
-  browser.
+  browser. The one exception is the hero video script (ADR 0015), on a page
+  whose first section is a `cover` hero with a background video; it has
+  rules of its own (below), and no section may add another.
 - **Theme tokens only.** Style with the utilities in `styles.css`, which
   point at `themeVariables()`'s properties: `bg-surface`, `text-muted-text`,
   `p-3` to `p-7` (`--space-1` to `--space-7`), `py-section` for a section's
@@ -99,7 +102,9 @@ These are fixed. If a design cannot meet one, stop and ask.
   section: it is the page's largest first-screen element, so it passes
   `priority` and loads eagerly with `fetchpriority="high"`. No other image
   sets `priority`, and a test checks the page has at most one. In the hero
-  a video shows its poster image only (`stillImageId` in `src/media.ts`).
+  a video's poster is the picture (`stillImageId` in `src/media.ts`); a
+  first-section cover hero may also play it as a background video, over
+  the poster (below).
 - **Say how wide an image is drawn.** The builder's resolver returns each
   image at several widths (`srcSet`), and the browser picks one from the
   `sizes` value. `Image` defaults to the full screen width; an image drawn
@@ -421,6 +426,97 @@ area and hours section and `location`.
   whole period: the footer is one column on phones, two from `md:` and three
   only from `lg:`.
 
+### Video
+
+`video` features one video, and never plays it by itself.
+
+- **A file** from the site's media: the browser's own player, `controls
+  preload="none" playsinline`, never `autoplay`, `loop` or `muted`, with
+  its poster and, when the video has captions, a `<track kind="captions">`
+  (off until the viewer turns it on). Its accessible name is the video's
+  alt text. The site file rules require a poster.
+- **A YouTube or Vimeo link**: the local poster under a round play button,
+  one plain link (`target="_blank" rel="noopener noreferrer"`) with
+  screen-reader text "Play the video on YouTube (opens in a new tab)", and
+  "Opens on YouTube" under it. **Nothing from the provider loads**: no
+  frame, no thumbnail, no script. Only the providers' documented addresses
+  are valid.
+- `wide`: the heading and text in a centred column, the video across the
+  content width below. `split`: the text beside the video from `md:`,
+  above it on phones. Without a heading, "Video" for screen readers.
+- Every player is `VideoPlayer` (`src/blocks/video.tsx`): the gallery's too.
+  A poster loads as soon as the page does, wherever it sits, so `posterSrc`
+  picks the smallest variant at least as wide as it is drawn (1200px wide,
+  800px split or in the gallery).
+
+### A background video in the cover hero
+
+A `cover` hero that is the page's **first visible section**, whose media is
+a video **with a poster**, gets a background video (ADR 0015):
+
+- The poster is the hero's picture, exactly as a photograph would be: eager,
+  high priority, with its `srcset`. It is the page's largest first-screen
+  element, and the hero looks finished with it alone.
+- Over it, under the scrim, `<video data-hero-video muted loop playsinline
+  preload="none" hidden aria-hidden="true">`, with no `autoplay` and no
+  controls, and `motion-reduce:hidden`.
+- In the hero's corner, `<button data-video-toggle hidden>`: tap-sized,
+  filled and lettered like the scrim button (`bg-on-scrim text-scrim-solid
+  border-on-scrim focus-visible:outline-on-scrim`), so it shows over any
+  frame. Its contrast is tested in every theme in `backdrop.test.ts`.
+- `renderPage` inlines `HERO_VIDEO_SCRIPT` into the page's `<script
+  data-hero-video>` slot. After `load`, unless the visitor asks for reduced
+  motion or saves data, it plays the video and un-hides it and the button;
+  the button pauses and plays it. Without the script nothing moves.
+- A cover hero further down the page, or a `split` or `centered` hero, shows
+  the video's poster only.
+
+### Scroll motion
+
+`theme.motion` is `none` (also when absent), `subtle` or `lively`. It is
+CSS only (`motion-subtle`, `motion-lively`, `motion-parallax` in
+`styles.css`), driven by scroll, never by time.
+
+- `Section` puts the motion class on its content wrapper, for every section
+  but the page's first visible one. The shell never moves. A `bleed`
+  section (a full-width band) has no wrapper, so it does not move.
+- What moves: each block directly inside the wrapper, and each card of a
+  list marked **`data-cards`** in place of the list. Mark every list of
+  cards, tiles, rows or gallery tiles with `data-cards`; leave scrolling
+  rows (the carousel) unmarked.
+- **Text never fades.** Blocks and cards rise into place (`translate`);
+  only `img` and `video` also fade. A block caught on the edge of the first
+  screen at load keeps its full contrast.
+- Every effect is inside `@supports (animation-timeline: view()) and
+  (animation-range: …)` and `@media (prefers-reduced-motion:
+  no-preference)`: without support, or for reduced motion, nothing applies
+  and everything is in its final place.
+- An element finishes within its first 5rem on screen (`animation-range:
+  entry 0% entry min(100%, 5rem)`), or once wholly on screen if shorter. On
+  phones "on screen" ends at the action bar: `view()` measures from the
+  page's scroll padding.
+- `lively` rises further, staggers each row's second and third card, and
+  drifts a first-section cover hero's picture (`motion-parallax`, scaled
+  1.08, `translate` only).
+- Only `opacity`, `translate` and `scale` are animated. The keyframes are
+  `@theme` keys, so a page without motion carries none of this CSS.
+- `make check-reflow` scrolls every page with motion at 375px and 1280px and
+  fails if an element shown enough to be finished is not; if anything runs
+  at load; if the same effect nests; if the first section or the shell
+  moves; or if anything moves with reduced motion, or with the page's
+  `@supports` conditions made false (Chrome cannot switch the feature off,
+  so the check rewrites the conditions in the loaded page, as a browser
+  without support reads them).
+
+### Size budgets
+
+The builder fails, naming the media and the file, when a file is over its
+budget (`BUDGETS` in `apps/builder/src/media.ts`): a background video 4 MB,
+a section or gallery video 8 MB, each WebP the build writes for an image
+(posters included) 300 KB, a captions file 100 KB (and it must begin with
+`WEBVTT`). A video that is a background video anywhere meets the background
+budget.
+
 ### Team
 
 `team` shows the people customers meet: each member's name, role and, if
@@ -607,6 +703,8 @@ Internal to the package (`src/blocks/index.ts`); they work only inside
 | `Button` | `href?`, `children`, `variant?` (`primary`, `secondary`, `inverse`, `scrim`), `full?` | a link drawn with the theme's `--button-*` properties. Without `href` it is a form's submit `<button>`, drawn the same. `inverse` is for a primary-colour background: an `on_primary` fill, primary text, and an `on_primary` focus outline |
 | `Image` | `mediaId`, `priority?`, `fit?` (`natural`, `cover`), `sizes?`, `className?` | an image through `resolveMedia`, lazy unless `priority`, with `srcset` and `sizes` when the resolver gives several widths. `cover` fills the frame behind its content |
 | `Backdrop` | `mediaId`, `panel`, `belowOnPhones?`, `priority?`, `frameClassName?`, `panelClassName?`, `children` | content over a picture, on a solid panel from `PANELS`. `belowOnPhones` puts the picture under the content on phones. Hero and cta band |
+| `VideoPlayer` | `asset`, `posterWidth`, `className` | a video with the browser's controls, `preload="none"`, its poster at about `posterWidth`, and its captions track. Gallery and video section |
+| `posterSrc(image, width)` | | the address of an image's variant for a `poster`: the smallest at least `width` wide |
 | `OpeningHoursList` | `hours` | Monday to Sunday, one unbreakable line per period, then the note: two columns from `md:`, rows that may wrap on phones. Footer, service area and hours, and location |
 | `ServiceAreaList` | `areas` | the service areas, in order. Footer and service area and hours |
 | `Paragraphs` | `value` | longer text where a blank line starts a new paragraph, or the placeholder badge. About body and FAQ answer |
@@ -696,6 +794,10 @@ compile JSX. The builder runs under the same loader.
 - [ ] Icons named in the site file: all or none, and pictures win
 - [ ] Button words from `actionLabel`; no label implies an unstated service
 - [ ] Any address through `AddressWithDirections`; never shown for `on_site`
+- [ ] No script: the hero video script is the only one (ADR 0015)
+- [ ] Videos through `VideoPlayer`: `preload="none"`, never `autoplay`; captions as a track
+- [ ] Nothing loads from another host: a provider video is a plain link
+- [ ] Card lists marked `data-cards`; text never fades; motion checked with `make check-reflow`
 - [ ] Opening hours through `OpeningHoursList`; its box leaves room for a whole period
 - [ ] People's names, roles and bios exactly as the site file has them; nothing added about anyone
 - [ ] Headings through `Heading`; no level, size or line height chosen by hand

@@ -28,3 +28,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0012](0012-self-hosted-fonts.md) | Self-hosted web fonts, with metric-matched fallbacks | Accepted |
 | [0013](0013-scrim-for-the-cover-hero.md) | A scrim for the cover hero: one exception to the solid-panel rule | Accepted |
 | [0014](0014-site-file-version-2.md) | Site file version 2: business kind and how it serves customers | Accepted |
+| [0015](0015-hero-video-script.md) | A background video's pause button: the one script a site may carry | Accepted |
