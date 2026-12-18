@@ -16,13 +16,13 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make check` | `check-python`, `check-web`, then `check-contracts`; fails if any fails |
 | `make signoff` | `scripts/signoff.py`: refuses unless `gh` is installed and signed in, the working tree is clean and `HEAD` is on `origin`; then runs `make check` and, if it passes, posts the commit status `local/make-check` = `success` ("make check passed locally") for `HEAD` with `gh api` |
 | `make check-python` | `lint`, `format-check`, `types`, `imports`, `test` |
-| `make check-web` | In `web/`: `pnpm run lint` (ESLint), `pnpm run format:check` (Prettier), `typecheck` (`tsc --noEmit`) in every workspace package and the root, `pnpm run test` (Vitest) |
+| `make check-web` | In `web/`: `pnpm run lint` (ESLint), `pnpm run format:check` (Prettier), `typecheck` (`tsc --noEmit`) in every workspace package and the root, `pnpm run test` (Vitest). Some tests call Python through `uv run`: the builder's site file validation, and `@solise/api-client`'s end-to-end test, which starts the API with `scripts/serve_test_api.py` |
 | `make lint` | `ruff check .` |
 | `make format` | `ruff format .`, `ruff check --fix .`, then `prettier --write .` in `web/` |
 | `make format-check` | `ruff format --check .` |
 | `make types` | `mypy` over `src`, `tests`, and any packages/scripts present |
 | `make imports` | `lint-imports` — the import-linter contracts in the root `pyproject.toml` |
-| `make contracts` | `scripts/export_contracts.py` writes `contracts/site-file.schema.json`, `docs/reference/site-file.md`, `contracts/themes.json`, `contracts/theme-tokens.schema.json`, `contracts/theme-override-cases.json` and `docs/reference/themes.md`; then `generate` in `@solise/site-types` writes `web/packages/site-types/src/generated/`. `CONTRACTS_OUT=<dir>` writes them under another folder |
+| `make contracts` | `scripts/export_contracts.py` writes `contracts/site-file.schema.json`, `docs/reference/site-file.md`, `contracts/themes.json`, `contracts/theme-tokens.schema.json`, `contracts/theme-override-cases.json`, `contracts/palettes.json`, `docs/reference/themes.md` and `contracts/openapi.json` (the API's spec, from an app built with default settings); then `generate` in `@solise/site-types` writes `web/packages/site-types/src/generated/`, and `generate` in `@solise/api-client` writes `web/packages/api-client/src/generated/`. `CONTRACTS_OUT=<dir>` writes them under another folder |
 | `make check-contracts` | Runs `contracts` into a temporary folder (removed afterwards) and fails, naming each stale file, if any generated file differs from the checked-in one |
 | `make theme-preview` | `preview` in `@solise/sections` writes `.preview/themes.html` (gitignored): every theme's swatches with contrast ratios, type scale, spacing, a button and a card |
 | `make sections-preview` | `sections-preview` in `@solise/sections` writes `.preview/sections.html` (gitignored): every page of both valid samples in every theme, in preview mode, in frames 375px and 1280px wide |

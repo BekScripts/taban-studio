@@ -53,6 +53,7 @@ nav:
   - Reference:
       - reference/index.md
       - Configuration: reference/configuration.md
+      - API: reference/api.md
       - Commands: reference/commands.md
       - Site file: reference/site-file.md
       - Themes: reference/themes.md
