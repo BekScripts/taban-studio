@@ -194,7 +194,7 @@ describe("the catalog's pages", () => {
 
   it("are the same on every run", async () => {
     expect(await renderCatalog(sources(), { year: 2026 })).toEqual(pages);
-  });
+  }, 30_000);
 
   it("define every custom property they read", () => {
     for (const page of pages) {

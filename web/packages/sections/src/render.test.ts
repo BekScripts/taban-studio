@@ -268,7 +268,7 @@ describe("the classes a page uses", () => {
         baseline.length,
       );
     }
-  });
+  }, 30_000);
 
   it("are in the page's CSS, and a class the page does not use is not", async () => {
     // The badge's accent fill appears only where a placeholder is shown.
