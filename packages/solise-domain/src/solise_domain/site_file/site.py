@@ -17,6 +17,8 @@ from solise_domain.site_file.sections import (
     BookingSection,
     LocationSection,
     MediaReference,
+    VideoFile,
+    VideoSection,
 )
 from solise_domain.themes._contrast import format_ratio
 from solise_domain.themes.catalogue import THEMES, ThemeId
@@ -28,6 +30,8 @@ SITE_RULES_ERROR = "site_rules"
 carries the individual issues under `issues`."""
 
 PrimaryAction = Literal["call", "quote", "booking", "order"]
+
+Motion = Literal["none", "subtle", "lively"]
 
 
 class Theme(SiteModel):
@@ -43,6 +47,14 @@ class Theme(SiteModel):
         default=None,
         description="Overrides the theme's accent colour, as #rrggbb. The accent is only ever "
         "a fill, so any colour is accepted.",
+    )
+    motion: Motion = Field(
+        default="none",
+        description="How sections move as the visitor scrolls. none: nothing moves. subtle: "
+        "blocks and cards fade up a little as they come into view. lively: further, with a "
+        "stagger across cards and a slow parallax on a cover hero's picture. Never for "
+        "visitors who ask for reduced motion. Left out, it is none, so existing files do not "
+        "change; a new site is written with subtle.",
     )
 
 
@@ -72,6 +84,7 @@ class SiteFile(SiteModel):
             *self._order_issues(),
             *self._serves_issues(),
             *self._location_issues(),
+            *self._video_issues(),
             *self._theme_issues(),
         ]
         if issues:
@@ -206,6 +219,25 @@ class SiteFile(SiteModel):
                         location,
                         "A location section shows the business's address, so "
                         "business.address must be set.",
+                    )
+
+    def _video_issues(self) -> Iterator[SiteFileIssue]:
+        posters = {
+            asset.id: asset.poster_id for asset in self.media if isinstance(asset, VideoAsset)
+        }
+        for page_index, page in enumerate(self.pages):
+            for section_index, section in enumerate(page.sections):
+                if not isinstance(section, VideoSection) or not isinstance(
+                    section.source, VideoFile
+                ):
+                    continue
+                media_id = section.source.media_id
+                # A missing or non-video id is reported by the media check.
+                if media_id in posters and posters[media_id] is None:
+                    yield SiteFileIssue(
+                        f"pages[{page_index}].sections[{section_index}].source.media_id",
+                        f"The video {media_id!r} has no poster. A video section shows the "
+                        "poster until the visitor presses play: give the video a poster_id.",
                     )
 
     def _theme_issues(self) -> Iterator[SiteFileIssue]:

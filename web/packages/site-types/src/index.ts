@@ -17,6 +17,7 @@ export type {
   AboutSection,
   BookingSection,
   Business,
+  Captions,
   CtaBandSection,
   FaqItem,
   FaqSection,
@@ -47,6 +48,9 @@ export type {
   TeamSection,
   Theme,
   VideoAsset,
+  VideoFile,
+  VideoLink,
+  VideoSection,
 } from "./generated/site-file";
 
 /** Any section, told apart by its `type`. Derived from the generated types. */
@@ -56,6 +60,9 @@ export type Section = SiteFile["pages"][number]["sections"][number];
 export type IconName = NonNullable<
   import("./generated/site-file").HighlightItem["icon"]
 >;
+
+/** How sections move as the visitor scrolls: `theme.motion`, `none` when absent. */
+export type Motion = NonNullable<SiteFile["theme"]["motion"]>;
 
 /** Any media asset, told apart by its `kind`. Derived from the generated types. */
 export type MediaAsset = NonNullable<SiteFile["media"]>[number];

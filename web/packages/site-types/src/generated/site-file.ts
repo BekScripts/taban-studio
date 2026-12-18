@@ -227,6 +227,10 @@ export interface VideoAsset {
    */
   alt?: string | null;
   /**
+   * Captions for the video. Offered wherever it plays, off until the viewer turns them on.
+   */
+  captions?: Captions | null;
+  /**
    * Height in pixels, a whole number.
    */
   height: number;
@@ -250,6 +254,23 @@ export interface VideoAsset {
    * Width in pixels, a whole number.
    */
   width: number;
+}
+/**
+ * A captions file for a video, in WebVTT.
+ */
+export interface Captions {
+  /**
+   * The name the player's captions menu shows, such as 'English'.
+   */
+  label: string;
+  /**
+   * The captions' language, such as en or en-US.
+   */
+  language: string;
+  /**
+   * Relative key of the .vtt file in file storage, such as clients/acme/tour.en.vtt.
+   */
+  storage_key: string;
 }
 /**
  * One page of the site.
@@ -280,6 +301,7 @@ export interface Page {
       | LocationSection
       | PriceListSection
       | TeamSection
+      | VideoSection
     ),
     ...(
       | HeroSection
@@ -296,6 +318,7 @@ export interface Page {
       | LocationSection
       | PriceListSection
       | TeamSection
+      | VideoSection
     )[],
   ];
   seo: Seo;
@@ -1117,6 +1140,72 @@ export interface TeamMember {
   role: string | Placeholder;
 }
 /**
+ * One featured video: a promo, a tour of the shop, a chef at work.
+ *
+ * It never plays by itself: a file plays only when the visitor presses
+ * play, and a link opens the provider's page in a new tab.
+ */
+export interface VideoSection {
+  /**
+   * The section heading.
+   */
+  heading?: (string | Placeholder) | null;
+  /**
+   * Kept in the file but not rendered.
+   */
+  hidden?: boolean;
+  /**
+   * Unique across the whole site file.
+   */
+  id: string;
+  /**
+   * wide: the video across the content width, the heading and text above it. split: the text beside the video (stacked on phones).
+   */
+  layout: "wide" | "split";
+  /**
+   * The video: a file from media, or a YouTube or Vimeo link.
+   */
+  source: VideoFile | VideoLink;
+  /**
+   * A line or two about the video.
+   */
+  text?: (string | Placeholder) | null;
+  type: "video";
+}
+/**
+ * A video from the site's own media, played in the page.
+ */
+export interface VideoFile {
+  /**
+   * Always 'file'.
+   */
+  kind: "file";
+  /**
+   * The id of a video in media. It must have a poster: nothing loads before the visitor presses play, so the poster is what the section shows.
+   */
+  media_id: string;
+}
+/**
+ * A video on YouTube or Vimeo, opened on the provider's site.
+ *
+ * The page holds only the local poster and a plain link: nothing from the
+ * provider loads until the visitor follows it, in a new tab.
+ */
+export interface VideoLink {
+  /**
+   * Always 'link'.
+   */
+  kind: "link";
+  /**
+   * An image from media shown with a play button. The provider's own thumbnail is never fetched.
+   */
+  poster_id: string;
+  /**
+   * The video's address on YouTube or Vimeo, in the provider's documented form: https://www.youtube.com/watch?v=<id>, https://youtu.be/<id> or https://vimeo.com/<number>.
+   */
+  url: string;
+}
+/**
  * Search and link-preview fields.
  */
 export interface Seo {
@@ -1145,6 +1234,10 @@ export interface Theme {
    * The theme's id: one of the themes in the catalogue.
    */
   id: "clean" | "warm" | "bold" | "soft" | "rich";
+  /**
+   * How sections move as the visitor scrolls. none: nothing moves. subtle: blocks and cards fade up a little as they come into view. lively: further, with a stagger across cards and a slow parallax on a cover hero's picture. Never for visitors who ask for reduced motion. Left out, it is none, so existing files do not change; a new site is written with subtle.
+   */
+  motion?: "none" | "subtle" | "lively";
   /**
    * Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface.
    */

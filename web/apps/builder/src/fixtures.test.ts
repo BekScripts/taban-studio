@@ -101,13 +101,6 @@ describe.each(slugs)("%s", (slug) => {
     }
   });
 
-  it("has no script", () => {
-    for (const [file, doc] of pages) {
-      expect(doc.querySelector("script"), file).toBeNull();
-      expect(readFileSync(join(out, file), "utf8")).not.toMatch(/<script/i);
-    }
-  });
-
   it("writes the sitemap, robots.txt and the icon", () => {
     expect(files).toContain("favicon.svg");
     expect(readFileSync(join(out, "robots.txt"), "utf8")).toBe(
@@ -160,15 +153,67 @@ describe.each(slugs)("%s", (slug) => {
           followed += 1;
         } else {
           // Everything else leaves the site: a phone number, a reserved
-          // example domain, or the maps search for the business's own
-          // address. Nothing is relative to the page.
+          // example domain, the maps search for the business's own
+          // address, or the one fictional YouTube video a video section
+          // links to. Nothing is relative to the page.
           expect(address, `${file}: ${address}`).toMatch(
-            /^(tel:\+155555501\d\d$|https:\/\/[a-z0-9.-]+\.example\/|https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^&]+$)/,
+            /^(tel:\+155555501\d\d$|https:\/\/[a-z0-9.-]+\.example\/|https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^&]+$|https:\/\/www\.youtube\.com\/watch\?v=FICTIONAL01$)/,
           );
         }
       }
     }
     expect(followed).toBeGreaterThan(10);
+  });
+
+  it("loads nothing from another host: every source, poster and track is the site's own", () => {
+    for (const [file, doc] of pages) {
+      // The one exception, approved with the booking section: its embed is
+      // the business's own booking page, in a lazy frame.
+      for (const frame of doc.querySelectorAll("iframe")) {
+        expect(frame.getAttribute("src"), file).toBe(site.business.booking_url);
+        expect(frame.getAttribute("loading"), file).toBe("lazy");
+      }
+      for (const element of doc.querySelectorAll(
+        "img, video, source, track, script, link",
+      )) {
+        for (const name of ["src", "poster"]) {
+          const address = element.getAttribute(name);
+          if (address !== null) expect(address, file).toMatch(/^\//);
+        }
+        for (const name of ["srcset", "imagesrcset"]) {
+          for (const entry of (element.getAttribute(name) ?? "").split(",")) {
+            if (entry.trim() !== "") expect(entry.trim(), file).toMatch(/^\//);
+          }
+        }
+        if (element.tagName === "LINK") {
+          // A preload or the icon: an address in the site, or an image
+          // preload's srcset (checked above).
+          const href = element.getAttribute("href");
+          expect(href ?? element.getAttribute("imagesrcset"), file).toMatch(
+            /^\//,
+          );
+        }
+      }
+    }
+  });
+
+  it("sends the hero video script only on a page whose cover hero has a background video", () => {
+    for (const [file, doc] of pages) {
+      const scripts = doc.querySelectorAll("script");
+      expect(
+        (readFileSync(join(out, file), "utf8").match(/<script/gi) ?? []).length,
+        file,
+      ).toBe(scripts.length);
+      const background = doc.querySelector("video[data-hero-video]");
+      expect(scripts.length, file).toBe(background === null ? 0 : 1);
+      if (background !== null) {
+        expect(scripts[0]?.hasAttribute("src"), file).toBe(false);
+        expect(
+          new TextEncoder().encode(scripts[0]?.textContent ?? "").byteLength,
+          file,
+        ).toBeLessThan(1024);
+      }
+    }
   });
 
   it("links the icon and gives every image width, height and alt", () => {

@@ -49,7 +49,7 @@ def test_schema_pins_the_schema_version() -> None:
 
 
 def test_every_section_type_has_at_least_two_layouts() -> None:
-    assert len(SECTION_LAYOUTS) == 14
+    assert len(SECTION_LAYOUTS) == 15
     assert all(len(set(layouts)) == len(layouts) >= 2 for layouts in SECTION_LAYOUTS.values())
     assert SECTION_LAYOUTS["hero"] == ("centered", "split", "cover")
     assert SECTION_LAYOUTS["highlights"] == ("strip", "cards")
@@ -102,6 +102,7 @@ def test_section_layouts_name_the_brief_section_types() -> None:
         "booking",
         "faq",
         "team",
+        "video",
     }
 
 

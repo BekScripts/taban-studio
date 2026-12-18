@@ -25,7 +25,13 @@ from solise_domain.site_file.errors import SiteFileError, SiteFileIssue
 from solise_domain.site_file.find import PlaceholderLocation, find_placeholders
 from solise_domain.site_file.icons import ICON_NAMES, IconName
 from solise_domain.site_file.json_schema import site_file_json_schema
-from solise_domain.site_file.media import ImageAsset, MediaAsset, MediaKind, VideoAsset
+from solise_domain.site_file.media import (
+    Captions,
+    ImageAsset,
+    MediaAsset,
+    MediaKind,
+    VideoAsset,
+)
 from solise_domain.site_file.migrations import CURRENT_SCHEMA_VERSION
 from solise_domain.site_file.pages import Page, Seo
 from solise_domain.site_file.parsing import parse_site_file
@@ -54,8 +60,11 @@ from solise_domain.site_file.sections import (
     ServicesSection,
     TeamMember,
     TeamSection,
+    VideoFile,
+    VideoLink,
+    VideoSection,
 )
-from solise_domain.site_file.site import PrimaryAction, SiteFile, Theme
+from solise_domain.site_file.site import Motion, PrimaryAction, SiteFile, Theme
 from solise_domain.themes._contrast import best_on_colour, contrast_ratio, floor_ratio
 from solise_domain.themes.catalogue import THEMES, ThemeId
 from solise_domain.themes.checks import (
@@ -94,6 +103,7 @@ __all__ = [
     "BookingSection",
     "Business",
     "BusinessKind",
+    "Captions",
     "ColourRole",
     "ContrastCheck",
     "ContrastPair",
@@ -112,6 +122,7 @@ __all__ = [
     "LocationSection",
     "MediaAsset",
     "MediaKind",
+    "Motion",
     "OpeningHours",
     "OpeningPeriod",
     "Page",
@@ -148,6 +159,9 @@ __all__ = [
     "ThemeTypography",
     "TypeScale",
     "VideoAsset",
+    "VideoFile",
+    "VideoLink",
+    "VideoSection",
     "Weekday",
     "apply_overrides",
     "best_on_colour",

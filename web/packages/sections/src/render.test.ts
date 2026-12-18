@@ -2,6 +2,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildCss } from "./css/build.ts";
+import { HERO_VIDEO_SCRIPT } from "./hero-video-script.ts";
+import { backgroundVideo } from "./media.ts";
 import { themeCss, UnpublishablePlaceholderError } from "./index.ts";
 import {
   hiddenTextEscapingScroll,
@@ -230,8 +232,21 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
       expect(icons.length).toBeGreaterThan(0);
     });
 
-    it("sends no script to the browser", () => {
-      expect(page(name).querySelectorAll("script")).toHaveLength(0);
+    it("sends no script, but the hero video script where the hero has a background video", () => {
+      const scripts = [...page(name).querySelectorAll("script")];
+      const current = testCase.site.pages.find(
+        ({ slug }) => slug === testCase.slug,
+      );
+      if (
+        current === undefined ||
+        backgroundVideo(testCase.site, current) === null
+      ) {
+        expect(scripts).toHaveLength(0);
+      } else {
+        expect(scripts).toHaveLength(1);
+        expect(scripts[0]?.hasAttribute("src")).toBe(false);
+        expect(scripts[0]?.textContent).toBe(HERO_VIDEO_SCRIPT);
+      }
     });
   },
 );

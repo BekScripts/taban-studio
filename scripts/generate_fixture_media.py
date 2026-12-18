@@ -9,7 +9,8 @@ so the output is the same on every run with the same ffmpeg build.
 
 Stdlib only. The drawing and encoding is done by `ffmpeg`, which must already
 be installed; nothing is installed here. The generated files are committed,
-so this only needs running after a fixture's media list changes:
+so this only needs running after a fixture's media list changes. A video with
+captions also gets its WebVTT file, two cues naming the fixture:
 
 Usage:
     uv run scripts/generate_fixture_media.py            # via `make fixtures-media`
@@ -29,6 +30,12 @@ from pathlib import Path
 
 MAX_BYTES = 150_000
 VIDEO_SECONDS = 2
+# Videos that play for longer: a background loop and a section video. Every
+# other video keeps VIDEO_SECONDS, so its file does not change.
+LONGER_VIDEOS: dict[tuple[str, str], int] = {
+    ("quillfeather-kitchen", "dining-room-loop"): 6,
+    ("lumenpetal-nail-studio", "studio-tour"): 6,
+}
 VIDEO_FRAME_RATE = 24
 FONT_CANDIDATES = (
     Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
@@ -49,6 +56,12 @@ class Asset:
     width: int
     height: int
     path: Path
+    captions: Path | None = None
+
+    @property
+    def seconds(self) -> int:
+        """How long a video plays, in seconds."""
+        return LONGER_VIDEOS.get((self.site, self.id), VIDEO_SECONDS)
 
     @property
     def label(self) -> str:
@@ -109,6 +122,10 @@ def main(argv: list[str] | None = None) -> int:
             size = asset.path.stat().st_size
             written += 1
             print(f"  {asset.path}  {asset.width}x{asset.height}  {size // 1000} KB")
+            if asset.captions is not None:
+                _write_captions(asset, asset.captions)
+                written += 1
+                print(f"  {asset.captions}  captions")
             if size > MAX_BYTES:
                 too_large.append(asset.path)
 
@@ -132,9 +149,31 @@ def _assets(site_file: Path) -> list[Asset]:
             width=media["width"],
             height=media["height"],
             path=folder / "media" / media["storage_key"],
+            captions=(
+                folder / "media" / media["captions"]["storage_key"]
+                if media.get("captions")
+                else None
+            ),
         )
         for media in site.get("media", [])
     ]
+
+
+def _write_captions(asset: Asset, path: Path) -> None:
+    """Write a video's WebVTT captions: two cues, splitting its length in half."""
+    half = asset.seconds / 2
+
+    def stamp(seconds: float) -> str:
+        return f"00:00:{seconds:06.3f}"
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "WEBVTT\n\n"
+        f"{stamp(0)} --> {stamp(half)}\n{asset.label}\n\n"
+        f"{stamp(half)} --> {stamp(asset.seconds)}\n"
+        "A fictional video, made as test data.\n",
+        encoding="utf-8",
+    )
 
 
 def _colour(hue: float, saturation: float, value: float) -> str:
@@ -182,7 +221,7 @@ def _generate(ffmpeg: str, font: Path, asset: Asset) -> None:
         if asset.kind == "video":
             command += [
                 "-i",
-                f"{source}:speed=0.02:rate={VIDEO_FRAME_RATE}:duration={VIDEO_SECONDS}",
+                f"{source}:speed=0.02:rate={VIDEO_FRAME_RATE}:duration={asset.seconds}",
                 "-vf",
                 chain,
                 "-c:v",

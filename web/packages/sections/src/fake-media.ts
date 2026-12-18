@@ -43,6 +43,18 @@ export function fakeVideoResolver(site: SiteFile): VideoResolver {
         `No video with id ${JSON.stringify(id)} in the site's media.`,
       );
     }
-    return { src: "data:video/mp4,", width: asset.width, height: asset.height };
+    const { captions } = asset;
+    return {
+      src: "data:video/mp4,",
+      width: asset.width,
+      height: asset.height,
+      ...(captions != null && {
+        captions: {
+          src: "data:text/vtt,WEBVTT",
+          language: captions.language,
+          label: captions.label,
+        },
+      }),
+    };
   };
 }

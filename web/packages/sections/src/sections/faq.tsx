@@ -51,7 +51,7 @@ export function Faq({ section }: { readonly section: FaqSection }): ReactNode {
       ) : (
         <>
           <Heading text={section.heading} />
-          <ul className="mt-6 grid gap-6 md:grid-cols-2">
+          <ul data-cards="" className="mt-6 grid gap-6 md:grid-cols-2">
             {section.items.map((item, index) => (
               <li key={index} className={`flex flex-col gap-3 p-5 ${card}`}>
                 <Heading text={item.question} sub={true} />

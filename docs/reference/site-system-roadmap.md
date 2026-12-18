@@ -142,6 +142,7 @@ solise-digitals/
 - [x] **1.8 Every kind of local business** (M). The site file and section library describe businesses customers visit as well as ones that travel to them.
     - [x] **1.8a Business kind, location and price list.** `business.kind` and `serves` (site file version 2, ADR 0014), an order action, action labels by kind, `location` and `price_list` sections, and a restaurant fixture.
     - [x] **1.8b Team and a nail salon.** A team section and a nail salon fixture.
+- [x] **1.9 Video and motion** (M). A `video` section (a file, or a YouTube or Vimeo link that loads nothing until followed), captions on every video, a background video in the cover hero with its pause button (ADR 0015), CSS scroll motion per site (`theme.motion`), and size budgets for video and images.
 
 ### Phase 2 — Back end and team app
 *Goal: the team can create a client, fill in details, and shape the site by hand with live preview.*

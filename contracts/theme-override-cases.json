@@ -13,7 +13,8 @@
     },
     "name": "sample at-location.json",
     "theme": {
-      "id": "clean"
+      "id": "clean",
+      "motion": "subtle"
     }
   },
   {
@@ -32,6 +33,7 @@
     "theme": {
       "accent_colour": "#F2A900",
       "id": "clean",
+      "motion": "lively",
       "primary_colour": "#1a6fb5"
     }
   },
@@ -49,7 +51,8 @@
     },
     "name": "sample minimal.json",
     "theme": {
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -67,6 +70,7 @@
     "name": "clean primary #000000",
     "theme": {
       "id": "clean",
+      "motion": "none",
       "primary_colour": "#000000"
     }
   },
@@ -85,7 +89,8 @@
     "name": "clean accent #000000",
     "theme": {
       "accent_colour": "#000000",
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -103,6 +108,7 @@
     "name": "clean primary #ffffff",
     "theme": {
       "id": "clean",
+      "motion": "none",
       "primary_colour": "#ffffff"
     }
   },
@@ -121,7 +127,8 @@
     "name": "clean accent #ffffff",
     "theme": {
       "accent_colour": "#ffffff",
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -139,6 +146,7 @@
     "name": "clean primary #767676",
     "theme": {
       "id": "clean",
+      "motion": "none",
       "primary_colour": "#767676"
     }
   },
@@ -157,7 +165,8 @@
     "name": "clean accent #767676",
     "theme": {
       "accent_colour": "#767676",
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -175,6 +184,7 @@
     "name": "clean primary #777777",
     "theme": {
       "id": "clean",
+      "motion": "none",
       "primary_colour": "#777777"
     }
   },
@@ -193,7 +203,8 @@
     "name": "clean accent #777777",
     "theme": {
       "accent_colour": "#777777",
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -211,6 +222,7 @@
     "name": "clean primary #ffcc00",
     "theme": {
       "id": "clean",
+      "motion": "none",
       "primary_colour": "#ffcc00"
     }
   },
@@ -229,7 +241,8 @@
     "name": "clean accent #ffcc00",
     "theme": {
       "accent_colour": "#ffcc00",
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -247,6 +260,7 @@
     "name": "clean primary #F2A900",
     "theme": {
       "id": "clean",
+      "motion": "none",
       "primary_colour": "#F2A900"
     }
   },
@@ -265,7 +279,8 @@
     "name": "clean accent #F2A900",
     "theme": {
       "accent_colour": "#F2A900",
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -283,6 +298,7 @@
     "name": "clean primary #1a6fb5",
     "theme": {
       "id": "clean",
+      "motion": "none",
       "primary_colour": "#1a6fb5"
     }
   },
@@ -301,7 +317,8 @@
     "name": "clean accent #1a6fb5",
     "theme": {
       "accent_colour": "#1a6fb5",
-      "id": "clean"
+      "id": "clean",
+      "motion": "none"
     }
   },
   {
@@ -319,6 +336,7 @@
     "name": "warm primary #000000",
     "theme": {
       "id": "warm",
+      "motion": "none",
       "primary_colour": "#000000"
     }
   },
@@ -337,7 +355,8 @@
     "name": "warm accent #000000",
     "theme": {
       "accent_colour": "#000000",
-      "id": "warm"
+      "id": "warm",
+      "motion": "none"
     }
   },
   {
@@ -355,6 +374,7 @@
     "name": "warm primary #ffffff",
     "theme": {
       "id": "warm",
+      "motion": "none",
       "primary_colour": "#ffffff"
     }
   },
@@ -373,7 +393,8 @@
     "name": "warm accent #ffffff",
     "theme": {
       "accent_colour": "#ffffff",
-      "id": "warm"
+      "id": "warm",
+      "motion": "none"
     }
   },
   {
@@ -391,6 +412,7 @@
     "name": "warm primary #767676",
     "theme": {
       "id": "warm",
+      "motion": "none",
       "primary_colour": "#767676"
     }
   },
@@ -409,7 +431,8 @@
     "name": "warm accent #767676",
     "theme": {
       "accent_colour": "#767676",
-      "id": "warm"
+      "id": "warm",
+      "motion": "none"
     }
   },
   {
@@ -427,6 +450,7 @@
     "name": "warm primary #777777",
     "theme": {
       "id": "warm",
+      "motion": "none",
       "primary_colour": "#777777"
     }
   },
@@ -445,7 +469,8 @@
     "name": "warm accent #777777",
     "theme": {
       "accent_colour": "#777777",
-      "id": "warm"
+      "id": "warm",
+      "motion": "none"
     }
   },
   {
@@ -463,6 +488,7 @@
     "name": "warm primary #ffcc00",
     "theme": {
       "id": "warm",
+      "motion": "none",
       "primary_colour": "#ffcc00"
     }
   },
@@ -481,7 +507,8 @@
     "name": "warm accent #ffcc00",
     "theme": {
       "accent_colour": "#ffcc00",
-      "id": "warm"
+      "id": "warm",
+      "motion": "none"
     }
   },
   {
@@ -499,6 +526,7 @@
     "name": "warm primary #F2A900",
     "theme": {
       "id": "warm",
+      "motion": "none",
       "primary_colour": "#F2A900"
     }
   },
@@ -517,7 +545,8 @@
     "name": "warm accent #F2A900",
     "theme": {
       "accent_colour": "#F2A900",
-      "id": "warm"
+      "id": "warm",
+      "motion": "none"
     }
   },
   {
@@ -535,6 +564,7 @@
     "name": "warm primary #1a6fb5",
     "theme": {
       "id": "warm",
+      "motion": "none",
       "primary_colour": "#1a6fb5"
     }
   },
@@ -553,7 +583,8 @@
     "name": "warm accent #1a6fb5",
     "theme": {
       "accent_colour": "#1a6fb5",
-      "id": "warm"
+      "id": "warm",
+      "motion": "none"
     }
   },
   {
@@ -571,6 +602,7 @@
     "name": "bold primary #000000",
     "theme": {
       "id": "bold",
+      "motion": "none",
       "primary_colour": "#000000"
     }
   },
@@ -589,7 +621,8 @@
     "name": "bold accent #000000",
     "theme": {
       "accent_colour": "#000000",
-      "id": "bold"
+      "id": "bold",
+      "motion": "none"
     }
   },
   {
@@ -607,6 +640,7 @@
     "name": "bold primary #ffffff",
     "theme": {
       "id": "bold",
+      "motion": "none",
       "primary_colour": "#ffffff"
     }
   },
@@ -625,7 +659,8 @@
     "name": "bold accent #ffffff",
     "theme": {
       "accent_colour": "#ffffff",
-      "id": "bold"
+      "id": "bold",
+      "motion": "none"
     }
   },
   {
@@ -643,6 +678,7 @@
     "name": "bold primary #767676",
     "theme": {
       "id": "bold",
+      "motion": "none",
       "primary_colour": "#767676"
     }
   },
@@ -661,7 +697,8 @@
     "name": "bold accent #767676",
     "theme": {
       "accent_colour": "#767676",
-      "id": "bold"
+      "id": "bold",
+      "motion": "none"
     }
   },
   {
@@ -679,6 +716,7 @@
     "name": "bold primary #777777",
     "theme": {
       "id": "bold",
+      "motion": "none",
       "primary_colour": "#777777"
     }
   },
@@ -697,7 +735,8 @@
     "name": "bold accent #777777",
     "theme": {
       "accent_colour": "#777777",
-      "id": "bold"
+      "id": "bold",
+      "motion": "none"
     }
   },
   {
@@ -715,6 +754,7 @@
     "name": "bold primary #ffcc00",
     "theme": {
       "id": "bold",
+      "motion": "none",
       "primary_colour": "#ffcc00"
     }
   },
@@ -733,7 +773,8 @@
     "name": "bold accent #ffcc00",
     "theme": {
       "accent_colour": "#ffcc00",
-      "id": "bold"
+      "id": "bold",
+      "motion": "none"
     }
   },
   {
@@ -751,6 +792,7 @@
     "name": "bold primary #F2A900",
     "theme": {
       "id": "bold",
+      "motion": "none",
       "primary_colour": "#F2A900"
     }
   },
@@ -769,7 +811,8 @@
     "name": "bold accent #F2A900",
     "theme": {
       "accent_colour": "#F2A900",
-      "id": "bold"
+      "id": "bold",
+      "motion": "none"
     }
   },
   {
@@ -787,6 +830,7 @@
     "name": "bold primary #1a6fb5",
     "theme": {
       "id": "bold",
+      "motion": "none",
       "primary_colour": "#1a6fb5"
     }
   },
@@ -805,7 +849,8 @@
     "name": "bold accent #1a6fb5",
     "theme": {
       "accent_colour": "#1a6fb5",
-      "id": "bold"
+      "id": "bold",
+      "motion": "none"
     }
   },
   {
@@ -823,6 +868,7 @@
     "name": "soft primary #000000",
     "theme": {
       "id": "soft",
+      "motion": "none",
       "primary_colour": "#000000"
     }
   },
@@ -841,7 +887,8 @@
     "name": "soft accent #000000",
     "theme": {
       "accent_colour": "#000000",
-      "id": "soft"
+      "id": "soft",
+      "motion": "none"
     }
   },
   {
@@ -859,6 +906,7 @@
     "name": "soft primary #ffffff",
     "theme": {
       "id": "soft",
+      "motion": "none",
       "primary_colour": "#ffffff"
     }
   },
@@ -877,7 +925,8 @@
     "name": "soft accent #ffffff",
     "theme": {
       "accent_colour": "#ffffff",
-      "id": "soft"
+      "id": "soft",
+      "motion": "none"
     }
   },
   {
@@ -895,6 +944,7 @@
     "name": "soft primary #767676",
     "theme": {
       "id": "soft",
+      "motion": "none",
       "primary_colour": "#767676"
     }
   },
@@ -913,7 +963,8 @@
     "name": "soft accent #767676",
     "theme": {
       "accent_colour": "#767676",
-      "id": "soft"
+      "id": "soft",
+      "motion": "none"
     }
   },
   {
@@ -931,6 +982,7 @@
     "name": "soft primary #777777",
     "theme": {
       "id": "soft",
+      "motion": "none",
       "primary_colour": "#777777"
     }
   },
@@ -949,7 +1001,8 @@
     "name": "soft accent #777777",
     "theme": {
       "accent_colour": "#777777",
-      "id": "soft"
+      "id": "soft",
+      "motion": "none"
     }
   },
   {
@@ -967,6 +1020,7 @@
     "name": "soft primary #ffcc00",
     "theme": {
       "id": "soft",
+      "motion": "none",
       "primary_colour": "#ffcc00"
     }
   },
@@ -985,7 +1039,8 @@
     "name": "soft accent #ffcc00",
     "theme": {
       "accent_colour": "#ffcc00",
-      "id": "soft"
+      "id": "soft",
+      "motion": "none"
     }
   },
   {
@@ -1003,6 +1058,7 @@
     "name": "soft primary #F2A900",
     "theme": {
       "id": "soft",
+      "motion": "none",
       "primary_colour": "#F2A900"
     }
   },
@@ -1021,7 +1077,8 @@
     "name": "soft accent #F2A900",
     "theme": {
       "accent_colour": "#F2A900",
-      "id": "soft"
+      "id": "soft",
+      "motion": "none"
     }
   },
   {
@@ -1039,6 +1096,7 @@
     "name": "soft primary #1a6fb5",
     "theme": {
       "id": "soft",
+      "motion": "none",
       "primary_colour": "#1a6fb5"
     }
   },
@@ -1057,7 +1115,8 @@
     "name": "soft accent #1a6fb5",
     "theme": {
       "accent_colour": "#1a6fb5",
-      "id": "soft"
+      "id": "soft",
+      "motion": "none"
     }
   },
   {
@@ -1075,6 +1134,7 @@
     "name": "rich primary #000000",
     "theme": {
       "id": "rich",
+      "motion": "none",
       "primary_colour": "#000000"
     }
   },
@@ -1093,7 +1153,8 @@
     "name": "rich accent #000000",
     "theme": {
       "accent_colour": "#000000",
-      "id": "rich"
+      "id": "rich",
+      "motion": "none"
     }
   },
   {
@@ -1111,6 +1172,7 @@
     "name": "rich primary #ffffff",
     "theme": {
       "id": "rich",
+      "motion": "none",
       "primary_colour": "#ffffff"
     }
   },
@@ -1129,7 +1191,8 @@
     "name": "rich accent #ffffff",
     "theme": {
       "accent_colour": "#ffffff",
-      "id": "rich"
+      "id": "rich",
+      "motion": "none"
     }
   },
   {
@@ -1147,6 +1210,7 @@
     "name": "rich primary #767676",
     "theme": {
       "id": "rich",
+      "motion": "none",
       "primary_colour": "#767676"
     }
   },
@@ -1165,7 +1229,8 @@
     "name": "rich accent #767676",
     "theme": {
       "accent_colour": "#767676",
-      "id": "rich"
+      "id": "rich",
+      "motion": "none"
     }
   },
   {
@@ -1183,6 +1248,7 @@
     "name": "rich primary #777777",
     "theme": {
       "id": "rich",
+      "motion": "none",
       "primary_colour": "#777777"
     }
   },
@@ -1201,7 +1267,8 @@
     "name": "rich accent #777777",
     "theme": {
       "accent_colour": "#777777",
-      "id": "rich"
+      "id": "rich",
+      "motion": "none"
     }
   },
   {
@@ -1219,6 +1286,7 @@
     "name": "rich primary #ffcc00",
     "theme": {
       "id": "rich",
+      "motion": "none",
       "primary_colour": "#ffcc00"
     }
   },
@@ -1237,7 +1305,8 @@
     "name": "rich accent #ffcc00",
     "theme": {
       "accent_colour": "#ffcc00",
-      "id": "rich"
+      "id": "rich",
+      "motion": "none"
     }
   },
   {
@@ -1255,6 +1324,7 @@
     "name": "rich primary #F2A900",
     "theme": {
       "id": "rich",
+      "motion": "none",
       "primary_colour": "#F2A900"
     }
   },
@@ -1273,7 +1343,8 @@
     "name": "rich accent #F2A900",
     "theme": {
       "accent_colour": "#F2A900",
-      "id": "rich"
+      "id": "rich",
+      "motion": "none"
     }
   },
   {
@@ -1291,6 +1362,7 @@
     "name": "rich primary #1a6fb5",
     "theme": {
       "id": "rich",
+      "motion": "none",
       "primary_colour": "#1a6fb5"
     }
   },
@@ -1309,7 +1381,8 @@
     "name": "rich accent #1a6fb5",
     "theme": {
       "accent_colour": "#1a6fb5",
-      "id": "rich"
+      "id": "rich",
+      "motion": "none"
     }
   }
 ]

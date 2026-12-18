@@ -27,6 +27,7 @@ import type {
   SiteFile,
   TeamSection,
   ThemeId,
+  VideoSection,
 } from "@solise/site-types";
 import { themes } from "@solise/site-types";
 import { describe, expect, it } from "vitest";
@@ -46,6 +47,9 @@ import {
 import { masonryColumns } from "./gallery.tsx";
 import { FIELD_BORDER } from "./quote-form.tsx";
 import { initials } from "./team.tsx";
+import { providerName } from "./video.tsx";
+import { posterSrc } from "../blocks/video.tsx";
+import { buildCss, classNamesIn } from "../css/build.ts";
 
 const BOOKING_URL = "https://booking.example/fictional-falls-plumbing";
 const LONG_REVIEW =
@@ -225,8 +229,23 @@ const TEAM: TeamSection = {
     },
   ],
 };
+const VIDEO: VideoSection = {
+  id: "video",
+  type: "video",
+  layout: "wide",
+  heading: "See inside the van",
+  text: "A short tour of everything we carry.",
+  source: { kind: "file", media_id: "van-tour" },
+};
+const YOUTUBE = "https://www.youtube.com/watch?v=FICTIONAL01";
+const VIDEO_LINK: VideoSection = {
+  ...VIDEO,
+  id: "video-link",
+  source: { kind: "link", url: YOUTUBE, poster_id: "drain-photo" },
+};
 const SECTIONS = [
   HERO,
+  VIDEO,
   TEAM,
   LOCATION,
   PRICES,
@@ -292,6 +311,15 @@ function text(element: Element | null): string {
 
 /** What each section type must show, in either layout. */
 const CONTENT: Readonly<Record<string, (section: Element) => void>> = {
+  video(section) {
+    expect(text(section)).toContain("A short tour of everything we carry.");
+    const video = section.querySelector("video");
+    expect(video?.hasAttribute("controls")).toBe(true);
+    expect(video?.getAttribute("preload")).toBe("none");
+    expect(
+      video?.querySelector('track[kind="captions"]')?.getAttribute("srclang"),
+    ).toBe("en");
+  },
   team(section) {
     const members = [...section.querySelectorAll("[data-team-member]")];
     expect(members.map((member) => text(member.querySelector("h3")))).toEqual([
@@ -461,6 +489,8 @@ const placeholder = (note: string) => ({ placeholder: true, note }) as const;
 const FILLABLE: readonly (readonly [string, Section, string])[] = [
   ["location heading", { ...LOCATION, heading: placeholder("n") }, "heading"],
   ["team heading", { ...TEAM, heading: placeholder("n") }, "heading"],
+  ["video heading", { ...VIDEO, heading: placeholder("n") }, "heading"],
+  ["video text", { ...VIDEO, text: placeholder("n") }, "text"],
   ["team intro", { ...TEAM, intro: placeholder("n") }, "intro"],
   ...(["name", "role", "bio"] as const).map(
     (field) =>
@@ -684,7 +714,12 @@ describe("optional fields left empty", () => {
       expect(
         doc.getElementById("hero")?.querySelector("img")?.getAttribute("alt"),
       ).toBe("A white van with a fictional plumbing logo");
-      expect(doc.querySelector("video")).toBeNull();
+      // Only a first-section cover plays a video, as a background, and it
+      // stays hidden until the hero video script plays it.
+      expect(doc.querySelector("video:not([data-hero-video])")).toBeNull();
+      expect(doc.querySelector("video[data-hero-video]") !== null).toBe(
+        layout === "cover",
+      );
     },
   );
 
@@ -1104,7 +1139,14 @@ describe("gallery", () => {
     for (const site of [full, withOtherLayouts(full)]) {
       for (const { slug } of site.pages) {
         const doc = await page(site, "preview", slug);
-        expect(doc.querySelector("video[autoplay], video[loop]")).toBeNull();
+        expect(doc.querySelector("video[autoplay]")).toBeNull();
+        // Only the hero's background video loops: muted, and hidden until
+        // the hero video script plays it.
+        expect(
+          doc.querySelector(
+            "video[loop]:not([data-hero-video][muted][hidden])",
+          ),
+        ).toBeNull();
       }
     }
   });
@@ -1369,6 +1411,7 @@ describe("every section type in the schema", () => {
     hero: "h1 ~ a, h1 ~ p",
     location: "address",
     team: "[data-team-member]",
+    video: "video[controls], a[data-video-link]",
     price_list: "[data-price]",
     highlights: 'li > svg[data-icon="clock"]',
     services: "li h3",
@@ -1709,11 +1752,75 @@ describe("the cover hero", () => {
     );
   });
 
-  it("shows a video's poster only", async () => {
+  it("with a video, keeps the poster as its eager picture and adds the background video, hidden", async () => {
     const doc = await page(siteWith([{ ...COVER, media_id: "van-tour" }]));
+    const poster = doc.querySelector("#hero [data-hero-cover] img");
+    const video = doc.querySelector("#hero video");
 
-    expect(doc.querySelector("#hero video")).toBeNull();
-    expect(doc.querySelector("#hero [data-hero-cover] img")).not.toBeNull();
+    expect(poster?.getAttribute("loading")).toBe("eager");
+    expect(poster?.getAttribute("fetchpriority")).toBe("high");
+    expect(video?.hasAttribute("data-hero-video")).toBe(true);
+    expect(video?.getAttribute("preload")).toBe("none");
+    for (const attribute of ["muted", "loop", "playsinline", "hidden"]) {
+      expect(video?.hasAttribute(attribute), attribute).toBe(true);
+    }
+    for (const attribute of ["autoplay", "controls", "poster"]) {
+      expect(video?.hasAttribute(attribute), attribute).toBe(false);
+    }
+    expect(video?.getAttribute("aria-hidden")).toBe("true");
+    expect(video?.className).toContain("motion-reduce:hidden");
+    // The poster is drawn first, the video over it, the scrim over both.
+    const frame = [
+      ...(doc.querySelector("#hero [data-hero-cover]")?.children ?? []),
+    ];
+    expect(frame.map((child) => child.tagName).slice(0, 3)).toEqual([
+      "IMG",
+      "VIDEO",
+      "DIV",
+    ]);
+  });
+
+  it("with a video, has a hidden pause and play button lettered like the scrim button", async () => {
+    const doc = await page(siteWith([{ ...COVER, media_id: "van-tour" }]));
+    const button = doc.querySelector("#hero button[data-video-toggle]");
+    const icons = [...(button?.querySelectorAll("span") ?? [])];
+
+    expect(button?.getAttribute("type")).toBe("button");
+    expect(button?.hasAttribute("hidden")).toBe(true);
+    expect(button?.getAttribute("aria-label")).toBe(
+      "Pause the background video",
+    );
+    for (const name of [
+      "min-h-tap",
+      "min-w-tap",
+      "bg-on-scrim",
+      "text-scrim-solid",
+      "border-on-scrim",
+      "focus-visible:outline-on-scrim",
+    ]) {
+      expect(button?.classList.contains(name), name).toBe(true);
+    }
+    expect(
+      icons.map((icon) => icon.querySelector("svg")?.getAttribute("data-icon")),
+    ).toEqual(["pause", "play"]);
+    expect(icons.map((icon) => icon.hasAttribute("hidden"))).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("further down the page shows its video's poster only, and the page has no script", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        { ...COVER, id: "cover", media_id: "van-tour" },
+      ]),
+    );
+
+    expect(doc.querySelector("#cover video")).toBeNull();
+    expect(doc.querySelector("#cover button")).toBeNull();
+    expect(doc.querySelector("#cover [data-hero-cover] img")).not.toBeNull();
+    expect(doc.querySelectorAll("script")).toHaveLength(0);
   });
 
   it("is on the background tone, and the section after it on the surface", async () => {
@@ -2440,6 +2547,300 @@ describe("team", () => {
 
   it("takes no initials from a placeholder name", () => {
     expect(initials(placeholder("n"))).toBe("");
+  });
+});
+
+describe("the video section", () => {
+  const LEAD: Section = { ...HERO, media_id: null };
+
+  it.each(LAYOUTS.video)(
+    "plays its file only when asked: controls, no autoplay, loop or mute, nothing loaded (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([LEAD, { ...VIDEO, layout }]));
+      const video = doc.querySelector("#video video");
+
+      expect(video?.getAttribute("preload")).toBe("none");
+      for (const attribute of [
+        "controls",
+        "playsinline",
+        "poster",
+        "width",
+        "height",
+      ]) {
+        expect(video?.hasAttribute(attribute), attribute).toBe(true);
+      }
+      for (const attribute of ["autoplay", "loop", "muted", "hidden"]) {
+        expect(video?.hasAttribute(attribute), attribute).toBe(false);
+      }
+      expect(video?.getAttribute("aria-label")).toBe(
+        "A short tour of the fully stocked van",
+      );
+    },
+  );
+
+  it("offers the video's captions as a track, off until the viewer turns them on", async () => {
+    const doc = await page(siteWith([LEAD, VIDEO]));
+    const track = doc.querySelector("#video video track");
+
+    expect(track?.getAttribute("kind")).toBe("captions");
+    expect(track?.getAttribute("srclang")).toBe("en");
+    expect(track?.getAttribute("label")).toBe("English");
+    expect(track?.hasAttribute("src")).toBe(true);
+    expect(track?.hasAttribute("default")).toBe(false);
+  });
+
+  it("has no track when the video has no captions, and the gallery has one when it does", async () => {
+    const site = siteWith([LEAD, VIDEO, GALLERY]);
+    expect(
+      (await page(site)).querySelector("#gallery video track[kind=captions]"),
+    ).not.toBeNull();
+    site.media = (site.media ?? []).map((asset) =>
+      asset.kind === "video" ? { ...asset, captions: null } : asset,
+    );
+    expect((await page(site)).querySelector("track")).toBeNull();
+  });
+
+  it.each(LAYOUTS.video)(
+    "a link is the local poster under a play button, opening the provider in a new tab, with no frame (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([LEAD, { ...VIDEO_LINK, layout }]));
+      const section = doc.getElementById("video-link");
+      const link = section?.querySelector("a[data-video-link]");
+
+      expect(section?.querySelector("iframe, video, script")).toBeNull();
+      expect(link?.getAttribute("href")).toBe(YOUTUBE);
+      expect(link?.getAttribute("target")).toBe("_blank");
+      expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+      expect(link?.className).toContain("min-h-tap");
+      expect(link?.querySelector("img")?.getAttribute("loading")).toBe("lazy");
+      expect(link?.querySelector("img")?.getAttribute("src")).toMatch(/^data:/);
+      expect(text(link?.querySelector(".sr-only") ?? null)).toBe(
+        "Play the video on YouTube (opens in a new tab)",
+      );
+      // The only address on the section that leaves the site is the link.
+      const external = [...(section?.querySelectorAll("[href], [src]") ?? [])]
+        .map(
+          (element) =>
+            element.getAttribute("href") ?? element.getAttribute("src") ?? "",
+        )
+        .filter((address) => /^https?:/.test(address));
+      expect(external).toEqual([YOUTUBE]);
+      expect(text(section ?? null)).toContain("Opens on YouTube");
+    },
+  );
+
+  it.each([
+    [YOUTUBE, "YouTube"],
+    ["https://youtu.be/FICTIONAL01", "YouTube"],
+    ["https://vimeo.com/100000001", "Vimeo"],
+  ])("names the provider of %s as %s", (url, name) => {
+    expect(providerName(url)).toBe(name);
+  });
+
+  it("split puts the text beside the video from md, text first on phones", async () => {
+    const doc = await page(siteWith([LEAD, { ...VIDEO, layout: "split" }]));
+    const grid = doc.querySelector("#video .md\\:grid-cols-2");
+
+    expect(grid).not.toBeNull();
+    expect(grid?.firstElementChild?.querySelector("h2")).not.toBeNull();
+    expect(grid?.lastElementChild?.tagName).toBe("VIDEO");
+  });
+
+  it("wide puts the heading and text in a centred column, the video across the width below", async () => {
+    const doc = await page(siteWith([LEAD, VIDEO]));
+    const column = doc.querySelector("#video .mx-auto.md\\:w-2\\/3");
+
+    expect(column?.querySelector("h2")).not.toBeNull();
+    expect(
+      column?.nextElementSibling?.querySelector("video")?.className,
+    ).toContain("w-full");
+  });
+
+  it.each(LAYOUTS.video)(
+    "without a heading keeps one for screen readers (%s)",
+    async (layout) => {
+      const doc = await page(
+        siteWith([LEAD, { ...VIDEO, layout, heading: null }]),
+      );
+      const heading = doc.getElementById("video-heading");
+
+      expect(text(heading)).toBe("Video");
+      expect(heading?.className).toBe("sr-only");
+    },
+  );
+
+  it("renders nothing when hidden", async () => {
+    const doc = await page(siteWith([LEAD, { ...VIDEO, hidden: true }]));
+
+    expect(doc.getElementById("video")).toBeNull();
+  });
+
+  it("uses the smallest poster at least as wide as it is drawn, or the largest", () => {
+    const image = {
+      src: "/m/p-1600.webp",
+      width: 1600,
+      height: 900,
+      alt: "x",
+      srcSet:
+        "/m/p-480.webp 480w, /m/p-800.webp 800w, /m/p-1200.webp 1200w, /m/p-1600.webp 1600w",
+    };
+
+    expect(posterSrc(image, 1200)).toBe("/m/p-1200.webp");
+    expect(posterSrc(image, 900)).toBe("/m/p-1200.webp");
+    expect(posterSrc(image, 2000)).toBe("/m/p-1600.webp");
+    expect(posterSrc({ ...image, srcSet: undefined } as never, 800)).toBe(
+      "/m/p-1600.webp",
+    );
+  });
+});
+
+describe("scroll motion", () => {
+  const motionSite = (motion?: "none" | "subtle" | "lively") => {
+    const site = siteWith([HERO, SERVICES, ABOUT, REVIEWS]);
+    if (motion !== undefined) site.theme = { ...site.theme, motion };
+    return site;
+  };
+
+  it.each([undefined, "none"] as const)(
+    "with motion %s, nothing on the page moves and no motion CSS is sent",
+    async (motion) => {
+      const html = await render(motionSite(motion), "", "preview");
+      const doc = parse(html);
+
+      expect(html).not.toMatch(/motion-(subtle|lively|parallax)/);
+      expect(html).not.toContain("@keyframes");
+      expect(doc.querySelectorAll("[class*='motion-']")).toHaveLength(0);
+    },
+  );
+
+  it.each(["subtle", "lively"] as const)(
+    "with %s, every section but the first eases in, and never the shell",
+    async (motion) => {
+      const doc = parse(await render(motionSite(motion), "", "preview"));
+      const sections = [...doc.querySelectorAll("main > section")];
+
+      expect(sections[0]?.querySelector(`.motion-${motion}`)).toBeNull();
+      for (const section of sections.slice(1)) {
+        expect(
+          section.querySelector(`:scope > .motion-${motion}`),
+          section.id,
+        ).not.toBeNull();
+      }
+      expect(
+        doc.querySelector(`header .motion-${motion}, footer .motion-${motion}`),
+      ).toBeNull();
+    },
+  );
+
+  it.each(["subtle", "lively"] as const)(
+    "with %s, every animation needs view timelines and no reduced-motion request, and moves only opacity and position",
+    async (motion) => {
+      const html = await render(motionSite(motion), "", "preview");
+      const css =
+        parse(html).querySelector("style[data-css]")?.textContent ?? "";
+      const supports =
+        "@supports (animation-timeline:view()) and (animation-range:entry 0% entry min(100%, 5rem))";
+      const media = "@media (prefers-reduced-motion:no-preference)";
+
+      // Walk the rules by braces, noting the at-rules each declaration is in.
+      const stack: string[] = [];
+      let start = 0;
+      const animations: string[][] = [];
+      for (let index = 0; index < css.length; index += 1) {
+        const char = css[index];
+        if (char === "{") {
+          stack.push(css.slice(start, index).trim());
+          start = index + 1;
+        } else if (char === "}") {
+          const body = css.slice(start, index);
+          if (/(^|;)animation(-timeline)?:/.test(body))
+            animations.push([...stack]);
+          stack.pop();
+          start = index + 1;
+        } else if (char === ";") {
+          const body = css.slice(start, index);
+          if (/^animation(-timeline)?:/.test(body.trim()))
+            animations.push([...stack]);
+          start = index + 1;
+        }
+      }
+      expect(animations.length).toBeGreaterThan(0);
+      for (const chain of animations) {
+        const enclosing = chain.join(" | ");
+        if (enclosing.includes("motion-parallax")) continue;
+        expect(chain, enclosing).toContain(supports);
+        expect(chain, enclosing).toContain(media);
+      }
+      // The keyframes change opacity, translate and scale, nothing else.
+      for (const frames of css.matchAll(/@keyframes [a-z-]+\{(.*?)\}\}/g)) {
+        const properties = [...(frames[1] ?? "").matchAll(/([a-z-]+):/g)].map(
+          (match) => match[1],
+        );
+        expect(
+          properties.every((name) =>
+            ["opacity", "translate", "scale"].includes(name ?? ""),
+          ),
+          properties.join(),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it("lively drifts a first-section cover hero's picture, under the same conditions", async () => {
+    const site = siteWith([{ ...HERO, layout: "cover" }, SERVICES]);
+    site.theme = { ...site.theme, motion: "lively" };
+    const html = await render(site, "", "preview");
+    const css = parse(html).querySelector("style[data-css]")?.textContent ?? "";
+
+    expect(
+      parse(html)
+        .querySelector("#hero img")
+        ?.classList.contains("motion-parallax"),
+    ).toBe(true);
+    expect(css).toMatch(
+      /@supports \(animation-timeline:scroll\(\)\)\{@media \(prefers-reduced-motion:no-preference\)\{\.motion-parallax\{/,
+    );
+  });
+
+  it("subtle never drifts the hero picture", async () => {
+    const site = siteWith([{ ...HERO, layout: "cover" }, SERVICES]);
+    site.theme = { ...site.theme, motion: "subtle" };
+
+    expect(await render(site, "", "preview")).not.toContain("motion-parallax");
+  });
+
+  it("the CSS build knows the motion classes", async () => {
+    const css = await buildCss(
+      classNamesIn(
+        '<div class="motion-subtle motion-lively motion-parallax"></div>',
+      ),
+    );
+
+    expect(css).toContain(".motion-subtle");
+    expect(css).toContain("@keyframes reveal-rise");
+  });
+
+  it("never fades text: blocks and cards only rise, and only pictures and videos fade", async () => {
+    const css = await buildCss(
+      classNamesIn('<div class="motion-subtle motion-lively"></div>'),
+    );
+    const rise =
+      /@keyframes reveal-rise\{([^}]*\{[^}]*\})*\}/.exec(css)?.[0] ?? "";
+    const fade =
+      /@keyframes reveal-fade\{([^}]*\{[^}]*\})*\}/.exec(css)?.[0] ?? "";
+
+    expect(rise).toContain("translate");
+    expect(rise).not.toContain("opacity");
+    expect(fade).toContain("opacity");
+    // Every rule that fades names pictures and videos only.
+    for (const rule of css.matchAll(
+      /([^{}]*)\{animation:var\(--animate-reveal-fade\)/g,
+    )) {
+      expect(rule[1]).toMatch(/:is\(img,\s?video\)$/);
+    }
+    expect(
+      [...css.matchAll(/--animate-reveal-fade\)/g)].length,
+    ).toBeGreaterThan(0);
   });
 });
 

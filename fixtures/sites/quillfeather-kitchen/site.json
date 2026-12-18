@@ -62,7 +62,8 @@
     }
   },
   "theme": {
-    "id": "rich"
+    "id": "rich",
+    "motion": "lively"
   },
   "primary_action": "order",
   "media": [
@@ -121,6 +122,15 @@
       "alt": "A basket of bread with a dish of butter",
       "width": 1200,
       "height": 1200
+    },
+    {
+      "id": "dining-room-loop",
+      "kind": "video",
+      "storage_key": "dining-room-loop.mp4",
+      "alt": "The dining room at dinner time",
+      "width": 1280,
+      "height": 720,
+      "poster_id": "dining-room"
     }
   ],
   "pages": [
@@ -138,7 +148,7 @@
           "layout": "cover",
           "heading": "Seasonal food, cooked with care, a short walk from home",
           "subheading": "Dinner from Tuesday to Sunday, and lunch at the weekend.",
-          "media_id": "dining-room"
+          "media_id": "dining-room-loop"
         },
         {
           "id": "why-quillfeather",

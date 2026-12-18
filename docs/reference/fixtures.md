@@ -31,6 +31,16 @@ Where each meets its customers (`business.kind` and `serves`, ADR 0014):
 | `quillfeather-kitchen` | `food` | `at_location` | the address with directions |
 | `lumenpetal-nail-studio` | `beauty` | `at_location` | the address with directions |
 
+How each moves as the visitor scrolls (`theme.motion`, task 1.9):
+
+| Folder | `motion` | And |
+| --- | --- | --- |
+| `copperlark-plumbing` | `none` | a `video` section (`wide`) linking to YouTube |
+| `fern-and-fade-studio` | `subtle` | |
+| `clovermint-lawn-co` | `subtle` | |
+| `quillfeather-kitchen` | `lively` | a background video in its cover hero |
+| `lumenpetal-nail-studio` | `subtle` | a `video` section (`split`) with English captions |
+
 Each folder holds:
 
 - `site.json`: the site file;
@@ -76,6 +86,8 @@ test fails if a layout loses its last fixture.
 | `services` | `tiles` |  | yes |  |  | yes |
 | `team` | `grid` |  |  |  |  | yes |
 | `team` | `list` |  | yes |  |  |  |
+| `video` | `wide` | yes |  |  |  |  |
+| `video` | `split` |  |  |  |  | yes |
 
 Other things worth knowing when picking a fixture:
 
@@ -84,15 +96,23 @@ Other things worth knowing when picking a fixture:
   deliberately long dish name), a location card and a location split,
   "Order online" as its main action and "Book a table" on its booking
   section. Its Friday has two opening periods, and its four-photo masonry
-  gallery is ordered so its two columns end close together.
+  gallery is ordered so its two columns end close together. Its cover hero
+  plays a six-second background video (`dining-room-loop`, poster
+  `dining-room`) through the hero video script (ADR 0015), the only fixture
+  page with a script, and it moves `lively`.
 - **Lumenpetal** is the nail salon: a team grid with a square photo for each
   of its three technicians, services as tiles with icons, a price list as
   cards with a duration on most items and a "from" price, a location split
   with a storefront photo, a booking embed, and "Book an appointment" as its
-  main action.
+  main action. Its home page has a `video` section in `split`
+  (`studio-tour`, six seconds, with its own 1280×720 poster and
+  `studio-tour.en.vtt` captions).
 
-- **Copperlark** has the fewest images (two), a call button everywhere, a
-  cover hero and an icon on every service.
+- **Copperlark** has few images, a call button everywhere, a cover hero
+  and an icon on every service. Its `video` section links to
+  `https://www.youtube.com/watch?v=FICTIONAL01`, the provider's documented
+  form with an obviously fictional id, over a generated local poster. The
+  page never fetches anything from YouTube.
 - **Fern & Fade** is a salon customers visit: a street address with
   directions and no service areas, its button "Book an appointment", a
   booking URL, its three stylists as a team list with no photos (one with
@@ -107,7 +127,10 @@ Other things worth knowing when picking a fixture:
 
 - Place names are invented; no real town or district appears.
 - Phone numbers are in the reserved 555-01XX range.
-- Every email address and link is on a reserved `.example` domain.
+- Every email address and link is on a reserved `.example` domain, but one:
+  Copperlark's YouTube link, which must be on the provider's own address to
+  be valid. Its id, `FICTIONAL01`, is invented, and it is the only address
+  off `.example` the test allows.
 - Reviews are by invented people and use the `client_provided` source, so no
   fixture claims a review from a real review site.
 - Each business's `about` text says it is fictional test data.
@@ -120,8 +143,17 @@ Tests on the Python side check all of these.
 
 The media is generated, not photographed. Each image is a gradient with a few
 boxes and a label such as "Copperlark: van", at the size the site file gives;
-the video is two seconds of the same picture. Every file is under 150 KB, and
-the files are committed.
+a video is the same picture with the gradient turning: two seconds, or six for
+Quillfeather's background loop and Lumenpetal's studio tour
+(`LONGER_VIDEOS` in the script). A video with captions also gets its WebVTT
+file: two cues, its label and "A fictional video, made as test data." Every
+image is under 150 KB, and the files are committed.
+
+| Video | Size | Budget |
+| --- | --- | --- |
+| `clovermint-lawn-co/media/mowing.mp4` (gallery) | 32 KB | 8 MB |
+| `lumenpetal-nail-studio/media/studio-tour.mp4` (video section) | 89 KB | 8 MB |
+| `quillfeather-kitchen/media/dining-room-loop.mp4` (background) | 132 KB | 4 MB |
 
 `make fixtures-media` regenerates them with `scripts/generate_fixture_media.py`,
 which reads each `site.json` and writes one file per media asset. It needs
@@ -162,7 +194,12 @@ Builds the fixtures and the catalog, opens every page in headless Chrome at
 screen. It also fails if a footer's last line sits under the action bar, a
 price runs off a phone screen, a cover hero's text is cut off its first
 screen, a main heading takes too many lines, or an opening period wraps or
-runs past the edge of its box. Pages are shared out among up to six headless
+runs past the edge of its box. It also fails if any page asks another host
+for anything but its booking embed; if a page with motion leaves an element
+faded or out of place once it is shown, runs anything at load, or moves
+anything with reduced motion or without scroll-timeline support; or if the
+hero video does not play after load, or its button does not pause and play
+it by keyboard. Pages are shared out among up to six headless
 browsers that run side by side, each site served once; the whole run takes
 under a minute. It needs Chrome on the machine, so it is not part of
 `make check`. Run it after any change to a section.

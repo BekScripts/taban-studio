@@ -55,6 +55,10 @@ const FIRST_SCREENS: readonly (readonly [number, number])[] = [
   [375, 667],
   [1280, 720],
 ];
+/** The widths a page with motion is scrolled through at. */
+const MOTION_WIDTHS = [375, 1280];
+/** The width the reduced-motion and no-support passes use. */
+const STILL_WIDTH = 375;
 /** The most lines a page's main heading may take, by screen width. */
 const HEADLINE_LIMITS: readonly (readonly [number, number])[] = [
   [375, 4],
@@ -69,6 +73,7 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".mp4": "video/mp4",
+  ".vtt": "text/vtt; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml",
 };
@@ -122,8 +127,72 @@ async function pagesOf(folder: string, prefix = "/"): Promise<string[]> {
 interface Reply {
   readonly id?: number;
   readonly method?: string;
+  readonly params?: {
+    readonly request?: { readonly url?: string };
+    readonly type?: string;
+  };
   readonly result?: { readonly result?: { readonly value?: unknown } };
   readonly error?: { readonly message: string };
+}
+
+/** What one load of a page at one width measures. */
+interface PageMeasure {
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+  readonly headlineLines: number;
+  readonly prices: number;
+  readonly pricesOff: number;
+  readonly periods: number;
+  readonly periodsWrapped: number;
+  readonly periodsOut: number;
+  /** Whether anything on the page carries a motion class. */
+  readonly moving: boolean;
+  /** Whether the page carries the hero video script (ADR 0015). */
+  readonly heroVideo: boolean;
+  /** The frames the page draws on purpose: the booking embed. */
+  readonly frames: readonly string[];
+}
+
+/** What scrolling a page with motion through, top to bottom, found. */
+interface MotionMeasure {
+  /** Elements with an animation. */
+  readonly targets: number;
+  /** Animations running on time rather than scroll, at load. */
+  readonly atLoad: number;
+  /** Elements inside another element with the same animation. */
+  readonly nested: number;
+  /** Animated elements in the page's first section or the shell. */
+  readonly firstOrShell: number;
+  /** Times an element shown enough to be finished was checked. */
+  readonly checked: number;
+  /** Of those, how many were still faded or out of place. */
+  readonly unfinished: number;
+  /** A few of the unfinished, described, to find them by. */
+  readonly examples: readonly string[];
+}
+
+/** A page with motion when motion cannot run: reduced, or not supported. */
+interface StillMeasure {
+  /** Animations found at any scroll position. */
+  readonly animations: number;
+  /** Elements faded, moved or scaled at any scroll position. */
+  readonly moved: number;
+  /** For "no support": how many @supports conditions were made false. */
+  readonly rewritten: number;
+  /** The hero's background video: whether it stayed hidden, unplayed. */
+  readonly heroStill: boolean;
+  /** A few of the moved elements, described. */
+  readonly examples: readonly string[];
+}
+
+/** The hero video script's pause and play button, by keyboard. */
+interface HeroVideoMeasure {
+  readonly playing: boolean;
+  readonly buttonShown: boolean;
+  readonly pausedByEnter: boolean;
+  readonly labelAfterPause: string;
+  readonly outlineShown: boolean;
+  readonly playingBySpace: boolean;
 }
 
 /** A minimal DevTools protocol session with one browser tab. */
@@ -132,6 +201,8 @@ class Tab {
   #next = 0;
   readonly #waiting = new Map<number, (reply: Reply) => void>();
   #onLoad: (() => void) | null = null;
+  /** Every address the page asked for since the last `takeRequests`. */
+  #requests: string[] = [];
 
   private constructor(socket: WebSocket) {
     this.#socket = socket;
@@ -142,6 +213,9 @@ class Tab {
         this.#waiting.delete(reply.id);
       } else if (reply.method === "Page.loadEventFired") {
         this.#onLoad?.();
+      } else if (reply.method === "Network.requestWillBeSent") {
+        const url = reply.params?.request?.url;
+        if (url !== undefined) this.#requests.push(url);
       }
     });
   }
@@ -163,6 +237,7 @@ class Tab {
           });
           const tab = new Tab(socket);
           await tab.send("Page.enable");
+          await tab.send("Network.enable");
           return tab;
         }
       } catch {
@@ -188,19 +263,7 @@ class Tab {
    * A page's scroll width and screen width, and the most lines any of its
    * `h1`s takes, at a screen this wide, once its fonts have loaded.
    */
-  async measure(
-    url: string,
-    width: number,
-  ): Promise<{
-    scrollWidth: number;
-    clientWidth: number;
-    headlineLines: number;
-    prices: number;
-    pricesOff: number;
-    periods: number;
-    periodsWrapped: number;
-    periodsOut: number;
-  }> {
+  async measure(url: string, width: number): Promise<PageMeasure> {
     await this.send("Emulation.setDeviceMetricsOverride", {
       width,
       height: 800,
@@ -242,19 +305,264 @@ class Tab {
           range.selectNodeContents(period);
           return [...range.getClientRects()].some((text) => text.left < left || text.right > right);
         }).length,
+        moving: document.querySelector(".motion-subtle, .motion-lively, .motion-parallax") !== null,
+        heroVideo: document.querySelector("script[data-hero-video]") !== null,
+        frames: [...document.querySelectorAll("iframe")].map((frame) => frame.src),
       }))`,
       awaitPromise: true,
       returnByValue: true,
     });
-    return JSON.parse(String(reply.result?.result?.value)) as {
-      scrollWidth: number;
-      clientWidth: number;
-      headlineLines: number;
-      prices: number;
-      pricesOff: number;
-      periods: number;
-      periodsWrapped: number;
-      periodsOut: number;
+    return JSON.parse(String(reply.result?.result?.value)) as PageMeasure;
+  }
+
+  /** Leaves the page now loaded for an empty one, and waits for it. */
+  async blank(): Promise<void> {
+    const loaded = new Promise<void>((done) => {
+      this.#onLoad = done;
+    });
+    await this.send("Page.navigate", { url: "about:blank" });
+    await loaded;
+    await sleep(50);
+  }
+
+  /** Every address requested since the last call, and forgets them. */
+  takeRequests(): string[] {
+    const requests = this.#requests;
+    this.#requests = [];
+    return requests;
+  }
+
+  /** Loads a page at a screen this size, optionally asking for reduced motion. */
+  async #load(
+    url: string,
+    width: number,
+    height: number,
+    reduced = false,
+  ): Promise<void> {
+    await this.send("Emulation.setEmulatedMedia", {
+      features: [
+        {
+          name: "prefers-reduced-motion",
+          value: reduced ? "reduce" : "no-preference",
+        },
+      ],
+    });
+    await this.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width < 768,
+    });
+    const loaded = new Promise<void>((done) => {
+      this.#onLoad = done;
+    });
+    await this.send("Page.navigate", { url });
+    await loaded;
+  }
+
+  async #evaluate<T>(expression: string): Promise<T> {
+    const reply = await this.send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    return JSON.parse(String(reply.result?.result?.value)) as T;
+  }
+
+  /**
+   * Scrolls a page with motion from top to bottom, a third of a screen at a
+   * time. At load nothing may be running on a clock (only on scroll); no
+   * animated element may sit inside another, in the first section or in
+   * the shell; and at every stop each animated element that is shown
+   * enough to be finished (wholly on screen, or its first 5rem when it is
+   * taller) must be fully visible and in place. On a phone, "on screen"
+   * stops at the action bar: the page's scroll padding, which view
+   * timelines measure from too. A lively hero's drifting
+   * picture is moved on purpose, so only its opacity is checked.
+   */
+  async measureMotion(url: string, width: number): Promise<MotionMeasure> {
+    await this.#load(url, width, 800);
+    return this.#evaluate<MotionMeasure>(`(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      await document.fonts.ready;
+      await frame();
+      const scrollDriven = (animation) => animation.timeline instanceof ScrollTimeline || animation.timeline instanceof ViewTimeline;
+      const atLoad = document.getAnimations().filter((animation) => !scrollDriven(animation)).length;
+      const names = new Map();
+      for (const animation of document.getAnimations()) {
+        const target = animation.effect?.target;
+        if (!target) continue;
+        if (!names.has(target)) names.set(target, new Set());
+        names.get(target).add(animation.animationName);
+      }
+      const targets = new Set(names.keys());
+      // The same effect twice, on an element and inside it, would stack.
+      const nested = [...targets].filter((target) => {
+        for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+          if (targets.has(parent) && [...names.get(target)].some((name) => names.get(parent).has(name))) return true;
+        }
+        return false;
+      }).length;
+      const first = document.querySelector("main > section");
+      const firstOrShell = [...targets].filter((target) =>
+        !target.classList.contains("motion-parallax") &&
+        ((first && first.contains(target)) || target.closest("header, footer, [data-action-bar]"))).length;
+      const finishBy = parseFloat(getComputedStyle(document.documentElement).fontSize) * 5;
+      const offset = (value) => value === "none" ? 0 : Math.max(...value.split(" ").map((part) => Math.abs(parseFloat(part) || 0)));
+      let checked = 0;
+      let unfinished = 0;
+      const examples = [];
+      // On a phone the action bar covers the foot of the screen, and the
+      // page's scroll padding says so: what is behind it is not yet shown.
+      // View timelines measure from the same line.
+      const shownTo = () => innerHeight - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0);
+      const end = document.documentElement.scrollHeight - innerHeight;
+      for (let y = 0; ; y = Math.min(end, y + Math.round(innerHeight / 3))) {
+        scrollTo(0, y);
+        await frame();
+        const bottom = shownTo();
+        for (const target of targets) {
+          const box = target.getBoundingClientRect();
+          if (box.height === 0 || box.bottom <= 0 || box.top >= bottom) continue;
+          if (bottom - box.top < Math.min(box.height, finishBy) + 1) continue;
+          checked += 1;
+          const style = getComputedStyle(target);
+          const drifts = target.classList.contains("motion-parallax");
+          const moved = drifts ? 0 : Math.max(offset(style.translate), style.transform === "none" ? 0 : Math.max(Math.abs(new DOMMatrixReadOnly(style.transform).m41), Math.abs(new DOMMatrixReadOnly(style.transform).m42)));
+          if (parseFloat(style.opacity) < 0.99 || moved >= 0.5) {
+            unfinished += 1;
+            if (examples.length < 3) examples.push(target.tagName + "." + [...target.classList].slice(0, 3).join(".") + " top " + Math.round(box.top) + " h " + Math.round(box.height) + " of " + innerHeight + " opacity " + style.opacity + " translate " + style.translate);
+          }
+        }
+        if (y >= end) break;
+      }
+      scrollTo(0, 0);
+      return JSON.stringify({ targets: targets.size, atLoad, nested, firstOrShell, checked, unfinished, examples });
+    })()`);
+  }
+
+  /**
+   * A page with motion, scrolled through when motion cannot run: with the
+   * visitor asking for reduced motion, or, for `unsupported`, with the
+   * page's own `@supports` conditions for scroll timelines made false, as
+   * a browser without them reads it. Nothing may animate, and no element
+   * may be faded, moved or scaled. A hero's background video must stay
+   * hidden and unplayed when motion is reduced.
+   */
+  async measureStill(
+    url: string,
+    width: number,
+    how: "reduced" | "unsupported",
+  ): Promise<StillMeasure> {
+    await this.#load(url, width, 800, how === "reduced");
+    await sleep(300);
+    return this.#evaluate<StillMeasure>(
+      `(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      let rewritten = 0;
+      if (${JSON.stringify(how)} === "unsupported") {
+        for (const style of document.querySelectorAll("style")) {
+          const before = style.textContent;
+          const after = before.replace(/@supports \\(animation-timeline:(view|scroll)\\(\\)\\)/g, () => {
+            rewritten += 1;
+            return "@supports (animation-timeline:no-such-timeline())";
+          });
+          if (after !== before) style.textContent = after;
+        }
+        if (CSS.supports("animation-timeline: no-such-timeline()")) rewritten = -1;
+      }
+      await document.fonts.ready;
+      await frame();
+      let animations = 0;
+      let moved = 0;
+      const examples = [];
+      const end = document.documentElement.scrollHeight - innerHeight;
+      for (let y = 0; ; y = Math.min(end, y + Math.round(innerHeight / 3))) {
+        scrollTo(0, y);
+        await frame();
+        animations = Math.max(animations, document.getAnimations().length);
+        for (const element of document.body.querySelectorAll("*")) {
+          const style = getComputedStyle(element);
+          // An element with no box of its own (a track) has no style to check.
+          if (style.opacity === "") continue;
+          if (parseFloat(style.opacity) < 1 || style.translate !== "none" || style.scale !== "none") {
+            moved += 1;
+            if (examples.length < 3) examples.push(element.tagName + "." + [...element.classList].slice(0, 4).join(".") + " opacity " + style.opacity + " translate " + style.translate + " scale " + style.scale);
+          }
+        }
+        if (y >= end) break;
+      }
+      const video = document.querySelector("[data-hero-video]");
+      const toggle = document.querySelector("[data-video-toggle]");
+      const heroStill = !video || (getComputedStyle(video).display === "none" && video.played.length === 0 && toggle.hidden);
+      return JSON.stringify({ animations, moved, rewritten, heroStill, examples });
+    })()`,
+    ).finally(() => this.send("Emulation.setEmulatedMedia", { features: [] }));
+  }
+
+  /**
+   * The hero video script on a phone (375 by 667): after load the video
+   * plays and the button shows, tap-sized, on the first screen and clear
+   * of the action bar; Enter on the focused button
+   * pauses it and relabels it, with its focus outline drawn; Space plays it
+   * again.
+   */
+  async measureHeroVideo(url: string): Promise<HeroVideoMeasure | null> {
+    await this.#load(url, 375, 667);
+    const state = `(() => {
+      const video = document.querySelector("[data-hero-video]");
+      const toggle = document.querySelector("[data-video-toggle]");
+      if (!video || !toggle) return "null";
+      const box = toggle.getBoundingClientRect();
+      const bar = document.querySelector("[data-action-bar]");
+      const limit = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().top : innerHeight;
+      return JSON.stringify({
+        playing: !video.paused && !video.hidden,
+        buttonShown: !toggle.hidden && box.width >= 44 && box.height >= 44 && box.top >= 0 && box.bottom <= limit,
+        label: toggle.getAttribute("aria-label"),
+        outline: getComputedStyle(toggle).outlineStyle !== "none" && parseFloat(getComputedStyle(toggle).outlineWidth) >= 2,
+      });
+    })()`;
+    interface State {
+      playing: boolean;
+      buttonShown: boolean;
+      label: string;
+      outline: boolean;
+    }
+    let started: State | null = null;
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      started = await this.#evaluate<State | null>(state);
+      if (started === null || started.playing) break;
+      await sleep(100);
+    }
+    if (started === null) return null;
+    await this.#evaluate<null>(
+      `(document.querySelector("[data-video-toggle]").focus(), "null")`,
+    );
+    const press = async (key: string, code: string, keyCode: number) => {
+      for (const type of ["keyDown", "keyUp"]) {
+        await this.send("Input.dispatchKeyEvent", {
+          type,
+          key,
+          code,
+          windowsVirtualKeyCode: keyCode,
+          ...(type === "keyDown" && key === "Enter" && { text: "\r" }),
+          ...(type === "keyDown" && key === " " && { text: " " }),
+        });
+      }
+      await sleep(200);
+    };
+    await press("Enter", "Enter", 13);
+    const paused = await this.#evaluate<State>(state);
+    await press(" ", "Space", 32);
+    const resumed = await this.#evaluate<State>(state);
+    return {
+      playing: started.playing,
+      buttonShown: started.buttonShown,
+      pausedByEnter: !paused.playing,
+      labelAfterPause: paused.label,
+      outlineShown: paused.outline,
+      playingBySpace: resumed.playing,
     };
   }
 
@@ -357,6 +665,21 @@ interface Tally {
   periodsWrapped: number;
   periodsOut: number;
   periodsChecked: number;
+  offsite: number;
+  motionPages: number;
+  motionTargets: number;
+  motionChecked: number;
+  motionUnfinished: number;
+  motionAtLoad: number;
+  motionNested: number;
+  motionFirstOrShell: number;
+  stillPages: number;
+  reducedMoving: number;
+  reducedVideo: number;
+  unsupportedMoving: number;
+  unsupportedNotFaked: number;
+  heroChecked: number;
+  heroFailed: number;
 }
 
 function emptyTally(): Tally {
@@ -373,6 +696,21 @@ function emptyTally(): Tally {
     periodsWrapped: 0,
     periodsOut: 0,
     periodsChecked: 0,
+    offsite: 0,
+    motionPages: 0,
+    motionTargets: 0,
+    motionChecked: 0,
+    motionUnfinished: 0,
+    motionAtLoad: 0,
+    motionNested: 0,
+    motionFirstOrShell: 0,
+    stillPages: 0,
+    reducedMoving: 0,
+    reducedVideo: 0,
+    unsupportedMoving: 0,
+    unsupportedNotFaked: 0,
+    heroChecked: 0,
+    heroFailed: 0,
   };
 }
 
@@ -396,6 +734,10 @@ async function checkPage(
 ): Promise<{ line: string; tally: Tally }> {
   const tally = emptyTally();
   const url = `${origin}${page}`;
+  // Anything left over from the page before (a lazy frame that started
+  // loading as the tab moved on) is not this page's: start from a blank tab.
+  await tab.blank();
+  tab.takeRequests();
   const cells: string[] = [];
   const bars: string[] = [];
   const periods = (
@@ -472,8 +814,94 @@ async function checkPage(
       );
     }
   }
+  // Motion, reduced motion, no support and the hero video script, on the
+  // pages that have them; and every request, on every page.
+  const sample = [...byWidth.values()][0];
+  const embeds = new Set(sample?.frames ?? []);
+  const offsite = (requests: readonly string[]): string[] =>
+    requests.filter(
+      (address) =>
+        !address.startsWith(`${origin}/`) &&
+        !/^(data|blob|about):/.test(address) &&
+        !embeds.has(address),
+    );
+  const outside = offsite(tab.takeRequests());
+  const motion: string[] = [];
+  if (sample?.moving === true) {
+    tally.motionPages += 1;
+    for (const width of MOTION_WIDTHS) {
+      const found = await tab.measureMotion(url, width);
+      tally.motionTargets += found.targets;
+      tally.motionChecked += found.checked;
+      tally.motionUnfinished += found.unfinished;
+      tally.motionAtLoad += found.atLoad;
+      tally.motionNested += found.nested;
+      tally.motionFirstOrShell += found.firstOrShell;
+      const faults = [
+        found.unfinished > 0 ? `${String(found.unfinished)} UNFINISHED` : "",
+        found.atLoad > 0 ? `${String(found.atLoad)} RUNNING AT LOAD` : "",
+        found.nested > 0 ? `${String(found.nested)} NESTED` : "",
+        found.firstOrShell > 0
+          ? `${String(found.firstOrShell)} IN THE FIRST SECTION OR SHELL`
+          : "",
+      ].filter(Boolean);
+      motion.push(
+        `motion at ${String(width)}px: ${String(found.targets)} moving, ${String(found.checked)} checked${faults.length > 0 ? ` ${faults.join(" ")} [${found.examples.join("; ")}]` : ""}`,
+      );
+    }
+  }
+  if (sample?.moving === true || sample?.heroVideo === true) {
+    tally.stillPages += 1;
+    // Requests so far belong to the passes before, where the video may play.
+    outside.push(...offsite(tab.takeRequests()));
+    const reduced = await tab.measureStill(url, STILL_WIDTH, "reduced");
+    const requests = tab.takeRequests();
+    outside.push(...offsite(requests));
+    const videoLoaded = requests.some((address) =>
+      /\.(mp4|webm|mov|m4v)(\?|$)/.test(address),
+    );
+    tally.reducedMoving += reduced.animations + reduced.moved;
+    if (!reduced.heroStill || videoLoaded) tally.reducedVideo += 1;
+    motion.push(
+      `reduced motion: ${String(reduced.animations)} animations, ${String(reduced.moved)} moved${reduced.moved > 0 ? ` [${reduced.examples.join("; ")}]` : ""}${reduced.heroStill && !videoLoaded ? "" : " HERO VIDEO PLAYED OR LOADED"}`,
+    );
+    if (sample.moving) {
+      const unsupported = await tab.measureStill(
+        url,
+        STILL_WIDTH,
+        "unsupported",
+      );
+      outside.push(...offsite(tab.takeRequests()));
+      tally.unsupportedMoving += unsupported.animations + unsupported.moved;
+      if (unsupported.rewritten <= 0) tally.unsupportedNotFaked += 1;
+      motion.push(
+        `no support: ${String(unsupported.animations)} animations, ${String(unsupported.moved)} moved${unsupported.rewritten > 0 ? "" : " CONDITIONS NOT FOUND"}`,
+      );
+    }
+  }
+  if (sample?.heroVideo === true) {
+    const hero = await tab.measureHeroVideo(url);
+    outside.push(...offsite(tab.takeRequests()));
+    tally.heroChecked += 1;
+    const works =
+      hero !== null &&
+      hero.playing &&
+      hero.buttonShown &&
+      hero.pausedByEnter &&
+      hero.labelAfterPause === "Play the background video" &&
+      hero.outlineShown &&
+      hero.playingBySpace;
+    if (!works) tally.heroFailed += 1;
+    motion.push(
+      `hero video: ${works ? "plays after load, Enter pauses, Space plays" : `NOT WORKING ${JSON.stringify(hero)}`}`,
+    );
+  }
+  tally.offsite += outside.length;
+  if (outside.length > 0) {
+    motion.push(`REQUESTS OFF THE SITE: ${outside.join(" ")}`);
+  }
   return {
-    line: `${site}, ${page}, ${[...cells, ...bars, ...covers].join(", ")}`,
+    line: `${site}, ${page}, ${[...cells, ...bars, ...covers, ...motion].join(", ")}`,
     tally,
   };
 }
@@ -631,7 +1059,63 @@ async function main(argv: readonly string[]): Promise<number> {
     periodsWrapped,
     periodsOut,
     periodsChecked,
+    offsite,
+    motionPages,
+    motionTargets,
+    motionChecked,
+    motionUnfinished,
+    motionAtLoad,
+    motionNested,
+    motionFirstOrShell,
+    stillPages,
+    reducedMoving,
+    reducedVideo,
+    unsupportedMoving,
+    unsupportedNotFaked,
+    heroChecked,
+    heroFailed,
   } = total;
+  const motionFaults =
+    motionUnfinished + motionAtLoad + motionNested + motionFirstOrShell;
+  if (offsite > 0) {
+    console.error(
+      `check-reflow: ${String(offsite)} requests went to another host. A page may load only its own files, and its booking embed.`,
+    );
+  } else {
+    console.log(
+      "check-reflow: no page asked any other host for anything, but its booking embed.",
+    );
+  }
+  if (motionFaults > 0) {
+    console.error(
+      `check-reflow: motion: ${String(motionUnfinished)} elements faded or out of place once shown, ${String(motionAtLoad)} animations running at load, ${String(motionNested)} nested, ${String(motionFirstOrShell)} in a first section or the shell.`,
+    );
+  } else if (motionPages > 0) {
+    console.log(
+      `check-reflow: motion: on ${String(motionPages)} pages, ${String(motionTargets)} moving elements, every one finished when shown (${String(motionChecked)} checks at ${MOTION_WIDTHS.map((w) => `${String(w)}px`).join(" and ")}); nothing runs at load.`,
+    );
+  }
+  if (
+    reducedMoving + reducedVideo + unsupportedMoving + unsupportedNotFaked >
+    0
+  ) {
+    console.error(
+      `check-reflow: still pages: ${String(reducedMoving)} moving with reduced motion, ${String(reducedVideo)} hero videos played or loaded, ${String(unsupportedMoving)} moving without support, ${String(unsupportedNotFaked)} pages whose support conditions were not found.`,
+    );
+  } else if (stillPages > 0) {
+    console.log(
+      `check-reflow: with reduced motion, and without scroll-timeline support, nothing moves or fades on ${String(stillPages)} pages, and no hero video plays or loads.`,
+    );
+  }
+  if (heroFailed > 0) {
+    console.error(
+      `check-reflow: the hero video's pause and play button failed on ${String(heroFailed)} of ${String(heroChecked)} pages.`,
+    );
+  } else if (heroChecked > 0) {
+    console.log(
+      `check-reflow: the hero video plays after load, and its button pauses it by Enter and plays it by Space, on ${String(heroChecked)} pages.`,
+    );
+  }
   if (covered > 0) {
     console.error(
       `check-reflow: on ${String(covered)} of ${String(barsChecked)} phone screens the action bar covers the footer's last line.`,
@@ -693,7 +1177,12 @@ async function main(argv: readonly string[]): Promise<number> {
     cut > 0 ||
     pricesOff > 0 ||
     periodsWrapped > 0 ||
-    periodsOut > 0
+    periodsOut > 0 ||
+    offsite > 0 ||
+    motionFaults > 0 ||
+    reducedMoving + reducedVideo + unsupportedMoving + unsupportedNotFaked >
+      0 ||
+    heroFailed > 0
     ? 1
     : 0;
 }

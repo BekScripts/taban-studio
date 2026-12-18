@@ -86,6 +86,12 @@ the format changed version and a migration derives the new fields from what
 each old file already shows. Ask the ADR's three questions for every
 change.
 
+Task 1.9 is the worked example of a change that keeps the version: a new
+section (`video`), a new optional field (`captions` on a video), and
+`theme.motion`, which is optional and means `none` when absent. Had an
+absent `motion` meant `subtle`, every existing file would have started
+moving when rebuilt: a change of meaning, and a new version.
+
 Ask: **would a file that is valid today become invalid, or change meaning?**
 
 | Change | New version and migration? |

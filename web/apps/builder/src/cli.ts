@@ -5,10 +5,13 @@
  *     --site <file> --media <folder> --out <folder> \
  *     [--base-url <address>] [--preview] [--year <yyyy>] [--clean]
  */
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { buildSite } from "./build.ts";
 import { BuildError } from "./errors.ts";
+import { formatSize } from "./media.ts";
 
 const USAGE = `Usage: build-site --site <file> --media <folder> --out <folder> [options]
 
@@ -76,7 +79,13 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.log(
       `build-site: wrote ${String(result.files.length)} files to ${result.outDir}`,
     );
-    for (const file of result.files) console.log(`  ${file}`);
+    for (const file of result.files) {
+      // Videos and captions show their size: each has a budget (ADR 0015).
+      const sized = /\.(mp4|webm|mov|m4v|vtt)$/.test(file)
+        ? `  (${formatSize((await stat(join(result.outDir, file))).size)})`
+        : "";
+      console.log(`  ${file}${sized}`);
+    }
     return 0;
   } catch (error) {
     if (error instanceof BuildError) {

@@ -139,6 +139,125 @@
   min-width: 0;
 }
 
+/* Scroll motion (theme.motion), CSS only. Each effect is scroll-driven,
+   never timed, so nothing moves until the visitor scrolls, and it applies
+   only where the browser has view timelines and can read the range below,
+   and the visitor has not asked for reduced motion. Anywhere else no rule
+   applies and every element is drawn where it ends: fully visible, in
+   place. Only opacity and translate change, so nothing shifts the layout.
+
+   Text never fades. Blocks and cards rise a short way into place; only
+   pictures and videos also fade in. A block on the edge of the first
+   screen is caught part-way when the page loads, and faded text there
+   would lose its contrast; risen text keeps all of it.
+
+   An element finishes within its first 5rem on screen, or by the time it
+   is wholly on screen if it is shorter: it is never left out of place once
+   a visitor stops scrolling with it in full view. On a phone the screen
+   ends at the action bar: view() measures from the page's scroll padding,
+   which is the bar's height, so nothing finishes hidden behind it.
+
+   What rises: each block directly inside a section's content (its heading
+   group, its text, its picture), and each card of a card list
+   ([data-cards]) in place of the list; one level down when a block holds a
+   card list. Never a block and its child both. `Section` adds the class to
+   every section but the first visible one, and never to the shell. */
+@utility motion-subtle {
+  --reveal-distance: 0.75rem;
+  @supports (animation-timeline: view()) and
+    (animation-range: entry 0% entry min(100%, 5rem)) {
+    @media (prefers-reduced-motion: no-preference) {
+      & > :not([data-cards], :has([data-cards])),
+      & > :has([data-cards]) > :not([data-cards], :has([data-cards])),
+      & [data-cards] > * {
+        animation: var(--animate-reveal-rise);
+        animation-timeline: view();
+        animation-range: entry 0% entry min(100%, 5rem);
+      }
+      & :is(img, video) {
+        animation: var(--animate-reveal-fade);
+        animation-timeline: view();
+        animation-range: entry 0% entry min(100%, 5rem);
+      }
+    }
+  }
+}
+
+/* As subtle, from further down, and the cards of a row start a step apart:
+   the second and third in each three rise from further still, so they
+   trail the first. They all finish at the same point. */
+@utility motion-lively {
+  --reveal-distance: 1.5rem;
+  @supports (animation-timeline: view()) and
+    (animation-range: entry 0% entry min(100%, 5rem)) {
+    @media (prefers-reduced-motion: no-preference) {
+      & > :not([data-cards], :has([data-cards])),
+      & > :has([data-cards]) > :not([data-cards], :has([data-cards])),
+      & [data-cards] > * {
+        animation: var(--animate-reveal-rise);
+        animation-timeline: view();
+        animation-range: entry 0% entry min(100%, 5rem);
+      }
+      & :is(img, video) {
+        animation: var(--animate-reveal-fade);
+        animation-timeline: view();
+        animation-range: entry 0% entry min(100%, 5rem);
+      }
+      & [data-cards] > :nth-child(3n + 2) {
+        --reveal-distance: 2.25rem;
+      }
+      & [data-cards] > :nth-child(3n) {
+        --reveal-distance: 3rem;
+      }
+    }
+  }
+}
+
+/* A lively cover hero's picture drifts down a little as the page scrolls
+   up, over the first screen's height of scrolling. It is scaled up first,
+   so no edge ever shows. */
+@utility motion-parallax {
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: var(--animate-parallax-drift);
+      animation-timeline: scroll(root block);
+      animation-range: 0 100vh;
+    }
+  }
+}
+
+/* The motion keyframes, as theme keys: Tailwind writes a keyframe only on a
+   page whose CSS uses its --animate-* key, so a page without motion carries
+   none of this. */
+@theme {
+  --animate-reveal-rise: reveal-rise linear both;
+  --animate-reveal-fade: reveal-fade linear both;
+  --animate-parallax-drift: parallax-drift linear both;
+
+  @keyframes reveal-rise {
+    from {
+      translate: 0 var(--reveal-distance);
+    }
+  }
+
+  @keyframes reveal-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes parallax-drift {
+    from {
+      scale: 1.08;
+      translate: 0 0;
+    }
+    to {
+      scale: 1.08;
+      translate: 0 3%;
+    }
+  }
+}
+
 /* A cover hero's height: about two thirds of the screen, never so short
    that it stops feeling like a cover nor so tall that it fills a big
    monitor. Its content always fits: the box grows if the text needs more. */

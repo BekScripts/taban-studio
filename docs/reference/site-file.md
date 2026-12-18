@@ -60,6 +60,12 @@ Besides each field's own type, a site file is rejected when:
   that is not in `media`, or names a video where an image is needed;
 - `primary_action` is `booking`, or any page has a `booking` section, and
   `business.booking_url` is not set;
+- `primary_action` is `order` and `business.order_url` is not set;
+- `business.serves` is `at_location` or `both` and `business.address` is not
+  set, or it is `on_site` or `both` and `business.service_areas` is empty;
+- a `location` section is used when `business.serves` is `on_site`, or when
+  `business.address` is not set;
+- a `video` section's file is a video with no `poster_id`;
 - `theme.primary_colour` has a contrast ratio under 4.5:1 against the theme's
   `background` or `surface` (see [Themes](themes.md)).
 
@@ -83,6 +89,7 @@ JSON Schema cannot express these, so only `parse_site_file` checks them.
 | `location` | `split`, `card` |
 | `price_list` | `columns`, `cards` |
 | `team` | `grid`, `list` |
+| `video` | `wide`, `split` |
 
 ## Models
 
@@ -130,6 +137,7 @@ The theme the site is rendered with, and optional colour overrides.
 | `id` | one of `clean`, `warm`, `bold`, `soft`, `rich` | yes | no | The theme's id: one of the themes in the catalogue. |
 | `primary_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface. |
 | `accent_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's accent colour, as #rrggbb. The accent is only ever a fill, so any colour is accepted. |
+| `motion` | one of `none`, `subtle`, `lively` | no | no | How sections move as the visitor scrolls. none: nothing moves. subtle: blocks and cards fade up a little as they come into view. lively: further, with a stagger across cards and a slow parallax on a cover hero's picture. Never for visitors who ask for reduced motion. Left out, it is none, so existing files do not change; a new site is written with subtle. Default `"none"`. |
 
 ### Page
 
@@ -140,7 +148,7 @@ One page of the site.
 | `slug` | text, matching `^([a-z0-9]+(-[a-z0-9]+)*)?$`, at most 60 characters | yes | no | The page's path: empty for the home page, e.g. 'services' otherwise. Never a placeholder. |
 | `nav_label` | text, 1 to 30 characters | yes | no | The page's name in the navigation. |
 | `seo` | [Seo](#seo) | yes | no | Search and link-preview fields. |
-| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), [LocationSection](#locationsection), [PriceListSection](#pricelistsection), [TeamSection](#teamsection), at least 1 | yes | no | The page's sections, in order. |
+| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), [LocationSection](#locationsection), [PriceListSection](#pricelistsection), [TeamSection](#teamsection), [VideoSection](#videosection), at least 1 | yes | no | The page's sections, in order. |
 
 ### ImageAsset
 
@@ -168,6 +176,7 @@ A video, optionally with a poster image shown before it plays.
 | `width` | whole number (> 0) | yes | no | Width in pixels, a whole number. |
 | `height` | whole number (> 0) | yes | no | Height in pixels, a whole number. |
 | `poster_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | The id of an image asset shown before the video plays. |
+| `captions` | [Captions](#captions) | no | no | Captions for the video. Offered wherever it plays, off until the viewer turns them on. |
 
 ### Placeholder
 
@@ -423,6 +432,33 @@ role is a placeholder, never a guess.
 | `intro` | text, 1 to 300 characters | no | yes | A line under the heading. |
 | `members` | list of [TeamMember](#teammember), at least 1 | yes | no | The people, in display order: one to 24. |
 
+### VideoSection
+
+One featured video: a promo, a tour of the shop, a chef at work.
+
+It never plays by itself: a file plays only when the visitor presses
+play, and a link opens the provider's page in a new tab.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
+| `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
+| `type` | `"video"` | yes | no | Always `video`. |
+| `layout` | one of `wide`, `split` | yes | no | wide: the video across the content width, the heading and text above it. split: the text beside the video (stacked on phones). |
+| `heading` | text, 1 to 120 characters | no | yes | The section heading. |
+| `text` | text, 1 to 300 characters | no | yes | A line or two about the video. |
+| `source` | one of [VideoFile](#videofile), [VideoLink](#videolink) | yes | no | The video: a file from media, or a YouTube or Vimeo link. |
+
+### Captions
+
+A captions file for a video, in WebVTT.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `storage_key` | text, matching `^(([a-z0-9_-][a-z0-9._-]*\|\.[a-z0-9_-][a-z0-9._-]*\|\.\.[a-z0-9._-]+)/)*[a-z0-9_-][a-z0-9._-]*\.vtt$`, at most 300 characters | yes | no | Relative key of the .vtt file in file storage, such as clients/acme/tour.en.vtt. |
+| `language` | text, matching `^[a-z]{2,3}(-[A-Z]{2})?$` | yes | no | The captions' language, such as en or en-US. |
+| `label` | text, 1 to 30 characters | yes | no | The name the player's captions menu shows, such as 'English'. |
+
 ### OpeningPeriod
 
 One span of opening time on one weekday.
@@ -503,6 +539,28 @@ claim. A name or role the intake does not give is a placeholder.
 | `role` | text, 1 to 60 characters | yes | yes | Their role, as the business states it: 'Senior stylist', 'Head chef'. |
 | `bio` | text, 1 to 300 characters | no | yes | A few sentences about them, from the business or the person. No invented qualifications or years of experience. |
 | `photo_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | no | no | A photo of them, cropped square. Shown only when every member in the section has one. |
+
+### VideoFile
+
+A video from the site's own media, played in the page.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"file"` | yes | no | Always 'file'. |
+| `media_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | The id of a video in media. It must have a poster: nothing loads before the visitor presses play, so the poster is what the section shows. |
+
+### VideoLink
+
+A video on YouTube or Vimeo, opened on the provider's site.
+
+The page holds only the local poster and a plain link: nothing from the
+provider loads until the visitor follows it, in a new tab.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"link"` | yes | no | Always 'link'. |
+| `url` | text, matching `^(https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}\|https://youtu\.be/[A-Za-z0-9_-]{11}\|https://vimeo\.com/[0-9]{6,12})$`, at most 2048 characters | yes | no | The video's address on YouTube or Vimeo, in the provider's documented form: https://www.youtube.com/watch?v=<id>, https://youtu.be/<id> or https://vimeo.com/<number>. |
+| `poster_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | An image from media shown with a play button. The provider's own thumbnail is never fetched. |
 
 ### PriceItem
 

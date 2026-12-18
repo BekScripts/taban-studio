@@ -180,6 +180,39 @@ describe.each(Object.keys(themes) as (keyof typeof themes)[])(
   },
 );
 
+describe.each(Object.keys(themes) as (keyof typeof themes)[])(
+  "the %s theme's pause and play button over a background video",
+  (id) => {
+    // The button sits in the cover hero, over the scrim that covers the
+    // whole video: filled with the scrim's text colour, its icon in the
+    // scrim's own colour, solid, and its focus outline in the scrim's text
+    // colour (ADR 0013, 0015). Overrides never reach these colours.
+    const { colour, opacity, text } = themes[id].scrim;
+    const extremes = [
+      ["a pure white frame", blend(rgb(colour), opacity, WHITE)],
+      ["a pure black frame", blend(rgb(colour), opacity, BLACK)],
+    ] as const;
+
+    it.each(extremes)(
+      "stands out from the scrim over %s: its fill at 4.5:1 or more",
+      (_label, under) => {
+        expect(contrast(rgb(text), under)).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+
+    it.each(extremes)(
+      "shows its focus outline over the scrim over %s at 3:1 or more",
+      (_label, under) => {
+        expect(contrast(rgb(text), under)).toBeGreaterThanOrEqual(3);
+      },
+    );
+
+    it("draws its icon on its fill at 4.5:1 or more", () => {
+      expect(contrast(rgb(colour), rgb(text))).toBeGreaterThanOrEqual(4.5);
+    });
+  },
+);
+
 describe("the worst-case arithmetic", () => {
   it("fails a translucent dark overlay too weak for white text", () => {
     const overlay = blend(BLACK, 0.4, WHITE);

@@ -92,7 +92,11 @@ export function Team({
     return (
       <Section section={section}>
         {heading}
-        <ul data-team-list="" className="mt-6 grid gap-x-7 lg:grid-cols-2">
+        <ul
+          data-cards=""
+          data-team-list=""
+          className="mt-6 grid gap-x-7 lg:grid-cols-2"
+        >
           {members.map((member, index) => (
             // The list is fixed for a render, so the index is a stable key.
             <li
@@ -132,6 +136,7 @@ export function Team({
     <Section section={section}>
       {heading}
       <ul
+        data-cards=""
         data-team-grid=""
         className={`mt-6 tiles ${phones} md:tiles-2${wide}`}
       >

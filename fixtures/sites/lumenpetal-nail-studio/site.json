@@ -56,7 +56,8 @@
     }
   },
   "theme": {
-    "id": "soft"
+    "id": "soft",
+    "motion": "subtle"
   },
   "primary_action": "booking",
   "media": [
@@ -147,6 +148,28 @@
       "alt": "Nude nails with tiny gold dots",
       "width": 1200,
       "height": 1200
+    },
+    {
+      "id": "studio-tour-poster",
+      "kind": "image",
+      "storage_key": "studio-tour-poster.jpg",
+      "alt": "The studio's three manicure tables, seen from the door",
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "id": "studio-tour",
+      "kind": "video",
+      "storage_key": "studio-tour.mp4",
+      "alt": "A walk from the door of the studio to the polish shelves",
+      "width": 1280,
+      "height": 720,
+      "poster_id": "studio-tour-poster",
+      "captions": {
+        "storage_key": "studio-tour.en.vtt",
+        "language": "en",
+        "label": "English"
+      }
     }
   ],
   "pages": [
@@ -204,6 +227,17 @@
               "icon": "sparkles"
             }
           ]
+        },
+        {
+          "id": "studio-tour",
+          "type": "video",
+          "layout": "split",
+          "heading": "A look around the studio",
+          "text": "From the door to the polish shelves: where you will sit, and where we keep the colours.",
+          "source": {
+            "kind": "file",
+            "media_id": "studio-tour"
+          }
         },
         {
           "id": "team",

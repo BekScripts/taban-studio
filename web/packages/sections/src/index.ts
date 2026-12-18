@@ -19,6 +19,7 @@ export type {
   RenderContext,
   RenderMode,
   ResolvedImage,
+  ResolvedCaptions,
   ResolvedVideo,
   VideoResolver,
 } from "./context.tsx";
@@ -29,6 +30,7 @@ export {
 } from "./placeholders.ts";
 export type { Fillable, PlaceholderLocation } from "./placeholders.ts";
 export { pageHref } from "./format.ts";
+export { backgroundVideo } from "./media.ts";
 export { resolveColours, themeCss, themeVariables } from "./theme.ts";
 export type { CssProperty, ThemeOverrides, ThemeVariables } from "./theme.ts";
 
@@ -51,4 +53,5 @@ export const sectionNames: readonly string[] = [
   "location",
   "price_list",
   "team",
+  "video",
 ];

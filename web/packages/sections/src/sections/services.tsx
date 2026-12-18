@@ -76,6 +76,7 @@ export function Services({
         </div>
         {section.layout === "tiles" ? (
           <ul
+            data-cards=""
             className={`mt-6 tiles ${longText ? "tiles-1" : "tiles-2"} md:tiles-3${section.items.length >= MANY_TILES ? " lg:tiles-4" : ""}`}
           >
             {section.items.map((item, index) => (
@@ -92,7 +93,7 @@ export function Services({
             ))}
           </ul>
         ) : grid ? (
-          <ul className={`mt-6 ${columns.list}`}>
+          <ul data-cards="" className={`mt-6 ${columns.list}`}>
             {section.items.map((item, index) => (
               // The list is fixed for a render, so the index is a stable key.
               <li
@@ -117,7 +118,10 @@ export function Services({
             ))}
           </ul>
         ) : (
-          <ul className="mt-6 divide-y divide-border border-y border-border">
+          <ul
+            data-cards=""
+            className="mt-6 divide-y divide-border border-y border-border"
+          >
             {section.items.map((item, index) => (
               <li key={index} className="flex items-start gap-3 py-5">
                 <Icon

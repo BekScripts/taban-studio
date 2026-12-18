@@ -72,7 +72,7 @@ describe("the fixtures together", () => {
       ),
     );
 
-    expect(declared).toHaveLength(33);
+    expect(declared).toHaveLength(35);
     expect([...used].sort()).toEqual(declared);
   });
 });
