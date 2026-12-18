@@ -1,9 +1,10 @@
-"""Export the site file and theme contracts, and their reference pages, from the models.
+"""Export the site file, theme and API contracts, and their reference pages, from the models.
 
 Runs in the project environment (no PEP 723 header) because it imports the
-`solise_domain` workspace package. Output is deterministic: sorted keys, two-space
-indent, a trailing newline. `make contracts` calls it; `make check-contracts`
-calls it with a temporary folder to detect stale files.
+`solise_domain` workspace package and the `solise_digitals` app. Output is
+deterministic: sorted keys, two-space indent, a trailing newline.
+`make contracts` calls it; `make check-contracts` calls it with a temporary
+folder to detect stale files.
 
 Usage:
     uv run scripts/export_contracts.py                       # print the schema
@@ -11,7 +12,8 @@ Usage:
         --docs docs/reference/site-file.md --themes contracts/themes.json \
         --theme-schema contracts/theme-tokens.schema.json \
         --theme-cases contracts/theme-override-cases.json \
-        --theme-docs docs/reference/themes.md --examples contracts/examples/valid
+        --theme-docs docs/reference/themes.md --examples contracts/examples/valid \
+        --openapi contracts/openapi.json
 """
 
 import argparse
@@ -19,6 +21,8 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
+from solise_digitals.app import create_app
+from solise_digitals.config import Settings
 from solise_domain import (
     CONTRAST_PAIRS,
     PALETTES,
@@ -136,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--examples", type=Path, help="the valid samples folder, needed by --theme-cases"
     )
+    parser.add_argument("--openapi", type=Path, help="write the API's OpenAPI spec here")
     args = parser.parse_args(argv)
 
     schema = site_file_json_schema()
@@ -146,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
         args.theme_schema,
         args.theme_cases,
         args.palettes,
+        args.openapi,
     )
     if all(path is None for path in (*outputs, args.theme_docs)):
         print(_json(schema), end="")
@@ -166,7 +172,22 @@ def main(argv: list[str] | None = None) -> int:
         _write(args.theme_cases, _json(override_cases(sorted(args.examples.glob("*.json")))))
     if args.theme_docs is not None:
         _write(args.theme_docs, render_theme_reference())
+    if args.openapi is not None:
+        _write(args.openapi, _json(openapi_spec()))
     return 0
+
+
+def openapi_spec() -> dict[str, object]:
+    """Build the API's OpenAPI spec.
+
+    The app is built from default settings that read neither the environment
+    nor `.env`, so a developer's own settings cannot change the output. The
+    spec depends on no setting in any case; a test holds that.
+
+    Returns:
+        The OpenAPI document, as `app.openapi()` gives it.
+    """
+    return create_app(Settings.model_construct()).openapi()
 
 
 def _json(value: object) -> str:
