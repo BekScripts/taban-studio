@@ -124,7 +124,7 @@ catalog:  ## Build the section catalog from the fixtures into build/catalog/
 	@$(WEB) --silent --filter @solise/builder run catalog \
 	  --fixtures "$(CURDIR)/fixtures/sites" --out "$(CURDIR)/build/catalog"
 
-check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, then fail if any page scrolls sideways at 320, 375 or 414px (needs Chrome)
+check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, then fail if any page scrolls sideways from 320 to 1024px, or an opening period wraps (needs Chrome)
 	@$(WEB) --silent --filter @solise/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
 

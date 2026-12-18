@@ -9,17 +9,22 @@
  * ends inside the screen, however long its item's name. And for a cover hero it checks that
  * the heading, the line under it and the button are all on the first screen
  * of a small phone (375 by 667) and a small laptop (1280 by 720), clear of
- * the sticky header and the action bar.
+ * the sticky header and the action bar. And at every width it measures, no
+ * opening period ("5:00 PM – 10:00 PM") breaks onto a second line or runs
+ * past the edge of the box its list sits in (a card, a footer column).
  * `make check-reflow` builds the fixture sites and the catalog and runs it;
  * run it after any change to a section.
  *
  *   node scripts/check-reflow.ts [--root <folder of built sites>] \
  *     [--site <one built site>]... [--widths 320,375,414,768,1024] \
- *     [--chrome <path to Chrome>]
+ *     [--workers <how many browsers>] [--chrome <path to Chrome>]
  *
  * Each folder inside `--root`, and each `--site` folder (the catalog), is
- * one built site, served from its own local address, because pages use
- * addresses from the site's root. This needs a
+ * one built site, served once from its own local address, because pages use
+ * addresses from the site's root. Pages are shared out among several
+ * headless browsers that run side by side, each with one tab that is always
+ * in front (a tab behind another would stop drawing frames); the results
+ * are printed in the same order whatever finishes first. This needs a
  * layout engine, which the test suite (jsdom) does not have, so it is a
  * command and not a test. It drives the Chrome already on the machine over
  * the DevTools protocol; nothing is installed.
@@ -30,7 +35,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -55,7 +60,10 @@ const HEADLINE_LIMITS: readonly (readonly [number, number])[] = [
   [375, 4],
   [1280, 3],
 ];
+/** The first browser's DevTools port; each further browser takes the next. */
 const DEBUG_PORT = 9347;
+/** Browsers run side by side by default: most of the machine, at most six. */
+const DEFAULT_WORKERS = Math.max(1, Math.min(6, availableParallelism() - 2));
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
   ".svg": "image/svg+xml",
@@ -189,6 +197,9 @@ class Tab {
     headlineLines: number;
     prices: number;
     pricesOff: number;
+    periods: number;
+    periodsWrapped: number;
+    periodsOut: number;
   }> {
     await this.send("Emulation.setDeviceMetricsOverride", {
       width,
@@ -213,6 +224,24 @@ class Tab {
           const box = price.getBoundingClientRect();
           return box.left < 0 || box.right > document.documentElement.clientWidth;
         }).length,
+        periods: [...document.querySelectorAll("[data-period]")].filter((period) => period.getClientRects().length > 0).length,
+        periodsWrapped: [...document.querySelectorAll("[data-period]")].filter((period) => {
+          const range = document.createRange();
+          range.selectNodeContents(period);
+          const lines = new Set([...range.getClientRects()].filter((box) => box.width > 0).map((box) => Math.round(box.top)));
+          return lines.size > 1;
+        }).length,
+        periodsOut: [...document.querySelectorAll("[data-period]")].filter((period) => {
+          const box = period.closest("dl")?.parentElement;
+          if (!box || period.getClientRects().length === 0) return false;
+          const edges = box.getBoundingClientRect();
+          const style = getComputedStyle(box);
+          const left = edges.left + parseFloat(style.paddingLeft) - 0.5;
+          const right = edges.right - parseFloat(style.paddingRight) + 0.5;
+          const range = document.createRange();
+          range.selectNodeContents(period);
+          return [...range.getClientRects()].some((text) => text.left < left || text.right > right);
+        }).length,
       }))`,
       awaitPromise: true,
       returnByValue: true,
@@ -223,6 +252,9 @@ class Tab {
       headlineLines: number;
       prices: number;
       pricesOff: number;
+      periods: number;
+      periodsWrapped: number;
+      periodsOut: number;
     };
   }
 
@@ -311,6 +343,168 @@ class Tab {
   }
 }
 
+/** What one page's measurements found, added up over every page. */
+interface Tally {
+  measured: number;
+  wide: number;
+  long: number;
+  covered: number;
+  barsChecked: number;
+  cut: number;
+  coversChecked: number;
+  pricesOff: number;
+  pricesChecked: number;
+  periodsWrapped: number;
+  periodsOut: number;
+  periodsChecked: number;
+}
+
+function emptyTally(): Tally {
+  return {
+    measured: 0,
+    wide: 0,
+    long: 0,
+    covered: 0,
+    barsChecked: 0,
+    cut: 0,
+    coversChecked: 0,
+    pricesOff: 0,
+    pricesChecked: 0,
+    periodsWrapped: 0,
+    periodsOut: 0,
+    periodsChecked: 0,
+  };
+}
+
+/** One page to check: which site, its local address, and its path. */
+interface Job {
+  readonly site: string;
+  readonly origin: string;
+  readonly page: string;
+}
+
+/**
+ * Every measurement for one page, in one tab: the widths, the action bar
+ * at phone widths, the prices, the opening periods at every width, the
+ * headline's lines and a cover hero's first screens. Returns the page's
+ * line for the report and what it found.
+ */
+async function checkPage(
+  tab: Tab,
+  { site, origin, page }: Job,
+  widths: readonly number[],
+): Promise<{ line: string; tally: Tally }> {
+  const tally = emptyTally();
+  const url = `${origin}${page}`;
+  const cells: string[] = [];
+  const bars: string[] = [];
+  const periods = (
+    found: { periods: number; periodsWrapped: number; periodsOut: number },
+    width: number,
+  ): void => {
+    tally.periodsChecked += found.periods;
+    tally.periodsWrapped += found.periodsWrapped;
+    tally.periodsOut += found.periodsOut;
+    if (found.periodsWrapped > 0) {
+      cells.push(
+        `${String(found.periodsWrapped)} OPENING PERIODS WRAP at ${String(width)}px`,
+      );
+    }
+    if (found.periodsOut > 0) {
+      cells.push(
+        `${String(found.periodsOut)} OPENING PERIODS OUT OF THEIR BOX at ${String(width)}px`,
+      );
+    }
+  };
+  const byWidth = new Map<number, Awaited<ReturnType<Tab["measure"]>>>();
+  for (const width of widths) {
+    const pageMeasure = await tab.measure(url, width);
+    byWidth.set(width, pageMeasure);
+    const { scrollWidth, clientWidth } = pageMeasure;
+    if (BAR_WIDTHS.includes(width) && pageMeasure.prices > 0) {
+      tally.pricesChecked += pageMeasure.prices;
+      tally.pricesOff += pageMeasure.pricesOff;
+      if (pageMeasure.pricesOff > 0) {
+        cells.push(
+          `${String(pageMeasure.pricesOff)} PRICES OFF SCREEN at ${String(width)}px`,
+        );
+      }
+    }
+    periods(pageMeasure, width);
+    tally.measured += 1;
+    const fits = scrollWidth <= clientWidth;
+    if (!fits) tally.wide += 1;
+    cells.push(`${String(scrollWidth)}${fits ? "" : " TOO WIDE"}`);
+    if (BAR_WIDTHS.includes(width)) {
+      const bar = await tab.measureBar();
+      if (bar !== null) {
+        tally.barsChecked += 1;
+        const clear = bar.textBottom <= bar.barTop;
+        if (!clear) tally.covered += 1;
+        bars.push(
+          `${String(bar.textBottom)} / ${String(bar.barTop)}${clear ? "" : " COVERED"}`,
+        );
+      }
+    }
+  }
+  for (const [width, limit] of HEADLINE_LIMITS) {
+    // A width already measured above gave its headline lines then, on the
+    // same screen: the same measurement, so it is not loaded twice.
+    let found = byWidth.get(width);
+    if (found === undefined) {
+      found = await tab.measure(url, width);
+      periods(found, width);
+    }
+    const fits = found.headlineLines <= limit;
+    if (!fits) tally.long += 1;
+    cells.push(
+      `${String(found.headlineLines)}${fits ? "" : " TOO MANY LINES"}`,
+    );
+  }
+  const covers: string[] = [];
+  for (const [width, height] of FIRST_SCREENS) {
+    const first = await tab.measureFirstScreen(url, width, height);
+    if (first !== null) {
+      tally.coversChecked += 1;
+      if (!first.fits) tally.cut += 1;
+      covers.push(
+        `cover text ends at ${String(first.lowest)} of ${String(first.limit)} on ${String(width)}x${String(height)}${first.fits ? "" : " CUT OFF"}`,
+      );
+    }
+  }
+  return {
+    line: `${site}, ${page}, ${[...cells, ...bars, ...covers].join(", ")}`,
+    tally,
+  };
+}
+
+/** A headless browser with its own profile, and its one tab. */
+interface Browser {
+  readonly process: ReturnType<typeof spawn>;
+  readonly profile: string;
+  tab?: Tab;
+}
+
+async function launch(chrome: string, port: number): Promise<Browser> {
+  const profile = await mkdtemp(join(tmpdir(), "solise-reflow-"));
+  const browser: Browser = {
+    process: spawn(
+      chrome,
+      [
+        "--headless=new",
+        `--remote-debugging-port=${String(port)}`,
+        `--user-data-dir=${profile}`,
+        "--hide-scrollbars",
+        "about:blank",
+      ],
+      { stdio: "ignore" },
+    ),
+    profile,
+  };
+  browser.tab = await Tab.open(port);
+  return browser;
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
@@ -318,6 +512,7 @@ async function main(argv: readonly string[]): Promise<number> {
       root: { type: "string" },
       site: { type: "string", multiple: true },
       widths: { type: "string" },
+      workers: { type: "string" },
       chrome: { type: "string" },
     },
   });
@@ -330,6 +525,11 @@ async function main(argv: readonly string[]): Promise<number> {
   const widths = values.widths
     ? values.widths.split(",").map(Number)
     : DEFAULT_WIDTHS;
+  const workers = values.workers ? Number(values.workers) : DEFAULT_WORKERS;
+  if (!Number.isInteger(workers) || workers < 1) {
+    console.error("check-reflow: --workers must be a whole number from 1.");
+    return 2;
+  }
   const chrome =
     values.chrome ?? CHROME_CANDIDATES.find((path) => existsSync(path));
   if (chrome === undefined || !existsSync(chrome)) {
@@ -353,109 +553,85 @@ async function main(argv: readonly string[]): Promise<number> {
     return 2;
   }
 
-  const profile = await mkdtemp(join(tmpdir(), "solise-reflow-"));
-  const browser = spawn(
-    chrome,
-    [
-      "--headless=new",
-      `--remote-debugging-port=${String(DEBUG_PORT)}`,
-      `--user-data-dir=${profile}`,
-      "--hide-scrollbars",
-      "about:blank",
-    ],
-    { stdio: "ignore" },
-  );
-  let wide = 0;
-  let measured = 0;
-  let long = 0;
-  let covered = 0;
-  let barsChecked = 0;
-  let cut = 0;
-  let pricesOff = 0;
-  let pricesChecked = 0;
-  let coversChecked = 0;
+  const started = performance.now();
+  const servers: Server[] = [];
+  const browsers: Browser[] = [];
+  const total = emptyTally();
   try {
-    const tab = await Tab.open(DEBUG_PORT);
+    // One server per site, for the whole run.
+    const jobs: Job[] = [];
+    for (const folder of sites) {
+      const server = await serve(folder);
+      servers.push(server);
+      const { port } = server.address() as AddressInfo;
+      for (const page of await pagesOf(folder)) {
+        jobs.push({
+          site: basename(folder),
+          origin: `http://127.0.0.1:${String(port)}`,
+          page,
+        });
+      }
+    }
+    const count = Math.min(workers, jobs.length);
+    browsers.push(
+      ...(await Promise.all(
+        Array.from({ length: count }, (_, index) =>
+          launch(chrome, DEBUG_PORT + index),
+        ),
+      )),
+    );
+    const results: { line: string; tally: Tally }[] = [];
+    let next = 0;
+    await Promise.all(
+      browsers.map(async ({ tab }) => {
+        if (tab === undefined) return;
+        for (;;) {
+          const index = next;
+          next += 1;
+          const job = jobs[index];
+          if (job === undefined) return;
+          results[index] = await checkPage(tab, job, widths);
+        }
+      }),
+    );
     console.log(
       `site, page, ${widths.map((w) => `${String(w)}px`).join(", ")}, ${HEADLINE_LIMITS.map(([w]) => `h1 lines at ${String(w)}px`).join(", ")}, footer text bottom / action bar top at ${BAR_WIDTHS.map((w) => `${String(w)}px`).join(", ")}`,
     );
-    for (const folder of sites) {
-      const site = basename(folder);
-      const server = await serve(folder);
-      const { port } = server.address() as AddressInfo;
-      for (const page of await pagesOf(folder)) {
-        const cells: string[] = [];
-        const bars: string[] = [];
-        for (const width of widths) {
-          const pageMeasure = await tab.measure(
-            `http://127.0.0.1:${String(port)}${page}`,
-            width,
-          );
-          const { scrollWidth, clientWidth } = pageMeasure;
-          if (BAR_WIDTHS.includes(width) && pageMeasure.prices > 0) {
-            pricesChecked += pageMeasure.prices;
-            pricesOff += pageMeasure.pricesOff;
-            if (pageMeasure.pricesOff > 0) {
-              cells.push(
-                `${String(pageMeasure.pricesOff)} PRICES OFF SCREEN at ${String(width)}px`,
-              );
-            }
-          }
-          measured += 1;
-          const fits = scrollWidth <= clientWidth;
-          if (!fits) wide += 1;
-          cells.push(`${String(scrollWidth)}${fits ? "" : " TOO WIDE"}`);
-          if (BAR_WIDTHS.includes(width)) {
-            const bar = await tab.measureBar();
-            if (bar !== null) {
-              barsChecked += 1;
-              const clear = bar.textBottom <= bar.barTop;
-              if (!clear) covered += 1;
-              bars.push(
-                `${String(bar.textBottom)} / ${String(bar.barTop)}${clear ? "" : " COVERED"}`,
-              );
-            }
-          }
-        }
-        for (const [width, limit] of HEADLINE_LIMITS) {
-          const { headlineLines } = await tab.measure(
-            `http://127.0.0.1:${String(port)}${page}`,
-            width,
-          );
-          const fits = headlineLines <= limit;
-          if (!fits) long += 1;
-          cells.push(
-            `${String(headlineLines)}${fits ? "" : " TOO MANY LINES"}`,
-          );
-        }
-        const covers: string[] = [];
-        for (const [width, height] of FIRST_SCREENS) {
-          const first = await tab.measureFirstScreen(
-            `http://127.0.0.1:${String(port)}${page}`,
-            width,
-            height,
-          );
-          if (first !== null) {
-            coversChecked += 1;
-            if (!first.fits) cut += 1;
-            covers.push(
-              `cover text ends at ${String(first.lowest)} of ${String(first.limit)} on ${String(width)}x${String(height)}${first.fits ? "" : " CUT OFF"}`,
-            );
-          }
-        }
-        console.log(
-          `${site}, ${page}, ${[...cells, ...bars, ...covers].join(", ")}`,
-        );
+    for (const { line, tally } of results) {
+      console.log(line);
+      for (const key of Object.keys(total) as (keyof Tally)[]) {
+        total[key] += tally[key];
       }
-      server.close();
     }
-    tab.close();
+    console.log(
+      `check-reflow: ${String(jobs.length)} pages of ${String(sites.length)} sites in ${String(count)} browsers, ${((performance.now() - started) / 1000).toFixed(1)}s.`,
+    );
   } finally {
-    browser.kill("SIGTERM");
+    for (const browser of browsers) {
+      browser.tab?.close();
+      browser.process.kill("SIGTERM");
+    }
+    for (const server of servers) server.close();
     await sleep(300);
-    await rm(profile, { recursive: true, force: true });
+    for (const browser of browsers) {
+      await rm(browser.profile, { recursive: true, force: true });
+    }
   }
 
+  const {
+    measured,
+    wide,
+    long,
+    covered,
+    barsChecked,
+    cut,
+    coversChecked,
+    pricesOff,
+    pricesChecked,
+    periodsWrapped,
+    periodsOut,
+    periodsChecked,
+  } = total;
   if (covered > 0) {
     console.error(
       `check-reflow: on ${String(covered)} of ${String(barsChecked)} phone screens the action bar covers the footer's last line.`,
@@ -472,6 +648,21 @@ async function main(argv: readonly string[]): Promise<number> {
   } else if (pricesChecked > 0) {
     console.log(
       `check-reflow: every price is on screen: ${String(pricesChecked)} prices checked at 320, 375 and 414px.`,
+    );
+  }
+  if (periodsWrapped > 0) {
+    console.error(
+      `check-reflow: ${String(periodsWrapped)} of ${String(periodsChecked)} opening periods break onto a second line.`,
+    );
+  }
+  if (periodsOut > 0) {
+    console.error(
+      `check-reflow: ${String(periodsOut)} of ${String(periodsChecked)} opening periods run past the edge of their box.`,
+    );
+  }
+  if (periodsWrapped === 0 && periodsOut === 0 && periodsChecked > 0) {
+    console.log(
+      `check-reflow: no opening period wraps or leaves its box: ${String(periodsChecked)} periods checked at every width measured.`,
     );
   }
   if (cut > 0) {
@@ -497,7 +688,14 @@ async function main(argv: readonly string[]): Promise<number> {
   console.log(
     `check-reflow: all ${String(measured)} measurements fit: no page scrolls sideways.`,
   );
-  return long > 0 || covered > 0 || cut > 0 || pricesOff > 0 ? 1 : 0;
+  return long > 0 ||
+    covered > 0 ||
+    cut > 0 ||
+    pricesOff > 0 ||
+    periodsWrapped > 0 ||
+    periodsOut > 0
+    ? 1
+    : 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));
