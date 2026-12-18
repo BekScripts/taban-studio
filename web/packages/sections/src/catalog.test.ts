@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { themes } from "@solise/site-types";
-import type { SiteFile } from "@solise/site-types";
+import { palettes, themes } from "@solise/site-types";
+import type { PaletteId, SiteFile } from "@solise/site-types";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { renderCatalog } from "./index.ts";
@@ -46,6 +46,15 @@ const declared = Object.values(schema.$defs).flatMap((definition) => {
   return type && layouts ? [{ type, layouts }] : [];
 });
 const THEME_IDS = Object.keys(themes);
+
+/** The palettes the catalog shows a fixture in, as `renderCatalog` picks them. */
+function palettesShown(name: string): PaletteId[] {
+  const { id, palette } = loadFixture(name).theme;
+  return (Object.keys(palettes) as PaletteId[])
+    .filter((candidate) => candidate !== palette)
+    .filter((candidate) => palettes[candidate].themes[id] !== undefined)
+    .slice(0, 3);
+}
 const slug = (name: string): string => name.replaceAll("_", "-");
 
 function sources(): CatalogSource[] {
@@ -83,7 +92,7 @@ describe("the catalog's pages", () => {
   it("are an index, a page per section type, a frame per sample and the full pages", () => {
     const paths = pages.map((page) => page.path);
 
-    expect(declared).toHaveLength(15);
+    expect(declared).toHaveLength(16);
     expect(paths).toContain("index.html");
     expect(paths.filter((path) => path.startsWith("sections/")).sort()).toEqual(
       declared.map(({ type }) => `sections/${slug(type)}/index.html`).sort(),
@@ -99,10 +108,36 @@ describe("the catalog's pages", () => {
           ...THEME_IDS.map((id) => `pages/${name}/${id}/index.html`),
           `pages/${name}/motion-subtle/index.html`,
           `pages/${name}/motion-lively/index.html`,
+          ...palettesShown(name).map(
+            (palette) => `pages/${name}/palette-${palette}/index.html`,
+          ),
         ])
         .sort(),
     );
     expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it("shows each fixture's home page in three palettes made for its theme, without its overrides", () => {
+    for (const name of fixtureSlugs()) {
+      const own = loadFixture(name).theme;
+      const shown = palettesShown(name);
+
+      expect(shown).toHaveLength(3);
+      for (const palette of shown) {
+        expect(palette).not.toBe(own.palette);
+        expect(palettes[palette].themes[own.id]).toBeDefined();
+        const view = doc(`pages/${name}/palette-${palette}/index.html`);
+        const scope = view.querySelector("[data-full-page]");
+        expect(scope?.getAttribute("data-full-page")).toBe(
+          `${name}/palette-${palette}`,
+        );
+        // The scope's properties are the palette's colours for this theme.
+        const css = view.querySelector("style[data-theme]")?.textContent ?? "";
+        expect(css).toContain(
+          `--color-background:${palettes[palette].themes[own.id]?.colours.background ?? ""}`,
+        );
+      }
+    }
   });
 
   it("have no script, no event handler, and ask not to be indexed", () => {

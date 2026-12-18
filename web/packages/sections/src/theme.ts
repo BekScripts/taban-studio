@@ -30,8 +30,13 @@
  * the derived button properties too. Focus outlines use `--color-primary`:
  * there is no separate focus token.
  */
-import { themes } from "@solise/site-types";
-import type { ThemeColours, ThemeId, ThemeTokens } from "@solise/site-types";
+import { palettes, themes } from "@solise/site-types";
+import type {
+  PaletteId,
+  ThemeColours,
+  ThemeId,
+  ThemeTokens,
+} from "@solise/site-types";
 
 /** A CSS custom property name. */
 export type CssProperty = `--${string}`;
@@ -43,6 +48,31 @@ export type ThemeVariables = Readonly<Record<CssProperty, string>>;
 export interface ThemeOverrides {
   readonly primary_colour?: string | null | undefined;
   readonly accent_colour?: string | null | undefined;
+  /** A palette whose resolved colours and scrim the theme takes (ADR 0017). */
+  readonly palette?: PaletteId | null | undefined;
+}
+
+/**
+ * A theme's tokens before overrides: its own, or with the colours and scrim a
+ * palette gives it, as `solise-domain` resolved them into the catalogue. The
+ * web side never derives a palette's colours.
+ *
+ * @throws Error if the palette is not made for the theme: validation in
+ *   Python refuses such a site file.
+ */
+export function baseTokens(
+  themeId: ThemeId,
+  palette?: PaletteId | null,
+): ThemeTokens {
+  const tokens = themes[themeId];
+  if (palette == null) return tokens;
+  const variant = palettes[palette].themes[themeId];
+  if (variant === undefined) {
+    throw new Error(
+      `The ${palette} palette is not made for the ${themeId} theme.`,
+    );
+  }
+  return { ...tokens, colours: variant.colours, scrim: variant.scrim };
 }
 
 const BLACK = "#000000";
@@ -75,6 +105,10 @@ function shadows(
         rest: `0 0 0 1px ${colours.border}, 0 8px 24px rgb(0 0 0 / 0.5)`,
         hover: `0 0 0 1px ${colours.primary}, 0 12px 32px rgb(0 0 0 / 0.6)`,
       };
+    case "flat":
+      // No shadow: the card is held by its border, and a ring in the text
+      // colour answers the pointer.
+      return { rest: "none", hover: `0 0 0 2px ${colours.text}` };
   }
 }
 
@@ -104,8 +138,9 @@ function bestOnColour(colour: string): string {
 }
 
 /**
- * A theme's colours with a site file's overrides applied, as `resolve_theme`
- * does in Python: an override replaces `primary` or `accent` (lowercased), and
+ * A theme's colours with a site file's palette and overrides applied, as
+ * `resolve_theme` does in Python: the palette's colours first, then an
+ * override replaces `primary` or `accent` (lowercased), and
  * its `on_` colour becomes black or white, whichever contrasts more.
  *
  * Does not check contrast: the site file is validated in Python, which rejects
@@ -115,7 +150,7 @@ export function resolveColours(
   themeId: ThemeId,
   overrides: ThemeOverrides = {},
 ): ThemeColours {
-  const colours = { ...themes[themeId].colours };
+  const colours = { ...baseTokens(themeId, overrides.palette).colours };
   if (overrides.primary_colour) {
     colours.primary = overrides.primary_colour.toLowerCase();
     colours.on_primary = bestOnColour(colours.primary);
@@ -185,6 +220,14 @@ function typeVariables(tokens: ThemeTokens): Record<CssProperty, string> {
     "--font-heading": typography.heading_font,
     "--font-body": typography.body_font,
     "--font-heading-weight": String(typography.heading_weight),
+    "--font-small-heading":
+      typography.small_heading_face === "body"
+        ? typography.body_font
+        : typography.heading_font,
+    "--small-heading-weight":
+      typography.small_heading_face === "body"
+        ? "700"
+        : String(typography.heading_weight),
     "--line-height-body": String(typography.body_line_height),
     "--line-height-heading": String(typography.heading_line_height),
     "--tracking-heading": `${String(typography.heading_letter_spacing)}em`,
@@ -220,14 +263,15 @@ function shapeVariables(
  * A theme as CSS custom properties, with optional colour overrides applied.
  *
  * @param themeId - The theme in the catalogue.
- * @param overrides - The site file's `primary_colour` and `accent_colour`.
+ * @param overrides - The site file's `palette`, `primary_colour` and
+ *   `accent_colour`.
  * @returns Every property in the naming scheme, with its final value.
  */
 export function themeVariables(
   themeId: ThemeId,
   overrides: ThemeOverrides = {},
 ): ThemeVariables {
-  const tokens = themes[themeId];
+  const tokens = baseTokens(themeId, overrides.palette);
   const colours = resolveColours(themeId, overrides);
   const space = Object.fromEntries(
     tokens.space.map((value, index) => [

@@ -174,10 +174,19 @@
         animation-timeline: view();
         animation-range: entry 0% entry min(100%, 5rem);
       }
-      & :is(img, video) {
+      & :is(img, video):not([data-ba] *) {
         animation: var(--animate-reveal-fade);
         animation-timeline: view();
         animation-range: entry 0% entry min(100%, 5rem);
+      }
+      /* Carousel depth: below md, where the reviews row scrolls a card at a
+         time, cards near its edges sit a little smaller than the centred
+         one. Driven by the row's own sideways scroll; never their opacity. */
+      @media not all and (min-width: 48rem) {
+        & [data-carousel] > * {
+          animation: var(--animate-carousel-depth);
+          animation-timeline: view(inline);
+        }
       }
     }
   }
@@ -198,16 +207,85 @@
         animation-timeline: view();
         animation-range: entry 0% entry min(100%, 5rem);
       }
-      & :is(img, video) {
-        animation: var(--animate-reveal-fade);
+      /* Image reveal: photos and videos open from an inset mask as they
+         come into view, over the same range as everything else. */
+      & :is(img, video):not([data-ba] *) {
+        animation: var(--animate-reveal-mask);
         animation-timeline: view();
         animation-range: entry 0% entry min(100%, 5rem);
+      }
+      @media not all and (min-width: 48rem) {
+        & [data-carousel] > * {
+          animation: var(--animate-carousel-depth);
+          animation-timeline: view(inline);
+        }
+      }
+      /* Team fan-out: with a mouse or trackpad only, a team card's photo
+         lifts and turns a little under the pointer or while its button has
+         focus, odd and even cards turning opposite ways. Never on touch. */
+      @media (hover: hover) and (pointer: fine) {
+        & [data-team-grid] > * img {
+          transition:
+            translate 200ms ease,
+            rotate 200ms ease;
+        }
+        & [data-team-grid] > :is(:hover, :focus-within) img {
+          translate: 0 -0.25rem;
+          rotate: -1.5deg;
+        }
+        & [data-team-grid] > :nth-child(even):is(:hover, :focus-within) img {
+          rotate: 1.5deg;
+        }
       }
       & [data-cards] > :nth-child(3n + 2) {
         --reveal-distance: 2.25rem;
       }
       & [data-cards] > :nth-child(3n) {
         --reveal-distance: 3rem;
+      }
+    }
+  }
+}
+
+/* The before-and-after wipe, on a `before_after` list in `wipe` with motion
+   on (the component adds the class only then). With view timelines and no
+   reduced-motion request, each pair's two photos share one frame and the
+   after photo, with its label, sweeps across the before from left to right.
+   The sweep follows the whole pair (the frame and the caption line under
+   it, a named view timeline): it starts once the pair is wholly on screen
+   and ends while it still is, so a visitor sees the whole before, then the
+   whole after, with the caption in view throughout. The before's label
+   moves to the right, where the before shows longest. Anywhere else no rule
+   applies and the pair is drawn side by side. */
+@utility ba-wipe {
+  @supports (animation-timeline: view()) and
+    (animation-range: entry 100% contain 70%) {
+    @media (prefers-reduced-motion: no-preference) {
+      & [data-ba-pair] {
+        view-timeline: --ba-pair block;
+      }
+      & [data-ba-frame] {
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        max-width: 38rem;
+        margin-inline: auto;
+      }
+      & [data-ba-frame] > [data-ba] {
+        grid-area: 1 / 1;
+      }
+      & [data-ba-caption] {
+        width: 100%;
+        max-width: 38rem;
+        margin-inline: auto;
+      }
+      & [data-ba="after"] {
+        animation: var(--animate-ba-wipe);
+        animation-timeline: --ba-pair;
+        animation-range: entry 100% contain 70%;
+      }
+      & [data-ba="before"] figcaption {
+        left: auto;
+        right: var(--space-3);
       }
     }
   }
@@ -232,11 +310,39 @@
 @theme {
   --animate-reveal-rise: reveal-rise linear both;
   --animate-reveal-fade: reveal-fade linear both;
+  --animate-reveal-mask: reveal-mask linear both;
+  --animate-carousel-depth: carousel-depth linear both;
+  --animate-ba-wipe: ba-wipe linear both;
   --animate-parallax-drift: parallax-drift linear both;
 
   @keyframes reveal-rise {
     from {
       translate: 0 var(--reveal-distance);
+    }
+  }
+
+  @keyframes reveal-mask {
+    from {
+      clip-path: inset(12%);
+    }
+  }
+
+  @keyframes carousel-depth {
+    0%,
+    100% {
+      scale: 0.94;
+    }
+    50% {
+      scale: 1;
+    }
+  }
+
+  @keyframes ba-wipe {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
     }
   }
 
@@ -263,6 +369,16 @@
    monitor. Its content always fits: the box grows if the text needs more. */
 @utility min-h-cover {
   min-height: clamp(22rem, 66vh, 44rem);
+}
+
+/* Text drawn at subheading size in the heading's voice: the wordmark, the
+   footer's titles, a team member's initials. It takes the theme's
+   small-heading face and weight (the heading face in most themes, the body
+   face in bold where the display face is for large sizes only). */
+@utility small-heading {
+  font-family: var(--font-small-heading);
+  font-weight: var(--small-heading-weight);
+  letter-spacing: var(--tracking-heading);
 }
 
 /* The wordmark: the theme's heading weight, which has no utility because
@@ -369,8 +485,13 @@
     letter-spacing: calc(var(--tracking-heading) * 0.75);
   }
 
+  /* Headings at subheading size take the theme's small-heading face: the
+     heading face, or for a display face kept to large sizes (editorial),
+     the body face in bold. */
   h3,
   h4 {
+    font-family: var(--font-small-heading);
+    font-weight: var(--small-heading-weight);
     line-height: calc(var(--line-height-heading) + 0.15);
     letter-spacing: calc(var(--tracking-heading) * 0.5);
   }

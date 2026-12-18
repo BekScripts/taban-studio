@@ -31,7 +31,7 @@ const declared = Object.values(schema.$defs).flatMap((definition) => {
 
 describe("@solise/sections", () => {
   it("draws every section type the schema declares", () => {
-    expect(declared).toHaveLength(15);
+    expect(declared).toHaveLength(16);
     expect([...sectionNames].sort()).toEqual([...declared].sort());
   });
 

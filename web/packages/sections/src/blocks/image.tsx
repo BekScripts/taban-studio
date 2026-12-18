@@ -25,6 +25,8 @@ export interface ImageProps {
   readonly sizes?: string;
   /** Extra classes, for example a radius or `md:` overrides. */
   readonly className?: string;
+  /** Alt text for this use, in place of the image's own. */
+  readonly alt?: string;
 }
 
 /**
@@ -56,6 +58,7 @@ export function Image({
   fit = "natural",
   sizes = SIZES.full,
   className,
+  alt,
 }: ImageProps): ReactNode {
   const { context } = useRenderState();
   const image = context.resolveMedia(mediaId);
@@ -64,7 +67,7 @@ export function Image({
       src={image.src}
       width={image.width}
       height={image.height}
-      alt={image.alt}
+      alt={alt ?? image.alt}
       srcSet={image.srcSet}
       sizes={image.srcSet === undefined ? undefined : sizes}
       loading={priority ? "eager" : "lazy"}

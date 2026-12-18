@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { themes } from "@solise/site-types";
-import type { ThemeColours, ThemeId } from "@solise/site-types";
+import { palettes as PALETTES, themes } from "@solise/site-types";
+import type { PaletteId, ThemeColours, ThemeId } from "@solise/site-types";
 import { describe, expect, it } from "vitest";
 
 import { themeVariables } from "../theme.ts";
@@ -209,6 +209,72 @@ describe.each(Object.keys(themes) as (keyof typeof themes)[])(
 
     it("draws its icon on its fill at 4.5:1 or more", () => {
       expect(contrast(rgb(colour), rgb(text))).toBeGreaterThanOrEqual(4.5);
+    });
+  },
+);
+
+// Every palette, over every theme it is made for (ADR 0017): the same checks
+// as a theme's own colours, from the colours the site really draws.
+const PALETTE_VARIANTS = (Object.keys(PALETTES) as PaletteId[]).flatMap(
+  (palette) =>
+    (Object.keys(PALETTES[palette].themes) as ThemeId[]).map(
+      (theme) => [palette, theme] as const,
+    ),
+);
+
+describe.each(PALETTE_VARIANTS)(
+  "the %s palette in the %s theme",
+  (palette, theme) => {
+    const variant = PALETTES[palette].themes[theme];
+    if (variant === undefined) {
+      throw new Error(`No ${palette} variant for ${theme}.`);
+    }
+    const { colours, scrim } = variant;
+    const variables = themeVariables(theme, { palette });
+
+    it("draws the colours and scrim the catalogue gives it", () => {
+      expect(variables["--color-background"]).toBe(colours.background);
+      expect(variables["--color-primary"]).toBe(colours.primary);
+      expect(variables["--color-scrim-solid"]).toBe(scrim.colour);
+    });
+
+    it("passes every contrast pair, the primary button and the field borders included", () => {
+      for (const check of variant.contrast) {
+        expect(
+          check.ratio,
+          `${check.foreground} on ${check.background}`,
+        ).toBeGreaterThanOrEqual(check.minimum);
+      }
+      // Form fields are bordered in muted text: 3:1 or more against the page.
+      expect(
+        contrast(rgb(colours.muted_text), rgb(colours.background)),
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrast(rgb(colours.on_primary), rgb(colours.primary)),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each([
+      ["a pure white pixel", WHITE],
+      ["a pure black pixel", BLACK],
+    ] as const)(
+      "keeps the scrim's text at 4.5:1 or more over %s",
+      (_label, pixel) => {
+        expect(
+          contrast(
+            rgb(scrim.text),
+            blend(rgb(scrim.colour), scrim.opacity, pixel),
+          ),
+        ).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+
+    it("letters the scrim button and the video toggle at 4.5:1 or more, and is a veil", () => {
+      expect(
+        contrast(rgb(scrim.colour), rgb(scrim.text)),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(luminance(rgb(scrim.colour))).toBeLessThan(0.05);
+      expect(scrim.opacity).toBeGreaterThanOrEqual(0.5);
     });
   },
 );

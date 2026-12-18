@@ -14,7 +14,7 @@ import { PrimaryAction } from "./primary-action.tsx";
 const LINK =
   "inline-flex min-h-tap min-w-tap items-center justify-center gap-2";
 const TITLE_ROW = "flex items-center gap-2";
-const TITLE = "font-heading text-subheading";
+const TITLE = "small-heading text-subheading";
 
 const SOCIAL: readonly (readonly [keyof SocialLinks, string])[] = [
   ["facebook", "Facebook"],

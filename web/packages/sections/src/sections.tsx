@@ -3,6 +3,7 @@ import type { Section as SiteSection } from "@solise/site-types";
 
 import { SectionPositionContext, useRenderState } from "./context.tsx";
 import { About } from "./sections/about.tsx";
+import { BeforeAfter } from "./sections/before-after.tsx";
 import { Booking } from "./sections/booking.tsx";
 import { CtaBand } from "./sections/cta-band.tsx";
 import { Faq } from "./sections/faq.tsx";
@@ -65,6 +66,8 @@ export function PageSection({
       return <Team section={section} />;
     case "video":
       return <Video section={section} />;
+    case "before_after":
+      return <BeforeAfter section={section} />;
     default:
       return unknownSection(section);
   }

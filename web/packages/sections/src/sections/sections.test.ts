@@ -26,6 +26,7 @@ import type {
   ServicesSection,
   SiteFile,
   TeamSection,
+  BeforeAfterSection,
   ThemeId,
   VideoSection,
 } from "@solise/site-types";
@@ -33,6 +34,7 @@ import { themes } from "@solise/site-types";
 import { describe, expect, it } from "vitest";
 
 import { PANELS } from "../blocks/backdrop.tsx";
+import { themeVariables } from "../theme.ts";
 import { LAYOUTS, withLayoutsShifted, withOtherLayouts } from "../layouts.ts";
 import { MAPS_SEARCH } from "../format.ts";
 import { actionLabel, personBookingLabel } from "../labels.ts";
@@ -243,8 +245,29 @@ const VIDEO_LINK: VideoSection = {
   id: "video-link",
   source: { kind: "link", url: YOUTUBE, poster_id: "drain-photo" },
 };
+const BEFORE_AFTER: BeforeAfterSection = {
+  id: "results",
+  type: "before_after",
+  layout: "side_by_side",
+  heading: "Before and after",
+  intro: "Jobs photographed by the customer.",
+  pairs: [
+    {
+      before_id: "drain-photo",
+      after_id: "van-photo",
+      caption: "A blocked drain cleared and jetted.",
+      before_alt: "The drain before: blocked with leaves",
+    },
+    {
+      before_id: "team-photo",
+      after_id: "drain-photo",
+      caption: "A leaking outside tap replaced.",
+    },
+  ],
+};
 const SECTIONS = [
   HERO,
+  BEFORE_AFTER,
   VIDEO,
   TEAM,
   LOCATION,
@@ -311,6 +334,26 @@ function text(element: Element | null): string {
 
 /** What each section type must show, in either layout. */
 const CONTENT: Readonly<Record<string, (section: Element) => void>> = {
+  before_after(section) {
+    const pairs = [...section.querySelectorAll("[data-ba-pair]")];
+    expect(pairs).toHaveLength(2);
+    for (const pair of pairs) {
+      expect(
+        [...pair.querySelectorAll("figure figcaption")].map((label) =>
+          text(label),
+        ),
+      ).toEqual(["Before", "After"]);
+      expect(pair.querySelectorAll("figure img")).toHaveLength(2);
+    }
+    expect(
+      [...section.querySelectorAll("[data-ba-caption]")].map((line) =>
+        text(line),
+      ),
+    ).toEqual([
+      "Before and after: A blocked drain cleared and jetted.",
+      "Before and after: A leaking outside tap replaced.",
+    ]);
+  },
   video(section) {
     expect(text(section)).toContain("A short tour of everything we carry.");
     const video = section.querySelector("video");
@@ -489,6 +532,27 @@ const placeholder = (note: string) => ({ placeholder: true, note }) as const;
 const FILLABLE: readonly (readonly [string, Section, string])[] = [
   ["location heading", { ...LOCATION, heading: placeholder("n") }, "heading"],
   ["team heading", { ...TEAM, heading: placeholder("n") }, "heading"],
+  [
+    "before and after heading",
+    { ...BEFORE_AFTER, heading: placeholder("n") },
+    "heading",
+  ],
+  [
+    "before and after intro",
+    { ...BEFORE_AFTER, intro: placeholder("n") },
+    "intro",
+  ],
+  [
+    "a before and after caption",
+    {
+      ...BEFORE_AFTER,
+      pairs: [
+        BEFORE_AFTER.pairs[0],
+        { ...BEFORE_AFTER.pairs[1], caption: placeholder("n") },
+      ],
+    } as BeforeAfterSection,
+    "pairs[1].caption",
+  ],
   ["video heading", { ...VIDEO, heading: placeholder("n") }, "heading"],
   ["video text", { ...VIDEO, text: placeholder("n") }, "text"],
   ["team intro", { ...TEAM, intro: placeholder("n") }, "intro"],
@@ -1456,6 +1520,7 @@ describe("every section type in the schema", () => {
     location: "address",
     team: "[data-team-member]",
     video: "video[controls], a[data-video-link]",
+    before_after: "[data-ba-pair] figure[data-ba]",
     price_list: "[data-price]",
     highlights: 'li > svg[data-icon="clock"]',
     services: "li h3",
@@ -2368,7 +2433,7 @@ describe("a fine heading face", () => {
         for (const { slug } of site.pages) {
           const doc = await page(site, "preview", slug);
           for (const element of doc.querySelectorAll(
-            "h1, h2, h3, h4, .font-heading",
+            "h1, h2, h3, h4, .font-heading, .small-heading",
           )) {
             if (element.classList.contains("sr-only")) continue;
             expect(
@@ -2384,6 +2449,180 @@ describe("a fine heading face", () => {
       }
     },
   );
+});
+
+describe("a display face kept to large headings", () => {
+  /** The sizes Anton may be drawn at: 32px and up at 375px in editorial. */
+  const LARGE = ["text-heading", "text-display"];
+
+  it("keeps the editorial face to headings of 24px or more on a phone, and small ones in the body face, bold", async () => {
+    const full = loadSample("full");
+    const variables = themeVariables("editorial");
+
+    // At subheading size (22px on a phone) the face is the body face, bold.
+    expect(variables["--font-small-heading"]).toBe(
+      themes.editorial.typography.body_font,
+    );
+    expect(variables["--small-heading-weight"]).toBe("700");
+    expect(
+      themes.editorial.typography.scale.heading.at_phone * 16,
+    ).toBeGreaterThanOrEqual(24);
+    for (const site of [
+      full,
+      withOtherLayouts(full),
+      withLayoutsShifted(full, 2),
+    ]) {
+      site.theme = { id: "editorial" };
+      for (const { slug } of site.pages) {
+        const doc = await page(site, "preview", slug);
+        // Everything drawn in Anton: the h1 and h2 headings (unless they
+        // take the small-heading face), and anything set in font-heading.
+        for (const element of doc.querySelectorAll("h1, h2, .font-heading")) {
+          if (element.classList.contains("sr-only")) continue;
+          if (element.classList.contains("small-heading")) continue;
+          expect(
+            LARGE.some((size) => element.classList.contains(size)),
+            element.outerHTML.slice(0, 120),
+          ).toBe(true);
+        }
+        // Card titles, names and other small headings never ask for it.
+        for (const element of doc.querySelectorAll(
+          "h3, h4, .small-heading, .text-subheading, .text-lead, .text-body, .text-small",
+        )) {
+          expect(
+            element.classList.contains("font-heading"),
+            element.outerHTML.slice(0, 120),
+          ).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("leaves the other themes' small headings in their heading face", () => {
+    for (const id of ["clean", "warm", "bold", "soft", "rich"] as const) {
+      expect(themeVariables(id)["--font-small-heading"]).toBe(
+        themes[id].typography.heading_font,
+      );
+    }
+  });
+});
+
+describe("before and after", () => {
+  const LEAD: Section = { ...HERO, media_id: null };
+  const moving = (
+    layout: "wipe" | "side_by_side",
+    motion?: "none" | "subtle" | "lively",
+  ) => {
+    const site = siteWith([LEAD, { ...BEFORE_AFTER, layout }]);
+    if (motion !== undefined) site.theme = { ...site.theme, motion };
+    return site;
+  };
+
+  it.each(["subtle", "lively"] as const)(
+    "draws the wipe as a shared frame only with motion (%s)",
+    async (motion) => {
+      const doc = await page(moving("wipe", motion));
+
+      expect(
+        doc.querySelector("#results ul")?.classList.contains("ba-wipe"),
+      ).toBe(true);
+    },
+  );
+
+  it.each([undefined, "none"] as const)(
+    "draws the wipe exactly as side by side without motion (%s)",
+    async (motion) => {
+      const wipe = await page(moving("wipe", motion));
+      const side = await page(moving("side_by_side", motion));
+      const pairs = (doc: Document) =>
+        doc.querySelector("#results ul")?.innerHTML ?? "";
+
+      expect(wipe.querySelector(".ba-wipe")).toBeNull();
+      expect(pairs(wipe)).toBe(pairs(side));
+    },
+  );
+
+  it.each(LAYOUTS.before_after)(
+    "labels each photo in text on the photo, and keeps both photos and labels in the page (%s)",
+    async (layout) => {
+      const doc = await page(moving(layout, "lively"));
+      const pair = doc.querySelector("#results [data-ba-pair]");
+      const figures = [...(pair?.querySelectorAll("figure[data-ba]") ?? [])];
+
+      expect(figures.map((figure) => figure.getAttribute("data-ba"))).toEqual([
+        "before",
+        "after",
+      ]);
+      for (const figure of figures) {
+        const label = figure.querySelector("figcaption");
+        expect(label?.className).toContain("bg-scrim-solid");
+        expect(label?.className).toContain("text-on-scrim");
+        expect(label?.className).not.toContain("sr-only");
+        expect(figure.querySelector("img")?.getAttribute("loading")).toBe(
+          "lazy",
+        );
+      }
+      // The caption line is outside both figures, so nothing clips it.
+      const caption = pair?.querySelector("[data-ba-caption]");
+      expect(caption?.closest("figure")).toBeNull();
+      expect(text(caption ?? null)).toBe(
+        "Before and after: A blocked drain cleared and jetted.",
+      );
+    },
+  );
+
+  it("uses the pair's alt text in place of the image's own, when set", async () => {
+    const doc = await page(moving("side_by_side"));
+    const [first, second] = [
+      ...doc.querySelectorAll("#results [data-ba-pair]"),
+    ];
+
+    expect(
+      first?.querySelector("[data-ba=before] img")?.getAttribute("alt"),
+    ).toBe("The drain before: blocked with leaves");
+    expect(
+      first?.querySelector("[data-ba=after] img")?.getAttribute("alt"),
+    ).toBe("A white van with a fictional plumbing logo");
+    expect(
+      second?.querySelector("[data-ba=before] img")?.getAttribute("alt"),
+    ).toBe("Two plumbers in matching overalls");
+  });
+
+  it("puts every wipe rule inside view-timeline support and no reduced-motion request", async () => {
+    const css = await buildCss(classNamesIn('<ul class="ba-wipe"></ul>'));
+    const guard =
+      "@supports (animation-timeline:view()) and (animation-range:entry 100% contain 70%){@media (prefers-reduced-motion:no-preference){";
+
+    expect(css).toContain(guard);
+    const rules = css.slice(css.indexOf(guard));
+    expect(rules).toContain(
+      ".ba-wipe [data-ba=after]{animation:var(--animate-ba-wipe)",
+    );
+    expect(css.indexOf(".ba-wipe")).toBeGreaterThan(css.indexOf(guard));
+    // From the whole before (the after clipped away) to the whole after.
+    expect(css).toMatch(
+      /@keyframes ba-wipe\{0%\{clip-path:inset\(0 100% 0 0\)\}to\{clip-path:inset\(0\)\}\}/,
+    );
+  });
+
+  it.each(LAYOUTS.before_after)(
+    "without a heading keeps one for screen readers (%s)",
+    async (layout) => {
+      const doc = await page(
+        siteWith([LEAD, { ...BEFORE_AFTER, layout, heading: null }]),
+      );
+      const heading = doc.getElementById("results-heading");
+
+      expect(text(heading)).toBe("Before and after");
+      expect(heading?.className).toBe("sr-only");
+    },
+  );
+
+  it("renders nothing when hidden", async () => {
+    const doc = await page(siteWith([LEAD, { ...BEFORE_AFTER, hidden: true }]));
+
+    expect(doc.getElementById("results")).toBeNull();
+  });
 });
 
 describe("tiles on phones", () => {
@@ -3001,17 +3240,37 @@ describe("scroll motion", () => {
         expect(chain, enclosing).toContain(supports);
         expect(chain, enclosing).toContain(media);
       }
-      // The keyframes change opacity, translate and scale, nothing else.
+      // The keyframes change opacity, transforms and clip-path, nothing
+      // that moves the layout.
       for (const frames of css.matchAll(/@keyframes [a-z-]+\{(.*?)\}\}/g)) {
         const properties = [...(frames[1] ?? "").matchAll(/([a-z-]+):/g)].map(
           (match) => match[1],
         );
         expect(
           properties.every((name) =>
-            ["opacity", "translate", "scale"].includes(name ?? ""),
+            ["opacity", "translate", "scale", "rotate", "clip-path"].includes(
+              name ?? "",
+            ),
           ),
           properties.join(),
         ).toBe(true);
+      }
+      // A transition (the team fan-out) is only for a mouse, with no
+      // reduced-motion request, and only moves the photo.
+      for (const rule of css.matchAll(
+        /\.motion-[a-z]+ [^{}]*\{transition:([^;}]*)/g,
+      )) {
+        const before = css.slice(0, rule.index);
+        const mouse = before.lastIndexOf(
+          "@media (hover:hover) and (pointer:fine)",
+        );
+        expect(mouse).toBeGreaterThan(
+          before.lastIndexOf("@media (prefers-reduced-motion:no-preference)"),
+        );
+        expect(
+          before.lastIndexOf("@media (prefers-reduced-motion:no-preference)"),
+        ).toBeGreaterThan(-1);
+        expect(rule[1]).toMatch(/^translate [^,]+,rotate [^,]+$/);
       }
     },
   );
@@ -3062,15 +3321,59 @@ describe("scroll motion", () => {
     expect(rise).toContain("translate");
     expect(rise).not.toContain("opacity");
     expect(fade).toContain("opacity");
-    // Every rule that fades names pictures and videos only.
+    // Every rule that fades or masks names pictures and videos only, and
+    // never a before-and-after photo.
     for (const rule of css.matchAll(
-      /([^{}]*)\{animation:var\(--animate-reveal-fade\)/g,
+      /([^{}]*)\{animation:var\(--animate-reveal-(?:fade|mask)\)/g,
     )) {
-      expect(rule[1]).toMatch(/:is\(img,\s?video\)$/);
+      expect(rule[1]).toMatch(/:is\(img,\s?video\):not\(\[data-ba\] \*\)$/);
     }
-    expect(
-      [...css.matchAll(/--animate-reveal-fade\)/g)].length,
-    ).toBeGreaterThan(0);
+    // Subtle fades pictures; lively opens them from a mask instead.
+    expect(css).toMatch(
+      /\.motion-subtle :is\(img,video\):not\(\[data-ba\] \*\)\{animation:var\(--animate-reveal-fade\)/,
+    );
+    expect(css).toMatch(
+      /\.motion-lively :is\(img,video\):not\(\[data-ba\] \*\)\{animation:var\(--animate-reveal-mask\)/,
+    );
+    expect(css).not.toMatch(
+      /\.motion-lively [^{]*\{animation:var\(--animate-reveal-fade\)/,
+    );
+  });
+
+  it("puts carousel depth only on the reviews row below md, with subtle and lively", async () => {
+    const css = await buildCss(
+      classNamesIn('<div class="motion-subtle motion-lively"></div>'),
+    );
+    for (const motion of ["subtle", "lively"]) {
+      expect(css).toContain(
+        `@media not all and (min-width:48rem){.motion-${motion} [data-carousel]>*{animation:var(--animate-carousel-depth);animation-timeline:view(inline)}}`,
+      );
+    }
+    const depth =
+      /@keyframes carousel-depth\{([^}]*\{[^}]*\})*\}/.exec(css)?.[0] ?? "";
+    expect(depth).toContain("scale:.94");
+    expect(depth).not.toContain("opacity");
+  });
+
+  it("fans team photos out only for lively, and only for a mouse", async () => {
+    const subtle = await buildCss(
+      classNamesIn('<div class="motion-subtle"></div>'),
+    );
+    const lively = await buildCss(
+      classNamesIn('<div class="motion-lively"></div>'),
+    );
+
+    expect(subtle).not.toContain("data-team-grid");
+    expect(lively).toContain(
+      "@media (hover:hover) and (pointer:fine){.motion-lively [data-team-grid]>* img{transition:translate .2s,rotate .2s}",
+    );
+  });
+
+  it("marks the reviews carousel's row, and no other list, for carousel depth", async () => {
+    const doc = await page(siteWith([{ ...HERO, media_id: null }, REVIEWS]));
+
+    expect(doc.querySelectorAll("[data-carousel]")).toHaveLength(1);
+    expect(doc.querySelector("#reviews [data-carousel]")?.tagName).toBe("UL");
   });
 });
 
