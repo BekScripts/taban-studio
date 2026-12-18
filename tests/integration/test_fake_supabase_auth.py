@@ -89,6 +89,16 @@ def test_a_wrong_password_and_an_unknown_email_get_the_same_answer(
 
 
 @pytest.mark.integration
+def test_every_sign_in_attempt_is_counted_whatever_the_answer(
+    fake: FakeAuthServer, client: httpx2.Client
+) -> None:
+    sign_in(client, MEMBER.email, "wrong-password")
+    sign_in(client, MEMBER.email, MEMBER.password)
+
+    assert (fake.auth.stats.password_attempts, fake.auth.stats.password_grants) == (2, 1)
+
+
+@pytest.mark.integration
 def test_the_rate_limited_user_always_gets_429(client: httpx2.Client) -> None:
     limited = USERS["limited"]
 

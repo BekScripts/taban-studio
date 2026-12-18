@@ -109,6 +109,7 @@ class _Session:
 class Stats:
     """How many times each endpoint was used, for tests to assert on."""
 
+    password_attempts: int = 0
     password_grants: int = 0
     refresh_grants: int = 0
     reuse_revocations: int = 0
@@ -180,6 +181,8 @@ class FakeSupabaseAuth:
 
     def sign_in(self, email: str, password: str) -> tuple[int, dict[str, object]]:
         """Answer a password grant."""
+        with self._lock:
+            self.stats.password_attempts += 1
         user = next((u for u in USERS.values() if u.email == email), None)
         if user is not None and user.rate_limited:
             return 429, _error(429, "over_request_rate_limit", "Request rate limit reached")

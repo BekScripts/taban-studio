@@ -688,6 +688,86 @@ describe("signing in", () => {
     },
   );
 
+  it("refuses a form over 16 KiB with 413, before parsing it or asking Supabase", async () => {
+    const before = (await fake("stats")).password_attempts ?? 0;
+
+    const response = await call(
+      "/auth/sign-in",
+      form({
+        email: stack.users.member.email,
+        password: stack.users.member.password,
+        padding: "x".repeat(17 * 1024),
+      }),
+    );
+
+    expect(response.status).toBe(413);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect((await fake("stats")).password_attempts).toBe(before);
+  });
+
+  it("refuses an oversized body sent without a declared length", async () => {
+    const chunk = new TextEncoder().encode(
+      `email=a%40b.c&password=${"x".repeat(1024)}`,
+    );
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= 40) {
+          controller.close();
+          return;
+        }
+        sent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+
+    const response = await fetch(`${origin}/auth/sign-in`, {
+      method: "POST",
+      headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+      body,
+      duplex: "half",
+      redirect: "manual",
+    } as RequestInit);
+
+    expect(response.status).toBe(413);
+  });
+
+  it.each([
+    [
+      "an email over 320 characters",
+      `${"a".repeat(320)}@solise.example`,
+      "secret-1",
+    ],
+    [
+      "a password over 1,024 characters",
+      "someone@solise.example",
+      "p".repeat(1025),
+    ],
+  ])(
+    "answers %s as wrong credentials without asking Supabase",
+    async (_name, email, password) => {
+      const before = (await fake("stats")).password_attempts ?? 0;
+
+      const { response } = await signIn({ id: "", email, password });
+
+      expect(target(response)).toBe("/login?error=credentials&next=%2F");
+      expect((await fake("stats")).password_attempts).toBe(before);
+    },
+  );
+
+  it("still asks Supabase for an email and password at their limits", async () => {
+    const before = (await fake("stats")).password_attempts ?? 0;
+
+    const { response } = await signIn({
+      id: "",
+      email: `${"a".repeat(300)}@solise.example`,
+      password: "p".repeat(1024),
+    });
+
+    expect(target(response)).toBe("/login?error=credentials&next=%2F");
+    expect((await fake("stats")).password_attempts).toBe(before + 1);
+  });
+
   it("goes back to the page first asked for, inside the app", async () => {
     const { response } = await signIn(stack.users.member, "/?from=link");
 
