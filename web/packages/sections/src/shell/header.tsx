@@ -52,7 +52,7 @@ export function Header(): ReactNode {
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-3 px-4 py-3">
         <a
           href={pageHref("")}
-          className="heading-weight mr-auto inline-flex min-h-tap min-w-tap flex-1 items-center font-heading text-subheading text-text no-underline hover:underline"
+          className="small-heading mr-auto inline-flex min-h-tap min-w-tap flex-1 items-center text-subheading text-text no-underline hover:underline"
         >
           {site.business.name}
         </a>

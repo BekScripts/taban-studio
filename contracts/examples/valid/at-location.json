@@ -47,7 +47,8 @@
   },
   "theme": {
     "id": "clean",
-    "motion": "subtle"
+    "motion": "subtle",
+    "palette": "harbour"
   },
   "primary_action": "call",
   "pages": [

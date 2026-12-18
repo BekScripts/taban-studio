@@ -90,11 +90,13 @@ theme, and an override that does not is rejected.
 | `--button-text` | on_primary, in every style. |
 | `--button-border` | primary, in every style. |
 | `--button-radius` | `solid`: `radius_small`. `pill`: `999px`. |
-| `--shadow-card` | `subtle`: a faint shadow. `soft`: a wider, softer one. `glow`: a one-pixel ring in the border colour and a deep shadow. |
+| `--shadow-card` | `subtle`: a faint shadow. `soft`: a wider, softer one. `glow`: a one-pixel ring in the border colour and a deep shadow. `flat`: none; the card is held by its border. |
+| `--font-small-heading` | `small_heading_face`: `heading_font`, or `body_font` for a display face kept to large sizes. For headings at subheading size, the wordmark and footer titles. |
+| `--small-heading-weight` | `heading_weight`, or 700 when `small_heading_face` is `body`. |
 | `--color-scrim` | `scrim.colour` at `scrim.opacity`, written as `rgb(r g b / a)`: the veil over a cover photograph. |
 | `--color-on-scrim` | `scrim.text`: text, icons and the button's fill on the scrim. |
 | `--color-scrim-solid` | `scrim.colour` with no transparency: the button's text on the scrim. |
-| `--shadow-card-hover` | The same shadow, deeper: for a card or button under the pointer. |
+| `--shadow-card-hover` | The same shadow, deeper: for a card or button under the pointer. `flat`: a two-pixel ring in the text colour. |
 
 ## Contrast
 
@@ -363,3 +365,168 @@ are lowercased.
 | shadow | `glow` |
 | content width (rem) | 72 |
 | text width (ch) | 68 |
+
+### `editorial`
+
+| Colour | Value |
+| --- | --- |
+| `background` | `#f3efe6` |
+| `surface` | `#e6dfd0` |
+| `text` | `#121110` |
+| `muted_text` | `#4d4a44` |
+| `border` | `#857f73` |
+| `primary` | `#b3261e` |
+| `on_primary` | `#ffffff` |
+| `accent` | `#ffcf33` |
+| `on_accent` | `#121110` |
+
+| Pair | Ratio | Minimum |
+| --- | --- | --- |
+| `text` on `background` | 16.43:1 | 4.5:1 |
+| `text` on `surface` | 14.21:1 | 4.5:1 |
+| `muted_text` on `background` | 7.69:1 | 4.5:1 |
+| `muted_text` on `surface` | 6.65:1 | 4.5:1 |
+| `primary` on `background` | 5.69:1 | 4.5:1 |
+| `primary` on `surface` | 4.92:1 | 4.5:1 |
+| `on_primary` on `primary` | 6.53:1 | 4.5:1 |
+| `on_accent` on `accent` | 12.77:1 | 4.5:1 |
+| `border` on `background` | 3.46:1 | 3:1 |
+
+| Token | Value |
+| --- | --- |
+| scrim | `#121110` at 0.62, text `#ffffff`; contrast over white 5.31:1, over black 19.69:1 |
+| heading font | `Anton, "Anton Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| body font | `"Instrument Sans", "Instrument Sans Fallback", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| heading face | Anton (`anton`, weights 400 to 400); fallback Arial at 90.69%, ascent 129.7%, descent 36.29%, line gap 0% |
+| body face | Instrument Sans (`instrument-sans`, weights 400 to 700); fallback Arial at 102.74%, ascent 94.42%, descent 24.33%, line gap 0% |
+| heading weight | 400 |
+| line height, body / heading | 1.55 / 1 |
+| heading letter spacing (em) | 0.01 |
+| type scale (rem) at 375px, small to display | 0.875, 1, 1.125, 1.375, 2, 2.75 |
+| type scale (rem) at 1280px, small to display | 0.875, 1.0625, 1.3125, 1.75, 3.25, 4.5 |
+| space (rem), 1 to 7 | 0.25, 0.5, 0.75, 1, 1.5, 2.5, 4.5 |
+| section space (rem) at 375px / 1280px | 3 / 6.5 |
+| radius small / large (rem) | 0 / 0 |
+| button style | `solid` |
+| shadow | `flat` |
+| content width (rem) | 78 |
+| text width (ch) | 62 |
+
+## Palettes
+
+A site file's `theme.palette` draws its theme in one of these palettes (ADR 0017): the theme keeps its fonts, shapes and spacing, and takes its colours and scrim from the palette. Each palette is made for the themes listed, and every pair listed passes every contrast pair and the scrim checks. A primary or accent override applies on top.
+
+| Palette | Mood | Tone | Deep | Accent | Made for |
+| --- | --- | --- | --- | --- | --- |
+| `harbour` | calm | `#e8eef2` | `#1f3a4d` | `#d9822b` | `clean`, `warm`, `soft`, `bold`, `editorial` |
+| `sage` | calm | `#e9efe6` | `#2f4a3a` | `#c96f53` | `clean`, `warm`, `soft`, `editorial` |
+| `mint` | fresh | `#e3f4ee` | `#0f5c4a` | `#f2b134` | `clean`, `soft`, `bold` |
+| `terracotta` | warm | `#f6e7dc` | `#7a2e1b` | `#e0a43b` | `clean`, `warm`, `rich`, `editorial` |
+| `honey` | warm | `#fbf0d9` | `#5a3a12` | `#2f7d6d` | `clean`, `warm`, `rich` |
+| `clay` | earthy | `#efe6da` | `#4a3b2a` | `#8a9a5b` | `warm`, `soft`, `rich` |
+| `moss` | earthy | `#e7e9dc` | `#3a4429` | `#b5651d` | `clean`, `warm`, `rich` |
+| `noir` | luxurious | `#f1ede6` | `#1a1a1f` | `#b8975a` | `clean`, `soft`, `bold`, `rich`, `editorial` |
+| `plum` | luxurious | `#f3ecf1` | `#4b1f3f` | `#c9a14a` | `soft`, `rich`, `editorial` |
+| `signal` | bold | `#fff4e0` | `#12161f` | `#e63946` | `clean`, `bold`, `editorial` |
+| `candy` | playful | `#fdeef4` | `#5b2a86` | `#ff7a59` | `clean`, `soft` |
+| `clinic` | clinical | `#eef3f7` | `#0e4f6e` | `#2bb3a3` | `clean`, `soft` |
+
+### `harbour`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#f4f6f8`, surface `#e8eef2`, text `#101d26`, muted_text `#606a71`, border `#848c91`, primary `#1f3a4d`, on_primary `#ffffff`, accent `#d9822b`, on_accent `#000000` | `muted_text` on `surface` 4.72:1 | 5.45 / 19.98 |
+| `warm` | background `#f4f6f8`, surface `#e8eef2`, text `#101d26`, muted_text `#606a71`, border `#848c91`, primary `#1f3a4d`, on_primary `#ffffff`, accent `#d9822b`, on_accent `#000000` | `muted_text` on `surface` 4.72:1 | 5.88 / 19.98 |
+| `soft` | background `#f4f6f8`, surface `#e8eef2`, text `#101d26`, muted_text `#606a71`, border `#848c91`, primary `#1f3a4d`, on_primary `#ffffff`, accent `#d9822b`, on_accent `#000000` | `muted_text` on `surface` 4.72:1 | 6.34 / 19.97 |
+| `bold` | background `#070d11`, surface `#0b141a`, text `#f4f6f8`, muted_text `#7b7f82`, border `#5c6164`, primary `#d9822b`, on_primary `#000000`, accent `#d9822b`, on_accent `#000000` | `muted_text` on `surface` 4.60:1 | 5.35 / 20.41 |
+| `editorial` | background `#f4f6f8`, surface `#e8eef2`, text `#101d26`, muted_text `#606a71`, border `#848c91`, primary `#1f3a4d`, on_primary `#ffffff`, accent `#d9822b`, on_accent `#000000` | `muted_text` on `surface` 4.72:1 | 5.45 / 19.98 |
+
+### `sage`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#f4f7f2`, surface `#e9efe6`, text `#18251d`, muted_text `#616c63`, border `#868e88`, primary `#2f4a3a`, on_primary `#ffffff`, accent `#c96f53`, on_accent `#000000` | `border` on `background` 3.11:1 | 5.32 / 19.79 |
+| `warm` | background `#f4f7f2`, surface `#e9efe6`, text `#18251d`, muted_text `#616c63`, border `#868e88`, primary `#2f4a3a`, on_primary `#ffffff`, accent `#c96f53`, on_accent `#000000` | `border` on `background` 3.11:1 | 5.73 / 19.68 |
+| `soft` | background `#f4f7f2`, surface `#e9efe6`, text `#18251d`, muted_text `#616c63`, border `#868e88`, primary `#2f4a3a`, on_primary `#ffffff`, accent `#c96f53`, on_accent `#000000` | `border` on `background` 3.11:1 | 6.10 / 19.68 |
+| `editorial` | background `#f4f7f2`, surface `#e9efe6`, text `#18251d`, muted_text `#616c63`, border `#868e88`, primary `#2f4a3a`, on_primary `#ffffff`, accent `#c96f53`, on_accent `#000000` | `border` on `background` 3.11:1 | 5.32 / 19.79 |
+
+### `mint`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#f1faf6`, surface `#e3f4ee`, text `#082e25`, muted_text `#527169`, border `#7a928b`, primary `#0f5c4a`, on_primary `#ffffff`, accent `#f2b134`, on_accent `#000000` | `border` on `background` 3.12:1 | 5.22 / 19.62 |
+| `soft` | background `#f1faf6`, surface `#e3f4ee`, text `#082e25`, muted_text `#527169`, border `#7a928b`, primary `#0f5c4a`, on_primary `#ffffff`, accent `#f2b134`, on_accent `#000000` | `border` on `background` 3.12:1 | 5.99 / 19.48 |
+| `bold` | background `#031410`, surface `#051f19`, text `#f1faf6`, muted_text `#7a8783`, border `#596763`, primary `#f2b134`, on_primary `#000000`, accent `#f2b134`, on_accent `#000000` | `muted_text` on `surface` 4.62:1 | 5.21 / 20.20 |
+
+### `terracotta`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#faf3ee`, surface `#f6e7dc`, text `#3d170e`, muted_text `#7e6056`, border `#9c857e`, primary `#7a2e1b`, on_primary `#ffffff`, accent `#e0a43b`, on_accent `#000000` | `muted_text` on `surface` 4.70:1 | 5.36 / 19.81 |
+| `warm` | background `#faf3ee`, surface `#f6e7dc`, text `#3d170e`, muted_text `#7e6056`, border `#9c857e`, primary `#7a2e1b`, on_primary `#ffffff`, accent `#e0a43b`, on_accent `#000000` | `muted_text` on `surface` 4.70:1 | 5.78 / 19.73 |
+| `rich` | background `#1b0a06`, surface `#291009`, text `#faf3ee`, muted_text `#8d817c`, border `#6e605c`, primary `#e0a43b`, on_primary `#000000`, accent `#e0a43b`, on_accent `#000000` | `muted_text` on `surface` 4.74:1 | 5.70 / 20.33 |
+| `editorial` | background `#faf3ee`, surface `#f6e7dc`, text `#3d170e`, muted_text `#7e6056`, border `#9c857e`, primary `#7a2e1b`, on_primary `#ffffff`, accent `#e0a43b`, on_accent `#000000` | `muted_text` on `surface` 4.70:1 | 5.36 / 19.81 |
+
+### `honey`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#fdf8ec`, surface `#fbf0d9`, text `#2d1d09`, muted_text `#776954`, border `#958a7a`, primary `#5a3a12`, on_primary `#ffffff`, accent `#2f7d6d`, on_accent `#ffffff` | `muted_text` on `surface` 4.72:1 | 5.36 / 19.83 |
+| `warm` | background `#fdf8ec`, surface `#fbf0d9`, text `#2d1d09`, muted_text `#776954`, border `#958a7a`, primary `#5a3a12`, on_primary `#ffffff`, accent `#2f7d6d`, on_accent `#ffffff` | `muted_text` on `surface` 4.72:1 | 5.77 / 19.82 |
+| `rich` | background `#140d04`, surface `#1f1406`, text `#fdf8ec`, muted_text `#868076`, border `#686258`, primary `#488d7f`, on_primary `#000000`, accent `#2f7d6d`, on_accent `#ffffff` | `muted_text` on `surface` 4.61:1 | 5.68 / 20.22 |
+
+### `clay`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `warm` | background `#f7f2ec`, surface `#efe6da`, text `#251e15`, muted_text `#6c645a`, border `#8e8880`, primary `#4a3b2a`, on_primary `#ffffff`, accent `#8a9a5b`, on_accent `#000000` | `muted_text` on `surface` 4.71:1 | 5.80 / 19.77 |
+| `soft` | background `#f7f2ec`, surface `#efe6da`, text `#251e15`, muted_text `#6c645a`, border `#8e8880`, primary `#4a3b2a`, on_primary `#ffffff`, accent `#8a9a5b`, on_accent `#000000` | `muted_text` on `surface` 4.71:1 | 6.17 / 19.77 |
+| `rich` | background `#100d09`, surface `#19140e`, text `#f7f2ec`, muted_text `#84807a`, border `#65625d`, primary `#8a9a5b`, on_primary `#000000`, accent `#8a9a5b`, on_accent `#000000` | `muted_text` on `surface` 4.66:1 | 5.71 / 20.25 |
+
+### `moss`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#f3f4ee`, surface `#e7e9dc`, text `#1d2214`, muted_text `#64685a`, border `#888b81`, primary `#3a4429`, on_primary `#ffffff`, accent `#b5651d`, on_accent `#000000` | `muted_text` on `surface` 4.65:1 | 5.36 / 19.77 |
+| `warm` | background `#f3f4ee`, surface `#e7e9dc`, text `#1d2214`, muted_text `#64685a`, border `#888b81`, primary `#3a4429`, on_primary `#ffffff`, accent `#b5651d`, on_accent `#000000` | `muted_text` on `surface` 4.65:1 | 5.72 / 19.77 |
+| `rich` | background `#0d0f09`, surface `#14170e`, text `#f3f4ee`, muted_text `#80827c`, border `#62645e`, primary `#ba702d`, on_primary `#000000`, accent `#b5651d`, on_accent `#000000` | `muted_text` on `surface` 4.66:1 | 5.68 / 20.27 |
+
+### `noir`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#f8f6f2`, surface `#f1ede6`, text `#0d0d10`, muted_text `#6a6968`, border `#8c8b8a`, primary `#1a1a1f`, on_primary `#ffffff`, accent `#b8975a`, on_accent `#000000` | `muted_text` on `surface` 4.69:1 | 5.82 / 20.49 |
+| `soft` | background `#f8f6f2`, surface `#f1ede6`, text `#0d0d10`, muted_text `#6a6968`, border `#8c8b8a`, primary `#1a1a1f`, on_primary `#ffffff`, accent `#b8975a`, on_accent `#000000` | `muted_text` on `surface` 4.69:1 | 6.78 / 20.49 |
+| `bold` | background `#060607`, surface `#09090b`, text `#f8f6f2`, muted_text `#7d7c7a`, border `#605f5e`, primary `#b8975a`, on_primary `#000000`, accent `#b8975a`, on_accent `#000000` | `border` on `background` 3.17:1 | 5.56 / 20.73 |
+| `rich` | background `#060607`, surface `#09090b`, text `#f8f6f2`, muted_text `#7d7c7a`, border `#605f5e`, primary `#b8975a`, on_primary `#000000`, accent `#b8975a`, on_accent `#000000` | `border` on `background` 3.17:1 | 6.00 / 20.73 |
+| `editorial` | background `#f8f6f2`, surface `#f1ede6`, text `#0d0d10`, muted_text `#6a6968`, border `#8c8b8a`, primary `#1a1a1f`, on_primary `#ffffff`, accent `#b8975a`, on_accent `#000000` | `muted_text` on `surface` 4.69:1 | 5.82 / 20.49 |
+
+### `plum`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `soft` | background `#f9f6f8`, surface `#f3ecf1`, text `#261020`, muted_text `#766672`, border `#948890`, primary `#4b1f3f`, on_primary `#ffffff`, accent `#c9a14a`, on_accent `#000000` | `muted_text` on `surface` 4.61:1 | 6.49 / 20.12 |
+| `rich` | background `#10070e`, surface `#190b15`, text `#f9f6f8`, muted_text `#827c81`, border `#645d62`, primary `#c9a14a`, on_primary `#000000`, accent `#c9a14a`, on_accent `#000000` | `border` on `background` 3.10:1 | 5.82 / 20.49 |
+| `editorial` | background `#f9f6f8`, surface `#f3ecf1`, text `#261020`, muted_text `#766672`, border `#948890`, primary `#4b1f3f`, on_primary `#ffffff`, accent `#c9a14a`, on_accent `#000000` | `muted_text` on `surface` 4.61:1 | 5.58 / 20.15 |
+
+### `signal`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#fffaf0`, surface `#fff4e0`, text `#090b10`, muted_text `#706d67`, border `#908e8b`, primary `#12161f`, on_primary `#ffffff`, accent `#e63946`, on_accent `#000000` | `border` on `background` 3.14:1 | 5.85 / 20.54 |
+| `bold` | background `#040507`, surface `#06070b`, text `#fffaf0`, muted_text `#7c7b77`, border `#61605d`, primary `#e63946`, on_primary `#000000`, accent `#e63946`, on_accent `#000000` | `muted_text` on `surface` 4.75:1 | 5.56 / 20.73 |
+| `editorial` | background `#fffaf0`, surface `#fff4e0`, text `#090b10`, muted_text `#706d67`, border `#908e8b`, primary `#12161f`, on_primary `#ffffff`, accent `#e63946`, on_accent `#000000` | `border` on `background` 3.14:1 | 5.85 / 20.54 |
+
+### `candy`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#fef6fa`, surface `#fdeef4`, text `#2e1543`, muted_text `#7b6584`, border `#9888a0`, primary `#5b2a86`, on_primary `#ffffff`, accent `#ff7a59`, on_accent `#000000` | `muted_text` on `surface` 4.63:1 | 5.41 / 19.89 |
+| `soft` | background `#fef6fa`, surface `#fdeef4`, text `#2e1543`, muted_text `#7b6584`, border `#9888a0`, primary `#5b2a86`, on_primary `#ffffff`, accent `#ff7a59`, on_accent `#000000` | `muted_text` on `surface` 4.63:1 | 6.26 / 19.76 |
+
+### `clinic`
+
+| Theme | Colours | Weakest pair | Scrim over white / black |
+| --- | --- | --- | --- |
+| `clean` | background `#f6f9fb`, surface `#eef3f7`, text `#072837`, muted_text `#586f7a`, border `#7e9099`, primary `#0e4f6e`, on_primary `#ffffff`, accent `#2bb3a3`, on_accent `#000000` | `border` on `background` 3.13:1 | 5.30 / 19.75 |
+| `soft` | background `#f6f9fb`, surface `#eef3f7`, text `#072837`, muted_text `#586f7a`, border `#7e9099`, primary `#0e4f6e`, on_primary `#ffffff`, accent `#2bb3a3`, on_accent `#000000` | `border` on `background` 3.13:1 | 6.08 / 19.62 |

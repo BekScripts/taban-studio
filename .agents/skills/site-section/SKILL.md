@@ -486,7 +486,12 @@ a video **with a poster**, gets a background video (ADR 0015):
 
 `theme.motion` is `none` (also when absent), `subtle` or `lively`. It is
 CSS only (`motion-subtle`, `motion-lively`, `motion-parallax` in
-`styles.css`), driven by scroll, never by time.
+`styles.css`), driven by scroll, never by time. **Every effect, its guards
+and its tests are in the `site-effect` skill**; load it before adding or
+changing one. In a section, keep to its markers: `data-cards` on a list of
+cards (each card moves in place of the list), `data-carousel` on the reviews
+carousel's row (carousel depth), `data-team-grid` on the team grid (the
+fan-out), `data-ba` on a before-and-after photo (no entrance effect).
 
 - `Section` puts the motion class on its content wrapper, for every section
   but the page's first visible one. The shell never moves. A `bleed`
@@ -527,6 +532,29 @@ a section or gallery video 8 MB, each WebP the build writes for an image
 (posters included) 300 KB, a captions file 100 KB (and it must begin with
 `WEBVTT`). A video that is a background video anywhere meets the background
 budget.
+
+### Before and after
+
+`before_after` shows one to six pairs of photos of the same job: a
+`before_id` and an `after_id` (images, never the same one), a caption, and
+optional alt text per image that replaces the image's own here.
+
+- **Each photo is labelled in text on the photo**, "Before" or "After", in
+  a chip filled with `scrim-solid` and lettered in `on-scrim` (contrast
+  tested in every theme and palette). Never only by position.
+- **Under each pair, always visible:** "Before and after: <caption>", outside
+  both photos so no effect clips it. The caption is the business's own
+  words: never an invented result.
+- `side_by_side`: the two photos next to each other from `md:`, the before
+  above the after on phones.
+- `wipe`: with motion on and supported, the pair's photos share one frame
+  (38rem wide at most, centred) and the after photo sweeps across the before
+  from left to right, from the whole before to the whole after, while the
+  pair crosses the screen (`ba-wipe` in `styles.css`, the `site-effect`
+  skill). Each label is clipped with its own photo. With `motion: none`,
+  reduced motion or no support, it is exactly `side_by_side`: the component
+  adds `ba-wipe` only when motion is on, and the rules sit in the guards.
+- Without a heading it keeps "Before and after" for screen readers.
 
 ### Team
 
@@ -830,6 +858,9 @@ compile JSX. The builder runs under the same loader.
 - [ ] Card lists marked `data-cards`; text never fades; motion checked with `make check-reflow`
 - [ ] Opening hours through `OpeningHoursList`; its box leaves room for a whole period
 - [ ] People's names, roles and bios exactly as the site file has them; nothing added about anyone
+- [ ] Heading-voiced text at subheading size uses `small-heading`, never `font-heading`
+- [ ] Effects only through the `site-effect` skill; lists marked `data-cards`
+- [ ] Before and after: both photos labelled in text, the caption line outside every clip
 - [ ] Headings through `Heading`; no level, size or line height chosen by hand
 - [ ] Icons through `Icon`, beside text that says the same thing
 - [ ] Cards, hover and section space from the utilities above

@@ -36,6 +36,10 @@ const PACKAGE_FILES: Readonly<Record<FontFile, string>> = {
   "playfair-display":
     "@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2",
   figtree: "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
+  // One weight only, so the package's static file.
+  anton: "@fontsource/anton/files/anton-latin-400-normal.woff2",
+  "instrument-sans":
+    "@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2",
 };
 
 /** Every font file this package ships. */

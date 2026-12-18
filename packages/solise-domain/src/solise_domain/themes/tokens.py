@@ -30,7 +30,7 @@ ColourRole = Literal[
 """The name of one colour token."""
 
 ButtonStyle = Literal["solid", "pill"]
-Shadow = Literal["subtle", "soft", "glow"]
+Shadow = Literal["subtle", "soft", "glow", "flat"]
 FontFile = Literal[
     "inter",
     "fraunces",
@@ -40,8 +40,11 @@ FontFile = Literal[
     "jost",
     "playfair-display",
     "figtree",
+    "anton",
+    "instrument-sans",
 ]
-"""A font file the section library ships: a variable, Latin-subset woff2."""
+"""A font file the section library ships: a Latin-subset woff2, variable where the
+family has one."""
 FallbackFont = Literal["Arial", "Georgia"]
 """A font every device has, shown until the real one arrives."""
 Percent = Annotated[float, Field(ge=0, le=200)]
@@ -198,6 +201,12 @@ class ThemeTypography(_TokenModel):
         "Smaller headings take less.",
     )
     scale: TypeScale = Field(description="The font sizes.")
+    small_heading_face: Literal["heading", "body"] = Field(
+        default="heading",
+        description="The face of headings drawn at subheading size (card titles, people's "
+        "names, the wordmark, footer titles): heading, or body in bold, for a display face "
+        "that is only for large sizes.",
+    )
 
     @model_validator(mode="after")
     def _check_faces(self) -> Self:
@@ -228,7 +237,8 @@ class ThemeShape(_TokenModel):
     )
     shadow: Shadow = Field(
         description="How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; "
-        "glow: a thin ring and a deep shadow, for a dark background."
+        "glow: a thin ring and a deep shadow, for a dark background; flat: no shadow, the "
+        "card held by its border alone."
     )
 
     @model_validator(mode="after")

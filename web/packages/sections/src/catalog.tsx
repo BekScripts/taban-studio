@@ -16,11 +16,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type {
   Motion,
   Page,
+  PaletteId,
   Section,
   SiteFile,
   ThemeId,
 } from "@solise/site-types";
-import { themes } from "@solise/site-types";
+import { palettes, themes } from "@solise/site-types";
 
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
 import type { MediaResolver, RenderState, VideoResolver } from "./context.tsx";
@@ -83,6 +84,7 @@ const TITLES: Readonly<Record<SectionType, string>> = {
   price_list: "Price list",
   team: "Team",
   video: "Video",
+  before_after: "Before and after",
 };
 
 /**
@@ -137,8 +139,13 @@ function inTheme(site: SiteFile, id: ThemeId): SiteFile {
 }
 
 function scopeFor(site: SiteFile): Scope {
-  const { id, primary_colour: primary, accent_colour: accent } = site.theme;
-  const className = ["cat-theme", id, primary, accent]
+  const {
+    id,
+    primary_colour: primary,
+    accent_colour: accent,
+    palette,
+  } = site.theme;
+  const className = ["cat-theme", id, palette, primary, accent]
     .filter((part) => part != null)
     .join("-")
     .replaceAll("#", "")
@@ -339,6 +346,23 @@ const motionFrameHref = (
   layout: string,
   motion: Motion,
 ): string => `/frames/${slugOf(type)}/${slugOf(layout)}-motion-${motion}/`;
+const palettePageHref = (slug: string, palette: PaletteId): string =>
+  `/pages/${slug}/palette-${palette}/`;
+/** How many palettes the catalog shows each source in. */
+const PALETTE_VIEWS = 3;
+
+/**
+ * The palettes a source's home page is shown in: the first few made for its
+ * theme, other than its own.
+ */
+function paletteViews(source: CatalogSource): PaletteId[] {
+  const { id, palette } = source.site.theme;
+  return (Object.keys(palettes) as PaletteId[])
+    .filter((candidate) => candidate !== palette)
+    .filter((candidate) => palettes[candidate].themes[id] !== undefined)
+    .slice(0, PALETTE_VIEWS);
+}
+
 const motionPageHref = (slug: string, motion: Motion): string =>
   `/pages/${slug}/motion-${motion}/`;
 const fileOf = (href: string): string => `${href.slice(1)}index.html`;
@@ -478,16 +502,24 @@ async function fullPages(
   year: number,
 ): Promise<CatalogPage[]> {
   const pages: CatalogPage[] = [];
-  const views: { id: ThemeId; motion?: Motion }[] = [
+  const views: { id: ThemeId; motion?: Motion; palette?: PaletteId }[] = [
     ...THEME_IDS.map((id) => ({ id })),
     ...MOTIONS.map((motion) => ({ id: source.site.theme.id, motion })),
+    ...paletteViews(source).map((palette) => ({
+      id: source.site.theme.id,
+      palette,
+    })),
   ];
-  for (const { id, motion } of views) {
+  for (const { id, motion, palette } of views) {
     const themed = inTheme(source.site, id);
+    // A palette view shows the palette as made: a brand colour override was
+    // only checked against the site's own palette, so it is left out.
     const site =
-      motion === undefined
-        ? themed
-        : { ...themed, theme: { ...themed.theme, motion } };
+      palette !== undefined
+        ? { ...themed, theme: { id, palette } }
+        : motion === undefined
+          ? themed
+          : { ...themed, theme: { ...themed.theme, motion } };
     const page = site.pages.find(({ slug }) => slug === "");
     if (page === undefined) {
       throw new Error(`The catalog source ${source.slug} has no home page.`);
@@ -504,12 +536,25 @@ async function fullPages(
       placeholders: indexPlaceholders(site),
     };
     const scope = scopeFor(site);
-    const name = motion === undefined ? id : `motion ${motion}`;
+    const name =
+      palette !== undefined
+        ? `${id}, ${palette} palette`
+        : motion === undefined
+          ? id
+          : `motion ${motion}`;
+    const view =
+      palette !== undefined
+        ? `palette-${palette}`
+        : motion === undefined
+          ? id
+          : `motion-${motion}`;
     pages.push({
       path: fileOf(
-        motion === undefined
-          ? pageHref(source.slug, id)
-          : motionPageHref(source.slug, motion),
+        palette !== undefined
+          ? palettePageHref(source.slug, palette)
+          : motion === undefined
+            ? pageHref(source.slug, id)
+            : motionPageHref(source.slug, motion),
       ),
       html: await document(
         `${site.business.name} in ${name} · Section catalog`,
@@ -521,7 +566,7 @@ async function fullPages(
           </Bar>
           <div
             className={`cat-scope ${scope.className}`}
-            data-full-page={`${source.slug}/${motion === undefined ? id : `motion-${motion}`}`}
+            data-full-page={`${source.slug}/${view}`}
           >
             <RenderStateContext value={state}>
               <PageBody />
@@ -567,6 +612,18 @@ function index(sources: readonly CatalogSource[]): Promise<string> {
           )),
         )}
       </ul>
+      <h2 className="cat cat-group">Whole home pages, in palettes</h2>
+      <ul className="cat cat-list">
+        {sources.flatMap((source) =>
+          paletteViews(source).map((palette) => (
+            <li key={`${source.slug}-${palette}`}>
+              <a href={palettePageHref(source.slug, palette)}>
+                {source.site.business.name} in the {palette} palette
+              </a>
+            </li>
+          )),
+        )}
+      </ul>
       <h2 className="cat cat-group">Whole home pages, moving</h2>
       <ul className="cat cat-list">
         {sources.flatMap((source) =>
@@ -592,6 +649,8 @@ function index(sources: readonly CatalogSource[]): Promise<string> {
  * - `frames/<type>/<layout>-<theme>/index.html`: one sample alone, which
  *   the type's page shows in a 375px frame on wide screens.
  * - `pages/<source>/<theme>/index.html`: a source's home page in a theme.
+ * - `pages/<source>/palette-<id>/index.html`: a source's home page in a
+ *   palette made for its theme (ADR 0017), without its brand overrides.
  * - `frames/<type>/<layout>-motion-<setting>/index.html` and
  *   `pages/<source>/motion-<setting>/index.html`: the same with `subtle` and
  *   `lively` motion, in the source's own theme, with room to scroll.

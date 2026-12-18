@@ -30,6 +30,7 @@ export const LAYOUTS: Layouts = {
   price_list: ["columns", "cards"],
   team: ["grid", "list"],
   video: ["wide", "split"],
+  before_after: ["wipe", "side_by_side"],
 };
 
 /** The most layouts any section type has. */

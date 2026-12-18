@@ -35,6 +35,10 @@ describe("placeholderLocations", () => {
         location: "pages[1].sections[7].text",
         note: "Owner to supply a line about the van tour",
       },
+      {
+        location: "pages[1].sections[8].pairs[1].caption",
+        note: "Owner to describe the second job",
+      },
     ]);
   });
 

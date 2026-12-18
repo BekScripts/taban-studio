@@ -14,6 +14,7 @@ from solise_domain.site_file.media import MediaAsset, MediaKind, VideoAsset
 from solise_domain.site_file.pages import Page
 from solise_domain.site_file.sections import (
     IMAGE_ONLY,
+    BeforeAfterSection,
     BookingSection,
     LocationSection,
     MediaReference,
@@ -21,9 +22,10 @@ from solise_domain.site_file.sections import (
     VideoSection,
 )
 from solise_domain.themes._contrast import format_ratio
-from solise_domain.themes.catalogue import THEMES, ThemeId
+from solise_domain.themes.catalogue import ThemeId
 from solise_domain.themes.checks import check_theme
-from solise_domain.themes.resolve import passing_primary_shade, resolve_theme
+from solise_domain.themes.palettes import PALETTES, PaletteId, palette_allowed
+from solise_domain.themes.resolve import base_tokens, passing_primary_shade, resolve_theme
 
 SITE_RULES_ERROR = "site_rules"
 """The Pydantic error type raised when cross-field rules fail. Its context
@@ -47,6 +49,13 @@ class Theme(SiteModel):
         default=None,
         description="Overrides the theme's accent colour, as #rrggbb. The accent is only ever "
         "a fill, so any colour is accepted.",
+    )
+    palette: PaletteId | None = Field(
+        default=None,
+        description="A palette from the catalogue to draw the theme in: its colours and "
+        "scrim come from the palette; its fonts, shapes and spacing stay. Each palette is "
+        "made for some themes only. Left out, the theme's own colours. A primary or accent "
+        "override applies on top.",
     )
     motion: Motion = Field(
         default="none",
@@ -85,6 +94,7 @@ class SiteFile(SiteModel):
             *self._serves_issues(),
             *self._location_issues(),
             *self._video_issues(),
+            *self._before_after_issues(),
             *self._theme_issues(),
         ]
         if issues:
@@ -240,12 +250,38 @@ class SiteFile(SiteModel):
                         "poster until the visitor presses play: give the video a poster_id.",
                     )
 
+    def _before_after_issues(self) -> Iterator[SiteFileIssue]:
+        for page_index, page in enumerate(self.pages):
+            for section_index, section in enumerate(page.sections):
+                if not isinstance(section, BeforeAfterSection):
+                    continue
+                for pair_index, pair in enumerate(section.pairs):
+                    if pair.before_id == pair.after_id:
+                        yield SiteFileIssue(
+                            f"pages[{page_index}].sections[{section_index}]"
+                            f".pairs[{pair_index}].after_id",
+                            f"The before and after are the same image ({pair.after_id!r}). "
+                            "Give the pair two photos: one before the job, one after.",
+                        )
+
     def _theme_issues(self) -> Iterator[SiteFileIssue]:
+        theme_id = self.theme.id
+        palette = self.theme.palette
+        if palette is not None and not palette_allowed(palette, theme_id):
+            allowed = list(PALETTES[palette].themes)
+            names = (
+                ", ".join(allowed[:-1]) + f" and {allowed[-1]}" if len(allowed) > 1 else allowed[0]
+            )
+            yield SiteFileIssue(
+                "theme.palette",
+                f"Palette {palette!r} is not made for the {theme_id!r} theme. "
+                f"It is allowed with {names}. Choose another palette, or another theme.",
+            )
+            return
         primary = self.theme.primary_colour
         if primary is None:
             return
-        theme_id = self.theme.id
-        colours = THEMES[theme_id].colours
+        colours = base_tokens(theme_id, palette).colours
         failures = [
             check
             for check in check_theme(resolve_theme(self.theme))
@@ -260,11 +296,12 @@ class SiteFile(SiteModel):
         )
         message = (
             f"{primary!r} does not read well enough to be the primary colour in the "
-            f"{theme_id} theme: it has {against}. The primary colour is also used for text, "
+            f"{theme_id} theme{'' if palette is None else f' with the {palette} palette'}: "
+            f"it has {against}. The primary colour is also used for text, "
             f"so it needs at least {failures[0].minimum:g}:1 against each. "
             f"Use it as accent_colour instead (the accent is only ever a fill)"
         )
-        shade = passing_primary_shade(theme_id, primary)
+        shade = passing_primary_shade(theme_id, primary, palette)
         if shade is not None:
             message += f", or try {shade}, the nearest shade of the same hue that passes"
         yield SiteFileIssue("theme.primary_colour", message + ".")

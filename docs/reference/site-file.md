@@ -90,6 +90,7 @@ JSON Schema cannot express these, so only `parse_site_file` checks them.
 | `price_list` | `columns`, `cards` |
 | `team` | `grid`, `list` |
 | `video` | `wide`, `split` |
+| `before_after` | `wipe`, `side_by_side` |
 
 ## Models
 
@@ -134,9 +135,10 @@ The theme the site is rendered with, and optional colour overrides.
 
 | Field | Type | Required | Placeholder | Description |
 | --- | --- | --- | --- | --- |
-| `id` | one of `clean`, `warm`, `bold`, `soft`, `rich` | yes | no | The theme's id: one of the themes in the catalogue. |
+| `id` | one of `clean`, `warm`, `bold`, `soft`, `rich`, `editorial` | yes | no | The theme's id: one of the themes in the catalogue. |
 | `primary_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's primary colour, as #rrggbb. It is also used for text, so it must reach 4.5:1 against the theme's background and surface. |
 | `accent_colour` | text, matching `^#[0-9a-fA-F]{6}$` | no | no | Overrides the theme's accent colour, as #rrggbb. The accent is only ever a fill, so any colour is accepted. |
+| `palette` | one of `harbour`, `sage`, `mint`, `terracotta`, `honey`, `clay`, `moss`, `noir`, `plum`, `signal`, `candy`, `clinic` | no | no | A palette from the catalogue to draw the theme in: its colours and scrim come from the palette; its fonts, shapes and spacing stay. Each palette is made for some themes only. Left out, the theme's own colours. A primary or accent override applies on top. |
 | `motion` | one of `none`, `subtle`, `lively` | no | no | How sections move as the visitor scrolls. none: nothing moves. subtle: blocks and cards fade up a little as they come into view. lively: further, with a stagger across cards and a slow parallax on a cover hero's picture. Never for visitors who ask for reduced motion. Left out, it is none, so existing files do not change; a new site is written with subtle. Default `"none"`. |
 
 ### Page
@@ -148,7 +150,7 @@ One page of the site.
 | `slug` | text, matching `^([a-z0-9]+(-[a-z0-9]+)*)?$`, at most 60 characters | yes | no | The page's path: empty for the home page, e.g. 'services' otherwise. Never a placeholder. |
 | `nav_label` | text, 1 to 30 characters | yes | no | The page's name in the navigation. |
 | `seo` | [Seo](#seo) | yes | no | Search and link-preview fields. |
-| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), [LocationSection](#locationsection), [PriceListSection](#pricelistsection), [TeamSection](#teamsection), [VideoSection](#videosection), at least 1 | yes | no | The page's sections, in order. |
+| `sections` | list of one of [HeroSection](#herosection), [HighlightsSection](#highlightssection), [ServicesSection](#servicessection), [AboutSection](#aboutsection), [ReviewsSection](#reviewssection), [GallerySection](#gallerysection), [ServiceAreaHoursSection](#serviceareahourssection), [CtaBandSection](#ctabandsection), [QuoteFormSection](#quoteformsection), [BookingSection](#bookingsection), [FaqSection](#faqsection), [LocationSection](#locationsection), [PriceListSection](#pricelistsection), [TeamSection](#teamsection), [VideoSection](#videosection), [BeforeAfterSection](#beforeaftersection), at least 1 | yes | no | The page's sections, in order. |
 
 ### ImageAsset
 
@@ -449,6 +451,23 @@ play, and a link opens the provider's page in a new tab.
 | `text` | text, 1 to 300 characters | no | yes | A line or two about the video. |
 | `source` | one of [VideoFile](#videofile), [VideoLink](#videolink) | yes | no | The video: a file from media, or a YouTube, Vimeo, Instagram or TikTok link. |
 
+### BeforeAfterSection
+
+Before-and-after photos of the business's work: one to six pairs.
+
+Each image is labelled "Before" or "After" in text, never only by its
+position. Captions are facts from the business, never an invented result.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | Unique across the whole site file. |
+| `hidden` | boolean | no | no | Kept in the file but not rendered. Default `false`. |
+| `type` | `"before_after"` | yes | no | Always `before_after`. |
+| `layout` | one of `wipe`, `side_by_side` | yes | no | wipe: the after photo sweeps across the before as the pair crosses the screen (side by side without motion). side_by_side: the two photos next to each other (stacked on phones). |
+| `heading` | text, 1 to 120 characters | no | yes | The section heading. |
+| `intro` | text, 1 to 300 characters | no | yes | A line under the heading. |
+| `pairs` | list of [BeforeAfterPair](#beforeafterpair), at least 1 | yes | no | The pairs, in display order: one to six. |
+
 ### Captions
 
 A captions file for a video, in WebVTT.
@@ -562,6 +581,22 @@ provider loads until the visitor follows it, in a new tab.
 | `kind` | `"link"` | yes | no | Always 'link'. |
 | `url` | text, matching `^(https://(www\.)?youtube\.com/watch\?v=[A-Za-z0-9_-]{11}(&(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?\|si=[A-Za-z0-9_-]{1,64}))*\|https://youtu\.be/[A-Za-z0-9_-]{11}(\?(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?\|si=[A-Za-z0-9_-]{1,64})(&(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?\|si=[A-Za-z0-9_-]{1,64}))*)?\|https://(www\.)?youtube\.com/shorts/[A-Za-z0-9_-]{11}(\?si=[A-Za-z0-9_-]{1,64})?\|https://vimeo\.com/[0-9]{6,12}(/[0-9a-f]{6,20})?\|https://(www\.)?instagram\.com/(p\|reel)/[A-Za-z0-9_-]{5,40}/?(\?igsh=[A-Za-z0-9=_-]{1,64})?\|https://(www\.)?tiktok\.com/@[A-Za-z0-9._]{2,24}/video/[0-9]{8,24}\|https://vm\.tiktok\.com/[A-Za-z0-9]{5,16}/?)$`, at most 2048 characters | yes | no | The video's address, as the provider's share button gives it: YouTube (youtube.com/watch?v=<id>, youtu.be/<id> or youtube.com/shorts/<id>, with its si or t parameter), Vimeo (vimeo.com/<number>, or vimeo.com/<number>/<hash> when unlisted), Instagram (instagram.com/p/<code> or /reel/<code>) or TikTok (tiktok.com/@<account>/video/<number> or vm.tiktok.com/<code>). |
 | `poster_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | An image from media shown with a play button. The provider's own thumbnail is never fetched. |
+
+### BeforeAfterPair
+
+One job, before and after: two photos of the same thing, and what was done.
+
+The caption is the business's own words about the job. Never invent a
+result, a time or a promise ("transformed in one day"): a caption the
+intake does not give is a placeholder.
+
+| Field | Type | Required | Placeholder | Description |
+| --- | --- | --- | --- | --- |
+| `before_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | The id of the image showing it before. |
+| `after_id` | text, matching `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 60 characters | yes | no | The id of the image showing it after. |
+| `caption` | text, 1 to 120 characters | yes | yes | What was done, as the business states it, up to 120 characters. |
+| `before_alt` | text, 1 to 250 characters | no | no | Alt text for the before image here, in place of the image's own. |
+| `after_alt` | text, 1 to 250 characters | no | no | Alt text for the after image here, in place of the image's own. |
 
 ### PriceItem
 

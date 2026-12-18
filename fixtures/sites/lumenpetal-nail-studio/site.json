@@ -57,7 +57,8 @@
   },
   "theme": {
     "id": "soft",
-    "motion": "subtle"
+    "motion": "subtle",
+    "palette": "plum"
   },
   "primary_action": "booking",
   "media": [
@@ -170,6 +171,38 @@
         "language": "en",
         "label": "English"
       }
+    },
+    {
+      "id": "gel-before",
+      "kind": "image",
+      "storage_key": "gel-before.jpg",
+      "alt": "Short nails with chipped old gel",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "gel-after",
+      "kind": "image",
+      "storage_key": "gel-after.jpg",
+      "alt": "The same nails with a fresh rose gel manicure",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "builder-before",
+      "kind": "image",
+      "storage_key": "builder-before.jpg",
+      "alt": "Short, uneven nails before treatment",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "builder-after",
+      "kind": "image",
+      "storage_key": "builder-after.jpg",
+      "alt": "The same nails evened out with a builder gel overlay",
+      "width": 1200,
+      "height": 900
     }
   ],
   "pages": [
@@ -238,6 +271,25 @@
             "kind": "file",
             "media_id": "studio-tour"
           }
+        },
+        {
+          "id": "results",
+          "type": "before_after",
+          "layout": "wipe",
+          "heading": "Before and after",
+          "intro": "Two recent appointments, photographed with the clients' permission.",
+          "pairs": [
+            {
+              "before_id": "gel-before",
+              "after_id": "gel-after",
+              "caption": "Old gel removed, then a gel manicure in rose."
+            },
+            {
+              "before_id": "builder-before",
+              "after_id": "builder-after",
+              "caption": "A builder gel overlay to even out short nails."
+            }
+          ]
         },
         {
           "id": "team",

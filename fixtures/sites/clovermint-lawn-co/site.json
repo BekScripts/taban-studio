@@ -49,7 +49,8 @@
   "theme": {
     "id": "clean",
     "primary_colour": "#1f6b3a",
-    "motion": "subtle"
+    "motion": "subtle",
+    "palette": "moss"
   },
   "primary_action": "quote",
   "media": [
@@ -109,6 +110,22 @@
       "width": 1280,
       "height": 720,
       "poster_id": "striped-lawn"
+    },
+    {
+      "id": "lawn-before",
+      "kind": "image",
+      "storage_key": "lawn-before.jpg",
+      "alt": "A patchy front lawn with bare spots",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "lawn-after",
+      "kind": "image",
+      "storage_key": "lawn-after.jpg",
+      "alt": "The same front lawn, even and green",
+      "width": 1200,
+      "height": 900
     }
   ],
   "pages": [
@@ -204,6 +221,19 @@
             "edging",
             "mowing",
             "repair"
+          ]
+        },
+        {
+          "id": "lawn-results",
+          "type": "before_after",
+          "layout": "side_by_side",
+          "heading": "A lawn we look after",
+          "pairs": [
+            {
+              "before_id": "lawn-before",
+              "after_id": "lawn-after",
+              "caption": "A front lawn in April, and in June after reseeding and weekly mowing."
+            }
           ]
         },
         {

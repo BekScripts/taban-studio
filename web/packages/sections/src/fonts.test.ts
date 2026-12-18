@@ -27,7 +27,8 @@ describe("the font files", () => {
   it.each(FONT_FILES)("%s is a woff2 file on disk", (file) => {
     const path = fontFilePath(file);
 
-    expect(path).toMatch(/latin-wght-normal\.woff2$/);
+    // Variable files, or a one-weight family's single static file.
+    expect(path).toMatch(/latin-(wght|400)-normal\.woff2$/);
     expect(statSync(path).size).toBeGreaterThan(10_000);
   });
 
@@ -110,6 +111,8 @@ describe("the fallback numbers in the catalogue", () => {
     Jost: "jost",
     "Playfair Display": "playfairDisplay",
     Figtree: "figtree",
+    Anton: "anton",
+    "Instrument Sans": "instrumentSans",
     Arial: "arial",
     Georgia: "georgia",
   };

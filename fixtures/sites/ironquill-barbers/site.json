@@ -1,0 +1,344 @@
+{
+  "schema_version": 2,
+  "business": {
+    "name": "Ironquill Barbers",
+    "trade": "barber",
+    "kind": "beauty",
+    "serves": "at_location",
+    "tagline": "Sharp cuts, hot towels and straight-razor shaves, by appointment or walk in.",
+    "about": "Ironquill Barbers is a fictional barber shop, invented as test data for Solise Digitals.",
+    "phone": "+15555550166",
+    "lead_email": "chair@ironquill-barbers.example",
+    "address": {
+      "street": "8 Tinderbox Yard",
+      "city": "Corvel Heath",
+      "region": "Example State",
+      "postal_code": "00000"
+    },
+    "hours": {
+      "periods": [
+        {
+          "day": "tue",
+          "opens": "09:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "wed",
+          "opens": "09:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "thu",
+          "opens": "09:00",
+          "closes": "20:00"
+        },
+        {
+          "day": "fri",
+          "opens": "09:00",
+          "closes": "20:00"
+        },
+        {
+          "day": "sat",
+          "opens": "08:00",
+          "closes": "16:00"
+        }
+      ],
+      "note": "Walk-ins are taken when a chair is free."
+    },
+    "booking_url": "https://booking.example/ironquill-barbers",
+    "social": {
+      "instagram": "https://social.example/ironquillbarbers"
+    }
+  },
+  "theme": {
+    "id": "editorial",
+    "motion": "lively"
+  },
+  "primary_action": "booking",
+  "media": [
+    {
+      "id": "shop-floor",
+      "kind": "image",
+      "storage_key": "shop-floor.jpg",
+      "alt": "Three barber chairs in a row under bright lights",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "barber-wren",
+      "kind": "image",
+      "storage_key": "barber-wren.jpg",
+      "alt": "Wren Halloway at her chair",
+      "width": 800,
+      "height": 800
+    },
+    {
+      "id": "barber-osric",
+      "kind": "image",
+      "storage_key": "barber-osric.jpg",
+      "alt": "Osric Fenwode stropping a razor",
+      "width": 800,
+      "height": 800
+    },
+    {
+      "id": "barber-della",
+      "kind": "image",
+      "storage_key": "barber-della.jpg",
+      "alt": "Della Marchetti trimming a beard",
+      "width": 800,
+      "height": 800
+    },
+    {
+      "id": "cut-skin-fade",
+      "kind": "image",
+      "storage_key": "cut-skin-fade.jpg",
+      "alt": "A skin fade with a hard part",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "cut-crop",
+      "kind": "image",
+      "storage_key": "cut-crop.jpg",
+      "alt": "A textured crop with a low fade",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "cut-beard",
+      "kind": "image",
+      "storage_key": "cut-beard.jpg",
+      "alt": "A trimmed full beard with clean cheek lines",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "cut-taper",
+      "kind": "image",
+      "storage_key": "cut-taper.jpg",
+      "alt": "A classic taper with a side part",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "cut-shave",
+      "kind": "image",
+      "storage_key": "cut-shave.jpg",
+      "alt": "A hot-towel straight-razor shave",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "cut-curls",
+      "kind": "image",
+      "storage_key": "cut-curls.jpg",
+      "alt": "Curly hair shaped long on top",
+      "width": 1200,
+      "height": 1200
+    }
+  ],
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Ironquill Barbers | Barber in Corvel Heath",
+        "description": "Cuts, fades, beard trims and straight-razor shaves in Tinderbox Yard. Book a chair online or walk in."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "cover",
+          "heading": "Sharp cuts and straight-razor shaves",
+          "subheading": "Book a chair with the barber you like, or walk in when one is free.",
+          "media_id": "shop-floor"
+        },
+        {
+          "id": "services",
+          "type": "services",
+          "layout": "tiles",
+          "heading": "In the chair",
+          "items": [
+            {
+              "name": "Haircut",
+              "description": "Clippers, scissors or both.",
+              "icon": "scissors"
+            },
+            {
+              "name": "Skin fade",
+              "description": "Blended down to the skin.",
+              "icon": "brush"
+            },
+            {
+              "name": "Beard trim",
+              "description": "Shaped and lined up.",
+              "icon": "sparkles"
+            },
+            {
+              "name": "Hot-towel shave",
+              "description": "Straight razor, two towels.",
+              "icon": "droplet"
+            },
+            {
+              "name": "Kids' cut",
+              "description": "Under twelves, any style.",
+              "icon": "smile"
+            },
+            {
+              "name": "Hair and beard",
+              "description": "A cut and a trim together.",
+              "icon": "star"
+            }
+          ]
+        },
+        {
+          "id": "barbers",
+          "type": "team",
+          "layout": "grid",
+          "heading": "The barbers",
+          "intro": "Three chairs, three barbers. Book the one you like.",
+          "members": [
+            {
+              "name": "Wren Halloway",
+              "role": "Owner and barber",
+              "bio": "Opened the shop and still cuts most of the fades.",
+              "photo_id": "barber-wren",
+              "booking_url": "https://booking.example/ironquill-barbers/wren"
+            },
+            {
+              "name": "Osric Fenwode",
+              "role": "Barber",
+              "bio": "Does most of the straight-razor shaves.",
+              "photo_id": "barber-osric",
+              "booking_url": "https://booking.example/ironquill-barbers/osric"
+            },
+            {
+              "name": "Della Marchetti",
+              "role": "Barber",
+              "bio": "Beards, curls and long scissor cuts.",
+              "photo_id": "barber-della",
+              "booking_url": "https://booking.example/ironquill-barbers/della"
+            }
+          ]
+        },
+        {
+          "id": "reviews",
+          "type": "reviews",
+          "layout": "carousel",
+          "heading": "From the chair",
+          "items": [
+            {
+              "reviewer_name": "Tobias Wrenleigh",
+              "text": "Wren got my fade right first time and talked me through keeping it sharp at home.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Ansel Brightmoor",
+              "text": "Walked in on a Thursday evening and was in a chair in ten minutes.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Casimir Oakvale",
+              "text": "Osric's hot-towel shave is the best half hour of my month.",
+              "source": "client_provided"
+            }
+          ]
+        },
+        {
+          "id": "gallery",
+          "type": "gallery",
+          "layout": "grid",
+          "heading": "Recent cuts",
+          "media_ids": [
+            "cut-skin-fade",
+            "cut-crop",
+            "cut-beard",
+            "cut-taper",
+            "cut-shave",
+            "cut-curls"
+          ]
+        },
+        {
+          "id": "find-us",
+          "type": "location",
+          "layout": "card",
+          "heading": "Find the shop",
+          "intro": "In Tinderbox Yard, through the arch by the clock tower."
+        }
+      ]
+    },
+    {
+      "slug": "prices",
+      "nav_label": "Prices",
+      "seo": {
+        "title": "Prices | Ironquill Barbers",
+        "description": "Prices for haircuts, fades, beard trims and shaves at Ironquill Barbers in Corvel Heath."
+      },
+      "sections": [
+        {
+          "id": "prices-hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Prices",
+          "subheading": "Card or cash. Prices are the same with every barber."
+        },
+        {
+          "id": "price-list",
+          "type": "price_list",
+          "layout": "columns",
+          "heading": "Cuts and shaves",
+          "groups": [
+            {
+              "name": "Hair",
+              "items": [
+                {
+                  "name": "Haircut",
+                  "price": "$28",
+                  "duration": "30 min"
+                },
+                {
+                  "name": "Skin fade",
+                  "price": "$32",
+                  "duration": "40 min"
+                },
+                {
+                  "name": "Kids' cut (under 12)",
+                  "price": "$18",
+                  "duration": "20 min"
+                },
+                {
+                  "name": "Buzz cut",
+                  "price": "$18",
+                  "duration": "15 min"
+                }
+              ]
+            },
+            {
+              "name": "Beard and shave",
+              "items": [
+                {
+                  "name": "Beard trim",
+                  "price": "$16",
+                  "duration": "20 min"
+                },
+                {
+                  "name": "Hot-towel shave",
+                  "price": "$30",
+                  "duration": "30 min"
+                },
+                {
+                  "name": "Hair and beard",
+                  "price": "$40",
+                  "duration": "50 min"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

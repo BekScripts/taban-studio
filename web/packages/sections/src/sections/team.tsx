@@ -207,7 +207,7 @@ export function Team({
               <span
                 aria-hidden="true"
                 data-initials=""
-                className="flex size-7 items-center justify-center rounded-full bg-primary font-heading text-subheading text-on-primary"
+                className="flex size-7 items-center justify-center rounded-full bg-primary small-heading text-subheading text-on-primary"
               >
                 {initials(member.name)}
               </span>

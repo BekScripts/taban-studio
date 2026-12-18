@@ -123,15 +123,22 @@ describe("themeVariables", () => {
     expect(themeVariables("warm")["--button-radius"]).toBe("999px");
   });
 
-  it("gives cards a shadow in every theme, deeper under the pointer", () => {
+  it("gives cards a shadow in every theme but a flat one, and a change under the pointer", () => {
     for (const id of themeIds) {
       const variables = themeVariables(id);
 
-      expect(variables["--shadow-card"]).not.toBe("none");
+      expect(variables["--shadow-card"] === "none").toBe(
+        themes[id].shape.shadow === "flat",
+      );
       expect(variables["--shadow-card-hover"]).not.toBe(
         variables["--shadow-card"],
       );
     }
+    // A flat card is held by its border; under the pointer, a ring in the
+    // text colour.
+    expect(themeVariables("editorial")["--shadow-card-hover"]).toBe(
+      `0 0 0 2px ${themes.editorial.colours.text}`,
+    );
     expect(themeVariables("clean")["--shadow-card"]).toContain(
       "rgb(0 0 0 / 0.06)",
     );

@@ -185,7 +185,7 @@ export function Reviews({
           // and widens the whole page.
           className="relative mt-6 snap-x snap-mandatory overflow-x-auto p-2"
         >
-          <ul className="flex gap-5">
+          <ul data-carousel="" className="flex gap-5">
             {section.items.map((review, index) => (
               // The list is fixed for a render, so the index is a stable key.
               <li key={index} className={`w-5/6 shrink-0 snap-start ${wide}`}>

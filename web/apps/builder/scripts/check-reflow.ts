@@ -12,6 +12,17 @@
  * the sticky header and the action bar. And at every width it measures, no
  * opening period ("5:00 PM – 10:00 PM") breaks onto a second line or runs
  * past the edge of the box its list sits in (a card, a footer column).
+ *
+ * It also records every request a page makes and fails on any to another
+ * host before a tap (ADR 0016), and taps each booking frame's button to see
+ * the calendar load only then. On pages with motion it scrolls through at
+ * 375px and 1280px: every entrance effect must be finished once shown, the
+ * centred card of a carousel with depth at full size, each before-and-after
+ * wipe must run from the whole before to the whole after with its caption
+ * in view, and nothing may run at load; then again with reduced motion, and
+ * with the page's own scroll-timeline support conditions made false, when
+ * nothing may move, fade, scale or clip. It checks the hero video's button
+ * by keyboard, and the team fan-out under a mouse and on a touch screen.
  * `make check-reflow` builds the fixture sites and the catalog and runs it;
  * run it after any change to a section.
  *
@@ -151,6 +162,8 @@ interface PageMeasure {
   readonly heroVideo: boolean;
   /** How many booking frames the page has (ADR 0016). */
   readonly bookingFrames: number;
+  /** Whether the page has a team grid in a lively section (the fan-out). */
+  readonly fanOut: boolean;
 }
 
 /** The booking frame before and after a tap on its button. */
@@ -181,6 +194,12 @@ interface MotionMeasure {
   readonly unfinished: number;
   /** A few of the unfinished, described, to find them by. */
   readonly examples: readonly string[];
+  /** Carousel cards checked for depth, and those faded or too small. */
+  readonly depthChecked: number;
+  readonly depthWrong: number;
+  /** Before-and-after wipes swept through, and those that went wrong. */
+  readonly wipes: number;
+  readonly wipesWrong: number;
 }
 
 /** A page with motion when motion cannot run: reduced, or not supported. */
@@ -320,6 +339,7 @@ class Tab {
         moving: document.querySelector(".motion-subtle, .motion-lively, .motion-parallax") !== null,
         heroVideo: document.querySelector("script[data-hero-video]") !== null,
         bookingFrames: document.querySelectorAll("iframe[data-booking-frame]").length,
+        fanOut: document.querySelector(".motion-lively [data-team-grid] img") !== null,
       }))`,
       awaitPromise: true,
       returnByValue: true,
@@ -420,10 +440,18 @@ class Tab {
         !target.classList.contains("motion-parallax") &&
         ((first && first.contains(target)) || target.closest("header, footer, [data-action-bar]"))).length;
       const finishBy = parseFloat(getComputedStyle(document.documentElement).fontSize) * 5;
-      const offset = (value) => value === "none" ? 0 : Math.max(...value.split(" ").map((part) => Math.abs(parseFloat(part) || 0)));
+      // Carousel depth and the hero's drift follow the scroll by design, and
+      // the before-and-after wipe has its own checks below: every other
+      // effect is an entrance, finished once its element is shown enough.
+      const CONTINUOUS = new Set(["carousel-depth", "parallax-drift", "ba-wipe"]);
+      const entrances = (target) => target.getAnimations().filter((animation) => !CONTINUOUS.has(animation.animationName));
       let checked = 0;
       let unfinished = 0;
       const examples = [];
+      let depthChecked = 0;
+      let depthWrong = 0;
+      const header = document.querySelector("header");
+      const shownFrom = () => header && getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
       // On a phone the action bar covers the foot of the screen, and the
       // page's scroll padding says so: what is behind it is not yet shown.
       // View timelines measure from the same line.
@@ -436,20 +464,91 @@ class Tab {
         for (const target of targets) {
           const box = target.getBoundingClientRect();
           if (box.height === 0 || box.bottom <= 0 || box.top >= bottom) continue;
+          const style = getComputedStyle(target);
+          // Carousel depth: never faded, never smaller than 0.94.
+          if (target.getAnimations().some((animation) => animation.animationName === "carousel-depth")) {
+            depthChecked += 1;
+            if (parseFloat(style.opacity) < 0.99 || parseFloat(style.scale) < 0.935) depthWrong += 1;
+          }
+          const entering = entrances(target);
+          if (entering.length === 0) continue;
           if (bottom - box.top < Math.min(box.height, finishBy) + 1) continue;
           checked += 1;
-          const style = getComputedStyle(target);
-          const drifts = target.classList.contains("motion-parallax");
-          const moved = drifts ? 0 : Math.max(offset(style.translate), style.transform === "none" ? 0 : Math.max(Math.abs(new DOMMatrixReadOnly(style.transform).m41), Math.abs(new DOMMatrixReadOnly(style.transform).m42)));
-          if (parseFloat(style.opacity) < 0.99 || moved >= 0.5) {
+          // Finished: every entrance on it has run to its end (a reveal's
+          // fade, rise or mask), so it is fully visible and in place.
+          const progress = Math.min(...entering.map((animation) => animation.effect.getComputedTiming().progress ?? 1));
+          if (progress < 0.999 || parseFloat(style.opacity) < 0.99) {
             unfinished += 1;
-            if (examples.length < 3) examples.push(target.tagName + "." + [...target.classList].slice(0, 3).join(".") + " top " + Math.round(box.top) + " h " + Math.round(box.height) + " of " + innerHeight + " opacity " + style.opacity + " translate " + style.translate);
+            if (examples.length < 3) examples.push(target.tagName + "." + [...target.classList].slice(0, 3).join(".") + " top " + Math.round(box.top) + " h " + Math.round(box.height) + " of " + innerHeight + " progress " + progress.toFixed(3) + " " + entering.map((animation) => animation.animationName).join("+"));
           }
+        }
+        // The centred card of a carousel with depth is at full size.
+        for (const row of document.querySelectorAll("[data-carousel]")) {
+          const cards = [...row.children].filter((card) => card.getAnimations().some((animation) => animation.animationName === "carousel-depth"));
+          const rowBox = row.parentElement.getBoundingClientRect();
+          if (cards.length === 0 || rowBox.bottom <= 0 || rowBox.top >= bottom) continue;
+          const middle = rowBox.left + rowBox.width / 2;
+          const centred = cards.reduce((best, card) => {
+            const box = card.getBoundingClientRect();
+            const distance = Math.abs(box.left + box.width / 2 - middle);
+            return distance < best.distance ? { card, distance } : best;
+          }, { card: cards[0], distance: Infinity }).card;
+          depthChecked += 1;
+          if (parseFloat(getComputedStyle(centred).scale) < 0.985) depthWrong += 1;
         }
         if (y >= end) break;
       }
+      // The before-and-after wipe: scrolled through a few pixels at a time,
+      // its sweep must begin with the before photo whole (the after clipped
+      // away) and end with the after photo whole, each frame on screen, and
+      // the caption line must be on screen all the while.
+      let wipes = 0;
+      let wipesWrong = 0;
+      const wipeNotes = [];
+      for (const after of document.querySelectorAll(".ba-wipe [data-ba=after]")) {
+        const sweep = after.getAnimations().find((animation) => animation.animationName === "ba-wipe");
+        if (!sweep) continue;
+        wipes += 1;
+        const pair = after.closest("[data-ba-pair]");
+        const before = pair.querySelector("[data-ba=before]");
+        const caption = pair.querySelector("[data-ba-caption]");
+        const top = pair.getBoundingClientRect().top + scrollY;
+        const onScreen = (element) => {
+          const box = element.getBoundingClientRect();
+          return box.top >= shownFrom() - 0.5 && box.bottom <= shownTo() + 0.5;
+        };
+        let started = null;
+        let ended = null;
+        let captionHidden = 0;
+        let previous = null;
+        for (let y = Math.max(0, top - innerHeight); y <= Math.min(end, top + pair.offsetHeight); y += 8) {
+          scrollTo(0, y);
+          await frame();
+          const progress = sweep.effect.getComputedTiming().progress ?? 0;
+          if (progress > 0.001 && started === null && previous !== null) started = previous;
+          if (progress > 0.001 && progress < 0.999 && !onScreen(caption)) captionHidden += 1;
+          if (progress >= 0.999 && ended === null) {
+            ended = { clip: getComputedStyle(after).clipPath, afterShown: onScreen(after) };
+          }
+          previous = { clip: getComputedStyle(after).clipPath, beforeShown: onScreen(before), captionShown: onScreen(caption) };
+        }
+        // A clip whose every inset is zero shows the whole photo, however the
+        // browser writes it ("inset(0px)", "inset(0px 0% 0px 0px)").
+        const whole = (clip) => clip === "none" || /^inset\\((0(px|%)?\\s?)+\\)$/.test(clip);
+        // The step before the sweep begins shows the whole before (the after
+        // clipped away); the caption must be in view while the sweep runs.
+        const fine =
+          started !== null && ended !== null &&
+          started.clip === "inset(0px 100% 0px 0px)" && started.beforeShown &&
+          whole(ended.clip) && ended.afterShown &&
+          captionHidden === 0;
+        if (!fine) {
+          wipesWrong += 1;
+          if (wipeNotes.length < 2) wipeNotes.push(JSON.stringify({ started, ended, captionHidden }));
+        }
+      }
       scrollTo(0, 0);
-      return JSON.stringify({ targets: targets.size, atLoad, nested, firstOrShell, checked, unfinished, examples });
+      return JSON.stringify({ targets: targets.size, atLoad, nested, firstOrShell, checked, unfinished, examples: [...examples, ...wipeNotes], depthChecked, depthWrong, wipes, wipesWrong });
     })()`);
   }
 
@@ -497,12 +596,24 @@ class Tab {
           const style = getComputedStyle(element);
           // An element with no box of its own (a track) has no style to check.
           if (style.opacity === "") continue;
-          if (parseFloat(style.opacity) < 1 || style.translate !== "none" || style.scale !== "none") {
+          // Screen-reader-only text is clipped by design, not by an effect.
+          const clipped = style.clipPath !== "none" && !element.classList.contains("sr-only");
+          if (parseFloat(style.opacity) < 1 || style.translate !== "none" || style.scale !== "none" || clipped) {
             moved += 1;
             if (examples.length < 3) examples.push(element.tagName + "." + [...element.classList].slice(0, 4).join(".") + " opacity " + style.opacity + " translate " + style.translate + " scale " + style.scale);
           }
         }
         if (y >= end) break;
+      }
+      // A wipe without motion is the side-by-side pair: both photos whole,
+      // next to each other or one above the other, never overlapping.
+      for (const frame of document.querySelectorAll("[data-ba-frame]")) {
+        const [first, second] = [...frame.querySelectorAll("[data-ba]")].map((figure) => figure.getBoundingClientRect());
+        const overlap = first && second && first.left < second.right && second.left < first.right && first.top < second.bottom && second.top < first.bottom;
+        if (!first || !second || overlap || first.width === 0 || second.width === 0) {
+          moved += 1;
+          if (examples.length < 3) examples.push("a before-and-after pair not side by side");
+        }
       }
       const video = document.querySelector("[data-hero-video]");
       const toggle = document.querySelector("[data-video-toggle]");
@@ -525,6 +636,76 @@ class Tab {
    * button, inside the frame, is tapped, and the frame must ask for the
    * booking page. The new-tab link must be there throughout.
    */
+  /**
+   * The team fan-out on a lively page, at 1280px: with a mouse, a card's
+   * photo turns when the pointer is over it; on a touch screen (no hover,
+   * a coarse pointer) nothing moves. Null when the page has no team grid
+   * with motion.
+   */
+  async measureFanOut(url: string): Promise<{
+    readonly turnsWithMouse: string;
+    readonly onTouch: string;
+  } | null> {
+    const hoverFirstPhoto = async (): Promise<{
+      x: number;
+      y: number;
+    } | null> =>
+      this.#evaluate<{ x: number; y: number } | null>(`(async () => {
+        const card = document.querySelector(".motion-lively [data-team-grid] > *");
+        const photo = card?.querySelector("img");
+        if (!photo) return "null";
+        card.scrollIntoView({ block: "center" });
+        await new Promise((done) => setTimeout(done, 600));
+        const box = photo.getBoundingClientRect();
+        return JSON.stringify({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      })()`);
+    const rotation = async (): Promise<string> => {
+      await sleep(450);
+      return this.#evaluate<string>(
+        `JSON.stringify(getComputedStyle(document.querySelector(".motion-lively [data-team-grid] > * img")).rotate)`,
+      );
+    };
+    await this.#load(url, 1280, 800);
+    const point = await hoverFirstPhoto();
+    if (point === null) return null;
+    await this.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: point.x,
+      y: point.y,
+    });
+    const turnsWithMouse = await rotation();
+    await this.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: 1,
+      y: 1,
+    });
+    // A touch screen: no hover, a coarse pointer.
+    await this.send("Emulation.setTouchEmulationEnabled", {
+      enabled: true,
+      maxTouchPoints: 5,
+    });
+    try {
+      await this.#load(url, 1280, 800);
+      const touch = await hoverFirstPhoto();
+      if (touch !== null) {
+        await this.send("Input.dispatchMouseEvent", {
+          type: "mouseMoved",
+          x: touch.x,
+          y: touch.y,
+        });
+      }
+      const coarse = await this.#evaluate<boolean>(
+        `JSON.stringify(matchMedia("(hover: none) and (pointer: coarse)").matches)`,
+      );
+      const onTouch = coarse
+        ? await rotation()
+        : "touch emulation did not take";
+      return { turnsWithMouse, onTouch };
+    } finally {
+      await this.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    }
+  }
+
   async measureBookingTap(url: string): Promise<BookingMeasure> {
     await this.#load(url, 375, 800);
     interface Panel {
@@ -765,6 +946,12 @@ interface Tally {
   heroFailed: number;
   bookingChecked: number;
   bookingFailed: number;
+  depthChecked: number;
+  depthWrong: number;
+  wipes: number;
+  wipesWrong: number;
+  fanOutChecked: number;
+  fanOutWrong: number;
 }
 
 function emptyTally(): Tally {
@@ -798,6 +985,12 @@ function emptyTally(): Tally {
     heroFailed: 0,
     bookingChecked: 0,
     bookingFailed: 0,
+    depthChecked: 0,
+    depthWrong: 0,
+    wipes: 0,
+    wipesWrong: 0,
+    fanOutChecked: 0,
+    fanOutWrong: 0,
   };
 }
 
@@ -923,6 +1116,10 @@ async function checkPage(
       tally.motionAtLoad += found.atLoad;
       tally.motionNested += found.nested;
       tally.motionFirstOrShell += found.firstOrShell;
+      tally.depthChecked += found.depthChecked;
+      tally.depthWrong += found.depthWrong;
+      tally.wipes += found.wipes;
+      tally.wipesWrong += found.wipesWrong;
       const faults = [
         found.unfinished > 0 ? `${String(found.unfinished)} UNFINISHED` : "",
         found.atLoad > 0 ? `${String(found.atLoad)} RUNNING AT LOAD` : "",
@@ -930,6 +1127,10 @@ async function checkPage(
         found.firstOrShell > 0
           ? `${String(found.firstOrShell)} IN THE FIRST SECTION OR SHELL`
           : "",
+        found.depthWrong > 0
+          ? `${String(found.depthWrong)} CAROUSEL CARDS WRONG`
+          : "",
+        found.wipesWrong > 0 ? `${String(found.wipesWrong)} WIPES WRONG` : "",
       ].filter(Boolean);
       motion.push(
         `motion at ${String(width)}px: ${String(found.targets)} moving, ${String(found.checked)} checked${faults.length > 0 ? ` ${faults.join(" ")} [${found.examples.join("; ")}]` : ""}`,
@@ -981,6 +1182,19 @@ async function checkPage(
     motion.push(
       `hero video: ${works ? "plays after load, Enter pauses, Space plays" : `NOT WORKING ${JSON.stringify(hero)}`}`,
     );
+  }
+  if (sample?.fanOut === true) {
+    outside.push(...offsite(tab.takeRequests()));
+    const fan = await tab.measureFanOut(url);
+    outside.push(...offsite(tab.takeRequests()));
+    if (fan !== null) {
+      tally.fanOutChecked += 1;
+      const works = fan.turnsWithMouse === "-1.5deg" && fan.onTouch === "none";
+      if (!works) tally.fanOutWrong += 1;
+      motion.push(
+        `team fan-out: ${works ? "turns under a mouse, still on touch" : `NOT WORKING ${JSON.stringify(fan)}`}`,
+      );
+    }
   }
   if ((sample?.bookingFrames ?? 0) > 0) {
     outside.push(...offsite(tab.takeRequests()));
@@ -1176,6 +1390,12 @@ async function main(argv: readonly string[]): Promise<number> {
     heroFailed,
     bookingChecked,
     bookingFailed,
+    depthChecked,
+    depthWrong,
+    wipes,
+    wipesWrong,
+    fanOutChecked,
+    fanOutWrong,
   } = total;
   const motionFaults =
     motionUnfinished + motionAtLoad + motionNested + motionFirstOrShell;
@@ -1207,6 +1427,15 @@ async function main(argv: readonly string[]): Promise<number> {
   } else if (stillPages > 0) {
     console.log(
       `check-reflow: with reduced motion, and without scroll-timeline support, nothing moves or fades on ${String(stillPages)} pages, and no hero video plays or loads.`,
+    );
+  }
+  if (depthWrong + wipesWrong + fanOutWrong > 0) {
+    console.error(
+      `check-reflow: effects: ${String(depthWrong)} carousel cards faded or too small, ${String(wipesWrong)} before-and-after wipes that did not run from the whole before to the whole after with the caption in view, ${String(fanOutWrong)} team fan-outs wrong.`,
+    );
+  } else {
+    console.log(
+      `check-reflow: effects: carousel depth right on ${String(depthChecked)} checks; ${String(wipes)} before-and-after wipes run from the whole before to the whole after with the caption in view; the team fan-out turns under a mouse and stays still on touch on ${String(fanOutChecked)} pages.`,
     );
   }
   if (bookingFailed > 0) {
@@ -1294,7 +1523,8 @@ async function main(argv: readonly string[]): Promise<number> {
     reducedMoving + reducedVideo + unsupportedMoving + unsupportedNotFaked >
       0 ||
     heroFailed > 0 ||
-    bookingFailed > 0
+    bookingFailed > 0 ||
+    depthWrong + wipesWrong + fanOutWrong > 0
     ? 1
     : 0;
 }

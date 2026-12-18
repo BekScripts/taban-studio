@@ -46,6 +46,8 @@ export type {
   SocialLinks,
   TeamMember,
   TeamSection,
+  BeforeAfterPair,
+  BeforeAfterSection,
   Theme,
   VideoAsset,
   VideoFile,
@@ -68,12 +70,19 @@ export type Motion = NonNullable<SiteFile["theme"]["motion"]>;
 export type MediaAsset = NonNullable<SiteFile["media"]>[number];
 
 export { themeContrast, themes } from "./generated/themes.ts";
+export { palettes } from "./generated/palettes.ts";
+export type {
+  Palette,
+  PaletteId,
+  PaletteVariant,
+} from "./generated/palettes.ts";
 export type {
   ColourRole,
   ContrastCheck,
   ThemeColours,
   ThemeId,
   ThemeLayout,
+  ThemeScrim,
   ThemeShape,
   ThemeTokens,
   ThemeTypography,

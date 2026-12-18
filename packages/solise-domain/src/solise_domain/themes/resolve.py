@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from solise_domain.themes._contrast import best_on_colour, nearest_passing_shade
 from solise_domain.themes.catalogue import THEMES, ThemeId
 from solise_domain.themes.checks import CONTRAST_PAIRS
+from solise_domain.themes.palettes import PaletteId, palette_tokens
 from solise_domain.themes.tokens import ThemeTokens
 
 if TYPE_CHECKING:
@@ -14,11 +15,13 @@ if TYPE_CHECKING:
 
 
 def resolve_theme(site_theme: "Theme") -> ThemeTokens:
-    """Return the tokens for a site file's theme, with its colour overrides applied.
+    """Return the tokens for a site file's theme, with its palette and overrides applied.
 
-    An override replaces `primary` or `accent`, and that colour's `on_` colour
+    A palette replaces the theme's colours and scrim (`palette_tokens`). Then an
+    override replaces `primary` or `accent`, and that colour's `on_` colour
     becomes black or white, whichever contrasts more with it. The result is not
-    checked: `parse_site_file` rejects an override that fails a contrast pair.
+    checked: `parse_site_file` rejects a palette not made for the theme, and an
+    override that fails a contrast pair.
 
     Args:
         site_theme: The site file's `theme`.
@@ -26,23 +29,46 @@ def resolve_theme(site_theme: "Theme") -> ThemeTokens:
     Returns:
         The final tokens.
     """
-    return apply_overrides(site_theme.id, site_theme.primary_colour, site_theme.accent_colour)
+    return apply_overrides(
+        site_theme.id,
+        site_theme.primary_colour,
+        site_theme.accent_colour,
+        palette=site_theme.palette,
+    )
+
+
+def base_tokens(theme_id: ThemeId, palette: PaletteId | None = None) -> ThemeTokens:
+    """Return a theme's tokens before overrides: its own, or in a palette's colours.
+
+    Args:
+        theme_id: The theme in `THEMES`.
+        palette: A palette in `PALETTES`, or None for the theme's own colours.
+
+    Returns:
+        The tokens.
+    """
+    return THEMES[theme_id] if palette is None else palette_tokens(palette, theme_id)
 
 
 def apply_overrides(
-    theme_id: ThemeId, primary_colour: str | None = None, accent_colour: str | None = None
+    theme_id: ThemeId,
+    primary_colour: str | None = None,
+    accent_colour: str | None = None,
+    *,
+    palette: PaletteId | None = None,
 ) -> ThemeTokens:
-    """Return a catalogue theme's tokens with optional primary and accent overrides.
+    """Return a theme's tokens, in a palette if given, with optional overrides.
 
     Args:
         theme_id: The theme in `THEMES`.
         primary_colour: Replaces the primary colour, as `#rrggbb` in either case.
         accent_colour: Replaces the accent colour, as `#rrggbb` in either case.
+        palette: A palette in `PALETTES` whose colours the theme takes first.
 
     Returns:
         The final tokens. Override colours are lowercased.
     """
-    tokens = THEMES[theme_id]
+    tokens = base_tokens(theme_id, palette)
     changes: dict[str, str] = {}
     if primary_colour is not None:
         changes["primary"] = primary_colour.lower()
@@ -55,18 +81,22 @@ def apply_overrides(
     return tokens.model_copy(update={"colours": tokens.colours.model_copy(update=changes)})
 
 
-def passing_primary_shade(theme_id: ThemeId, colour: str) -> str | None:
+def passing_primary_shade(
+    theme_id: ThemeId, colour: str, palette: PaletteId | None = None
+) -> str | None:
     """Suggest the nearest shade of a colour that would pass as the theme's primary.
 
     Args:
         theme_id: The theme in `THEMES`.
         colour: The primary colour that was asked for, as `#rrggbb`.
+        palette: The palette the theme is drawn in, if any: its background and
+            surface are what the primary must read on.
 
     Returns:
         The closest darker or lighter shade of the same hue that passes every
         contrast pair `primary` is drawn on, or `None` if there is none.
     """
-    colours = THEMES[theme_id].colours
+    colours = base_tokens(theme_id, palette).colours
     pairs = [pair for pair in CONTRAST_PAIRS if pair.foreground == "primary"]
     against = [getattr(colours, pair.background) for pair in pairs]
     return nearest_passing_shade(colour, against, max(pair.minimum for pair in pairs))

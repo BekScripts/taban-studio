@@ -79,6 +79,160 @@
       "title": "AboutSection",
       "type": "object"
     },
+    "BeforeAfterPair": {
+      "additionalProperties": false,
+      "description": "One job, before and after: two photos of the same thing, and what was done.\n\nThe caption is the business's own words about the job. Never invent a\nresult, a time or a promise (\"transformed in one day\"): a caption the\nintake does not give is a placeholder.",
+      "properties": {
+        "after_alt": {
+          "anyOf": [
+            {
+              "maxLength": 250,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Alt text for the after image here, in place of the image's own."
+        },
+        "after_id": {
+          "description": "The id of the image showing it after.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "before_alt": {
+          "anyOf": [
+            {
+              "maxLength": 250,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Alt text for the before image here, in place of the image's own."
+        },
+        "before_id": {
+          "description": "The id of the image showing it before.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "caption": {
+          "description": "What was done, as the business states it, up to 120 characters.",
+          "oneOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Placeholder"
+            }
+          ]
+        }
+      },
+      "required": [
+        "before_id",
+        "after_id",
+        "caption"
+      ],
+      "title": "BeforeAfterPair",
+      "type": "object"
+    },
+    "BeforeAfterSection": {
+      "additionalProperties": false,
+      "description": "Before-and-after photos of the business's work: one to six pairs.\n\nEach image is labelled \"Before\" or \"After\" in text, never only by its\nposition. Captions are facts from the business, never an invented result.",
+      "properties": {
+        "heading": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The section heading."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Kept in the file but not rendered.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Unique across the whole site file.",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Placeholder"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A line under the heading."
+        },
+        "layout": {
+          "description": "wipe: the after photo sweeps across the before as the pair crosses the screen (side by side without motion). side_by_side: the two photos next to each other (stacked on phones).",
+          "enum": [
+            "wipe",
+            "side_by_side"
+          ],
+          "type": "string"
+        },
+        "pairs": {
+          "description": "The pairs, in display order: one to six.",
+          "items": {
+            "$ref": "#/$defs/BeforeAfterPair"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "type": "array"
+        },
+        "type": {
+          "const": "before_after",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "layout",
+        "pairs"
+      ],
+      "title": "BeforeAfterSection",
+      "type": "object"
+    },
     "BookingSection": {
       "additionalProperties": false,
       "description": "Online booking through `business.booking_url`, which must be set.",
@@ -1182,6 +1336,7 @@
             "discriminator": {
               "mapping": {
                 "about": "#/$defs/AboutSection",
+                "before_after": "#/$defs/BeforeAfterSection",
                 "booking": "#/$defs/BookingSection",
                 "cta_band": "#/$defs/CtaBandSection",
                 "faq": "#/$defs/FaqSection",
@@ -1244,6 +1399,9 @@
               },
               {
                 "$ref": "#/$defs/VideoSection"
+              },
+              {
+                "$ref": "#/$defs/BeforeAfterSection"
               }
             ]
           },
@@ -2331,7 +2489,8 @@
             "warm",
             "bold",
             "soft",
-            "rich"
+            "rich",
+            "editorial"
           ],
           "type": "string"
         },
@@ -2344,6 +2503,32 @@
             "lively"
           ],
           "type": "string"
+        },
+        "palette": {
+          "anyOf": [
+            {
+              "enum": [
+                "harbour",
+                "sage",
+                "mint",
+                "terracotta",
+                "honey",
+                "clay",
+                "moss",
+                "noir",
+                "plum",
+                "signal",
+                "candy",
+                "clinic"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A palette from the catalogue to draw the theme in: its colours and scrim come from the palette; its fonts, shapes and spacing stay. Each palette is made for some themes only. Left out, the theme's own colours. A primary or accent override applies on top."
         },
         "primary_colour": {
           "anyOf": [

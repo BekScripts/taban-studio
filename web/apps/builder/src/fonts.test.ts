@@ -187,10 +187,12 @@ describe("the catalog", () => {
         .filter((file) => file.startsWith("fonts/"))
         .map((file) => file.replace(/-[0-9a-f]{8}\.woff2$/, "")),
     ).toEqual([
+      "fonts/anton",
       "fonts/archivo",
       "fonts/cormorant",
       "fonts/figtree",
       "fonts/fraunces",
+      "fonts/instrument-sans",
       "fonts/inter",
       "fonts/jost",
       "fonts/playfair-display",

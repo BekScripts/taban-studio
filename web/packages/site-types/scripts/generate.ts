@@ -28,6 +28,7 @@ const { values } = parseArgs({
     example: { type: "string" },
     themes: { type: "string" },
     "theme-schema": { type: "string" },
+    palettes: { type: "string" },
     out: { type: "string" },
   },
   strict: true,
@@ -38,12 +39,21 @@ const {
   example: examplePath,
   themes: themesPath,
   "theme-schema": themeSchemaPath,
+  palettes: palettesPath,
   out,
 } = values;
-if (!schemaPath || !examplePath || !themesPath || !themeSchemaPath || !out) {
+if (
+  !schemaPath ||
+  !examplePath ||
+  !themesPath ||
+  !themeSchemaPath ||
+  !palettesPath ||
+  !out
+) {
   console.error(
     "usage: node scripts/generate.ts --schema <schema.json> --example <full.json> " +
-      "--themes <themes.json> --theme-schema <theme-tokens.schema.json> --out <dir>",
+      "--themes <themes.json> --theme-schema <theme-tokens.schema.json> " +
+      "--palettes <palettes.json> --out <dir>",
   );
   process.exit(2);
 }
@@ -122,8 +132,45 @@ export const themes: Readonly<Record<ThemeId, ThemeTokens>> = ${JSON.stringify(t
 export const themeContrast: Readonly<Record<ThemeId, readonly ContrastCheck[]>> = ${JSON.stringify(contrastById, null, 2)};
 `;
 
+const paletteCatalogue = JSON.parse(
+  await readFile(palettesPath, "utf8"),
+) as Record<string, unknown>;
+const paletteIds = Object.keys(paletteCatalogue);
+const palettesModule = `${BANNER}
+// contracts/palettes.json as typed constants: every palette, with the colours
+// and scrim it gives each theme it is made for (ADR 0017). The web side never
+// derives these colours itself.
+import type { ContrastCheck, ThemeColours, ThemeId, ThemeScrim } from "./themes";
+
+/** The id of a palette in the catalogue. */
+export type PaletteId = ${paletteIds.map((id) => JSON.stringify(id)).join(" | ")};
+
+/** A palette laid over one theme: its resolved colours and scrim, and their contrast. */
+export interface PaletteVariant {
+  colours: ThemeColours;
+  scrim: ThemeScrim;
+  contrast: ContrastCheck[];
+  scrim_contrast: { over_white: number; over_black: number };
+}
+
+/** A palette: its three colours, its mood, and the themes it is made for. */
+export interface Palette {
+  mood: string;
+  tone: string;
+  deep: string;
+  accent: string;
+  themes: Partial<Record<ThemeId, PaletteVariant>>;
+}
+
+/** Every palette, keyed by id. */
+export const palettes: Readonly<Record<PaletteId, Palette>> = ${JSON.stringify(paletteCatalogue, null, 2)};
+`;
+
 await mkdir(out, { recursive: true });
 await writeFile(join(out, "site-file.ts"), await tidy(types));
 await writeFile(join(out, "full-example.ts"), await tidy(fullExample));
 await writeFile(join(out, "themes.ts"), await tidy(themesModule));
-console.log(`wrote site-file.ts, full-example.ts and themes.ts in ${out}`);
+await writeFile(join(out, "palettes.ts"), await tidy(palettesModule));
+console.log(
+  `wrote site-file.ts, full-example.ts, themes.ts and palettes.ts in ${out}`,
+);

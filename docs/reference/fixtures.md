@@ -5,7 +5,7 @@ title: Fixture sites
 
 # Fixture sites
 
-Five complete, fictional client sites, kept in `fixtures/sites/`. They are
+Six complete, fictional client sites, kept in `fixtures/sites/`. They are
 the test data for anything that needs a realistic site: the builder, the team
 app, the AI pipeline and the publish flow. Unlike `contracts/examples/valid/full.json`,
 which exists to exercise every field, each fixture holds no placeholder and
@@ -17,9 +17,10 @@ builds in publish mode.
 | --- | --- | --- | --- | --- | --- |
 | `copperlark-plumbing` | Copperlark Plumbing | plumber | `bold` | call | Home, Services, Contact |
 | `fern-and-fade-studio` | Fern & Fade Studio | hair salon | `warm` | booking | Home, Our work, Visit |
-| `clovermint-lawn-co` | Clovermint Lawn Co. | lawn care | `clean`, with a primary colour override | quote | Home, Quote and hours |
+| `clovermint-lawn-co` | Clovermint Lawn Co. | lawn care | `clean` in the `moss` palette, with a primary colour override | quote | Home, Quote and hours |
 | `quillfeather-kitchen` | Quillfeather Kitchen | neighbourhood restaurant | `rich` | order | Home, Menu, Visit |
-| `lumenpetal-nail-studio` | Lumenpetal Nail Studio | nail salon | `soft` | booking | Home, Prices, Visit |
+| `lumenpetal-nail-studio` | Lumenpetal Nail Studio | nail salon | `soft` in the `plum` palette | booking | Home, Prices, Visit |
+| `ironquill-barbers` | Ironquill Barbers | barber | `editorial` | booking | Home, Prices |
 
 Where each meets its customers (`business.kind` and `serves`, ADR 0014):
 
@@ -30,16 +31,18 @@ Where each meets its customers (`business.kind` and `serves`, ADR 0014):
 | `clovermint-lawn-co` | `home_services` | `on_site` | service areas; no address |
 | `quillfeather-kitchen` | `food` | `at_location` | the address with directions |
 | `lumenpetal-nail-studio` | `beauty` | `at_location` | the address with directions |
+| `ironquill-barbers` | `beauty` | `at_location` | the address with directions |
 
-How each moves as the visitor scrolls (`theme.motion`, task 1.9):
+How each moves as the visitor scrolls (`theme.motion`), and its palette:
 
-| Folder | `motion` | And |
-| --- | --- | --- |
-| `copperlark-plumbing` | `none` | a `video` section (`wide`) linking to YouTube |
-| `fern-and-fade-studio` | `subtle` | |
-| `clovermint-lawn-co` | `subtle` | |
-| `quillfeather-kitchen` | `lively` | a background video in its cover hero |
-| `lumenpetal-nail-studio` | `subtle` | a `video` section (`split`) with English captions |
+| Folder | `motion` | Palette | And |
+| --- | --- | --- | --- |
+| `copperlark-plumbing` | `none` | | a `video` section (`wide`) linking to YouTube |
+| `fern-and-fade-studio` | `subtle` | | |
+| `clovermint-lawn-co` | `subtle` | `moss` | a `before_after` section in `side_by_side` (a lawn) |
+| `quillfeather-kitchen` | `lively` | | a background video in its cover hero |
+| `lumenpetal-nail-studio` | `subtle` | `plum` | a `video` section (`split`) with English captions; a `before_after` section in `wipe` (two nail pairs) |
+| `ironquill-barbers` | `lively` | | the image reveal, carousel depth and the team fan-out; the `editorial` theme |
 
 Each folder holds:
 
@@ -51,43 +54,45 @@ Each folder holds:
 Between them the fixtures use every section type in every one of its layouts. A
 test fails if a layout loses its last fixture.
 
-| Section | Layout | Copperlark | Fern & Fade | Clovermint | Quillfeather | Lumenpetal |
-| --- | --- | --- | --- | --- | --- | --- |
-| `about` | `split` | yes |  |  | yes |  |
-| `about` | `stacked` |  | yes |  |  |  |
-| `about` | `overlap` |  |  | yes |  |  |
-| `booking` | `embed` |  | yes |  |  | yes |
-| `booking` | `button` |  | yes |  | yes |  |
-| `cta_band` | `full_width` | yes |  |  |  |  |
-| `cta_band` | `inset` | yes |  |  |  | yes |
-| `cta_band` | `split` |  |  | yes | yes |  |
-| `faq` | `accordion` | yes |  | yes | yes | yes |
-| `faq` | `two_column` |  | yes |  |  |  |
-| `gallery` | `grid` |  |  | yes |  | yes |
-| `gallery` | `masonry` |  | yes |  | yes |  |
-| `hero` | `centered` | yes |  | yes | yes | yes |
-| `hero` | `split` |  | yes |  |  | yes |
-| `hero` | `cover` | yes |  |  | yes |  |
-| `highlights` | `strip` | yes |  | yes | yes |  |
-| `highlights` | `cards` |  | yes |  |  |  |
-| `location` | `split` |  |  |  | yes | yes |
-| `location` | `card` |  |  |  | yes |  |
-| `price_list` | `columns` |  |  |  | yes |  |
-| `price_list` | `cards` |  |  |  | yes | yes |
-| `quote_form` | `split` | yes |  |  |  |  |
-| `quote_form` | `centered` |  |  | yes |  |  |
-| `reviews` | `carousel` | yes |  |  |  | yes |
-| `reviews` | `grid` |  | yes |  |  |  |
-| `reviews` | `featured` |  |  | yes | yes |  |
-| `service_area_hours` | `side_by_side` | yes |  | yes |  |  |
-| `service_area_hours` | `stacked` |  | yes |  |  |  |
-| `services` | `grid` | yes |  | yes |  |  |
-| `services` | `list` | yes |  |  |  |  |
-| `services` | `tiles` |  | yes |  |  | yes |
-| `team` | `grid` |  |  |  |  | yes |
-| `team` | `list` |  | yes |  |  |  |
-| `video` | `wide` | yes |  |  |  |  |
-| `video` | `split` |  |  |  |  | yes |
+| Section | Layout | Copperlark | Fern & Fade | Clovermint | Quillfeather | Lumenpetal | Ironquill |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `about` | `split` | yes |  |  | yes |  |  |
+| `about` | `stacked` |  | yes |  |  |  |  |
+| `about` | `overlap` |  |  | yes |  |  |  |
+| `before_after` | `wipe` |  |  |  |  | yes |  |
+| `before_after` | `side_by_side` |  |  | yes |  |  |  |
+| `booking` | `embed` |  | yes |  |  | yes |  |
+| `booking` | `button` |  | yes |  | yes |  |  |
+| `cta_band` | `full_width` | yes |  |  |  |  |  |
+| `cta_band` | `inset` | yes |  |  |  | yes |  |
+| `cta_band` | `split` |  |  | yes | yes |  |  |
+| `faq` | `accordion` | yes |  | yes | yes | yes |  |
+| `faq` | `two_column` |  | yes |  |  |  |  |
+| `gallery` | `grid` |  |  | yes |  | yes | yes |
+| `gallery` | `masonry` |  | yes |  | yes |  |  |
+| `hero` | `centered` | yes |  | yes | yes | yes | yes |
+| `hero` | `split` |  | yes |  |  | yes |  |
+| `hero` | `cover` | yes |  |  | yes |  | yes |
+| `highlights` | `strip` | yes |  | yes | yes |  |  |
+| `highlights` | `cards` |  | yes |  |  |  |  |
+| `location` | `split` |  |  |  | yes | yes |  |
+| `location` | `card` |  |  |  | yes |  | yes |
+| `price_list` | `columns` |  |  |  | yes |  | yes |
+| `price_list` | `cards` |  |  |  | yes | yes |  |
+| `quote_form` | `split` | yes |  |  |  |  |  |
+| `quote_form` | `centered` |  |  | yes |  |  |  |
+| `reviews` | `carousel` | yes |  |  |  | yes | yes |
+| `reviews` | `grid` |  | yes |  |  |  |  |
+| `reviews` | `featured` |  |  | yes | yes |  |  |
+| `service_area_hours` | `side_by_side` | yes |  | yes |  |  |  |
+| `service_area_hours` | `stacked` |  | yes |  |  |  |  |
+| `services` | `grid` | yes |  | yes |  |  |  |
+| `services` | `list` | yes |  |  |  |  |  |
+| `services` | `tiles` |  | yes |  |  | yes | yes |
+| `team` | `grid` |  |  |  |  | yes | yes |
+| `team` | `list` |  | yes |  |  |  |  |
+| `video` | `wide` | yes |  |  |  |  |  |
+| `video` | `split` |  |  |  |  | yes |  |
 
 Other things worth knowing when picking a fixture:
 
@@ -107,8 +112,15 @@ Other things worth knowing when picking a fixture:
   with a storefront photo, a booking embed, and "Book an appointment" as its
   main action. Its home page has a `video` section in `split`
   (`studio-tour`, six seconds, with its own 1280×720 poster and
-  `studio-tour.en.vtt` captions).
+  `studio-tour.en.vtt` captions), and a before-and-after section in `wipe`
+  with two nail pairs. It is drawn in the `plum` palette.
 
+- **Ironquill** is the barber, in the poster-style `editorial` theme with
+  `lively` motion: a cover hero, services as tiles with icons, a team grid
+  of three barbers with photos and booking links (the fan-out under a
+  mouse), a reviews carousel (carousel depth on phones), a gallery grid
+  (the image reveal) and a location card; and a Prices page. Ten generated
+  images, 18 to 36 KB.
 - **Copperlark** has few images, a call button everywhere, a cover hero
   and an icon on every service. Its `video` section links to
   `https://www.youtube.com/watch?v=FICTIONAL01`, the provider's documented
@@ -122,9 +134,10 @@ Other things worth knowing when picking a fixture:
   gallery. Its booking embed, like Lumenpetal's, is a panel that asks
   `booking.example` for nothing until its "Show the booking calendar" button
   is tapped (ADR 0016); the address never loads in any case.
-- **Clovermint** overrides the theme's primary colour, has the only video,
-  and has no social links or address. Its services have images and no
-  icons.
+- **Clovermint** is drawn in the `moss` palette with its own primary colour
+  override on top (checked against the palette's colours), has a gallery
+  video, a before-and-after pair of a lawn side by side, and no social
+  links or address. Its services have images and no icons.
 
 ## How they stay fictional
 
@@ -170,7 +183,7 @@ fixture's media list. The output is the same on every run with the same
 make build-fixtures
 ```
 
-This builds all five in publish mode into `build/fixtures/<slug>/` (ignored
+This builds all six in publish mode into `build/fixtures/<slug>/` (ignored
 by git), each with `https://<slug>.example` as its address. To look at one:
 
 ```bash
@@ -182,8 +195,9 @@ sites cannot be served from one folder.
 
 ## The section catalog
 
-`make catalog` draws every section type in every layout and all five themes
-from these fixtures. See
+`make catalog` draws every section type in every layout and all six themes
+from these fixtures, each layout moving (`subtle`, `lively`), and each
+fixture's home page in three palettes made for its theme. See
 [View the section catalog](../how-to/view-the-section-catalog.md).
 
 ## Reflow check

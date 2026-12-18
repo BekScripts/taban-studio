@@ -40,6 +40,8 @@ from solise_domain.site_file.reviews import Review, ReviewSource
 from solise_domain.site_file.sections import (
     SECTION_LAYOUTS,
     AboutSection,
+    BeforeAfterPair,
+    BeforeAfterSection,
     BookingSection,
     CtaBandSection,
     FaqItem,
@@ -78,7 +80,20 @@ from solise_domain.themes.checks import (
     scrim_contrast,
 )
 from solise_domain.themes.json_schema import theme_tokens_json_schema
-from solise_domain.themes.resolve import apply_overrides, passing_primary_shade, resolve_theme
+from solise_domain.themes.palettes import (
+    PALETTES,
+    Palette,
+    PaletteId,
+    palette_allowed,
+    palette_failures,
+    palette_tokens,
+)
+from solise_domain.themes.resolve import (
+    apply_overrides,
+    base_tokens,
+    passing_primary_shade,
+    resolve_theme,
+)
 from solise_domain.themes.tokens import (
     ColourRole,
     FluidSize,
@@ -96,10 +111,13 @@ __all__ = [
     "CONTRAST_PAIRS",
     "CURRENT_SCHEMA_VERSION",
     "ICON_NAMES",
+    "PALETTES",
     "SCRIM_MINIMUM",
     "SECTION_LAYOUTS",
     "THEMES",
     "AboutSection",
+    "BeforeAfterPair",
+    "BeforeAfterSection",
     "BookingSection",
     "Business",
     "BusinessKind",
@@ -126,6 +144,8 @@ __all__ = [
     "OpeningHours",
     "OpeningPeriod",
     "Page",
+    "Palette",
+    "PaletteId",
     "Placeholder",
     "PlaceholderLocation",
     "PostalAddress",
@@ -164,6 +184,7 @@ __all__ = [
     "VideoSection",
     "Weekday",
     "apply_overrides",
+    "base_tokens",
     "best_on_colour",
     "blend",
     "check_theme",
@@ -171,6 +192,9 @@ __all__ = [
     "contrast_ratio",
     "find_placeholders",
     "floor_ratio",
+    "palette_allowed",
+    "palette_failures",
+    "palette_tokens",
     "parse_site_file",
     "passing_primary_shade",
     "resolve_theme",

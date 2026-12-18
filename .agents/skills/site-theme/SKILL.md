@@ -13,16 +13,17 @@ everything else is generated from them or tested against them (ADR 0008):
 | `packages/solise-domain/src/solise_domain/themes/tokens.py` | **you**: the token models |
 | `packages/solise-domain/src/solise_domain/themes/catalogue.py` | **you**: `THEMES` and `ThemeId` |
 | `packages/solise-domain/src/solise_domain/themes/checks.py` | **you**: `CONTRAST_PAIRS` |
+| `packages/solise-domain/src/solise_domain/themes/palettes.py` | **you**: `PALETTES`, the derivation rule, the themes each is made for (ADR 0017) |
 | `scripts/export_contracts.py` | **you**: `CSS_PROPERTIES` and `DERIVED_PROPERTIES`, the naming table |
 | `web/packages/sections/src/theme.ts` | **you**: `themeVariables`, the same naming table in code |
-| `contracts/themes.json`, `contracts/theme-tokens.schema.json`, `contracts/theme-override-cases.json` | `make contracts` |
+| `contracts/themes.json`, `contracts/theme-tokens.schema.json`, `contracts/theme-override-cases.json`, `contracts/palettes.json` | `make contracts` |
 | `docs/reference/themes.md` | `make contracts` |
-| `web/packages/site-types/src/generated/themes.ts` | `make contracts` |
+| `web/packages/site-types/src/generated/themes.ts`, `palettes.ts` | `make contracts` |
 
 **Never edit a generated file.** Change the catalogue, run `make contracts`,
 commit both.
 
-## The five themes
+## The six themes
 
 | Theme | Feel | Suits | Fonts |
 | --- | --- | --- | --- |
@@ -31,6 +32,7 @@ commit both.
 | `bold` | Strong, dark, square | Trades that want impact | Archivo, Inter |
 | `soft` | Light, calm, elegant: blush and plum, pill buttons | Beauty and wellness: salons, spas, refined barbers | Cormorant (headings only), Jost |
 | `rich` | Warm, deep, dark espresso with gold | Food and hospitality: restaurants, cafes, bakeries | Playfair Display, Figtree |
+| `editorial` | Poster-style: newsprint cream, ink, poster red; square, flat colour blocks; oversized condensed headlines with tight leading | Fashion, barbers, tattoo studios, boutiques, bold brands | Anton (headings of 24px or more), Instrument Sans |
 
 A new theme must look different from all of these, not be a recolour: a
 different font pairing, shape or depth, judged in the catalog
@@ -43,6 +45,19 @@ are about a tenth larger than the other themes' for that reason. A test on
 each side holds it (`test_a_fine_heading_face_is_never_set_small`, and
 "a fine heading face" in the sections tests). Text that is not a heading,
 such as a reviewer's name, never uses `font-heading`.
+
+**A display face is kept to large headings.** A theme whose heading face is
+for large sizes only (Anton in `editorial`) sets `small_heading_face` to
+`body`: then every heading at subheading size (`h3`, `h4`, card titles,
+people's names) and every `small-heading` text (the wordmark, footer
+titles, initials) is set in the body face, bold (`--font-small-heading`,
+`--small-heading-weight`). Every other theme leaves it at `heading`. Use
+`small-heading`, never `font-heading`, for heading-voiced text at
+subheading size. A test on each side holds it ("a display face kept to
+large headings", and the editorial test in `test_palettes.py`).
+
+**Shadows.** `subtle`, `soft`, `glow`, or `flat`: no shadow, the card held by
+its border, with a ring in the text colour under the pointer.
 
 ## The rules a theme must meet
 
@@ -92,6 +107,28 @@ it does not. The scrim's colour, solid, must also reach 4.5:1 against
 - Overrides never touch the scrim. It becomes `--color-scrim` (with its
   opacity, as `rgb(r g b / a)`), `--color-on-scrim` and `--color-scrim-solid`.
 
+## Palettes
+
+`theme.palette` draws a theme in one of the twelve palettes (ADR 0017):
+three colours (a light tone, a deep colour, an accent) that
+`palette_tokens` turns into the nine colour roles and the scrim, by one rule
+for light themes and one for dark (`DARK_THEMES`). The theme keeps its
+fonts, shapes, spacing and scrim opacity.
+
+- **Each palette lists the themes it is made for.** Contrast is the floor: a
+  test checks every listed pair against every contrast pair, the scrim over
+  white and black, and the scrim's darkness. Design decides what is listed.
+  Validation refuses an unlisted pair and names the themes it is made for.
+- **Python derives, the web reads.** `make contracts` writes the resolved
+  colours to `contracts/palettes.json`; `baseTokens` in `theme.ts` looks
+  them up. Never derive palette colours in TypeScript.
+- **To add a palette:** add it to `PALETTES` and `PaletteId` with its mood
+  and the themes it suits, run `make contracts`, and run the tests: a listed
+  pair that fails a check fails `test_palettes.py`. Look at it in the
+  catalog (`/pages/<source>/palette-<id>/`).
+- **To add a theme:** decide which palettes are made for it, and add it to
+  their `themes`; the derivation already covers light and dark themes.
+
 ## Overrides
 
 A site file may override `primary_colour` and `accent_colour`.
@@ -100,7 +137,9 @@ colour, lowercase it, and set its `on_` colour to black or white, whichever
 contrasts more (black on a tie). `parse_site_file` rejects a primary under
 4.5:1 against the theme's background or surface; the message gives each ratio,
 suggests using it as the accent, and names `passing_primary_shade`'s nearest
-passing shade. Accent overrides are always accepted.
+passing shade. Accent overrides are always accepted. With a palette, the
+override applies on top of the palette's colours, and the primary is checked
+against the palette's background and surface.
 
 ## Add a theme
 
@@ -138,8 +177,9 @@ new `schema_version` and a migration (the `site-schema-change` skill).
 
 ### Add a font family
 
-1. It must have an open licence (SIL OFL or similar) and a variable,
-   Latin-subset `woff2`. Check the size: a theme's files must total under
+1. It must have an open licence (SIL OFL or similar) and a Latin-subset
+   `woff2`: variable, or for a one-weight family its single static file
+   (Anton: `@fontsource/anton`, `anton-latin-400-normal.woff2`). Check the size: a theme's files must total under
    about 120 KB, and a theme has two families at most.
 2. Add the `@fontsource-variable/<name>` package to `@solise/sections` at an
    exact version (the `frontend-package` skill), and the file to
@@ -183,6 +223,8 @@ Removing or renaming a token breaks every section that uses it: search
 - [ ] CSS name added to both `CSS_PROPERTIES` and `themeVariables`
 - [ ] Accent used only as a fill; focus uses primary
 - [ ] A new theme defines its scrim, and both scrim tests pass
+- [ ] A new theme is listed by the palettes made for it, and every listed pair passes
+- [ ] A display face for large sizes only sets `small_heading_face: body`
 - [ ] `make contracts` run and its output committed
 - [ ] A new font has a licences row, fallback numbers that pass, and fits the budget
 - [ ] `make check-reflow` passes after any change to a size or a font

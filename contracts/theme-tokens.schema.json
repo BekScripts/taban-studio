@@ -64,7 +64,9 @@
             "cormorant",
             "jost",
             "playfair-display",
-            "figtree"
+            "figtree",
+            "anton",
+            "instrument-sans"
           ],
           "type": "string"
         },
@@ -256,11 +258,12 @@
           "type": "number"
         },
         "shadow": {
-          "description": "How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; glow: a thin ring and a deep shadow, for a dark background.",
+          "description": "How cards are lifted. subtle: a faint shadow; soft: a wider, softer one; glow: a thin ring and a deep shadow, for a dark background; flat: no shadow, the card held by its border alone.",
           "enum": [
             "subtle",
             "soft",
-            "glow"
+            "glow",
+            "flat"
           ],
           "type": "string"
         }
@@ -326,6 +329,15 @@
         "scale": {
           "$ref": "#/$defs/TypeScale",
           "description": "The font sizes."
+        },
+        "small_heading_face": {
+          "default": "heading",
+          "description": "The face of headings drawn at subheading size (card titles, people's names, the wordmark, footer titles): heading, or body in bold, for a display face that is only for large sizes.",
+          "enum": [
+            "heading",
+            "body"
+          ],
+          "type": "string"
         }
       },
       "required": [

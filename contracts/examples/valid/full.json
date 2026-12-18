@@ -301,6 +301,30 @@
             "kind": "file",
             "media_id": "van-tour"
           }
+        },
+        {
+          "id": "drain-results",
+          "type": "before_after",
+          "layout": "wipe",
+          "heading": "Before and after",
+          "intro": "Jobs from last spring, photographed by the customer.",
+          "pairs": [
+            {
+              "before_id": "drain-before",
+              "after_id": "drain-after",
+              "caption": "A blocked drain cleared and jetted.",
+              "before_alt": "The drain before: blocked with leaves",
+              "after_alt": "The drain after: clear"
+            },
+            {
+              "before_id": "drain-after",
+              "after_id": "drain-before",
+              "caption": {
+                "placeholder": true,
+                "note": "Owner to describe the second job"
+              }
+            }
+          ]
         }
       ]
     }
@@ -359,6 +383,22 @@
       "width": 800,
       "height": 1000,
       "alt": "Bo Madeup beside the van"
+    },
+    {
+      "id": "drain-before",
+      "kind": "image",
+      "storage_key": "examples/fictional-falls/drain-before.jpg",
+      "alt": "A blocked outdoor drain full of leaves",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "drain-after",
+      "kind": "image",
+      "storage_key": "examples/fictional-falls/drain-after.jpg",
+      "alt": "The same drain, clear and running",
+      "width": 1200,
+      "height": 900
     }
   ]
 }

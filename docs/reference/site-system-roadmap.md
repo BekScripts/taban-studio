@@ -145,6 +145,9 @@ solise-digitals/
     - [x] **1.8b Team and a nail salon.** A team section and a nail salon fixture.
 - [x] **1.9 Video and motion** (M). A `video` section (a file, or a YouTube or Vimeo link that loads nothing until followed), captions on every video, a background video in the cover hero with its pause button (ADR 0015), CSS scroll motion per site (`theme.motion`), and size budgets for video and images.
 - [x] **1.10 Book with a person, and nothing loads before a tap** (S). A booking link per team member ("Book with <first name>" where customers book a person), a booking embed that asks the provider for nothing until the visitor taps (ADR 0016), and video links from YouTube Shorts, unlisted Vimeo, Instagram and TikTok.
+- [~] **1.11 Memorable sites** (M). Craft from design references, every piece a reviewed building block the site file switches on.
+    - [x] **1.11a CSS-only effects, palettes and the editorial theme.** Twelve palettes curated per theme (ADR 0017), the poster-style `editorial` theme, an image reveal, carousel depth, a team fan-out and a `before_after` section with a scroll wipe, all CSS only; and a barber fixture.
+    - [ ] **1.11b A drag slider for before and after.** Only if D27 (script for the slider) is approved.
 
 ### Phase 2 — Back end and team app
 *Goal: the team can create a client, fill in details, and shape the site by hand with live preview.*

@@ -202,8 +202,10 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
         expect(header?.classList.contains(expected), expected).toBe(true);
       }
       expect(header?.classList.contains("sticky")).toBe(false);
-      expect(wordmark?.classList.contains("font-heading")).toBe(true);
-      expect(wordmark?.classList.contains("heading-weight")).toBe(true);
+      // In the heading's voice at subheading size: the theme's small-heading
+      // face, which is the body face in bold where the display face is for
+      // large headings only (editorial).
+      expect(wordmark?.classList.contains("small-heading")).toBe(true);
       expect(wordmark?.className).not.toMatch(/truncate|overflow-hidden/);
     });
 
