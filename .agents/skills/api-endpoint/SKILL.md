@@ -79,6 +79,7 @@ composition root:
 def client_service(request: Request) -> ClientService:
     return app_state(request).clients
 
+
 # clients/routes.py
 @router.post("/clients", summary="…", description="…", status_code=201)
 async def create_client(
@@ -127,6 +128,7 @@ Root suite, `tests/unit/`, using the helpers in `tests/auth_kit.py`:
 from auth_kit import FakeKeySource, Issuer, auth_app, bearer
 
 ISSUER = Issuer()
+
 
 @pytest.mark.unit
 def test_returns_the_member() -> None:
