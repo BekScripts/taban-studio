@@ -189,3 +189,32 @@ def test_the_spec_does_not_depend_on_settings() -> None:
     configured = create_app(auth_settings(), jwks=FakeKeySource()).openapi()
 
     assert unconfigured == configured
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("method", "path", "headers"),
+    [
+        ("GET", "/health", {}),
+        ("GET", "/v1/me", {}),
+        (
+            "OPTIONS",
+            "/v1/me",
+            {
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        ),
+    ],
+)
+def test_sends_no_cors_headers_to_another_origin(
+    app: FastAPI, method: str, path: str, headers: dict[str, str]
+) -> None:
+    # Only the team app's Next.js server calls the API (ADR 0020); browsers never
+    # do, so no origin is ever allowed to read an answer.
+    with TestClient(app) as client:
+        response = client.request(
+            method, path, headers={"Origin": "https://studio.solise.example", **headers}
+        )
+
+    assert not [name for name in response.headers if name.lower().startswith("access-control-")]
