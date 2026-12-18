@@ -24,19 +24,12 @@ import { formatPhone } from "../format.ts";
  */
 function Details({
   section,
-  sideBySide,
 }: {
   readonly section: LocationSection;
-  /** Address and hours side by side from `md:` (the card). */
-  readonly sideBySide: boolean;
 }): ReactNode {
   const { business } = useRenderState().site;
   return (
-    <div
-      className={
-        sideBySide ? "grid gap-5 md:grid-cols-2" : "flex flex-col gap-5"
-      }
-    >
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
         <AddressWithDirections button={true} />
         <Fill value={business.phone}>
@@ -59,9 +52,7 @@ function Details({
         <OpeningHoursList hours={business.hours} />
       </div>
       {section.notes == null ? null : (
-        <div className={sideBySide ? "md:col-span-2" : undefined}>
-          <Text value={section.notes} tone="muted" />
-        </div>
+        <Text value={section.notes} tone="muted" />
       )}
     </div>
   );
@@ -74,8 +65,9 @@ function Details({
  *
  * - `split`: the details beside a storefront photo from `md:` up, the photo
  *   below them on phones. Without a photo, the details in a centred column.
- * - `card`: the details on one centred card in the other tone, the address
- *   and hours side by side from `md:` up. Never a photo.
+ * - `card`: the details on one centred card in the other tone, the hours
+ *   under the address at every width, so each opening period has the
+ *   card's full width and stays on one line. Never a photo.
  *
  * Without a heading the section keeps "Find us" for screen readers only.
  */
@@ -103,8 +95,8 @@ export function Location({
       <Section section={section}>
         <div className="mx-auto flex flex-col gap-5 md:w-2/3 lg:w-1/2">
           {heading}
-          <div data-location-card="" className={`p-5 md:p-7 ${card}`}>
-            <Details section={section} sideBySide={true} />
+          <div data-location-card="" className={`p-4 md:p-7 ${card}`}>
+            <Details section={section} />
           </div>
         </div>
       </Section>
@@ -116,7 +108,7 @@ export function Location({
       <Section section={section}>
         <div className="mx-auto flex flex-col gap-5 md:w-2/3">
           {heading}
-          <Details section={section} sideBySide={false} />
+          <Details section={section} />
         </div>
       </Section>
     );
@@ -127,7 +119,7 @@ export function Location({
       <div className="grid gap-6 md:grid-cols-2 md:items-center">
         <div className="flex flex-col gap-5">
           {heading}
-          <Details section={section} sideBySide={false} />
+          <Details section={section} />
         </div>
         <Image
           mediaId={section.image_id}

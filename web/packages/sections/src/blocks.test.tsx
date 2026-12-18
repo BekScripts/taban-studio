@@ -265,10 +265,10 @@ describe("OpeningHoursList", () => {
     );
 
     expect(html).toContain(
-      '<dt>Monday</dt><dd><span class="block">8:00 AM – 12:00 PM</span><span class="block">1:00 PM – 5:00 PM</span></dd>',
+      '<dt>Monday</dt><dd class="ml-auto text-right md:ml-0 md:text-left"><span data-period="" class="block whitespace-nowrap">8:00 AM – 12:00 PM</span><span data-period="" class="block whitespace-nowrap">1:00 PM – 5:00 PM</span></dd>',
     );
     expect(html).toContain(
-      '<dt>Sunday</dt><dd><span class="block">Closed</span></dd>',
+      '<dt>Sunday</dt><dd class="ml-auto text-right md:ml-0 md:text-left"><span data-period="" class="block whitespace-nowrap">Closed</span></dd>',
     );
     expect(html.match(/<dt>/g)).toHaveLength(7);
     expect(html).toContain("Owner to confirm whether emergency call-outs");

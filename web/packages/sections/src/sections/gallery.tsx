@@ -14,6 +14,27 @@ const SHAPES = {
 } as const;
 
 /**
+ * The masonry's column classes for this many items: the grid's counts (two
+ * on phones, three from `md:`, four from `lg:` with eight or more), but
+ * never more than half the items, rounded up. Four items make two columns
+ * of two at every width, rather than three columns with one left short.
+ */
+export function masonryColumns(count: number): string {
+  const most = Math.max(1, Math.ceil(count / 2));
+  const at = (columns: number) => Math.min(columns, most);
+  const phone = at(2);
+  const md = at(3);
+  const lg = at(count >= MANY ? 4 : 3);
+  return [
+    `columns-${String(phone)}`,
+    md === phone ? null : `md:columns-${String(md)}`,
+    lg === md ? null : `lg:columns-${String(lg)}`,
+  ]
+    .filter((name) => name !== null)
+    .join(" ");
+}
+
+/**
  * A video with the browser's own controls. Nothing downloads until the
  * visitor presses play, and it never plays or repeats by itself. Its poster
  * is the image the site file names; its description is its accessible name.
@@ -53,7 +74,9 @@ function Video({
  * - `masonry`: CSS columns, each tile at its media's own shape.
  *
  * Both are two columns on phones and three from `md:`, and four from `lg:`
- * when there are eight items or more.
+ * when there are eight items or more. Masonry never has more columns than
+ * half its items, rounded up (`masonryColumns`), so a short column is never
+ * left with a long empty space under it.
  */
 export function Gallery({
   section,
@@ -90,7 +113,7 @@ export function Gallery({
         </ul>
       ) : (
         <ul
-          className={`mt-6 columns-2 gap-3 md:columns-3 ${many ? "lg:columns-4" : ""}`.trim()}
+          className={`mt-6 gap-3 ${masonryColumns(section.media_ids.length)}`}
         >
           {tiles.map((tile, index) => (
             <li key={index} className="mb-3 break-inside-avoid">

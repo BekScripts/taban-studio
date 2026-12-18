@@ -50,4 +50,5 @@ export const sectionNames: readonly string[] = [
   "faq",
   "location",
   "price_list",
+  "team",
 ];

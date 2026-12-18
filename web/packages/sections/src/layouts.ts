@@ -28,6 +28,7 @@ export const LAYOUTS: Layouts = {
   faq: ["accordion", "two_column"],
   location: ["split", "card"],
   price_list: ["columns", "cards"],
+  team: ["grid", "list"],
 };
 
 /** The most layouts any section type has. */

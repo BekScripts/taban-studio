@@ -83,7 +83,7 @@ describe("the catalog's pages", () => {
   it("are an index, a page per section type, a frame per sample and the full pages", () => {
     const paths = pages.map((page) => page.path);
 
-    expect(declared).toHaveLength(13);
+    expect(declared).toHaveLength(14);
     expect(paths).toContain("index.html");
     expect(paths.filter((path) => path.startsWith("sections/")).sort()).toEqual(
       declared.map(({ type }) => `sections/${slug(type)}/index.html`).sort(),

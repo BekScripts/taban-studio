@@ -25,6 +25,7 @@ import type {
   ServiceAreaHoursSection,
   ServicesSection,
   SiteFile,
+  TeamSection,
   ThemeId,
 } from "@solise/site-types";
 import { themes } from "@solise/site-types";
@@ -42,7 +43,9 @@ import {
   render,
   THEME_IDS,
 } from "../testing.tsx";
+import { masonryColumns } from "./gallery.tsx";
 import { FIELD_BORDER } from "./quote-form.tsx";
+import { initials } from "./team.tsx";
 
 const BOOKING_URL = "https://booking.example/fictional-falls-plumbing";
 const LONG_REVIEW =
@@ -200,8 +203,31 @@ const PRICES: PriceListSection = {
     { name: "Fitting", items: [{ name: "Outside tap", price: "from $120" }] },
   ],
 };
+const TEAM: TeamSection = {
+  id: "team",
+  type: "team",
+  layout: "grid",
+  heading: "Who you'll meet",
+  intro: "Three people answer the phone and do the work.",
+  members: [
+    {
+      name: "Ada Inventa",
+      role: "Owner and plumber",
+      bio: "Takes most of the call-outs.",
+      photo_id: "member-ada",
+    },
+    { name: "Bo Madeup", role: "Apprentice plumber", photo_id: "member-bo" },
+    {
+      name: "Cy Notreal",
+      role: "Office manager",
+      bio: "Books the visits.",
+      photo_id: "team-photo",
+    },
+  ],
+};
 const SECTIONS = [
   HERO,
+  TEAM,
   LOCATION,
   PRICES,
   HIGHLIGHTS,
@@ -266,6 +292,17 @@ function text(element: Element | null): string {
 
 /** What each section type must show, in either layout. */
 const CONTENT: Readonly<Record<string, (section: Element) => void>> = {
+  team(section) {
+    const members = [...section.querySelectorAll("[data-team-member]")];
+    expect(members.map((member) => text(member.querySelector("h3")))).toEqual([
+      "Ada Inventa",
+      "Bo Madeup",
+      "Cy Notreal",
+    ]);
+    expect(text(section)).toContain("Office manager");
+    expect(text(section)).toContain("Books the visits.");
+    expect(section.querySelectorAll("img")).toHaveLength(3);
+  },
   location(section) {
     expect(text(section)).toContain("1 Example Lane");
     expect(text(section)).toContain("Get directions");
@@ -423,6 +460,23 @@ const placeholder = (note: string) => ({ placeholder: true, note }) as const;
 /** Each fillable field of each section, made a placeholder. */
 const FILLABLE: readonly (readonly [string, Section, string])[] = [
   ["location heading", { ...LOCATION, heading: placeholder("n") }, "heading"],
+  ["team heading", { ...TEAM, heading: placeholder("n") }, "heading"],
+  ["team intro", { ...TEAM, intro: placeholder("n") }, "intro"],
+  ...(["name", "role", "bio"] as const).map(
+    (field) =>
+      [
+        `a team member's ${field}`,
+        {
+          ...TEAM,
+          members: [
+            TEAM.members[0],
+            { ...TEAM.members[1], [field]: placeholder("n") },
+            TEAM.members[2],
+          ],
+        } as TeamSection,
+        `members[1].${field}`,
+      ] as const,
+  ),
   ["location intro", { ...LOCATION, intro: placeholder("n") }, "intro"],
   ["location notes", { ...LOCATION, notes: placeholder("n") }, "notes"],
   ["price list heading", { ...PRICES, heading: placeholder("n") }, "heading"],
@@ -831,11 +885,21 @@ describe("text over an image", () => {
 });
 
 describe("the footer", () => {
-  it("lists the opening hours in two aligned columns", async () => {
+  it("lists the opening hours in two aligned columns from md, and in rows that may wrap on phones", async () => {
     const doc = await page(loadSample("full"));
     const hours = doc.querySelector("footer dl");
+    const rows = [...(hours?.children ?? [])];
 
-    expect(hours?.className).toContain("grid grid-cols-label");
+    expect(hours?.className).toContain("md:grid md:grid-cols-label");
+    expect(rows).toHaveLength(7);
+    for (const row of rows) {
+      // A row is a wrapping flex row on phones, and drops out of the way
+      // from md so its day and times sit in the list's two columns.
+      expect(row.tagName).toBe("DIV");
+      expect(row.className).toContain("flex flex-wrap");
+      expect(row.className).toContain("md:contents");
+      expect(row.querySelector("dt + dd")?.className).toContain("ml-auto");
+    }
     expect(
       [...(hours?.querySelectorAll("dd") ?? [])][0]?.querySelectorAll("span"),
     ).toHaveLength(2);
@@ -1073,8 +1137,9 @@ describe("gallery", () => {
       expect(tile.className).toContain("aspect-4/3 w-full");
       expect(tile.className).toContain("object-cover");
     }
+    // Two items: one column, never more than half the items.
     expect(masonry.querySelector("#gallery ul")?.className).toContain(
-      "columns-2",
+      "columns-1",
     );
     for (const tile of masonry.querySelectorAll("#gallery li > *")) {
       expect(tile.className).not.toMatch(/aspect-|object-cover/);
@@ -1303,6 +1368,7 @@ describe("every section type in the schema", () => {
   const OWN: Readonly<Record<Section["type"], string>> = {
     hero: "h1 ~ a, h1 ~ p",
     location: "address",
+    team: "[data-team-member]",
     price_list: "[data-price]",
     highlights: 'li > svg[data-icon="clock"]',
     services: "li h3",
@@ -1422,7 +1488,8 @@ describe("grids on wide screens", () => {
 
   it.each(
     LAYOUTS.gallery.flatMap((layout) => [
-      [layout, 3, false] as const,
+      // Masonry with fewer than five items never reaches three columns.
+      [layout, layout === "grid" ? 3 : 5, false] as const,
       [layout, 7, false] as const,
       [layout, 8, true] as const,
       [layout, 12, true] as const,
@@ -2203,6 +2270,222 @@ describe("tiles on phones", () => {
   });
 });
 
+describe("team", () => {
+  // A hero in front, so the team's heading is an h2 and each name an h3.
+  const LEAD: Section = { ...HERO, media_id: null };
+  const person = (index: number, photo = true) => ({
+    name: `Person Number${String(index + 1)}`,
+    role: "Stylist",
+    photo_id: photo ? "member-ada" : null,
+  });
+  const people = (count: number, photo = true) =>
+    Array.from({ length: count }, (_, index) =>
+      person(index, photo),
+    ) as unknown as TeamSection["members"];
+  // The second member has no photo.
+  const mixed = [
+    TEAM.members[0],
+    { ...TEAM.members[1], photo_id: null },
+    TEAM.members[2],
+  ] as unknown as TeamSection["members"];
+
+  it.each(LAYOUTS.team)(
+    "adds nothing about anyone: its text is exactly the site file's words (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([LEAD, { ...TEAM, layout }]));
+      const section = doc.getElementById("team");
+      // Every field here is plain text: TEAM holds no placeholder.
+      const plain = (value: unknown): string =>
+        typeof value === "string" ? value : "";
+      const words = [
+        TEAM.heading,
+        TEAM.intro,
+        ...TEAM.members.flatMap((member) => [
+          member.name,
+          member.role,
+          member.bio,
+        ]),
+      ]
+        .map(plain)
+        .join("");
+
+      expect((section?.textContent ?? "").replaceAll(/\s+/g, "")).toBe(
+        words.replaceAll(/\s+/g, ""),
+      );
+      const members = [
+        ...(section?.querySelectorAll("[data-team-member]") ?? []),
+      ];
+      expect(members.map((member) => text(member.querySelector("h3")))).toEqual(
+        TEAM.members.map((member) => member.name),
+      );
+      expect(
+        members.map((member) => text(member.querySelector("h3 + p"))),
+      ).toEqual(TEAM.members.map((member) => member.role));
+    },
+  );
+
+  it("the grid tops every card with a square, cropped, lazy photo with its media's alt", async () => {
+    const doc = await page(siteWith([LEAD, TEAM]));
+    const photos = [...doc.querySelectorAll("#team [data-team-member] img")];
+
+    expect(photos).toHaveLength(3);
+    for (const photo of photos) {
+      expect(photo.className).toContain("aspect-square");
+      expect(photo.className).toContain("object-cover");
+      expect(photo.getAttribute("loading")).toBe("lazy");
+    }
+    expect(photos[0]?.getAttribute("alt")).toBe("Ada Inventa in work overalls");
+    expect(doc.querySelector("#team [data-initials]")).toBeNull();
+  });
+
+  it("the list puts a small round photo beside each name", async () => {
+    const doc = await page(siteWith([LEAD, { ...TEAM, layout: "list" }]));
+    const rows = [...doc.querySelectorAll("#team [data-team-member]")];
+
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      const photo = row.querySelector("img");
+      expect(photo?.className).toContain("rounded-full");
+      expect(photo?.className).toContain("aspect-square");
+      expect(photo?.nextElementSibling?.querySelector("h3")).not.toBeNull();
+    }
+  });
+
+  it("with a photo missing, the grid shows initials circles hidden from screen readers, and no photos", async () => {
+    const doc = await page(siteWith([LEAD, { ...TEAM, members: mixed }]));
+    const circles = [...doc.querySelectorAll("#team [data-initials]")];
+
+    expect(doc.querySelector("#team img")).toBeNull();
+    expect(circles.map((circle) => text(circle))).toEqual(["AI", "BM", "CN"]);
+    for (const circle of circles) {
+      expect(circle.getAttribute("aria-hidden")).toBe("true");
+      expect(circle.className).toContain("bg-primary");
+      expect(circle.className).toContain("text-on-primary");
+    }
+  });
+
+  it("with a photo missing, the list shows no picture at all", async () => {
+    const doc = await page(
+      siteWith([LEAD, { ...TEAM, layout: "list", members: mixed }]),
+    );
+
+    expect(doc.querySelector("#team img")).toBeNull();
+    expect(doc.querySelector("#team [data-initials]")).toBeNull();
+  });
+
+  it.each([
+    [1, "tiles-1", ""],
+    [2, "tiles-1", ""],
+    [3, "tiles-2", "lg:tiles-3"],
+    [7, "tiles-2", "lg:tiles-3"],
+    [8, "tiles-2", "lg:tiles-4"],
+    [24, "tiles-2", "lg:tiles-4"],
+  ])(
+    "the grid of %i is %s on phones, two from md, and %s from lg, centring a short last row",
+    async (count, phones, wide) => {
+      const doc = await page(
+        siteWith([LEAD, { ...TEAM, members: people(count) }]),
+      );
+      const list = doc.querySelector("#team ul");
+
+      expect(list?.classList.contains("tiles")).toBe(true);
+      expect(list?.classList.contains(phones)).toBe(true);
+      expect(list?.classList.contains("md:tiles-2")).toBe(true);
+      for (const lg of ["lg:tiles-3", "lg:tiles-4"]) {
+        expect(list?.classList.contains(lg)).toBe(lg === wide);
+      }
+      for (const card of doc.querySelectorAll("#team li")) {
+        expect(card.classList.contains("tile")).toBe(true);
+      }
+    },
+  );
+
+  it("the list is one column on phones and two from lg", async () => {
+    const doc = await page(
+      siteWith([LEAD, { ...TEAM, layout: "list", members: people(5, false) }]),
+    );
+    const list = doc.querySelector("#team ul");
+
+    expect(list?.className).toContain("lg:grid-cols-2");
+    expect(list?.className).not.toMatch(/(^|\s)grid-cols-/);
+  });
+
+  it.each(LAYOUTS.team)(
+    "without a heading keeps one for screen readers (%s)",
+    async (layout) => {
+      const doc = await page(
+        siteWith([LEAD, { ...TEAM, layout, heading: null }]),
+      );
+      const heading = doc.getElementById("team-heading");
+
+      expect(text(heading)).toBe("Our team");
+      expect(heading?.className).toBe("sr-only");
+    },
+  );
+
+  it.each(LAYOUTS.team)("renders nothing when hidden (%s)", async (layout) => {
+    const doc = await page(siteWith([HERO, { ...TEAM, layout, hidden: true }]));
+
+    expect(doc.getElementById("team")).toBeNull();
+  });
+
+  it.each([
+    ["Ada Inventa", "AI"],
+    ["Sunniva", "S"],
+    ["  Imre  van der Example ", "IE"],
+    ["émile ørsted", "ÉØ"],
+  ])("takes the initials of %s as %s", (name, expected) => {
+    expect(initials(name)).toBe(expected);
+  });
+
+  it("takes no initials from a placeholder name", () => {
+    expect(initials(placeholder("n"))).toBe("");
+  });
+});
+
+describe("masonry columns", () => {
+  it.each([
+    [1, "columns-1"],
+    [2, "columns-1"],
+    [3, "columns-2"],
+    [4, "columns-2"],
+    [5, "columns-2 md:columns-3"],
+    [7, "columns-2 md:columns-3"],
+    [8, "columns-2 md:columns-3 lg:columns-4"],
+    [12, "columns-2 md:columns-3 lg:columns-4"],
+  ])("%i items use %s", (count, classes) => {
+    expect(masonryColumns(count)).toBe(classes);
+  });
+
+  it("never more columns than half the items, rounded up, and never more than the grid's counts", () => {
+    for (let count = 1; count <= 40; count += 1) {
+      const counts = masonryColumns(count)
+        .split(" ")
+        .map((name) => Number(name.split("columns-")[1]));
+      const most = Math.ceil(count / 2);
+      expect(Math.max(...counts)).toBeLessThanOrEqual(most);
+      expect(counts[0]).toBeLessThanOrEqual(2);
+      expect(Math.max(...counts)).toBeLessThanOrEqual(count >= 8 ? 4 : 3);
+    }
+  });
+
+  it("four items in masonry are two columns at every width", async () => {
+    const doc = await page(
+      siteWith([
+        {
+          ...GALLERY,
+          layout: "masonry",
+          media_ids: ["van-photo", "drain-photo", "team-photo", "member-ada"],
+        },
+      ]),
+    );
+    const list = doc.querySelector("#gallery ul");
+
+    expect(list?.className).toContain("columns-2");
+    expect(list?.className).not.toMatch(/md:columns|lg:columns/);
+  });
+});
+
 describe("action labels", () => {
   it.each([
     ["quote", "trade", "Get a quote"],
@@ -2388,6 +2671,56 @@ describe("the location section", () => {
     expect(card?.querySelector("address")).not.toBeNull();
     expect(card?.querySelector("dl")).not.toBeNull();
   });
+
+  it("card stacks the hours under the address at every width, never in two narrow columns", async () => {
+    const doc = await page(
+      siteWith([
+        { ...HERO, media_id: null },
+        { ...LOCATION, layout: "card" },
+      ]),
+    );
+    const card = doc.querySelector("#find-us [data-location-card]");
+    const address = card?.querySelector("address");
+    const hours = card?.querySelector("dl");
+
+    for (const element of card?.querySelectorAll("*") ?? []) {
+      expect(element.getAttribute("class") ?? "").not.toMatch(
+        /grid-cols-2|col-span/,
+      );
+    }
+    expect(
+      (address?.compareDocumentPosition(hours as Node) ?? 0) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it.each(LAYOUTS.location)(
+    "keeps each opening period on one line, and a split day on two (%s)",
+    async (layout) => {
+      const site = siteWith([
+        { ...HERO, media_id: null },
+        { ...LOCATION, layout },
+      ]);
+      site.business.hours = {
+        periods: [
+          { day: "mon", opens: "11:30", closes: "14:30" },
+          { day: "mon", opens: "17:00", closes: "22:00" },
+        ],
+      };
+      const doc = await page(site);
+      const monday = doc.querySelector("#find-us dd");
+      const periods = [...(monday?.querySelectorAll("[data-period]") ?? [])];
+
+      expect(periods.map((period) => text(period))).toEqual([
+        "11:30 AM – 2:30 PM",
+        "5:00 PM – 10:00 PM",
+      ]);
+      for (const period of doc.querySelectorAll("[data-period]")) {
+        expect(period.className).toContain("block");
+        expect(period.className).toContain("whitespace-nowrap");
+      }
+    },
+  );
 
   it("without a heading keeps 'Find us' for screen readers", async () => {
     const doc = await page(siteWith([{ ...LOCATION, heading: null }]));
