@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 
 from solise_digitals.config import Settings, get_settings
@@ -73,4 +75,103 @@ def test_rejects_api_port_out_of_range(monkeypatch: pytest.MonkeyPatch, port: st
     monkeypatch.setenv("API_PORT", port)
 
     with pytest.raises(ValueError, match="api_port"):
+        Settings()
+
+
+MEMBER = "6f1c2a4e-0b7d-4c1a-9e3f-2d5b8a7c9e10"
+
+
+@pytest.mark.unit
+def test_auth_is_unconfigured_and_the_team_empty_by_default() -> None:
+    settings = Settings()
+
+    assert settings.supabase_url is None
+    assert (settings.auth_issuer, settings.auth_audience) == ("", "")
+    assert settings.team_members == {}
+    assert settings.auth_configured is False
+
+
+@pytest.mark.unit
+def test_empty_auth_values_as_in_env_example_count_as_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("SUPABASE_URL", "AUTH_ISSUER", "AUTH_AUDIENCE"):
+        monkeypatch.setenv(name, "")
+    monkeypatch.setenv("TEAM_MEMBERS", "{}")
+
+    assert Settings().auth_configured is False
+
+
+@pytest.mark.unit
+def test_reads_auth_settings_and_the_team(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co")
+    monkeypatch.setenv("AUTH_ISSUER", "https://abc.supabase.co/auth/v1")
+    monkeypatch.setenv("AUTH_AUDIENCE", "authenticated")
+    monkeypatch.setenv("TEAM_MEMBERS", f'{{"{MEMBER}": "admin"}}')
+
+    settings = Settings()
+
+    assert settings.auth_configured is True
+    assert str(settings.supabase_url) == "https://abc.supabase.co/"
+    assert settings.team_members == {UUID(MEMBER): "admin"}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("given", "missing"),
+    [
+        ({"SUPABASE_URL": "https://abc.supabase.co"}, "AUTH_ISSUER, AUTH_AUDIENCE"),
+        ({"AUTH_ISSUER": "https://abc.supabase.co/auth/v1"}, "SUPABASE_URL, AUTH_AUDIENCE"),
+        (
+            {"SUPABASE_URL": "https://abc.supabase.co", "AUTH_AUDIENCE": "authenticated"},
+            "AUTH_ISSUER",
+        ),
+    ],
+)
+def test_partly_configured_auth_fails_at_startup(
+    monkeypatch: pytest.MonkeyPatch, given: dict[str, str], missing: str
+) -> None:
+    for name, value in given.items():
+        monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValueError, match=f"auth is partly configured; also set {missing}"):
+        Settings()
+
+
+@pytest.mark.unit
+def test_supabase_url_must_use_https(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "http://abc.supabase.co")
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    with pytest.raises(ValueError, match="must use https unless it is a loopback"):
+        Settings()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("url", ["http://127.0.0.1:54321", "http://localhost:54321"])
+def test_supabase_url_may_use_http_on_loopback(monkeypatch: pytest.MonkeyPatch, url: str) -> None:
+    monkeypatch.setenv("SUPABASE_URL", url)
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    assert Settings().auth_configured is True
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("value", "complaint"),
+    [
+        ('{"' + MEMBER + '": "owner"}', "'admin' or 'member'"),
+        ('{"not-a-uuid": "member"}', "valid UUID"),
+        ('{"' + MEMBER + '": "admin"', "team_members"),
+        ('["' + MEMBER + '"]', "valid dictionary"),
+    ],
+)
+def test_a_bad_team_fails_at_startup(
+    monkeypatch: pytest.MonkeyPatch, value: str, complaint: str
+) -> None:
+    monkeypatch.setenv("TEAM_MEMBERS", value)
+
+    with pytest.raises(ValueError, match=complaint):
         Settings()
