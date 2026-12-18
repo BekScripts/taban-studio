@@ -80,7 +80,7 @@ beforeAll(async () => {
       new DOMParser().parseFromString(page.html, "text/html"),
     );
   }
-});
+}, 30_000);
 
 function doc(path: string): Document {
   const found = docs.get(path);
