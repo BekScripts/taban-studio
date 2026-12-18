@@ -31,3 +31,5 @@ See the `adr` skill for when to write one and the format to use.
 | [0015](0015-hero-video-script.md) | A background video's pause button: the one script a site may carry | Accepted |
 | [0016](0016-nothing-loads-before-a-tap.md) | Client pages load nothing from another host until the visitor taps | Accepted |
 | [0017](0017-palettes.md) | Palettes: three colours, derived into each theme, curated per theme | Accepted |
+| [0018](0018-api-authentication.md) | API sign-in: Supabase tokens checked against published keys, and a team list | Accepted |
+| [0019](0019-api-errors-and-generated-client.md) | API errors as problem details, and a client generated from the spec | Accepted |

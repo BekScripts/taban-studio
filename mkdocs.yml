@@ -81,3 +81,5 @@ nav:
       - 0015 The hero video script: adr/0015-hero-video-script.md
       - 0016 Nothing loads before a tap: adr/0016-nothing-loads-before-a-tap.md
       - 0017 Palettes: adr/0017-palettes.md
+      - 0018 API sign-in: adr/0018-api-authentication.md
+      - 0019 API errors and generated client: adr/0019-api-errors-and-generated-client.md
