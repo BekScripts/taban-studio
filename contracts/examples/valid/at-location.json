@@ -46,7 +46,8 @@
     }
   },
   "theme": {
-    "id": "clean"
+    "id": "clean",
+    "motion": "subtle"
   },
   "primary_action": "call",
   "pages": [
@@ -68,8 +69,30 @@
           "id": "find-us",
           "type": "location",
           "layout": "card"
+        },
+        {
+          "id": "workshop-video",
+          "type": "video",
+          "layout": "split",
+          "heading": "Our workshop",
+          "text": "A two-minute walk around the workshop.",
+          "source": {
+            "kind": "link",
+            "url": "https://vimeo.com/100000001",
+            "poster_id": "workshop-poster"
+          }
         }
       ]
+    }
+  ],
+  "media": [
+    {
+      "id": "workshop-poster",
+      "kind": "image",
+      "storage_key": "examples/fictional-falls/workshop.jpg",
+      "alt": "The workshop door, open",
+      "width": 1280,
+      "height": 720
     }
   ]
 }

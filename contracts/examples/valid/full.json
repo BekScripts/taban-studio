@@ -60,7 +60,8 @@
   "theme": {
     "id": "clean",
     "primary_colour": "#1a6fb5",
-    "accent_colour": "#F2A900"
+    "accent_colour": "#F2A900",
+    "motion": "lively"
   },
   "primary_action": "quote",
   "pages": [
@@ -284,6 +285,20 @@
               "photo_id": "member-bo"
             }
           ]
+        },
+        {
+          "id": "van-video",
+          "type": "video",
+          "layout": "wide",
+          "heading": "A look inside the van",
+          "text": {
+            "placeholder": true,
+            "note": "Owner to supply a line about the van tour"
+          },
+          "source": {
+            "kind": "file",
+            "media_id": "van-tour"
+          }
         }
       ]
     }
@@ -320,7 +335,12 @@
       "alt": "A short tour of the fully stocked van",
       "width": 1920,
       "height": 1080,
-      "poster_id": "van-photo"
+      "poster_id": "van-photo",
+      "captions": {
+        "storage_key": "examples/fictional-falls/van-tour.en.vtt",
+        "language": "en",
+        "label": "English"
+      }
     },
     {
       "id": "member-ada",

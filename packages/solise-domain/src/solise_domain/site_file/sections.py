@@ -20,6 +20,7 @@ from solise_domain.site_file._types import (
     ShortText,
     Slug,
     Title,
+    VideoLinkUrl,
 )
 from solise_domain.site_file.icons import IconName
 from solise_domain.site_file.media import MediaKind
@@ -28,6 +29,7 @@ from solise_domain.site_file.reviews import Review
 
 IMAGE_ONLY: tuple[MediaKind, ...] = ("image",)
 ANY_MEDIA: tuple[MediaKind, ...] = ("image", "video")
+VIDEO_ONLY: tuple[MediaKind, ...] = ("video",)
 
 
 class MediaReference(NamedTuple):
@@ -362,6 +364,63 @@ class TeamSection(_Section):
                 yield MediaReference(f"members[{index}].photo_id", member.photo_id, IMAGE_ONLY)
 
 
+class VideoFile(SiteModel):
+    """A video from the site's own media, played in the page."""
+
+    kind: Literal["file"] = Field(description="Always 'file'.")
+    media_id: Slug = Field(
+        description="The id of a video in media. It must have a poster: nothing loads before "
+        "the visitor presses play, so the poster is what the section shows."
+    )
+
+
+class VideoLink(SiteModel):
+    """A video on YouTube or Vimeo, opened on the provider's site.
+
+    The page holds only the local poster and a plain link: nothing from the
+    provider loads until the visitor follows it, in a new tab.
+    """
+
+    kind: Literal["link"] = Field(description="Always 'link'.")
+    url: VideoLinkUrl = Field(
+        description="The video's address on YouTube or Vimeo, in the provider's documented "
+        "form: https://www.youtube.com/watch?v=<id>, https://youtu.be/<id> or "
+        "https://vimeo.com/<number>."
+    )
+    poster_id: Slug = Field(
+        description="An image from media shown with a play button. The provider's own "
+        "thumbnail is never fetched."
+    )
+
+
+class VideoSection(_Section):
+    """One featured video: a promo, a tour of the shop, a chef at work.
+
+    It never plays by itself: a file plays only when the visitor presses
+    play, and a link opens the provider's page in a new tab.
+    """
+
+    type: Literal["video"]
+    layout: Literal["wide", "split"] = Field(
+        description="wide: the video across the content width, the heading and text above it. "
+        "split: the text beside the video (stacked on phones)."
+    )
+    heading: Fillable[Heading] | None = Field(default=None, description="The section heading.")
+    text: Fillable[ShortText] | None = Field(
+        default=None, description="A line or two about the video."
+    )
+    source: Annotated[VideoFile | VideoLink, Field(discriminator="kind")] = Field(
+        description="The video: a file from media, or a YouTube or Vimeo link."
+    )
+
+    def media_references(self) -> Iterator[MediaReference]:
+        """Yield the video file, or the link's poster."""
+        if isinstance(self.source, VideoFile):
+            yield MediaReference("source.media_id", self.source.media_id, VIDEO_ONLY)
+        else:
+            yield MediaReference("source.poster_id", self.source.poster_id, IMAGE_ONLY)
+
+
 class FaqItem(SiteModel):
     """One question and its answer."""
 
@@ -393,6 +452,7 @@ SECTION_TYPES: tuple[type[_Section], ...] = (
     LocationSection,
     PriceListSection,
     TeamSection,
+    VideoSection,
 )
 
 Section = Annotated[
@@ -409,7 +469,8 @@ Section = Annotated[
     | FaqSection
     | LocationSection
     | PriceListSection
-    | TeamSection,
+    | TeamSection
+    | VideoSection,
     Field(discriminator="type"),
 ]
 """Any section, told apart by its `type`."""

@@ -68,6 +68,7 @@ export const fullExample: SiteFile = {
     id: "clean",
     primary_colour: "#1a6fb5",
     accent_colour: "#F2A900",
+    motion: "lively",
   },
   primary_action: "quote",
   pages: [
@@ -293,6 +294,20 @@ export const fullExample: SiteFile = {
             },
           ],
         },
+        {
+          id: "van-video",
+          type: "video",
+          layout: "wide",
+          heading: "A look inside the van",
+          text: {
+            placeholder: true,
+            note: "Owner to supply a line about the van tour",
+          },
+          source: {
+            kind: "file",
+            media_id: "van-tour",
+          },
+        },
       ],
     },
   ],
@@ -329,6 +344,11 @@ export const fullExample: SiteFile = {
       width: 1920,
       height: 1080,
       poster_id: "van-photo",
+      captions: {
+        storage_key: "examples/fictional-falls/van-tour.en.vtt",
+        language: "en",
+        label: "English",
+      },
     },
     {
       id: "member-ada",

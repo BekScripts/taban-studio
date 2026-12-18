@@ -5,7 +5,14 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictInt
 
 from solise_domain.site_file._base import SiteModel
-from solise_domain.site_file._types import AltText, Slug, StorageKey
+from solise_domain.site_file._types import (
+    AltText,
+    CaptionsKey,
+    Label,
+    LanguageTag,
+    Slug,
+    StorageKey,
+)
 
 
 class ImageAsset(SiteModel):
@@ -21,6 +28,19 @@ class ImageAsset(SiteModel):
     height: StrictInt = Field(gt=0, description="Height in pixels, a whole number.")
 
 
+class Captions(SiteModel):
+    """A captions file for a video, in WebVTT."""
+
+    storage_key: CaptionsKey = Field(
+        description="Relative key of the .vtt file in file storage, such as "
+        "clients/acme/tour.en.vtt."
+    )
+    language: LanguageTag = Field(description="The captions' language, such as en or en-US.")
+    label: Label = Field(
+        description="The name the player's captions menu shows, such as 'English'."
+    )
+
+
 class VideoAsset(SiteModel):
     """A video, optionally with a poster image shown before it plays."""
 
@@ -34,6 +54,11 @@ class VideoAsset(SiteModel):
     height: StrictInt = Field(gt=0, description="Height in pixels, a whole number.")
     poster_id: Slug | None = Field(
         default=None, description="The id of an image asset shown before the video plays."
+    )
+    captions: Captions | None = Field(
+        default=None,
+        description="Captions for the video. Offered wherever it plays, off until the viewer "
+        "turns them on.",
     )
 
 

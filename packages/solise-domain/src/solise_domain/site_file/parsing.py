@@ -18,6 +18,9 @@ _FILLABLE_TAGS = frozenset({VALUE_TAG, PLACEHOLDER_TAG})
 # index (sections[2].hero.layout). Some are also field names (business.about),
 # so they are dropped only in that position.
 _INDEXED_UNION_TAGS = frozenset({*SECTION_LAYOUTS, "image", "video"})
+# A video section's `source` is a union told apart by `kind`: its tag follows
+# the field name (sections[2].source.link.url).
+_FIELD_UNION_TAGS: dict[str, frozenset[str]] = {"source": frozenset({"file", "link"})}
 
 
 def parse_site_file(data: Mapping[str, object]) -> SiteFile:
@@ -63,8 +66,10 @@ def format_location(loc: Sequence[int | str]) -> str:
     path = ""
     previous: int | str | None = None
     for segment in loc:
-        is_tag = segment in _FILLABLE_TAGS or (
-            isinstance(previous, int) and segment in _INDEXED_UNION_TAGS
+        is_tag = (
+            segment in _FILLABLE_TAGS
+            or (isinstance(previous, int) and segment in _INDEXED_UNION_TAGS)
+            or (isinstance(previous, str) and segment in _FIELD_UNION_TAGS.get(previous, ()))
         )
         previous = segment
         if is_tag:

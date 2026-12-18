@@ -29,6 +29,8 @@ const validate = ajv.compile(readJson("site-file.schema.json") as object);
 // Invalid samples the JSON Schema rejects.
 const SCHEMA_RULES = [
   "bad-colour.json",
+  "captions-bad-language.json",
+  "captions-not-vtt.json",
   "booking-url-not-https.json",
   "highlights-too-few.json",
   "highlights-too-many.json",
@@ -49,8 +51,10 @@ const SCHEMA_RULES = [
   "unknown-field.json",
   "unknown-icon.json",
   "unknown-kind.json",
+  "unknown-motion.json",
   "unknown-schema-version.json",
   "unknown-theme.json",
+  "video-link-not-a-provider.json",
 ];
 // One gap in "integer": JSON.parse turns 800.0 into 800, so ajv accepts a
 // whole number written with a decimal point. Python rejects it (StrictInt).
@@ -64,6 +68,7 @@ const SCHEMA_RULES = [
 // - booking as primary action, or a booking section, needs business.booking_url
 // - a primary colour override must reach 4.5:1 against the theme's background
 //   and surface
+// - a video section's file must be a video with a poster
 const PYTHON_ONLY = [
   "address-missing-at-location.json",
   "location-on-site.json",
@@ -80,6 +85,8 @@ const PYTHON_ONLY = [
   "unknown-media-in-page.json",
   "unknown-media-in-section.json",
   "unknown-poster-in-video.json",
+  "video-file-without-poster.json",
+  "video-section-image-media.json",
 ];
 
 describe("valid samples", () => {
@@ -124,7 +131,7 @@ describe("generated types", () => {
 
     const types = new Set(sections.map((section) => section.type));
 
-    expect(types.size).toBe(14);
+    expect(types.size).toBe(15);
   });
 });
 

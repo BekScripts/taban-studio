@@ -22,6 +22,15 @@ COUNTRY_PATTERN = r"^[A-Z]{2}$"
 # Python agree, and so there is nothing for a regex engine to disagree about.
 _KEY_SEGMENT = r"([a-z0-9_-][a-z0-9._-]*|\.[a-z0-9_-][a-z0-9._-]*|\.\.[a-z0-9._-]+)"
 STORAGE_KEY_PATTERN = rf"^{_KEY_SEGMENT}(/{_KEY_SEGMENT})*$"
+CAPTIONS_KEY_PATTERN = rf"^({_KEY_SEGMENT}/)*[a-z0-9_-][a-z0-9._-]*\.vtt$"
+LANGUAGE_TAG_PATTERN = r"^[a-z]{2,3}(-[A-Z]{2})?$"
+# Only the providers' documented addresses for one video, so the section can
+# name the provider and nothing else is ever linked from a video section.
+VIDEO_LINK_PATTERN = (
+    r"^(https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}"
+    r"|https://youtu\.be/[A-Za-z0-9_-]{11}"
+    r"|https://vimeo\.com/[0-9]{6,12})$"
+)
 
 PATTERN_HINTS: dict[str, str] = {
     SLUG_PATTERN: "lowercase letters, digits and single hyphens, for example 'drain-cleaning'",
@@ -38,6 +47,15 @@ PATTERN_HINTS: dict[str, str] = {
         "a relative storage key: lowercase letters, digits, '.', '_' and '-' in segments"
         " joined by '/', with no '.' or '..' segment and no leading or trailing '/',"
         " for example clients/acme/van.jpg"
+    ),
+    CAPTIONS_KEY_PATTERN: (
+        "a relative storage key for a WebVTT file, ending in .vtt, for example"
+        " clients/acme/tour.en.vtt"
+    ),
+    LANGUAGE_TAG_PATTERN: "a language code, for example en or en-US",
+    VIDEO_LINK_PATTERN: (
+        "a YouTube or Vimeo address for one video: https://www.youtube.com/watch?v=<id>,"
+        " https://youtu.be/<id> or https://vimeo.com/<number>"
     ),
 }
 """A plain-language description of each pattern, used in error messages."""
@@ -61,6 +79,9 @@ Note = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 AltText = Annotated[str, StringConstraints(min_length=1, max_length=250)]
 ShortText = Annotated[str, StringConstraints(min_length=1, max_length=300)]
 StorageKey = Annotated[str, StringConstraints(pattern=STORAGE_KEY_PATTERN, max_length=300)]
+CaptionsKey = Annotated[str, StringConstraints(pattern=CAPTIONS_KEY_PATTERN, max_length=300)]
+LanguageTag = Annotated[str, StringConstraints(pattern=LANGUAGE_TAG_PATTERN)]
+VideoLinkUrl = Annotated[str, StringConstraints(pattern=VIDEO_LINK_PATTERN, max_length=2048)]
 LongText = Annotated[str, StringConstraints(min_length=1, max_length=2000)]
 Price = Annotated[str, StringConstraints(min_length=1, max_length=24)]
 """A price as the business writes it: '$14', 'from $45', 'Market price'."""

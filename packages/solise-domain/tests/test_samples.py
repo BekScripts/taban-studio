@@ -34,6 +34,12 @@ EXPECTED_ERRORS: dict[str, tuple[str, ...]] = {
     "price-group-too-many-items": ("pages[0].sections[1].groups[0].items", "at most 40 items"),
     "price-list-too-many-groups": ("pages[0].sections[1].groups", "at most 12 items"),
     "price-too-long": ("pages[0].sections[1].groups[0].items[0].price", "at most 24 characters"),
+    "captions-bad-language": ("media[1].captions.language", "a language code"),
+    "captions-not-vtt": ("media[1].captions.storage_key", "ending in .vtt"),
+    "unknown-motion": ("theme.motion", "'wild' is not allowed here"),
+    "video-file-without-poster": ("pages[0].sections[1].source.media_id", "has no poster"),
+    "video-link-not-a-provider": ("pages[0].sections[1].source.url", "a YouTube or Vimeo address"),
+    "video-section-image-media": ("pages[0].sections[1].source.media_id", "needs video"),
     "team-bio-too-long": ("pages[0].sections[1].members[0].bio", "at most 300 characters"),
     "team-no-members": ("pages[0].sections[1].members", "at least 1 item"),
     "team-too-many-members": ("pages[0].sections[1].members", "at most 24 items"),
@@ -127,6 +133,9 @@ def test_finds_exactly_the_placeholders_in_the_full_sample() -> None:
         PlaceholderLocation(
             "pages[1].sections[6].members[1].bio", "Owner to supply a line about Bo"
         ),
+        PlaceholderLocation(
+            "pages[1].sections[7].text", "Owner to supply a line about the van tour"
+        ),
     ]
 
 
@@ -135,4 +144,4 @@ def test_full_sample_uses_every_section_type() -> None:
 
     types = {section["type"] for page in data["pages"] for section in page["sections"]}
 
-    assert len(types) == 14
+    assert len(types) == 15

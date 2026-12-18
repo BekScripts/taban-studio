@@ -99,6 +99,12 @@ Besides each field's own type, a site file is rejected when:
   that is not in `media`, or names a video where an image is needed;
 - `primary_action` is `booking`, or any page has a `booking` section, and
   `business.booking_url` is not set;
+- `primary_action` is `order` and `business.order_url` is not set;
+- `business.serves` is `at_location` or `both` and `business.address` is not
+  set, or it is `on_site` or `both` and `business.service_areas` is empty;
+- a `location` section is used when `business.serves` is `on_site`, or when
+  `business.address` is not set;
+- a `video` section's file is a video with no `poster_id`;
 - `theme.primary_colour` has a contrast ratio under 4.5:1 against the theme's
   `background` or `surface` (see [Themes](themes.md)).
 
