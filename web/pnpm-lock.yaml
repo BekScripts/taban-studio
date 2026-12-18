@@ -35,6 +35,9 @@ importers:
 
   apps/builder:
     dependencies:
+      '@solise/headless-chrome':
+        specifier: workspace:*
+        version: link:../../packages/headless-chrome
       '@solise/sections':
         specifier: workspace:*
         version: link:../../packages/sections
