@@ -90,7 +90,8 @@ Task 1.9 is the worked example of a change that keeps the version: a new
 section (`video`), a new optional field (`captions` on a video), and
 `theme.motion`, which is optional and means `none` when absent. Had an
 absent `motion` meant `subtle`, every existing file would have started
-moving when rebuilt: a change of meaning, and a new version.
+moving when rebuilt: a change of meaning, and a new version. Task 1.10 kept it too: an optional `booking_url` on a team member, and a
+video link pattern that accepts more forms, which loosens a constraint.
 
 Ask: **would a file that is valid today become invalid, or change meaning?**
 

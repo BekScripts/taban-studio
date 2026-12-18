@@ -63,6 +63,24 @@
       "muted_text": "#4a5567",
       "on_accent": "#ffffff",
       "on_primary": "#ffffff",
+      "primary": "#1e4fb8",
+      "surface": "#f1f4f8",
+      "text": "#16202e"
+    },
+    "name": "sample video-links.json",
+    "theme": {
+      "id": "clean",
+      "motion": "subtle"
+    }
+  },
+  {
+    "colours": {
+      "accent": "#c2410c",
+      "background": "#ffffff",
+      "border": "#8590a2",
+      "muted_text": "#4a5567",
+      "on_accent": "#ffffff",
+      "on_primary": "#ffffff",
       "primary": "#000000",
       "surface": "#f1f4f8",
       "text": "#16202e"

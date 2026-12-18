@@ -1,0 +1,166 @@
+{
+  "schema_version": 2,
+  "business": {
+    "name": "Fictional Falls Plumbing Co.",
+    "trade": "plumber",
+    "kind": "trade",
+    "serves": "on_site",
+    "tagline": "Leaks fixed, drains cleared, no fuss.",
+    "about": "A fictional plumbing business used to test the Solise Digitals site file.",
+    "phone": "+15555550142",
+    "lead_email": "leads@example.com",
+    "service_areas": [
+      "Fictional Falls"
+    ],
+    "hours": {
+      "periods": [
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "tue",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "wed",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "thu",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "fri",
+          "opens": "08:00",
+          "closes": "16:00"
+        }
+      ]
+    }
+  },
+  "theme": {
+    "id": "clean",
+    "motion": "subtle"
+  },
+  "primary_action": "call",
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Fictional Falls Plumbing Co.",
+        "description": "A fictional plumber in Fictional Falls, used as a test fixture."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Plumbing help in Fictional Falls"
+        },
+        {
+          "id": "youtube-watch",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: youtube watch",
+          "source": {
+            "kind": "link",
+            "url": "https://www.youtube.com/watch?v=FICTIONAL01&si=FiCtIoN-al_1&t=42s",
+            "poster_id": "film-poster"
+          }
+        },
+        {
+          "id": "youtube-short-link",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: youtube short link",
+          "source": {
+            "kind": "link",
+            "url": "https://youtu.be/FICTIONAL01?si=FiCtIoNal1&t=1m30s",
+            "poster_id": "film-poster"
+          }
+        },
+        {
+          "id": "youtube-shorts",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: youtube shorts",
+          "source": {
+            "kind": "link",
+            "url": "https://www.youtube.com/shorts/FICTIONAL01?si=FiCtIoNal1",
+            "poster_id": "film-poster"
+          }
+        },
+        {
+          "id": "vimeo-unlisted",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: vimeo unlisted",
+          "source": {
+            "kind": "link",
+            "url": "https://vimeo.com/100000001/abc123def4",
+            "poster_id": "film-poster"
+          }
+        },
+        {
+          "id": "instagram-post",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: instagram post",
+          "source": {
+            "kind": "link",
+            "url": "https://www.instagram.com/p/FiCtIoNaL1/",
+            "poster_id": "film-poster"
+          }
+        },
+        {
+          "id": "instagram-reel",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: instagram reel",
+          "source": {
+            "kind": "link",
+            "url": "https://www.instagram.com/reel/FiCtIoNaL1/?igsh=ZmljdGlvbmFs",
+            "poster_id": "film-poster"
+          }
+        },
+        {
+          "id": "tiktok-video",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: tiktok video",
+          "source": {
+            "kind": "link",
+            "url": "https://www.tiktok.com/@fictional.falls/video/7000000000000000001",
+            "poster_id": "film-poster"
+          }
+        },
+        {
+          "id": "tiktok-short-link",
+          "type": "video",
+          "layout": "wide",
+          "heading": "Watch: tiktok short link",
+          "source": {
+            "kind": "link",
+            "url": "https://vm.tiktok.com/ZMFiCtIoN/",
+            "poster_id": "film-poster"
+          }
+        }
+      ]
+    }
+  ],
+  "media": [
+    {
+      "id": "film-poster",
+      "kind": "image",
+      "storage_key": "examples/fictional-falls/film.jpg",
+      "alt": "A plumber at work",
+      "width": 1280,
+      "height": 720
+    }
+  ]
+}

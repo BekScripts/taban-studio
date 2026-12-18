@@ -1,8 +1,17 @@
 import type { ReactNode } from "react";
 import type { BookingSection } from "@solise/site-types";
 
-import { Button, Heading, Icon, Section, Text } from "../blocks/index.ts";
+import {
+  Button,
+  Heading,
+  Icon,
+  Section,
+  Text,
+  useTone,
+} from "../blocks/index.ts";
+import { bookingPanelDocument } from "../booking-panel.ts";
 import { useRenderState } from "../context.tsx";
+import { otherTone } from "../tones.ts";
 import { Fill } from "../fill.tsx";
 import { actionLabel } from "../labels.ts";
 
@@ -13,18 +22,22 @@ import { actionLabel } from "../labels.ts";
  *
  * - `button`: a centred heading, intro and button that goes to the booking
  *   page.
- * - `embed`: the booking page in a frame at least 600px tall, and under it,
- *   always, a link that opens the booking page in a new tab. A provider can
- *   refuse to be framed, and a frame is cramped on a phone, so the link is
- *   never left out. The frame is not sandboxed: a booking page needs its own
- *   scripts.
+ * - `embed`: a frame at least 600px tall that loads nothing by itself: it
+ *   holds a panel, in the other tone, with a "Show the booking calendar"
+ *   button, a plain link that loads the booking page into the same frame
+ *   when the visitor follows it (ADR 0016). Under it, always, a link that
+ *   opens the booking page in a new tab: a provider can refuse to be
+ *   framed, and a frame is cramped on a phone. The frame is not sandboxed:
+ *   a booking page needs its own scripts.
  */
 export function Booking({
   section,
 }: {
   readonly section: BookingSection;
 }): ReactNode {
-  const { business } = useRenderState().site;
+  const { site, context } = useRenderState();
+  const { business } = site;
+  const tone = otherTone(useTone());
   const button = section.layout === "button";
   return (
     <Section section={section}>
@@ -59,10 +72,15 @@ export function Booking({
               ) : (
                 <>
                   <iframe
-                    src={url}
+                    srcDoc={bookingPanelDocument(
+                      site,
+                      url,
+                      tone,
+                      context.resolveFont,
+                    )}
+                    data-booking-frame=""
                     title={`Online booking for ${business.name}`}
-                    loading="lazy"
-                    className="min-h-embed w-full rounded-large border border-border bg-background"
+                    className="min-h-embed w-full rounded-large border border-border"
                   />
                   <a
                     href={url}

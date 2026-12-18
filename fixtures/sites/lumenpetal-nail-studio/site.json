@@ -250,19 +250,22 @@
               "name": "Odalys Brightwater",
               "role": "Owner and nail artist",
               "bio": "Opened the studio and paints most of the hand-drawn designs.",
-              "photo_id": "team-odalys"
+              "photo_id": "team-odalys",
+              "booking_url": "https://booking.example/lumenpetal-nail-studio/odalys"
             },
             {
               "name": "Fenella Rook",
               "role": "Nail technician",
               "bio": "Looks after most of our pedicures and is happy to talk a design through first.",
-              "photo_id": "team-fenella"
+              "photo_id": "team-fenella",
+              "booking_url": "https://booking.example/lumenpetal-nail-studio/fenella"
             },
             {
               "name": "Juniper Ashby",
               "role": "Nail technician",
               "bio": "Does much of our gel and extension work.",
-              "photo_id": "team-juniper"
+              "photo_id": "team-juniper",
+              "booking_url": "https://booking.example/lumenpetal-nail-studio/juniper"
             }
           ]
         },

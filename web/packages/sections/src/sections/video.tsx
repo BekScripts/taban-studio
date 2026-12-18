@@ -13,13 +13,24 @@ import {
 } from "../blocks/index.ts";
 import { useRenderState } from "../context.tsx";
 
-/** The provider a video link goes to, by its address. */
-export function providerName(url: string): "YouTube" | "Vimeo" {
-  return new URL(url).hostname.endsWith("vimeo.com") ? "Vimeo" : "YouTube";
+/** The providers a video link may go to. */
+export type VideoProvider = "YouTube" | "Vimeo" | "Instagram" | "TikTok";
+
+/**
+ * The provider a video link goes to, by its host. The site file accepts
+ * only these providers' documented addresses, so every link has one.
+ */
+export function providerName(url: string): VideoProvider {
+  const host = new URL(url).hostname;
+  if (host.endsWith("vimeo.com")) return "Vimeo";
+  if (host.endsWith("instagram.com")) return "Instagram";
+  if (host.endsWith("tiktok.com")) return "TikTok";
+  return "YouTube";
 }
 
 /**
- * A YouTube or Vimeo video as its local poster under a play button: one
+ * A YouTube, Vimeo, Instagram or TikTok video as its local poster under a
+ * play button: one
  * plain link that opens the provider's page in a new tab. Nothing from the
  * provider loads on this page, before or after the tap.
  */
@@ -98,8 +109,8 @@ function Player({
 /**
  * One featured video, which never plays by itself. A file from the site's
  * media plays in the browser's own player when the visitor presses play
- * (`preload="none"`, with its poster and any captions). A YouTube or Vimeo
- * link is the local poster with a play button, opening the provider's page
+ * (`preload="none"`, with its poster and any captions). A YouTube, Vimeo,
+ * Instagram or TikTok link is the local poster with a play button, opening the provider's page
  * in a new tab: nothing from the provider loads here.
  *
  * - `wide`: the heading and text in a centred column, the video across the

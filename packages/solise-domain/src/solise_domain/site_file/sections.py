@@ -15,6 +15,7 @@ from solise_domain.site_file._base import SiteModel
 from solise_domain.site_file._types import (
     Duration,
     Heading,
+    HttpsUrl,
     LongText,
     Price,
     ShortText,
@@ -336,6 +337,11 @@ class TeamMember(SiteModel):
         description="A photo of them, cropped square. Shown only when every member in the "
         "section has one.",
     )
+    booking_url: HttpsUrl | None = Field(
+        default=None,
+        description="Their own booking page, where customers book with them. Shown as a "
+        "button only when every member in the section has one.",
+    )
 
 
 class TeamSection(_Section):
@@ -375,7 +381,7 @@ class VideoFile(SiteModel):
 
 
 class VideoLink(SiteModel):
-    """A video on YouTube or Vimeo, opened on the provider's site.
+    """A video on YouTube, Vimeo, Instagram or TikTok, opened on the provider's site.
 
     The page holds only the local poster and a plain link: nothing from the
     provider loads until the visitor follows it, in a new tab.
@@ -383,9 +389,11 @@ class VideoLink(SiteModel):
 
     kind: Literal["link"] = Field(description="Always 'link'.")
     url: VideoLinkUrl = Field(
-        description="The video's address on YouTube or Vimeo, in the provider's documented "
-        "form: https://www.youtube.com/watch?v=<id>, https://youtu.be/<id> or "
-        "https://vimeo.com/<number>."
+        description="The video's address, as the provider's share button gives it: YouTube "
+        "(youtube.com/watch?v=<id>, youtu.be/<id> or youtube.com/shorts/<id>, with its si "
+        "or t parameter), Vimeo (vimeo.com/<number>, or vimeo.com/<number>/<hash> when "
+        "unlisted), Instagram (instagram.com/p/<code> or /reel/<code>) or TikTok "
+        "(tiktok.com/@<account>/video/<number> or vm.tiktok.com/<code>)."
     )
     poster_id: Slug = Field(
         description="An image from media shown with a play button. The provider's own "
@@ -410,7 +418,7 @@ class VideoSection(_Section):
         default=None, description="A line or two about the video."
     )
     source: Annotated[VideoFile | VideoLink, Field(discriminator="kind")] = Field(
-        description="The video: a file from media, or a YouTube or Vimeo link."
+        description="The video: a file from media, or a YouTube, Vimeo, Instagram or TikTok link."
     )
 
     def media_references(self) -> Iterator[MediaReference]:

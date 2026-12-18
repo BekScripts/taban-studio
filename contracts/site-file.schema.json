@@ -2157,6 +2157,20 @@
           "default": null,
           "description": "A few sentences about them, from the business or the person. No invented qualifications or years of experience."
         },
+        "booking_url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "pattern": "^https://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Their own booking page, where customers book with them. Shown as a button only when every member in the section has one."
+        },
         "name": {
           "description": "The person's name, as the business gives it.",
           "oneOf": [
@@ -2458,7 +2472,7 @@
     },
     "VideoLink": {
       "additionalProperties": false,
-      "description": "A video on YouTube or Vimeo, opened on the provider's site.\n\nThe page holds only the local poster and a plain link: nothing from the\nprovider loads until the visitor follows it, in a new tab.",
+      "description": "A video on YouTube, Vimeo, Instagram or TikTok, opened on the provider's site.\n\nThe page holds only the local poster and a plain link: nothing from the\nprovider loads until the visitor follows it, in a new tab.",
       "properties": {
         "kind": {
           "const": "link",
@@ -2472,9 +2486,9 @@
           "type": "string"
         },
         "url": {
-          "description": "The video's address on YouTube or Vimeo, in the provider's documented form: https://www.youtube.com/watch?v=<id>, https://youtu.be/<id> or https://vimeo.com/<number>.",
+          "description": "The video's address, as the provider's share button gives it: YouTube (youtube.com/watch?v=<id>, youtu.be/<id> or youtube.com/shorts/<id>, with its si or t parameter), Vimeo (vimeo.com/<number>, or vimeo.com/<number>/<hash> when unlisted), Instagram (instagram.com/p/<code> or /reel/<code>) or TikTok (tiktok.com/@<account>/video/<number> or vm.tiktok.com/<code>).",
           "maxLength": 2048,
-          "pattern": "^(https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}|https://youtu\\.be/[A-Za-z0-9_-]{11}|https://vimeo\\.com/[0-9]{6,12})$",
+          "pattern": "^(https://(www\\.)?youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}(&(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?|si=[A-Za-z0-9_-]{1,64}))*|https://youtu\\.be/[A-Za-z0-9_-]{11}(\\?(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?|si=[A-Za-z0-9_-]{1,64})(&(t=[0-9]+[hms]?([0-9]+[ms])?([0-9]+s)?|si=[A-Za-z0-9_-]{1,64}))*)?|https://(www\\.)?youtube\\.com/shorts/[A-Za-z0-9_-]{11}(\\?si=[A-Za-z0-9_-]{1,64})?|https://vimeo\\.com/[0-9]{6,12}(/[0-9a-f]{6,20})?|https://(www\\.)?instagram\\.com/(p|reel)/[A-Za-z0-9_-]{5,40}/?(\\?igsh=[A-Za-z0-9=_-]{1,64})?|https://(www\\.)?tiktok\\.com/@[A-Za-z0-9._]{2,24}/video/[0-9]{8,24}|https://vm\\.tiktok\\.com/[A-Za-z0-9]{5,16}/?)$",
           "type": "string"
         }
       },
@@ -2531,7 +2545,7 @@
           "type": "string"
         },
         "source": {
-          "description": "The video: a file from media, or a YouTube or Vimeo link.",
+          "description": "The video: a file from media, or a YouTube, Vimeo, Instagram or TikTok link.",
           "discriminator": {
             "mapping": {
               "file": "#/$defs/VideoFile",

@@ -149,8 +149,20 @@ interface PageMeasure {
   readonly moving: boolean;
   /** Whether the page carries the hero video script (ADR 0015). */
   readonly heroVideo: boolean;
-  /** The frames the page draws on purpose: the booking embed. */
-  readonly frames: readonly string[];
+  /** How many booking frames the page has (ADR 0016). */
+  readonly bookingFrames: number;
+}
+
+/** The booking frame before and after a tap on its button. */
+interface BookingMeasure {
+  /** Whether the panel's button was found, tap-sized, in the frame. */
+  readonly found: boolean;
+  /** Requests to the booking page's host before the tap. */
+  readonly before: number;
+  /** Whether the frame asked for the booking page after the tap. */
+  readonly loadedAfter: boolean;
+  /** Whether the new-tab link stayed on the page. */
+  readonly fallback: boolean;
 }
 
 /** What scrolling a page with motion through, top to bottom, found. */
@@ -307,7 +319,7 @@ class Tab {
         }).length,
         moving: document.querySelector(".motion-subtle, .motion-lively, .motion-parallax") !== null,
         heroVideo: document.querySelector("script[data-hero-video]") !== null,
-        frames: [...document.querySelectorAll("iframe")].map((frame) => frame.src),
+        bookingFrames: document.querySelectorAll("iframe[data-booking-frame]").length,
       }))`,
       awaitPromise: true,
       returnByValue: true,
@@ -507,6 +519,77 @@ class Tab {
    * pauses it and relabels it, with its focus outline drawn; Space plays it
    * again.
    */
+  /**
+   * The booking embed on a phone: the frame is scrolled into view and left a
+   * moment, and nothing may be asked of the booking page's host; then its
+   * button, inside the frame, is tapped, and the frame must ask for the
+   * booking page. The new-tab link must be there throughout.
+   */
+  async measureBookingTap(url: string): Promise<BookingMeasure> {
+    await this.#load(url, 375, 800);
+    interface Panel {
+      x: number;
+      y: number;
+      href: string;
+      tapSized: boolean;
+      fallback: boolean;
+    }
+    const panel = await this.#evaluate<Panel | null>(`(async () => {
+      const frame = document.querySelector("iframe[data-booking-frame]");
+      if (!frame) return "null";
+      frame.scrollIntoView({ block: "center" });
+      await new Promise((done) => setTimeout(done, 800));
+      const button = frame.contentDocument?.querySelector("a");
+      if (!button) return "null";
+      const outer = frame.getBoundingClientRect();
+      const inner = button.getBoundingClientRect();
+      const fallback = [...document.querySelectorAll("a")].some((link) =>
+        link.textContent.includes("Open booking in a new tab") && link.href === button.href);
+      return JSON.stringify({
+        x: outer.left + frame.clientLeft + inner.left + inner.width / 2,
+        y: outer.top + frame.clientTop + inner.top + inner.height / 2,
+        href: button.href,
+        tapSized: inner.width >= 44 && inner.height >= 44,
+        fallback,
+      });
+    })()`);
+    if (panel === null) {
+      return { found: false, before: 0, loadedAfter: false, fallback: false };
+    }
+    const host = new URL(panel.href).host;
+    const before = this.takeRequests().filter(
+      (address) => address.startsWith("http") && new URL(address).host === host,
+    ).length;
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await this.send("Input.dispatchMouseEvent", {
+        type,
+        x: panel.x,
+        y: panel.y,
+        button: "left",
+        clickCount: 1,
+      });
+    }
+    let loadedAfter = false;
+    for (let attempt = 0; attempt < 30 && !loadedAfter; attempt += 1) {
+      await sleep(100);
+      const frameLeft = await this.#evaluate<boolean>(
+        `JSON.stringify((() => { try { return document.querySelector("iframe[data-booking-frame]").contentDocument?.URL !== "about:srcdoc"; } catch { return true; } })())`,
+      );
+      const asked = this.#requests.some((address) =>
+        address.startsWith(panel.href),
+      );
+      loadedAfter = frameLeft || asked;
+    }
+    // What the frame asks for after the tap was asked for by the visitor.
+    this.takeRequests();
+    return {
+      found: panel.tapSized,
+      before,
+      loadedAfter,
+      fallback: panel.fallback,
+    };
+  }
+
   async measureHeroVideo(url: string): Promise<HeroVideoMeasure | null> {
     await this.#load(url, 375, 667);
     const state = `(() => {
@@ -680,6 +763,8 @@ interface Tally {
   unsupportedNotFaked: number;
   heroChecked: number;
   heroFailed: number;
+  bookingChecked: number;
+  bookingFailed: number;
 }
 
 function emptyTally(): Tally {
@@ -711,6 +796,8 @@ function emptyTally(): Tally {
     unsupportedNotFaked: 0,
     heroChecked: 0,
     heroFailed: 0,
+    bookingChecked: 0,
+    bookingFailed: 0,
   };
 }
 
@@ -817,13 +904,12 @@ async function checkPage(
   // Motion, reduced motion, no support and the hero video script, on the
   // pages that have them; and every request, on every page.
   const sample = [...byWidth.values()][0];
-  const embeds = new Set(sample?.frames ?? []);
+  // Before any tap, a page asks no other host for anything (ADR 0016).
   const offsite = (requests: readonly string[]): string[] =>
     requests.filter(
       (address) =>
         !address.startsWith(`${origin}/`) &&
-        !/^(data|blob|about):/.test(address) &&
-        !embeds.has(address),
+        !/^(data|blob|about):/.test(address),
     );
   const outside = offsite(tab.takeRequests());
   const motion: string[] = [];
@@ -894,6 +980,20 @@ async function checkPage(
     if (!works) tally.heroFailed += 1;
     motion.push(
       `hero video: ${works ? "plays after load, Enter pauses, Space plays" : `NOT WORKING ${JSON.stringify(hero)}`}`,
+    );
+  }
+  if ((sample?.bookingFrames ?? 0) > 0) {
+    outside.push(...offsite(tab.takeRequests()));
+    const booking = await tab.measureBookingTap(url);
+    tally.bookingChecked += 1;
+    const works =
+      booking.found &&
+      booking.before === 0 &&
+      booking.loadedAfter &&
+      booking.fallback;
+    if (!works) tally.bookingFailed += 1;
+    motion.push(
+      `booking frame: ${works ? "nothing asked of the provider before the tap, the calendar asked for after it" : `NOT WORKING ${JSON.stringify(booking)}`}`,
     );
   }
   tally.offsite += outside.length;
@@ -1074,16 +1174,18 @@ async function main(argv: readonly string[]): Promise<number> {
     unsupportedNotFaked,
     heroChecked,
     heroFailed,
+    bookingChecked,
+    bookingFailed,
   } = total;
   const motionFaults =
     motionUnfinished + motionAtLoad + motionNested + motionFirstOrShell;
   if (offsite > 0) {
     console.error(
-      `check-reflow: ${String(offsite)} requests went to another host. A page may load only its own files, and its booking embed.`,
+      `check-reflow: ${String(offsite)} requests went to another host before any tap. A page may load only its own files until the visitor taps.`,
     );
   } else {
     console.log(
-      "check-reflow: no page asked any other host for anything, but its booking embed.",
+      "check-reflow: no page asked any other host for anything before a tap.",
     );
   }
   if (motionFaults > 0) {
@@ -1105,6 +1207,15 @@ async function main(argv: readonly string[]): Promise<number> {
   } else if (stillPages > 0) {
     console.log(
       `check-reflow: with reduced motion, and without scroll-timeline support, nothing moves or fades on ${String(stillPages)} pages, and no hero video plays or loads.`,
+    );
+  }
+  if (bookingFailed > 0) {
+    console.error(
+      `check-reflow: the booking frame failed on ${String(bookingFailed)} of ${String(bookingChecked)} pages: it must ask the provider for nothing before its button is tapped, and for the calendar after.`,
+    );
+  } else if (bookingChecked > 0) {
+    console.log(
+      `check-reflow: on ${String(bookingChecked)} pages the booking frame asked the provider for nothing until its button was tapped, then for the calendar, with the new-tab link on the page throughout.`,
     );
   }
   if (heroFailed > 0) {
@@ -1182,7 +1293,8 @@ async function main(argv: readonly string[]): Promise<number> {
     motionFaults > 0 ||
     reducedMoving + reducedVideo + unsupportedMoving + unsupportedNotFaked >
       0 ||
-    heroFailed > 0
+    heroFailed > 0 ||
+    bookingFailed > 0
     ? 1
     : 0;
 }

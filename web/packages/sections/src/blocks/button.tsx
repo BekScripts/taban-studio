@@ -23,12 +23,19 @@ export interface ButtonProps {
    * external-link icon.
    */
   readonly external?: boolean;
+  /**
+   * The accessible name, when it must say more than the words shown (a
+   * person's full name). It must begin with those words.
+   */
+  readonly label?: string;
+  /** Less padding at the sides, for a button in a narrow card. */
+  readonly compact?: boolean;
 }
 
 export type ButtonVariant = "primary" | "secondary" | "inverse" | "scrim";
 
 const SHARED =
-  "lift inline-flex min-h-tap min-w-tap items-center justify-center gap-2 rounded-button border px-5 py-2 text-center no-underline";
+  "lift inline-flex min-h-tap min-w-tap items-center justify-center gap-2 rounded-button border py-2 text-center no-underline";
 
 const VARIANTS: Readonly<Record<ButtonVariant, string>> = {
   primary: `${SHARED} border-button-border bg-button-background text-button-text`,
@@ -48,8 +55,11 @@ export function Button({
   variant = "primary",
   full = false,
   external = false,
+  label,
+  compact = false,
 }: ButtonProps): ReactNode {
-  const classes = full ? `${VARIANTS[variant]} w-full` : VARIANTS[variant];
+  const padded = `${VARIANTS[variant]} ${compact ? "px-3" : "px-5"}`;
+  const classes = full ? `${padded} w-full` : padded;
   if (href === undefined) {
     return (
       <button type="submit" className={`${classes} cursor-pointer`}>
@@ -63,6 +73,7 @@ export function Button({
       className={classes}
       target={external ? "_blank" : undefined}
       rel={external ? "noopener noreferrer" : undefined}
+      aria-label={label}
     >
       {children}
       {external ? <Icon name="external-link" /> : null}

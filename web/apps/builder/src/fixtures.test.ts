@@ -167,14 +167,27 @@ describe.each(slugs)("%s", (slug) => {
 
   it("loads nothing from another host: every source, poster and track is the site's own", () => {
     for (const [file, doc] of pages) {
-      // The one exception, approved with the booking section: its embed is
-      // the business's own booking page, in a lazy frame.
+      // A booking frame has no address of its own: it holds a panel, and
+      // loads the booking page only when the visitor follows its button.
       for (const frame of doc.querySelectorAll("iframe")) {
-        expect(frame.getAttribute("src"), file).toBe(site.business.booking_url);
-        expect(frame.getAttribute("loading"), file).toBe("lazy");
+        expect(frame.hasAttribute("src"), file).toBe(false);
+        const panel = new DOMParser().parseFromString(
+          frame.getAttribute("srcdoc") ?? "",
+          "text/html",
+        );
+        expect(
+          panel.querySelector("[src], script, link, iframe"),
+          file,
+        ).toBeNull();
+        expect(panel.querySelector("a")?.getAttribute("href"), file).toBe(
+          site.business.booking_url,
+        );
+        expect(panel.querySelector("a")?.getAttribute("target"), file).toBe(
+          "_self",
+        );
       }
       for (const element of doc.querySelectorAll(
-        "img, video, source, track, script, link",
+        "img, video, source, track, script, link, iframe",
       )) {
         for (const name of ["src", "poster"]) {
           const address = element.getAttribute(name);

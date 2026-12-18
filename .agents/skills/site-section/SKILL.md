@@ -396,6 +396,15 @@ would claim a service the site file does not, so it is not in the table. A
 quote button is "Get a quote" for every kind. Add a label only when it
 describes the action the site file already names.
 
+A team member's own booking button comes from `personBookingLabel(kind,
+name)`: "Book with <first name>" for the kinds where customers book a person
+(`beauty`, `wellness`, `health`, `fitness`, `education`, `pet_care`), and
+the business's booking label for every other kind ("Book a table"), since
+booking a named plumber or chef would promise what the business may not
+offer. Its accessible name always carries the full name and begins with
+the words shown: "Book with Odalys Brightwater", "Book a table with Ada
+Inventa".
+
 ### Location
 
 `location` shows where a business customers visit is: its address with a
@@ -435,12 +444,14 @@ area and hours section and `location`.
   its poster and, when the video has captions, a `<track kind="captions">`
   (off until the viewer turns it on). Its accessible name is the video's
   alt text. The site file rules require a poster.
-- **A YouTube or Vimeo link**: the local poster under a round play button,
-  one plain link (`target="_blank" rel="noopener noreferrer"`) with
-  screen-reader text "Play the video on YouTube (opens in a new tab)", and
-  "Opens on YouTube" under it. **Nothing from the provider loads**: no
-  frame, no thumbnail, no script. Only the providers' documented addresses
-  are valid.
+- **A YouTube, Vimeo, Instagram or TikTok link**: the local poster under a
+  round play button, one plain link (`target="_blank" rel="noopener
+  noreferrer"`) with screen-reader text "Play the video on YouTube (opens in
+  a new tab)", and "Opens on YouTube" under it. **Nothing from the provider
+  loads**: no frame, no thumbnail, no script. Only the providers' documented
+  addresses are valid (YouTube watch, youtu.be and Shorts with `si` or `t`;
+  Vimeo, unlisted with its hash; Instagram posts and reels; TikTok videos);
+  `providerName` names the provider from the host.
 - `wide`: the heading and text in a centred column, the video across the
   content width below. `split`: the text beside the video from `md:`,
   above it on phones. Without a heading, "Video" for screen readers.
@@ -537,6 +548,13 @@ given, a short bio.
   `bg-primary text-on-primary` circle (`aria-hidden`: the name is right
   below it) and a list row shows no picture.
 - A photo's alt text is its media's alt, which the site file requires.
+- **Booking buttons are all or none** too: when every member has a
+  `booking_url`, each gets a secondary, compact (`px-3`) button to it, in a
+  new tab, labelled by `personBookingLabel`; at the foot of a grid card
+  (`mt-auto`, full width) or under a list row's bio. When only some members
+  have one, none shows, and the section's own booking button stays. With
+  buttons, the grid is one card to a row on phones, so each button reads on
+  one line.
 - Without a heading it keeps "Our team" for screen readers.
 
 ### Price lists
@@ -632,10 +650,20 @@ task 4.5 wires the submission.
 
 ### An embed
 
-The booking `embed` layout frames a page we do not control.
+The booking `embed` layout frames a page we do not control, and **asks it
+for nothing until the visitor taps** (ADR 0016).
 
-- The `<iframe>` has a `title`, `loading="lazy"` and `min-h-embed`. No
-  `sandbox`: a booking page needs its own scripts.
+- The `<iframe>` has a `title` and `min-h-embed`, and **no `src`**. Its
+  `srcdoc` is the panel from `bookingPanelDocument` (`src/booking-panel.ts`):
+  the section's other tone, the theme's colours, the booking host named, and
+  one primary button, "Show the booking calendar", a plain link to the
+  booking page with `target="_self"` that loads it into the same frame. No
+  script. Only the booking address (escaped) and its host go into the panel.
+  No `sandbox`: a booking page needs its own scripts once asked for.
+- **No client page asks another host for anything before a tap.** Every
+  embed, map or widget follows this pattern or is a link. `make
+  check-reflow` fails on any request to another host, and taps every
+  booking frame's button to check the calendar loads only then.
 - Under it, always, a visible link to the same address: "Open booking in a
   new tab" (`target="_blank" rel="noopener noreferrer"`). A provider can
   refuse to be framed, and a frame is cramped on a phone. A test checks the
@@ -789,7 +817,9 @@ compile JSX. The builder runs under the same loader.
 - [ ] Videos through `resolveVideo`: controls, `preload="none"`, never `autoplay` or `loop`
 - [ ] Reviews shown whole and unchanged; no average, count or other summary figure
 - [ ] Form fields labelled, typed, with `autocomplete`; names unchanged; no `action`
-- [ ] An embed has a title and the new-tab link under it
+- [ ] An embed has a title and the new-tab link under it, and no `src`: it loads only after a tap
+- [ ] Nothing asks another host for anything before a tap (ADR 0016)
+- [ ] A team member's button comes from `personBookingLabel`; all or none
 - [ ] Text over an image only through `Backdrop`, on a panel in `PANELS` (the cover hero's scrim is the one exception)
 - [ ] Icons named in the site file: all or none, and pictures win
 - [ ] Button words from `actionLabel`; no label implies an unstated service
