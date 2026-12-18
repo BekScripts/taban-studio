@@ -46,11 +46,12 @@ function fileFor(address: string): string {
     : trimmed;
 }
 
-it("there are three fixture sites", () => {
+it("there are four fixture sites", () => {
   expect(slugs).toEqual([
     "clovermint-lawn-co",
     "copperlark-plumbing",
     "fern-and-fade-studio",
+    "quillfeather-kitchen",
   ]);
 });
 
@@ -157,10 +158,11 @@ describe.each(slugs)("%s", (slug) => {
           }
           followed += 1;
         } else {
-          // Everything else leaves the site: a phone number or a reserved
-          // example domain. Nothing is relative to the page.
+          // Everything else leaves the site: a phone number, a reserved
+          // example domain, or the maps search for the business's own
+          // address. Nothing is relative to the page.
           expect(address, `${file}: ${address}`).toMatch(
-            /^(tel:\+155555501\d\d$|https:\/\/[a-z0-9.-]+\.example\/)/,
+            /^(tel:\+155555501\d\d$|https:\/\/[a-z0-9.-]+\.example\/|https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^&]+$)/,
           );
         }
       }
@@ -177,6 +179,39 @@ describe.each(slugs)("%s", (slug) => {
         expect(Number(image.getAttribute("width"))).toBeGreaterThan(0);
         expect(Number(image.getAttribute("height"))).toBeGreaterThan(0);
         expect(image.getAttribute("alt")).toBeTruthy();
+      }
+    }
+  });
+
+  it("links to directions only where customers visit, and loads nothing from a maps host", () => {
+    const visited = site.business.serves !== "on_site";
+    for (const [file, doc] of pages) {
+      const directions = [...doc.querySelectorAll("a")].filter((link) =>
+        link.textContent.includes("Get directions"),
+      );
+      if (!visited) {
+        expect(directions, file).toEqual([]);
+        // An on_site business's address is never on the page at all.
+        expect(doc.querySelector("address"), file).toBeNull();
+        continue;
+      }
+      expect(directions.length, file).toBeGreaterThan(0);
+      for (const link of directions) {
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+        expect(link.getAttribute("href")).toMatch(
+          /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/,
+        );
+      }
+      // Fetched by the page itself: nothing from any maps host.
+      for (const element of doc.querySelectorAll(
+        "img, iframe, script, link, video, source",
+      )) {
+        for (const name of ["src", "href", "srcset", "poster"]) {
+          expect(element.getAttribute(name) ?? "", file).not.toMatch(
+            /maps|google/,
+          );
+        }
       }
     }
   });

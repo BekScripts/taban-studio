@@ -1,0 +1,243 @@
+{
+  "schema_version": 2,
+  "business": {
+    "name": "Fictional Falls Plumbing Co.",
+    "trade": "plumber",
+    "kind": "trade",
+    "serves": "on_site",
+    "tagline": "Leaks fixed, drains cleared, no fuss.",
+    "about": "A fictional plumbing business used to test the Solise Digitals site file.",
+    "phone": "+15555550142",
+    "lead_email": "leads@example.com",
+    "service_areas": [
+      "Fictional Falls"
+    ],
+    "hours": {
+      "periods": [
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "tue",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "wed",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "thu",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "fri",
+          "opens": "08:00",
+          "closes": "16:00"
+        }
+      ]
+    }
+  },
+  "theme": {
+    "id": "clean"
+  },
+  "primary_action": "call",
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Fictional Falls Plumbing Co.",
+        "description": "A fictional plumber in Fictional Falls, used as a test fixture."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Plumbing help in Fictional Falls"
+        },
+        {
+          "id": "prices",
+          "type": "price_list",
+          "layout": "columns",
+          "groups": [
+            {
+              "name": "Jobs",
+              "items": [
+                {
+                  "name": "Job 0",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 1",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 2",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 3",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 4",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 5",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 6",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 7",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 8",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 9",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 10",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 11",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 12",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 13",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 14",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 15",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 16",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 17",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 18",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 19",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 20",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 21",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 22",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 23",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 24",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 25",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 26",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 27",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 28",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 29",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 30",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 31",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 32",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 33",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 34",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 35",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 36",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 37",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 38",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 39",
+                  "price": "$1"
+                },
+                {
+                  "name": "Job 40",
+                  "price": "$1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

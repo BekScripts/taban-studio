@@ -23,6 +23,10 @@ describe("placeholderLocations", () => {
         location: "pages[1].sections[3].items[1].answer",
         note: "Owner to confirm years in business",
       },
+      {
+        location: "pages[1].sections[5].groups[0].items[1].price",
+        note: "Owner to confirm the price of a drain survey",
+      },
     ]);
   });
 

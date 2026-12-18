@@ -8,6 +8,8 @@ import { CtaBand } from "./sections/cta-band.tsx";
 import { Faq } from "./sections/faq.tsx";
 import { Gallery } from "./sections/gallery.tsx";
 import { Hero } from "./sections/hero.tsx";
+import { Location } from "./sections/location.tsx";
+import { PriceList } from "./sections/price-list.tsx";
 import { Highlights } from "./sections/highlights.tsx";
 import { QuoteForm } from "./sections/quote-form.tsx";
 import { Reviews } from "./sections/reviews.tsx";
@@ -53,6 +55,10 @@ export function PageSection({
       return <Booking section={section} />;
     case "faq":
       return <Faq section={section} />;
+    case "location":
+      return <Location section={section} />;
+    case "price_list":
+      return <PriceList section={section} />;
     default:
       return unknownSection(section);
   }

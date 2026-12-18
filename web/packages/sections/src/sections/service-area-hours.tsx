@@ -24,7 +24,10 @@ export function ServiceAreaHours({
   readonly section: ServiceAreaHoursSection;
 }): ReactNode {
   const { business } = useRenderState().site;
-  const areas = business.service_areas ?? [];
+  // Customers come to a business that serves at_location, so it has no
+  // areas to list, whatever the file holds.
+  const areas =
+    business.serves === "at_location" ? [] : (business.service_areas ?? []);
   const sideBySide = section.layout === "side_by_side";
   return (
     <Section section={section}>

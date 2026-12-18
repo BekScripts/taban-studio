@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "business": {
+    "name": "Clovermint Lawn Co.",
+    "trade": "lawn care",
+    "tagline": "Mowing, edging and lawn repair on a schedule you can forget about.",
+    "about": "Clovermint Lawn Co. is a fictional lawn care business, invented as test data for Solise Digitals.",
+    "phone": "+15555550133",
+    "lead_email": "quotes@clovermint-lawn.example",
+    "service_areas": [
+      "Dapplewood",
+      "Lower Sorrel Bank",
+      "Hobnail Green",
+      "Farther out by arrangement"
+    ],
+    "hours": {
+      "periods": [
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "tue",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "wed",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "thu",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "fri",
+          "opens": "08:00",
+          "closes": "17:00"
+        }
+      ],
+      "note": "We mow in light rain. In heavy rain your visit moves to the next dry day."
+    }
+  },
+  "theme": {
+    "id": "clean",
+    "primary_colour": "#1f6b3a"
+  },
+  "primary_action": "quote",
+  "media": [
+    {
+      "id": "striped-lawn",
+      "kind": "image",
+      "storage_key": "striped-lawn.jpg",
+      "alt": "A freshly mown lawn with light and dark stripes",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "mowing",
+      "kind": "image",
+      "storage_key": "mowing.jpg",
+      "alt": "A mower cutting a straight line along a hedge",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "edging",
+      "kind": "image",
+      "storage_key": "edging.jpg",
+      "alt": "A clean edge between a lawn and a gravel path",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "repair",
+      "kind": "image",
+      "storage_key": "repair.jpg",
+      "alt": "New grass coming through on a patch that was bare",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "back-garden",
+      "kind": "image",
+      "storage_key": "back-garden.jpg",
+      "alt": "A small back garden with a round lawn and a bench",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "side-path",
+      "kind": "image",
+      "storage_key": "side-path.jpg",
+      "alt": "A narrow strip of lawn beside a house, neatly trimmed",
+      "width": 1067,
+      "height": 1600
+    },
+    {
+      "id": "mowing-clip",
+      "kind": "video",
+      "storage_key": "mowing.mp4",
+      "alt": "A two-second clip of stripes appearing across a lawn",
+      "width": 1280,
+      "height": 720,
+      "poster_id": "striped-lawn"
+    }
+  ],
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Clovermint Lawn Co. | Lawn care in Dapplewood",
+        "description": "Regular mowing, edging and lawn repair in Dapplewood and nearby. Same crew, same day each fortnight. Ask for a free quote."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "A tidy lawn, without giving up your Saturday",
+          "subheading": "We mow, edge and clear up every week or fortnight, on the same day each time.",
+          "media_id": "striped-lawn"
+        },
+        {
+          "id": "why-clovermint",
+          "type": "highlights",
+          "layout": "strip",
+          "heading": "Why customers stay",
+          "items": [
+            {
+              "label": "The same day each visit",
+              "icon": "calendar-check"
+            },
+            {
+              "label": "The same crew each time",
+              "icon": "users"
+            },
+            {
+              "label": "Clippings taken away",
+              "icon": "recycle"
+            },
+            {
+              "label": "A message if rain moves your visit",
+              "icon": "sun"
+            },
+            {
+              "label": "No contract",
+              "icon": "thumbs-up"
+            }
+          ]
+        },
+        {
+          "id": "services",
+          "type": "services",
+          "layout": "grid",
+          "heading": "What we do",
+          "intro": "Pick one service or all three. The price is per visit and stays the same all season.",
+          "items": [
+            {
+              "name": "Mowing",
+              "description": "Cut to the height that suits the season, with the clippings taken away or left as mulch, as you prefer.",
+              "image_id": "mowing"
+            },
+            {
+              "name": "Edging",
+              "description": "Edges cut along paths, beds and fences on every visit, so the lawn keeps its shape.",
+              "image_id": "edging"
+            },
+            {
+              "name": "Lawn repair",
+              "description": "Bare and thin patches raked, seeded and fed. You will see new grass in two to three weeks.",
+              "image_id": "repair"
+            },
+            {
+              "name": "Seasonal tidy",
+              "description": "Leaves cleared in autumn and a first cut in spring, booked once a year.",
+              "image_id": "back-garden"
+            }
+          ]
+        },
+        {
+          "id": "about",
+          "type": "about",
+          "layout": "overlap",
+          "heading": "Who mows your lawn",
+          "body": "Clovermint is two people and one van. The same crew comes to your garden every visit, so they know where the soft ground is and which gate sticks.\n\nWe started by mowing for neighbours on weekends. Now it is the whole week, and we still keep the round small enough to be on time.",
+          "image_id": "mowing"
+        },
+        {
+          "id": "gallery",
+          "type": "gallery",
+          "layout": "grid",
+          "media_ids": [
+            "mowing-clip",
+            "back-garden",
+            "side-path",
+            "edging",
+            "mowing",
+            "repair"
+          ]
+        },
+        {
+          "id": "reviews",
+          "type": "reviews",
+          "layout": "featured",
+          "heading": "What customers say",
+          "items": [
+            {
+              "reviewer_name": "Bartholomew Nettlecombe",
+              "text": "They come every other Tuesday whether I remember or not. The edges have never been this straight.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Rosalind Pipwell",
+              "text": "The bare patch under the swing is grass again. It took about three weeks, which is what they told me.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Emeka Underhollow",
+              "text": "A visit was rained off and moved to Thursday. I had a message about it before I had noticed the rain.",
+              "source": "client_provided"
+            }
+          ]
+        },
+        {
+          "id": "get-a-quote",
+          "type": "cta_band",
+          "layout": "split",
+          "heading": "Find out what your lawn would cost",
+          "text": "Tell us roughly how big it is and we will send a price per visit, usually the same day.",
+          "background_image_id": "mowing"
+        }
+      ]
+    },
+    {
+      "slug": "quote",
+      "nav_label": "Quote and hours",
+      "seo": {
+        "title": "Get a free lawn care quote | Clovermint Lawn Co.",
+        "description": "Ask Clovermint Lawn Co. for a price per visit. See where we work, when we are open, and what happens when it rains."
+      },
+      "sections": [
+        {
+          "id": "quote",
+          "type": "quote_form",
+          "layout": "centered",
+          "heading": "Ask for a quote",
+          "intro": "Tell us the size of the lawn, roughly, and how often you would like it cut. There is no charge for a quote and no visit needed for most gardens."
+        },
+        {
+          "id": "area-hours",
+          "type": "service_area_hours",
+          "layout": "side_by_side",
+          "heading": "Where we work and when"
+        },
+        {
+          "id": "faq",
+          "type": "faq",
+          "layout": "accordion",
+          "heading": "Good to know",
+          "items": [
+            {
+              "question": "Do I need to be at home?",
+              "answer": "No, as long as we can reach the lawn. Most customers leave a side gate unlocked on their day."
+            },
+            {
+              "question": "What happens when it rains?",
+              "answer": "We mow in light rain. In heavy rain your visit moves to the next dry working day, and we send a message to say so."
+            },
+            {
+              "question": "Is there a contract?",
+              "answer": "No. You pay per visit, and you can pause or stop with a week's notice."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

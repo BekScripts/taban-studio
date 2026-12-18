@@ -4,6 +4,7 @@ import type { BookingSection } from "@solise/site-types";
 import { Button, Heading, Icon, Section, Text } from "../blocks/index.ts";
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
+import { actionLabel } from "../labels.ts";
 
 /**
  * Online booking through `business.booking_url`: a heading, an optional
@@ -52,7 +53,9 @@ export function Booking({
           <Fill value={business.booking_url}>
             {(url) =>
               button ? (
-                <Button href={url}>Book online</Button>
+                <Button href={url}>
+                  {actionLabel("booking", business.kind)}
+                </Button>
               ) : (
                 <>
                   <iframe

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Icon } from "./icon.tsx";
+
 export interface ButtonProps {
   /** Where the link goes. Leave out for a form's submit button. */
   readonly href?: string;
@@ -16,6 +18,11 @@ export interface ButtonProps {
   readonly variant?: ButtonVariant;
   /** As wide as its container. */
   readonly full?: boolean;
+  /**
+   * A link that leaves the site: it opens in a new tab and shows the
+   * external-link icon.
+   */
+  readonly external?: boolean;
 }
 
 export type ButtonVariant = "primary" | "secondary" | "inverse" | "scrim";
@@ -40,6 +47,7 @@ export function Button({
   children,
   variant = "primary",
   full = false,
+  external = false,
 }: ButtonProps): ReactNode {
   const classes = full ? `${VARIANTS[variant]} w-full` : VARIANTS[variant];
   if (href === undefined) {
@@ -50,8 +58,14 @@ export function Button({
     );
   }
   return (
-    <a href={href} className={classes}>
+    <a
+      href={href}
+      className={classes}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
+    >
       {children}
+      {external ? <Icon name="external-link" /> : null}
     </a>
   );
 }

@@ -105,14 +105,21 @@
 
 /* A row of tiles: equal-width tiles that wrap, a short last row centred,
    and every tile in a row as tall as the tallest. The count per row is a
-   custom property the tiles-N utilities change. */
+   custom property the tiles-N utilities set; two when none does. */
 @utility tiles {
-  --tiles-per-row: 2;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: stretch;
   gap: var(--space-4);
+}
+
+@utility tiles-1 {
+  --tiles-per-row: 1;
+}
+
+@utility tiles-2 {
+  --tiles-per-row: 2;
 }
 
 @utility tiles-3 {
@@ -126,8 +133,8 @@
 @utility tile {
   flex: 0 0
     calc(
-      (100% - (var(--tiles-per-row) - 1) * var(--space-4)) /
-        var(--tiles-per-row)
+      (100% - (var(--tiles-per-row, 2) - 1) * var(--space-4)) /
+        var(--tiles-per-row, 2)
     );
   min-width: 0;
 }

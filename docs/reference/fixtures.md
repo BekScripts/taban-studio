@@ -5,7 +5,7 @@ title: Fixture sites
 
 # Fixture sites
 
-Three complete, fictional client sites, kept in `fixtures/sites/`. They are
+Four complete, fictional client sites, kept in `fixtures/sites/`. They are
 the test data for anything that needs a realistic site: the builder, the team
 app, the AI pipeline and the publish flow. Unlike `contracts/examples/valid/full.json`,
 which exists to exercise every field, each fixture holds no placeholder and
@@ -18,6 +18,16 @@ builds in publish mode.
 | `copperlark-plumbing` | Copperlark Plumbing | plumber | `bold` | call | Home, Services, Contact |
 | `fern-and-fade-studio` | Fern & Fade Studio | hair salon | `warm` | booking | Home, Our work, Visit |
 | `clovermint-lawn-co` | Clovermint Lawn Co. | lawn care | `clean`, with a primary colour override | quote | Home, Quote and hours |
+| `quillfeather-kitchen` | Quillfeather Kitchen | neighbourhood restaurant | `rich` | order | Home, Menu, Visit |
+
+Where each meets its customers (`business.kind` and `serves`, ADR 0014):
+
+| Folder | `kind` | `serves` | So the footer shows |
+| --- | --- | --- | --- |
+| `copperlark-plumbing` | `trade` | `on_site` | service areas; no address |
+| `fern-and-fade-studio` | `beauty` | `at_location` | the address with directions |
+| `clovermint-lawn-co` | `home_services` | `on_site` | service areas; no address |
+| `quillfeather-kitchen` | `food` | `at_location` | the address with directions |
 
 Each folder holds:
 
@@ -29,41 +39,53 @@ Each folder holds:
 Between them the fixtures use every section type in every one of its layouts. A
 test fails if a layout loses its last fixture.
 
-| Section | Layout | Copperlark | Fern & Fade | Clovermint |
-| --- | --- | --- | --- | --- |
-| `hero` | `centered` | yes, without media | | yes, with an image |
-| `hero` | `split` | | yes | |
-| `hero` | `cover` | yes | | |
-| `highlights` | `strip` | yes, no heading | | yes, with a heading |
-| `highlights` | `cards` | | yes | |
-| `services` | `grid` | yes, an icon on every card | | yes, an image on every card |
-| `services` | `list` | yes, with icons (Services page) | | |
-| `services` | `tiles` | | yes | |
-| `about` | `split` | yes | | |
-| `about` | `stacked` | | yes | |
-| `about` | `overlap` | | | yes |
-| `reviews` | `carousel` | yes | | |
-| `reviews` | `grid` | | yes | |
-| `reviews` | `featured` | | | yes |
-| `gallery` | `grid` | | | yes, with a video and no heading |
-| `gallery` | `masonry` | | yes | |
-| `service_area_hours` | `side_by_side` | yes | | yes |
-| `service_area_hours` | `stacked` | | yes | |
-| `cta_band` | `full_width` | yes | | |
-| `cta_band` | `inset` | yes, no image | | |
-| `cta_band` | `split` | | | yes, over an image |
-| `quote_form` | `split` | yes | | |
-| `quote_form` | `centered` | | | yes |
-| `booking` | `button` | | yes | |
-| `booking` | `embed` | | yes | |
-| `faq` | `accordion` | yes | | yes |
-| `faq` | `two_column` | | yes | |
+| Section | Layout | Copperlark | Fern & Fade | Clovermint | Quillfeather |
+| --- | --- | --- | --- | --- | --- |
+| `about` | `split` | yes |  |  | yes |
+| `about` | `stacked` |  | yes |  |  |
+| `about` | `overlap` |  |  | yes |  |
+| `booking` | `embed` |  | yes |  |  |
+| `booking` | `button` |  | yes |  | yes |
+| `cta_band` | `full_width` | yes |  |  |  |
+| `cta_band` | `inset` | yes |  |  |  |
+| `cta_band` | `split` |  |  | yes | yes |
+| `faq` | `accordion` | yes |  | yes | yes |
+| `faq` | `two_column` |  | yes |  |  |
+| `gallery` | `grid` |  |  | yes |  |
+| `gallery` | `masonry` |  | yes |  | yes |
+| `hero` | `centered` | yes |  | yes | yes |
+| `hero` | `split` |  | yes |  |  |
+| `hero` | `cover` | yes |  |  | yes |
+| `highlights` | `strip` | yes |  | yes | yes |
+| `highlights` | `cards` |  | yes |  |  |
+| `location` | `split` |  |  |  | yes |
+| `location` | `card` |  |  |  | yes |
+| `price_list` | `columns` |  |  |  | yes |
+| `price_list` | `cards` |  |  |  | yes |
+| `quote_form` | `split` | yes |  |  |  |
+| `quote_form` | `centered` |  |  | yes |  |
+| `reviews` | `carousel` | yes |  |  |  |
+| `reviews` | `grid` |  | yes |  |  |
+| `reviews` | `featured` |  |  | yes | yes |
+| `service_area_hours` | `side_by_side` | yes |  | yes |  |
+| `service_area_hours` | `stacked` |  | yes |  |  |
+| `services` | `grid` | yes |  | yes |  |
+| `services` | `list` | yes |  |  |  |
+| `services` | `tiles` |  | yes |  |  |
 
 Other things worth knowing when picking a fixture:
 
+- **Quillfeather** is the restaurant: a cover hero, a menu as two price
+  lists (food in columns with four group links, drinks as cards, one
+  deliberately long dish name), a location card and a location split,
+  "Order online" as its main action and "Book a table" on its booking
+  section.
+
 - **Copperlark** has the fewest images (two), a call button everywhere, a
   cover hero and an icon on every service.
-- **Fern & Fade** has a street address, a booking URL, two social links, a
+- **Fern & Fade** is a salon customers visit: a street address with
+  directions and no service areas, its button "Book an appointment", a
+  booking URL, two social links, a
   review without a rating, and portrait, square and landscape images in one
   gallery. Its booking embed frames `booking.example`, which never loads.
 - **Clovermint** overrides the theme's primary colour, has the only video,

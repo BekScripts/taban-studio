@@ -33,6 +33,11 @@ const SCHEMA_RULES = [
   "highlights-too-few.json",
   "highlights-too-many.json",
   "image-without-alt.json",
+  "missing-serves.json",
+  "order-url-not-https.json",
+  "price-group-too-many-items.json",
+  "price-list-too-many-groups.json",
+  "price-too-long.json",
   "layout-not-allowed.json",
   "media-key-absolute-url.json",
   "media-key-traversal.json",
@@ -40,6 +45,7 @@ const SCHEMA_RULES = [
   "rating-out-of-range.json",
   "unknown-field.json",
   "unknown-icon.json",
+  "unknown-kind.json",
   "unknown-schema-version.json",
   "unknown-theme.json",
 ];
@@ -56,6 +62,11 @@ const SCHEMA_RULES = [
 // - a primary colour override must reach 4.5:1 against the theme's background
 //   and surface
 const PYTHON_ONLY = [
+  "address-missing-at-location.json",
+  "location-on-site.json",
+  "location-without-address.json",
+  "order-without-url.json",
+  "service-areas-missing-on-site.json",
   "booking-section-without-url.json",
   "booking-without-url.json",
   "duplicate-media-id.json",
@@ -110,7 +121,7 @@ describe("generated types", () => {
 
     const types = new Set(sections.map((section) => section.type));
 
-    expect(types.size).toBe(11);
+    expect(types.size).toBe(13);
   });
 });
 

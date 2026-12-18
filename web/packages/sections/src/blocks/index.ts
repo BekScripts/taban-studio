@@ -3,6 +3,7 @@
  * package: they only work inside `renderPage`. The `site-section` skill says
  * when to add one.
  */
+export { AddressLines, AddressWithDirections } from "./address.tsx";
 export { Backdrop, PANELS } from "./backdrop.tsx";
 export type { BackdropProps, PanelSpec } from "./backdrop.tsx";
 export { Button } from "./button.tsx";

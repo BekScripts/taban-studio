@@ -6,14 +6,17 @@ from typing import Any
 import pytest
 
 _MINIMAL: dict[str, Any] = {
-    "schema_version": 1,
+    "schema_version": 2,
     "business": {
         "name": "Fictional Falls Plumbing Co.",
         "trade": "plumber",
+        "kind": "trade",
+        "serves": "on_site",
         "tagline": "Leaks fixed, drains cleared, no fuss.",
         "about": "A fictional plumbing business used in tests.",
         "phone": "+15555550142",
         "lead_email": "leads@example.com",
+        "service_areas": ["Fictional Falls"],
         "hours": {"periods": [{"day": "mon", "opens": "08:00", "closes": "17:00"}]},
     },
     "theme": {"id": "clean"},

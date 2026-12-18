@@ -45,11 +45,11 @@ def test_schema_has_no_field_titles() -> None:
 def test_schema_pins_the_schema_version() -> None:
     properties: Any = site_file_json_schema()["properties"]
 
-    assert properties["schema_version"]["const"] == 1
+    assert properties["schema_version"]["const"] == 2
 
 
 def test_every_section_type_has_at_least_two_layouts() -> None:
-    assert len(SECTION_LAYOUTS) == 11
+    assert len(SECTION_LAYOUTS) == 13
     assert all(len(set(layouts)) == len(layouts) >= 2 for layouts in SECTION_LAYOUTS.values())
     assert SECTION_LAYOUTS["hero"] == ("centered", "split", "cover")
     assert SECTION_LAYOUTS["highlights"] == ("strip", "cards")
@@ -90,6 +90,8 @@ def test_section_layouts_name_the_brief_section_types() -> None:
     assert set(SECTION_LAYOUTS) == {
         "hero",
         "highlights",
+        "location",
+        "price_list",
         "services",
         "about",
         "reviews",

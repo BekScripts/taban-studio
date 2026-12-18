@@ -48,4 +48,6 @@ export const sectionNames: readonly string[] = [
   "quote_form",
   "booking",
   "faq",
+  "location",
+  "price_list",
 ];
