@@ -48,3 +48,43 @@ const BY_KIND: Readonly<
 export function actionLabel(action: ActionKind, kind: BusinessKind): string {
   return BY_KIND[action][kind] ?? DEFAULTS[action];
 }
+
+/**
+ * The kinds where customers book a person, not only the business: a
+ * stylist, a therapist, a trainer, a tutor, a groomer. For these a team
+ * member's own booking button reads "Book with <first name>". For every
+ * other kind (a restaurant, a plumber, a garage, a shop) booking a named
+ * person would promise something the business may not offer, so the button
+ * keeps the business's own booking label ("Book a table"), and the person's
+ * name is in its accessible name only.
+ */
+const PERSON_KINDS: ReadonlySet<BusinessKind> = new Set<BusinessKind>([
+  "beauty",
+  "wellness",
+  "health",
+  "fitness",
+  "education",
+  "pet_care",
+]);
+
+/**
+ * A team member's booking button: the words it shows, and its accessible
+ * name, which always carries the member's full name and begins with the
+ * words shown (WCAG 2.5.3).
+ *
+ * @param kind - The business's kind.
+ * @param name - The member's full name, or null while it is a placeholder.
+ */
+export function personBookingLabel(
+  kind: BusinessKind,
+  name: string | null,
+): { readonly label: string; readonly accessibleName: string } {
+  const plain = actionLabel("booking", kind);
+  if (name === null) return { label: plain, accessibleName: plain };
+  const full = name.trim().split(/\s+/u).join(" ");
+  if (!PERSON_KINDS.has(kind)) {
+    return { label: plain, accessibleName: `${plain} with ${full}` };
+  }
+  const first = full.split(" ")[0] ?? full;
+  return { label: `Book with ${first}`, accessibleName: `Book with ${full}` };
+}

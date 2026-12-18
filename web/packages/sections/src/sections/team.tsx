@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { TeamMember, TeamSection } from "@solise/site-types";
 
 import {
+  Button,
   Heading,
   Image,
   Section,
@@ -9,6 +10,8 @@ import {
   Text,
   useCardClasses,
 } from "../blocks/index.ts";
+import { useRenderState } from "../context.tsx";
+import { personBookingLabel } from "../labels.ts";
 
 /** From this many members, the grid takes a fourth column on wide screens. */
 const MANY = 8;
@@ -49,6 +52,40 @@ function MemberText({ member }: { readonly member: TeamMember }): ReactNode {
 }
 
 /**
+ * A member's own booking button: secondary, opening their booking page in
+ * a new tab. "Book with <first name>" where customers book a person, the
+ * business's booking label otherwise (`personBookingLabel`); either way its
+ * accessible name carries their full name.
+ */
+function BookWith({
+  member,
+  full,
+}: {
+  readonly member: TeamMember;
+  /** As wide as the card. */
+  readonly full: boolean;
+}): ReactNode {
+  const { site } = useRenderState();
+  if (member.booking_url == null) return null;
+  const { label, accessibleName } = personBookingLabel(
+    site.business.kind,
+    typeof member.name === "string" ? member.name : null,
+  );
+  return (
+    <Button
+      href={member.booking_url}
+      variant="secondary"
+      external={true}
+      full={full}
+      compact={true}
+      label={accessibleName}
+    >
+      {label}
+    </Button>
+  );
+}
+
+/**
  * The people customers meet, in the site file's order: each with their
  * name, their role and, if given, a short bio. Every word comes from the
  * site file; nothing is added about anyone.
@@ -66,6 +103,11 @@ function MemberText({ member }: { readonly member: TeamMember }): ReactNode {
  * which is decoration and hidden from screen readers, and a list row shows
  * no picture. Without a heading the section keeps "Our team" for screen
  * readers only.
+ *
+ * Booking buttons are all or none too: when every member has a booking
+ * page, each has a button to it under their words; when only some do, none
+ * shows, so no one looks unbookable beside a colleague. With buttons, the
+ * grid is one card to a row on phones, so each button reads on one line.
  */
 export function Team({
   section,
@@ -75,6 +117,7 @@ export function Team({
   const card = useCardClasses();
   const { members } = section;
   const withPhotos = members.every((member) => member.photo_id != null);
+  const withBooking = members.every((member) => member.booking_url != null);
   const heading = (
     <div className="flex flex-col gap-3 md:w-2/3">
       {section.heading == null ? (
@@ -118,6 +161,11 @@ export function Team({
                 </div>
               </div>
               {member.bio == null ? null : <Text value={member.bio} />}
+              {withBooking ? (
+                <div>
+                  <BookWith member={member} full={false} />
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -125,7 +173,10 @@ export function Team({
     );
   }
 
-  const phones = members.length >= PAIRS_ON_PHONES ? "tiles-2" : "tiles-1";
+  // Two to a row on phones from three members, unless each card carries a
+  // booking button: then one, so "Book with <name>" reads on one line.
+  const phones =
+    members.length >= PAIRS_ON_PHONES && !withBooking ? "tiles-2" : "tiles-1";
   const wide =
     members.length <= 2
       ? ""
@@ -162,6 +213,12 @@ export function Team({
               </span>
             )}
             <MemberText member={member} />
+            {withBooking ? (
+              // At the foot of the card, so a row's buttons line up.
+              <div className="mt-auto pt-2">
+                <BookWith member={member} full={true} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>

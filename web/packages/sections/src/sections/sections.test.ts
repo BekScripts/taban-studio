@@ -35,7 +35,7 @@ import { describe, expect, it } from "vitest";
 import { PANELS } from "../blocks/backdrop.tsx";
 import { LAYOUTS, withLayoutsShifted, withOtherLayouts } from "../layouts.ts";
 import { MAPS_SEARCH } from "../format.ts";
-import { actionLabel } from "../labels.ts";
+import { actionLabel, personBookingLabel } from "../labels.ts";
 import { UnpublishablePlaceholderError } from "../placeholders.ts";
 import type { RenderMode } from "../context.tsx";
 import {
@@ -1326,16 +1326,18 @@ describe("quote form", () => {
 });
 
 describe("booking", () => {
-  it("the embed is a titled, lazy frame, never sandboxed, with the new-tab link under it", async () => {
+  it("the embed is a titled frame that loads nothing by itself, never sandboxed, with the new-tab link under it", async () => {
     const doc = await page(siteWith([BOOKING]));
     const frame = doc.querySelector("#booking iframe");
     const link = frame?.nextElementSibling;
 
-    expect(frame?.getAttribute("src")).toBe(BOOKING_URL);
+    // No src: the frame asks the provider for nothing until the visitor
+    // follows the panel's button.
+    expect(frame?.hasAttribute("src")).toBe(false);
+    expect(frame?.hasAttribute("srcdoc")).toBe(true);
     expect(frame?.getAttribute("title")).toBe(
       "Online booking for Fictional Falls Plumbing Co.",
     );
-    expect(frame?.getAttribute("loading")).toBe("lazy");
     expect(frame?.hasAttribute("sandbox")).toBe(false);
     expect(frame?.className).toContain("min-h-embed");
     expect(link?.tagName).toBe("A");
@@ -1344,6 +1346,48 @@ describe("booking", () => {
     expect(link?.getAttribute("target")).toBe("_blank");
     expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
     expect(link?.className).not.toContain("sr-only");
+  });
+
+  it("the embed's panel is one primary button that loads the booking page into the frame itself", async () => {
+    const doc = await page(siteWith([BOOKING]));
+    const panel = parse(
+      doc.querySelector("#booking iframe")?.getAttribute("srcdoc") ?? "",
+    );
+    const links = [...panel.querySelectorAll("a")];
+
+    expect(links).toHaveLength(1);
+    expect(text(links[0] ?? null)).toBe("Show the booking calendar");
+    expect(links[0]?.getAttribute("href")).toBe(BOOKING_URL);
+    expect(links[0]?.getAttribute("target")).toBe("_self");
+    expect(text(panel.querySelector("p"))).toBe(
+      "The booking calendar comes from booking.example. It loads here when you ask for it.",
+    );
+    // Nothing in the panel loads anything: no script, frame, image or link.
+    expect(
+      panel.querySelector("script, iframe, img, link, video, [src]"),
+    ).toBeNull();
+    expect(panel.documentElement.getAttribute("lang")).toBe("en");
+    // The button is tap-sized and drawn with the theme's button colours.
+    const css = panel.querySelector("style")?.textContent ?? "";
+    expect(css).toMatch(
+      /\.button\{[^}]*min-height:2\.75rem;min-width:2\.75rem/,
+    );
+    expect(css).toContain("background:var(--button-background)");
+    expect(css).toContain("--button-background:");
+  });
+
+  it("escapes the booking address in the panel", async () => {
+    const site = siteWith([BOOKING]);
+    const tricky = 'https://booking.example/a?b=1&c="><script>x</script>';
+    site.business.booking_url = tricky;
+    const panel = parse(
+      (await page(site))
+        .querySelector("#booking iframe")
+        ?.getAttribute("srcdoc") ?? "",
+    );
+
+    expect(panel.querySelector("script")).toBeNull();
+    expect(panel.querySelector("a")?.getAttribute("href")).toBe(tricky);
   });
 
   it("every embed on the sample pages has the fallback link", async () => {
@@ -2550,6 +2594,159 @@ describe("team", () => {
   });
 });
 
+describe("booking with a person", () => {
+  const LEAD: Section = { ...HERO, media_id: null };
+  const withLinks = (members: TeamSection["members"]) =>
+    members.map((member, index) => ({
+      ...member,
+      booking_url: `https://booking.example/person-${String(index + 1)}`,
+    })) as unknown as TeamSection["members"];
+  const salon = (
+    layout: "grid" | "list",
+    members = withLinks(TEAM.members),
+  ) => {
+    const site = siteWith([LEAD, { ...TEAM, layout, members }]);
+    site.business.kind = "beauty";
+    return site;
+  };
+
+  it.each(
+    LAYOUTS.team.flatMap((layout) =>
+      THEME_IDS.map((theme) => [layout, theme] as const),
+    ),
+  )(
+    "gives every member a tap-sized, secondary button to their own booking page (%s, %s)",
+    async (layout, theme) => {
+      const site = salon(layout);
+      site.theme = { id: theme };
+      const doc = await page(site, "publish");
+      const members = [...doc.querySelectorAll("#team [data-team-member]")];
+
+      expect(members).toHaveLength(3);
+      members.forEach((member, index) => {
+        const buttons = [...member.querySelectorAll("a")];
+        expect(buttons).toHaveLength(1);
+        const button = buttons[0];
+        expect(button?.getAttribute("href")).toBe(
+          `https://booking.example/person-${String(index + 1)}`,
+        );
+        expect(button?.getAttribute("target")).toBe("_blank");
+        expect(button?.getAttribute("rel")).toBe("noopener noreferrer");
+        expect(button?.className).toContain("min-h-tap");
+        expect(button?.className).toContain("min-w-tap");
+        expect(button?.className).toContain("border-primary");
+        expect(button?.className).not.toContain("bg-button-background");
+      });
+    },
+  );
+
+  it.each(LAYOUTS.team)(
+    "reads 'Book with <first name>' for a salon, its accessible name the full name (%s)",
+    async (layout) => {
+      const doc = await page(salon(layout));
+      const buttons = [...doc.querySelectorAll("#team [data-team-member] a")];
+
+      expect(buttons.map((button) => text(button))).toEqual([
+        "Book with Ada",
+        "Book with Bo",
+        "Book with Cy",
+      ]);
+      expect(
+        buttons.map((button) => button.getAttribute("aria-label")),
+      ).toEqual([
+        "Book with Ada Inventa",
+        "Book with Bo Madeup",
+        "Book with Cy Notreal",
+      ]);
+    },
+  );
+
+  it.each([
+    ["beauty", "Book with Ada", "Book with Ada Inventa"],
+    ["wellness", "Book with Ada", "Book with Ada Inventa"],
+    ["health", "Book with Ada", "Book with Ada Inventa"],
+    ["fitness", "Book with Ada", "Book with Ada Inventa"],
+    ["education", "Book with Ada", "Book with Ada Inventa"],
+    ["pet_care", "Book with Ada", "Book with Ada Inventa"],
+    ["food", "Book a table", "Book a table with Ada Inventa"],
+    ["trade", "Book a visit", "Book a visit with Ada Inventa"],
+    ["home_services", "Book a visit", "Book a visit with Ada Inventa"],
+    ["auto", "Book a service", "Book a service with Ada Inventa"],
+    ["retail", "Book online", "Book online with Ada Inventa"],
+    ["other", "Book online", "Book online with Ada Inventa"],
+  ] as const)(
+    "for a %s business reads %j, named %j",
+    (kind, label, accessibleName) => {
+      expect(personBookingLabel(kind, "Ada  Inventa")).toEqual({
+        label,
+        accessibleName,
+      });
+    },
+  );
+
+  it("names a one-word name once, and falls back to the business label for a placeholder name", () => {
+    expect(personBookingLabel("beauty", "Imre")).toEqual({
+      label: "Book with Imre",
+      accessibleName: "Book with Imre",
+    });
+    expect(personBookingLabel("beauty", null)).toEqual({
+      label: "Book an appointment",
+      accessibleName: "Book an appointment",
+    });
+  });
+
+  it.each(LAYOUTS.team)(
+    "shows no member button when only some members have a booking page (%s)",
+    async (layout) => {
+      const members = withLinks(TEAM.members);
+      const some = [
+        members[0],
+        { ...members[1], booking_url: null },
+        members[2],
+      ] as unknown as TeamSection["members"];
+      const doc = await page(salon(layout, some));
+
+      expect(doc.querySelector("#team a")).toBeNull();
+    },
+  );
+
+  it("leaves the section's own booking button where it is", async () => {
+    const members = withLinks(TEAM.members);
+    const some = [
+      members[0],
+      { ...members[1], booking_url: null },
+      members[2],
+    ] as unknown as TeamSection["members"];
+    const site = salon("grid", some);
+    site.pages[0].sections.push(
+      structuredClone({ ...BOOKING, layout: "button" }) as never,
+    );
+    const doc = await page(site);
+
+    expect(doc.querySelector("#team a")).toBeNull();
+    expect(text(doc.querySelector("#booking a"))).toBe("Book an appointment");
+  });
+
+  it("with buttons, puts one card to a row on phones, whatever the count", async () => {
+    const doc = await page(salon("grid"));
+    const list = doc.querySelector("#team ul");
+
+    expect(list?.classList.contains("tiles-1")).toBe(true);
+    expect(list?.classList.contains("tiles-2")).toBe(false);
+    expect(list?.classList.contains("lg:tiles-3")).toBe(true);
+  });
+
+  it("puts a grid card's button at its foot, as wide as the card", async () => {
+    const doc = await page(salon("grid"));
+
+    for (const member of doc.querySelectorAll("#team [data-team-member]")) {
+      const button = member.querySelector("a");
+      expect(button?.parentElement?.className).toContain("mt-auto");
+      expect(button?.className).toContain("w-full");
+    }
+  });
+});
+
 describe("the video section", () => {
   const LEAD: Section = { ...HERO, media_id: null };
 
@@ -2633,9 +2830,42 @@ describe("the video section", () => {
     [YOUTUBE, "YouTube"],
     ["https://youtu.be/FICTIONAL01", "YouTube"],
     ["https://vimeo.com/100000001", "Vimeo"],
+    ["https://www.youtube.com/shorts/FICTIONAL01?si=FiCtIoNal1", "YouTube"],
+    ["https://vimeo.com/100000001/abc123def4", "Vimeo"],
+    ["https://www.instagram.com/reel/FiCtIoNaL1/", "Instagram"],
+    ["https://instagram.com/p/FiCtIoNaL1", "Instagram"],
+    [
+      "https://www.tiktok.com/@fictional.falls/video/7000000000000000001",
+      "TikTok",
+    ],
+    ["https://vm.tiktok.com/ZMFiCtIoN/", "TikTok"],
   ])("names the provider of %s as %s", (url, name) => {
     expect(providerName(url)).toBe(name);
   });
+
+  it.each([
+    ["https://www.instagram.com/reel/FiCtIoNaL1/", "Instagram"],
+    [
+      "https://www.tiktok.com/@fictional.falls/video/7000000000000000001",
+      "TikTok",
+    ],
+  ])(
+    "an %s link says where it opens, and loads nothing from there",
+    async (url, provider) => {
+      const link = {
+        ...VIDEO_LINK,
+        source: { kind: "link" as const, url, poster_id: "drain-photo" },
+      };
+      const doc = await page(siteWith([LEAD, link]));
+      const section = doc.getElementById("video-link");
+
+      expect(text(section?.querySelector("a .sr-only") ?? null)).toBe(
+        `Play the video on ${provider} (opens in a new tab)`,
+      );
+      expect(text(section ?? null)).toContain(`Opens on ${provider}`);
+      expect(section?.querySelector("iframe, script, video")).toBeNull();
+    },
+  );
 
   it("split puts the text beside the video from md, text first on phones", async () => {
     const doc = await page(siteWith([LEAD, { ...VIDEO, layout: "split" }]));
