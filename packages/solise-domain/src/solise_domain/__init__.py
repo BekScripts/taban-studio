@@ -67,6 +67,7 @@ from solise_domain.site_file.sections import (
     VideoSection,
 )
 from solise_domain.site_file.site import Motion, PrimaryAction, SiteFile, Theme
+from solise_domain.team import TeamDirectory, Teammate, TeamRole
 from solise_domain.themes._contrast import best_on_colour, contrast_ratio, floor_ratio
 from solise_domain.themes.catalogue import THEMES, ThemeId
 from solise_domain.themes.checks import (
@@ -167,8 +168,11 @@ __all__ = [
     "SiteFileError",
     "SiteFileIssue",
     "SocialLinks",
+    "TeamDirectory",
     "TeamMember",
+    "TeamRole",
     "TeamSection",
+    "Teammate",
     "Theme",
     "ThemeColours",
     "ThemeId",
