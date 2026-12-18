@@ -184,6 +184,20 @@ source_modules = [
 ]
 forbidden_modules = ["solise_digitals"]
 
+# Routes reach clients and repositories only through what app.py builds and
+# stores in AppState, so only the composition root may import the adapters.
+# Indirect imports are allowed: a route may use solise_services, which uses them.
+[[tool.importlinter.contracts]]
+name = "Only the composition root imports adapters"
+type = "forbidden"
+source_modules = ["solise_digitals"]
+forbidden_modules = ["solise_data_access", "solise_api_clients"]
+ignore_imports = [
+    "solise_digitals.app -> solise_data_access",
+    "solise_digitals.app -> solise_api_clients",
+]
+allow_indirect_imports = true
+
 # ----------------------------------------------------------------------------
 # mypy — strict type checking
 #
