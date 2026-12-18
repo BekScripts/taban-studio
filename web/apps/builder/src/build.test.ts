@@ -126,6 +126,8 @@ beforeAll(async () => {
   await flatImage(join(folder, "team.jpg"), 1200, 1200, "#b98a6c");
   await flatImage(join(folder, "ada.jpg"), 800, 800, "#a88a7a");
   await flatImage(join(folder, "bo.jpg"), 800, 1000, "#8a7aa8");
+  await flatImage(join(folder, "drain-before.jpg"), 1200, 900, "#7a6a5a");
+  await flatImage(join(folder, "drain-after.jpg"), 1200, 900, "#5a7a6a");
   await writeFile(
     join(folder, "van-tour.mp4"),
     "fictional test media, not a video\n",
@@ -174,6 +176,12 @@ describe("a preview build of the full sample", () => {
         .map((file) => file.replace(/-[0-9a-f]{8}\./, "-HASH."))
         .sort(),
     ).toEqual([
+      "media/drain-after-1200-HASH.webp",
+      "media/drain-after-480-HASH.webp",
+      "media/drain-after-800-HASH.webp",
+      "media/drain-before-1200-HASH.webp",
+      "media/drain-before-480-HASH.webp",
+      "media/drain-before-800-HASH.webp",
       "media/drain-photo-1200-HASH.webp",
       "media/drain-photo-480-HASH.webp",
       "media/drain-photo-800-HASH.webp",
