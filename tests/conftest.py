@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
+import structlog
 
 from solise_digitals.config import Settings
 
@@ -33,6 +34,17 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     for name in settings_env_vars():
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def reset_structlog() -> None:
+    """Start every test from structlog's defaults.
+
+    `configure_logging` turns on `cache_logger_on_first_use`, which pins a
+    module's logger to the configuration of the first test that used it. The
+    defaults never cache, so `capture_logs` sees every module's log lines.
+    """
+    structlog.reset_defaults()
 
 
 @pytest.fixture

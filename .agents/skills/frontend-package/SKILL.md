@@ -173,9 +173,14 @@ Fix the export instead of reaching in.
 
 `web/packages/site-types` and `web/packages/api-client` are **generated** from
 `contracts/` and never edited by hand. A change to the site file or the API is
-made in Python, then regenerated (the `site-schema-change` skill, from task
-1.1). `make check`, and so the push hook, fails if the generated files are out
-of date.
+made in Python, then regenerated (the `site-schema-change` and `api-endpoint`
+skills). `make check`, and so the push hook, fails if the generated files are
+out of date. Only `src/generated/` is generated; each package's `src/index.ts`,
+tests and generator script are written by hand.
+
+The web side calls the API only through `createApiClient` from
+`@solise/api-client`. Nothing else imports `openapi-fetch` or the package's
+`src/generated/`; ESLint refuses both (ADR 0019).
 
 ## Mockups
 

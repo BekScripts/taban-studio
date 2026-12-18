@@ -46,7 +46,10 @@ and someone else's bugs. Check:
   one maintainer.
 - **Is it the one already here?** Don't add `requests` when `httpx` is present,
   or `black` when Ruff formats. Check `pyproject.toml` first.
-- **What does it pull in?** `uv add --dry-run <name>` shows the tree.
+- **What does it pull in?** `uv pip install --dry-run <name>` resolves it
+  against the workspace environment and lists the packages it would add,
+  changing nothing. (`uv add` has no `--dry-run`.) For the full list of what it
+  declares, read `requires_dist` from `https://pypi.org/pypi/<name>/json`.
 
 If a dependency is questionable, say so and ask before adding it.
 

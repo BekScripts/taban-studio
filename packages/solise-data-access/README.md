@@ -5,8 +5,17 @@ Persistence for Solise Digitals: database repositories, migrations, and file sto
 ## Use
 
 ```python
-from solise_data_access import something
+from solise_data_access import StaticTeamDirectory
+
+team = StaticTeamDirectory({user_id: "admin"})
+role = await team.role_of(user_id)  # "admin", "member" or None
 ```
+
+| Implementation | Of | Does |
+| --- | --- | --- |
+| `StaticTeamDirectory` | `TeamDirectory` | The team as a fixed mapping of Supabase user ids to roles, from the `TEAM_MEMBERS` setting. Task 2.3 adds a database-backed directory beside it. |
+
+Only the app's composition root (`create_app`) constructs these.
 
 To depend on this package, add it in two places in the consuming
 `pyproject.toml`:

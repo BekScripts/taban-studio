@@ -14,6 +14,7 @@ reference page, that sentence belongs in
 [explanation](../explanation/index.md) or a [how-to](../how-to/index.md).
 
 - [Configuration](configuration.md) — every setting the app reads
+- [API](api.md) — the routes, how a request signs in, and every error code
 - [Commands](commands.md) — every `make` target
 - [Site file](site-file.md) — every field of the site file, generated from the models
 - [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue

@@ -27,6 +27,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `site-theme` | adding or changing a theme or a theme token, a colour, contrast, or a CSS custom property |
 | `site-section` | adding or changing a section, a layout, the header, footer or navigation, or a building block in `web/packages/sections` |
 | `site-effect` | adding or changing a visual effect: an entrance, a reveal, a scroll-linked or hover effect, or what `theme.motion` turns on |
+| `api-endpoint` | adding or changing a route in the API, an error code, or how the web side calls the API |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -111,9 +112,9 @@ solise-digitals/
 Python package, is created by the task that first needs it, following the
 `frontend-package` or `python-package` skill. The tree above is the destination,
 not the starting point. Today `web/` holds `apps/builder/`, `packages/sections/`,
-`packages/site-types/` and `mockups/`, and `contracts/` holds the site file
-schema, the theme catalogue with its token schema and override cases, and the
-hand-written `examples/`.
+`packages/site-types/`, `packages/api-client/` and `mockups/`, and `contracts/`
+holds the site file schema, the theme catalogue with its token schema and
+override cases, the API's OpenAPI spec, and the hand-written `examples/`.
 
 The repo holds one Python deployable and one TypeScript workspace, side by side.
 Why that departs from the template's one-deployable rule is recorded in
