@@ -48,7 +48,8 @@
   },
   "theme": {
     "id": "clean",
-    "primary_colour": "#1f6b3a"
+    "primary_colour": "#1f6b3a",
+    "motion": "subtle"
   },
   "primary_action": "quote",
   "media": [

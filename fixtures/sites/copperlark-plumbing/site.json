@@ -55,7 +55,8 @@
     }
   },
   "theme": {
-    "id": "bold"
+    "id": "bold",
+    "motion": "none"
   },
   "primary_action": "call",
   "media": [
@@ -74,6 +75,14 @@
       "alt": "Two plumbers carrying a toolbox between them",
       "width": 1200,
       "height": 900
+    },
+    {
+      "id": "drain-film-poster",
+      "kind": "image",
+      "storage_key": "drain-film-poster.jpg",
+      "alt": "A plumber kneeling by an open drain cover",
+      "width": 1280,
+      "height": 720
     }
   ],
   "pages": [
@@ -144,6 +153,18 @@
               "icon": "wrench"
             }
           ]
+        },
+        {
+          "id": "drain-film",
+          "type": "video",
+          "layout": "wide",
+          "heading": "How we clear a blocked drain",
+          "text": "A short film of a drain clearance, from the first look to the last test, on YouTube.",
+          "source": {
+            "kind": "link",
+            "url": "https://www.youtube.com/watch?v=FICTIONAL01",
+            "poster_id": "drain-film-poster"
+          }
         },
         {
           "id": "about",

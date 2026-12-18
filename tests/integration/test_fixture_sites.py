@@ -6,13 +6,23 @@ from pathlib import Path
 
 import pytest
 
-from solise_domain import SiteFile, find_placeholders, parse_site_file
+from solise_domain import (
+    SiteFile,
+    VideoLink,
+    VideoSection,
+    find_placeholders,
+    parse_site_file,
+)
 
 pytestmark = pytest.mark.integration
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "sites"
 SLUGS = sorted(path.parent.name for path in FIXTURES.glob("*/site.json"))
 MAX_MEDIA_BYTES = 150_000
+# The one address off a reserved example domain a fixture may hold: a video
+# section's YouTube link, in the documented form, with an obviously fictional
+# id. The page never fetches it (make check-reflow checks every request).
+FICTIONAL_VIDEO_LINK = "https://www.youtube.com/watch?v=FICTIONAL01"
 
 EXPECTED = {
     "copperlark-plumbing": ("Copperlark Plumbing", "plumber", "bold", "call"),
@@ -84,7 +94,14 @@ def test_fixture_is_obviously_fictional(slug: str) -> None:
     # Every phone number is in the reserved 555-01XX range.
     assert re.fullmatch(r"\+155555501\d\d", str(site.business.phone))
     # Every address, email and link is on a reserved example domain.
-    hosts = re.findall(r"https?://([^/\"\s]+)", raw)
+    video_links = [
+        section.source.url
+        for page in site.pages
+        for section in page.sections
+        if isinstance(section, VideoSection) and isinstance(section.source, VideoLink)
+    ]
+    assert set(video_links) <= {FICTIONAL_VIDEO_LINK}
+    hosts = re.findall(r"https?://([^/\"\s]+)", raw.replace(FICTIONAL_VIDEO_LINK, ""))
     hosts += re.findall(r"@([a-z0-9.-]+\.[a-z]+)", raw)
     assert hosts
     assert all(host.endswith(".example") for host in hosts)
