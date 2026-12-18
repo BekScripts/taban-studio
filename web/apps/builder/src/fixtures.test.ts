@@ -46,11 +46,12 @@ function fileFor(address: string): string {
     : trimmed;
 }
 
-it("there are four fixture sites", () => {
+it("there are five fixture sites", () => {
   expect(slugs).toEqual([
     "clovermint-lawn-co",
     "copperlark-plumbing",
     "fern-and-fade-studio",
+    "lumenpetal-nail-studio",
     "quillfeather-kitchen",
   ]);
 });

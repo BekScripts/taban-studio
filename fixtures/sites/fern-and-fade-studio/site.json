@@ -168,6 +168,29 @@
           "image_id": "stylists"
         },
         {
+          "id": "stylists",
+          "type": "team",
+          "layout": "list",
+          "heading": "Your stylists",
+          "intro": "Book with whichever of us suits your hair. All three of us cut and colour.",
+          "members": [
+            {
+              "name": "Imre",
+              "role": "Stylist"
+            },
+            {
+              "name": "Sunniva",
+              "role": "Stylist",
+              "bio": "Does most of the studio's colour work, and will say so if a shade won't suit the upkeep you want."
+            },
+            {
+              "name": "Tal",
+              "role": "Stylist",
+              "bio": "Cuts a lot of short and textured hair."
+            }
+          ]
+        },
+        {
           "id": "why-fern-and-fade",
           "type": "highlights",
           "layout": "cards",

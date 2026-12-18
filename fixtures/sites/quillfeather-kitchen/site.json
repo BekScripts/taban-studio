@@ -202,9 +202,9 @@
           "layout": "masonry",
           "heading": "From the kitchen",
           "media_ids": [
-            "dish-carrots",
             "dish-fish",
             "dish-tart",
+            "dish-carrots",
             "dish-bread"
           ]
         },

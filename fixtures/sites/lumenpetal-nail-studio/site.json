@@ -1,0 +1,428 @@
+{
+  "schema_version": 2,
+  "business": {
+    "name": "Lumenpetal Nail Studio",
+    "trade": "nail salon",
+    "kind": "beauty",
+    "serves": "at_location",
+    "tagline": "Manicures, pedicures and hand-painted nail art, by appointment.",
+    "about": "Lumenpetal Nail Studio is a fictional nail salon, invented as test data for Solise Digitals.",
+    "phone": "+15555550155",
+    "lead_email": "hello@lumenpetal-nail-studio.example",
+    "address": {
+      "street": "3 Lanternmoth Arcade",
+      "city": "Dewberry Cross",
+      "region": "Example State",
+      "postal_code": "00000"
+    },
+    "hours": {
+      "periods": [
+        {
+          "day": "tue",
+          "opens": "10:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "wed",
+          "opens": "10:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "thu",
+          "opens": "10:00",
+          "closes": "13:00"
+        },
+        {
+          "day": "thu",
+          "opens": "14:00",
+          "closes": "20:30"
+        },
+        {
+          "day": "fri",
+          "opens": "10:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "sat",
+          "opens": "09:00",
+          "closes": "17:00"
+        }
+      ],
+      "note": "Last appointments start an hour before closing."
+    },
+    "booking_url": "https://booking.example/lumenpetal-nail-studio",
+    "social": {
+      "instagram": "https://social.example/lumenpetalnails"
+    }
+  },
+  "theme": {
+    "id": "soft"
+  },
+  "primary_action": "booking",
+  "media": [
+    {
+      "id": "studio",
+      "kind": "image",
+      "storage_key": "studio.jpg",
+      "alt": "Three manicure tables by a bright window, with jars of polish on open shelves",
+      "width": 1600,
+      "height": 1067
+    },
+    {
+      "id": "storefront",
+      "kind": "image",
+      "storage_key": "storefront.jpg",
+      "alt": "The studio's arcade window with a hand-lettered sign",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "team-odalys",
+      "kind": "image",
+      "storage_key": "team-odalys.jpg",
+      "alt": "Odalys Brightwater at her manicure table",
+      "width": 800,
+      "height": 800
+    },
+    {
+      "id": "team-fenella",
+      "kind": "image",
+      "storage_key": "team-fenella.jpg",
+      "alt": "Fenella Rook in the pedicure corner",
+      "width": 800,
+      "height": 1000
+    },
+    {
+      "id": "team-juniper",
+      "kind": "image",
+      "storage_key": "team-juniper.jpg",
+      "alt": "Juniper Ashby holding a tray of polishes",
+      "width": 800,
+      "height": 800
+    },
+    {
+      "id": "nails-moons",
+      "kind": "image",
+      "storage_key": "nails-moons.jpg",
+      "alt": "Short nails painted with pale half-moons",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "nails-florals",
+      "kind": "image",
+      "storage_key": "nails-florals.jpg",
+      "alt": "Almond nails with small hand-painted flowers",
+      "width": 1067,
+      "height": 1600
+    },
+    {
+      "id": "nails-chrome",
+      "kind": "image",
+      "storage_key": "nails-chrome.jpg",
+      "alt": "A chrome finish on square nails",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "nails-ombre",
+      "kind": "image",
+      "storage_key": "nails-ombre.jpg",
+      "alt": "A pink to white ombre on long nails",
+      "width": 1200,
+      "height": 1200
+    },
+    {
+      "id": "nails-french",
+      "kind": "image",
+      "storage_key": "nails-french.jpg",
+      "alt": "A classic French manicure on short nails",
+      "width": 1200,
+      "height": 800
+    },
+    {
+      "id": "nails-dots",
+      "kind": "image",
+      "storage_key": "nails-dots.jpg",
+      "alt": "Nude nails with tiny gold dots",
+      "width": 1200,
+      "height": 1200
+    }
+  ],
+  "pages": [
+    {
+      "slug": "",
+      "nav_label": "Home",
+      "seo": {
+        "title": "Lumenpetal Nail Studio | Nail salon in Dewberry Cross",
+        "description": "Gel and classic manicures, pedicures and hand-painted nail art in Lanternmoth Arcade. Book an appointment online."
+      },
+      "sections": [
+        {
+          "id": "hero",
+          "type": "hero",
+          "layout": "split",
+          "heading": "Calm, careful nails in Lanternmoth Arcade",
+          "subheading": "Manicures, pedicures and nail art by appointment, Tuesday to Saturday.",
+          "media_id": "studio"
+        },
+        {
+          "id": "services",
+          "type": "services",
+          "layout": "tiles",
+          "heading": "What we do",
+          "intro": "Every treatment starts with a chat about the shape and finish you want.",
+          "items": [
+            {
+              "name": "Gel manicure",
+              "description": "A glossy finish that lasts.",
+              "icon": "hand"
+            },
+            {
+              "name": "Classic manicure",
+              "description": "Shape, cuticle care and polish.",
+              "icon": "droplet"
+            },
+            {
+              "name": "Pedicure",
+              "description": "A warm soak, then shape and polish.",
+              "icon": "flower"
+            },
+            {
+              "name": "Nail art",
+              "description": "Painted by hand, from dots to florals.",
+              "icon": "paintbrush"
+            },
+            {
+              "name": "Extensions",
+              "description": "Gel extensions in your chosen length.",
+              "icon": "gem"
+            },
+            {
+              "name": "Removal",
+              "description": "Gentle removal of gel or extensions.",
+              "icon": "sparkles"
+            }
+          ]
+        },
+        {
+          "id": "team",
+          "type": "team",
+          "layout": "grid",
+          "heading": "The people doing your nails",
+          "intro": "Three of us, one client each at a time.",
+          "members": [
+            {
+              "name": "Odalys Brightwater",
+              "role": "Owner and nail artist",
+              "bio": "Opened the studio and paints most of the hand-drawn designs.",
+              "photo_id": "team-odalys"
+            },
+            {
+              "name": "Fenella Rook",
+              "role": "Nail technician",
+              "bio": "Looks after most of our pedicures and is happy to talk a design through first.",
+              "photo_id": "team-fenella"
+            },
+            {
+              "name": "Juniper Ashby",
+              "role": "Nail technician",
+              "bio": "Does much of our gel and extension work.",
+              "photo_id": "team-juniper"
+            }
+          ]
+        },
+        {
+          "id": "reviews",
+          "type": "reviews",
+          "layout": "carousel",
+          "heading": "What clients say",
+          "items": [
+            {
+              "reviewer_name": "Marguerite Pennyroyal",
+              "text": "Odalys painted tiny violets on my nails for a wedding and they lasted the whole trip.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Hollis Wrenfield",
+              "text": "My first pedicure. Fenella explained everything and never rushed me.",
+              "rating": 5,
+              "source": "client_provided"
+            },
+            {
+              "reviewer_name": "Sabine Coldharbour",
+              "text": "Booked online in a minute. My gel manicure is three weeks old and still looks fresh.",
+              "source": "client_provided"
+            }
+          ]
+        },
+        {
+          "id": "gallery",
+          "type": "gallery",
+          "layout": "grid",
+          "heading": "Recent nails",
+          "media_ids": [
+            "nails-moons",
+            "nails-florals",
+            "nails-chrome",
+            "nails-ombre",
+            "nails-french",
+            "nails-dots"
+          ]
+        },
+        {
+          "id": "book",
+          "type": "cta_band",
+          "layout": "inset",
+          "heading": "Ready for fresh nails?",
+          "text": "See the times that are free and book in a minute."
+        }
+      ]
+    },
+    {
+      "slug": "prices",
+      "nav_label": "Prices",
+      "seo": {
+        "title": "Prices | Lumenpetal Nail Studio",
+        "description": "Prices and appointment lengths for manicures, pedicures, nail art and removals at Lumenpetal Nail Studio."
+      },
+      "sections": [
+        {
+          "id": "prices-hero",
+          "type": "hero",
+          "layout": "centered",
+          "heading": "Prices",
+          "subheading": "Each price includes a chat about what you want before we start."
+        },
+        {
+          "id": "price-list",
+          "type": "price_list",
+          "layout": "cards",
+          "heading": "Treatments",
+          "intro": "Times are how long you will be with us.",
+          "groups": [
+            {
+              "name": "Manicures",
+              "items": [
+                {
+                  "name": "Classic manicure",
+                  "description": "Shape, cuticle care and polish.",
+                  "price": "$30",
+                  "duration": "40 min"
+                },
+                {
+                  "name": "Gel manicure",
+                  "price": "$42",
+                  "duration": "50 min"
+                },
+                {
+                  "name": "Gel manicure with French tips",
+                  "price": "$48",
+                  "duration": "60 min"
+                }
+              ]
+            },
+            {
+              "name": "Pedicures",
+              "items": [
+                {
+                  "name": "Classic pedicure",
+                  "description": "A warm soak, then shape and polish.",
+                  "price": "$40",
+                  "duration": "50 min"
+                },
+                {
+                  "name": "Gel pedicure",
+                  "price": "$50",
+                  "duration": "60 min"
+                }
+              ]
+            },
+            {
+              "name": "Nail art and extras",
+              "note": "Added to any manicure or pedicure.",
+              "items": [
+                {
+                  "name": "Hand-painted design, per nail",
+                  "price": "from $3"
+                },
+                {
+                  "name": "Full set of hand-painted designs",
+                  "price": "from $25",
+                  "duration": "30 min"
+                },
+                {
+                  "name": "Gel extensions, full set",
+                  "price": "$65",
+                  "duration": "90 min"
+                }
+              ]
+            },
+            {
+              "name": "Removals",
+              "items": [
+                {
+                  "name": "Gel removal",
+                  "price": "$12",
+                  "duration": "20 min"
+                },
+                {
+                  "name": "Extension removal",
+                  "price": "$18",
+                  "duration": "30 min"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "visit",
+      "nav_label": "Visit",
+      "seo": {
+        "title": "Visit and book | Lumenpetal Nail Studio",
+        "description": "Where to find Lumenpetal Nail Studio in Lanternmoth Arcade, opening hours and how to book an appointment."
+      },
+      "sections": [
+        {
+          "id": "location",
+          "type": "location",
+          "layout": "split",
+          "heading": "Find the studio",
+          "intro": "We are inside Lanternmoth Arcade, two doors from the clock.",
+          "notes": "The arcade has a car park at the back. The studio is on the ground floor and step-free.",
+          "image_id": "storefront"
+        },
+        {
+          "id": "book-online",
+          "type": "booking",
+          "layout": "embed",
+          "heading": "Book an appointment",
+          "intro": "Pick a treatment, a time and, if you like, who you would like to see."
+        },
+        {
+          "id": "faq",
+          "type": "faq",
+          "layout": "accordion",
+          "heading": "Questions",
+          "items": [
+            {
+              "question": "How early should I arrive?",
+              "answer": "A few minutes before your time is plenty."
+            },
+            {
+              "question": "Can I bring my own polish?",
+              "answer": "Yes. We will use it for a classic manicure or pedicure."
+            },
+            {
+              "question": "What if I need to cancel?",
+              "answer": "Please let us know a day before, by phone or through the booking page, so someone else can have the time."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

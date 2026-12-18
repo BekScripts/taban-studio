@@ -19,6 +19,7 @@ EXPECTED = {
     "fern-and-fade-studio": ("Fern & Fade Studio", "hair salon", "warm", "booking"),
     "clovermint-lawn-co": ("Clovermint Lawn Co.", "lawn care", "clean", "quote"),
     "quillfeather-kitchen": ("Quillfeather Kitchen", "neighbourhood restaurant", "rich", "order"),
+    "lumenpetal-nail-studio": ("Lumenpetal Nail Studio", "nail salon", "soft", "booking"),
 }
 
 KIND_AND_SERVES = {
@@ -26,6 +27,7 @@ KIND_AND_SERVES = {
     "fern-and-fade-studio": ("beauty", "at_location"),
     "clovermint-lawn-co": ("home_services", "on_site"),
     "quillfeather-kitchen": ("food", "at_location"),
+    "lumenpetal-nail-studio": ("beauty", "at_location"),
 }
 
 
@@ -37,7 +39,7 @@ def _site(slug: str) -> SiteFile:
     return parse_site_file(json.loads(_raw(slug)))
 
 
-def test_the_four_fixtures_are_present() -> None:
+def test_the_five_fixtures_are_present() -> None:
     assert sorted(EXPECTED) == SLUGS == sorted(KIND_AND_SERVES)
 
 
