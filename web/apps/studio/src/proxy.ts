@@ -45,7 +45,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   };
   const read = request.method === "GET" || request.method === "HEAD";
   if (!read && request.headers.get("origin") !== current.origin) {
-    return finish(new NextResponse(null, { status: 403 }));
+    return finish(
+      new NextResponse(
+        "This request's origin doesn't match the team app's configured origin (STUDIO_ORIGIN).\n",
+        {
+          status: 403,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        },
+      ),
+    );
   }
 
   const path = request.nextUrl.pathname;

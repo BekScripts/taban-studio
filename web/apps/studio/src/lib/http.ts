@@ -46,7 +46,8 @@ const ESCAPES: Readonly<Record<string, string>> = {
 
 /**
  * The 503 page for a Supabase outage. The visitor stays signed in, and
- * "Try again" returns to the page they asked for.
+ * "Try again" returns to the page they asked for. "Sign in again" is the way
+ * out for a session cookie that can never be checked, such as a forged one.
  */
 export function unavailablePage(here: string, nonce: string): NextResponse {
   const retry = safeNext(here).replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
@@ -64,6 +65,7 @@ export function unavailablePage(here: string, nonce: string): NextResponse {
 <h1>We can't check your sign-in right now</h1>
 <p role="alert">Supabase, which checks sign-ins, isn't answering. You're still signed in. Try again in a moment.</p>
 <p><a href="${retry}">Try again</a></p>
+<p>If this keeps happening, <a href="/login">sign in again</a>.</p>
 </main>
 </body>
 </html>`;

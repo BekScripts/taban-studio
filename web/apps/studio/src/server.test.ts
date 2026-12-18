@@ -497,6 +497,9 @@ describe("signed out", () => {
         const response = await call(path, { method: "POST", headers });
 
         expect([path, response.status]).toEqual([path, 403]);
+        expect(await response.text()).toContain(
+          "doesn't match the team app's configured origin",
+        );
       }
     }
   });
@@ -939,6 +942,7 @@ describe("the session", () => {
 
       expect(down.status).toBe(503);
       expect(html).toContain("We can't check your sign-in right now");
+      expect(html).toContain('<a href="/login">sign in again</a>');
       expect(down.headers.getSetCookie()).toEqual([]);
       expect(afterOutage).toBe(kept);
       expect(took).toBeLessThan(8_000);
