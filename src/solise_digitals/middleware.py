@@ -27,6 +27,9 @@ if TYPE_CHECKING:
 
 log = structlog.get_logger(__name__)
 
+MAX_LOGGED_PATH = 200
+"""The most characters of a request path written to the log."""
+
 
 class RequestContextMiddleware:
     """Give each request an id, log it, and answer unexpected exceptions.
@@ -38,7 +41,8 @@ class RequestContextMiddleware:
     - the id is set as the `X-Request-ID` header on the response;
     - `request_id`, `method` and `path` are bound to the log context, and one
       `request handled` line is logged with the status and duration. The query
-      string is never logged;
+      string is never logged, and a path longer than `MAX_LOGGED_PATH` is cut,
+      with `path_length` giving its full length;
     - an exception the route did not handle is logged with its traceback and
       answered with the generic 500 problem. If the response had already
       started, it is logged and re-raised: a second response is never started.
@@ -66,7 +70,7 @@ class RequestContextMiddleware:
         id_token = request_id_var.set(request_id)
         outer_context = structlog.contextvars.get_contextvars()
         structlog.contextvars.bind_contextvars(
-            request_id=request_id, method=scope["method"], path=scope["path"]
+            request_id=request_id, method=scope["method"], **_path_fields(scope["path"])
         )
         started = False
         status = 500
@@ -98,3 +102,10 @@ class RequestContextMiddleware:
             structlog.contextvars.clear_contextvars()
             structlog.contextvars.bind_contextvars(**outer_context)
             request_id_var.reset(id_token)
+
+
+def _path_fields(path: str) -> dict[str, object]:
+    """The path as logged: at most `MAX_LOGGED_PATH` characters, and its length if cut."""
+    if len(path) <= MAX_LOGGED_PATH:
+        return {"path": path}
+    return {"path": path[:MAX_LOGGED_PATH], "path_length": len(path)}

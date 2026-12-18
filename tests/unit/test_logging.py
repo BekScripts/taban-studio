@@ -1,4 +1,5 @@
 import logging
+import time
 from collections.abc import Iterator
 
 import pytest
@@ -136,3 +137,31 @@ def test_tokens_never_reach_the_logs(log_json: bool, capsys: pytest.CaptureFixtu
     assert "lookup failed for [redacted token]" in output
     for token in tokens:
         assert token not in output
+
+
+@pytest.mark.unit
+def test_redacting_a_long_run_of_token_prefixes_takes_linear_time() -> None:
+    run = "/" + "eyJ" * 20_000
+
+    began = time.perf_counter()
+    redact_tokens(None, "info", {"path": run})
+    elapsed = time.perf_counter() - began
+
+    assert elapsed < 0.2
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("before", [" ", '"', "=", "(", "/"])
+def test_redacts_a_token_after_a_separator(before: str) -> None:
+    token = Issuer().token()
+
+    redacted = redact_tokens(None, "info", {"event": f"x{before}{token}"})
+
+    assert redacted["event"] == f"x{before}[redacted token]"
+
+
+@pytest.mark.unit
+def test_redacts_a_token_at_the_start_of_the_text() -> None:
+    token = Issuer().token()
+
+    assert redact_tokens(None, "info", {"event": token})["event"] == "[redacted token]"

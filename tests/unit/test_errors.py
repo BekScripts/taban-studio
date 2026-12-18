@@ -310,3 +310,34 @@ def test_a_streamed_response_that_breaks_never_starts_a_second_response() -> Non
 
     with TestClient(app) as client, pytest.raises(RuntimeError, match="stream broke"):
         client.get("/stream")
+
+
+def capture_with_context() -> structlog.testing.LogCapture:
+    """Capture log entries with the bound request context merged in, as rendered."""
+    capture = structlog.testing.LogCapture()
+    structlog.configure(processors=[structlog.contextvars.merge_contextvars, capture])
+    return capture
+
+
+@pytest.mark.unit
+def test_a_very_long_path_answers_404_and_is_cut_in_the_log(client: TestClient) -> None:
+    path = "/" + "eyJ" * 20_000
+    capture = capture_with_context()
+
+    response = client.get(path)
+
+    handled = next(e for e in capture.entries if e["event"] == "request handled")
+    assert response.status_code == 404
+    assert handled["path"] == path[:200]
+    assert handled["path_length"] == 60_001
+
+
+@pytest.mark.unit
+def test_a_short_path_is_logged_whole_without_a_length(client: TestClient) -> None:
+    capture = capture_with_context()
+
+    client.get("/v1/nowhere")
+
+    handled = next(e for e in capture.entries if e["event"] == "request handled")
+    assert handled["path"] == "/v1/nowhere"
+    assert "path_length" not in handled

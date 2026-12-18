@@ -18,8 +18,16 @@ if TYPE_CHECKING:
 
     from solise_digitals.config import Settings
 
-JWT_PATTERN = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")
-"""Anything shaped like a JSON Web Token: a base64url JSON header, a payload, a signature."""
+JWT_PATTERN = re.compile(r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")
+"""Anything shaped like a JSON Web Token: a base64url JSON header, a payload, a signature.
+
+A match may start only where the previous character is not a token character
+(after a space, a quote, `=`, `(`, `/` or the start of the text). Without that
+anchor the search retries from every `eyJ` inside a long run of token
+characters, which is quadratic: a request path of 60,000 characters took
+seconds and blocked the event loop. The cost is that a token glued straight
+onto other token characters is not redacted; nothing writes one that way.
+"""
 
 REDACTED = "[redacted token]"
 
