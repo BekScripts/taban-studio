@@ -1,0 +1,9 @@
+.page {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+}
+
+.muted {
+  color: var(--muted);
+}

@@ -40,24 +40,18 @@
  * command and not a test. It drives the Chrome already on the machine over
  * the DevTools protocol; nothing is installed.
  */
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { availableParallelism, tmpdir } from "node:os";
+import { availableParallelism } from "node:os";
 import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-const CHROME_CANDIDATES = [
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-];
+import { Tab, findChrome, launchChrome } from "@solise/headless-chrome";
+import type { ChromeProcess } from "@solise/headless-chrome";
+
 const DEFAULT_WIDTHS = [320, 375, 414, 768, 1024];
 /** The widths at which the action bar shows and must not cover the footer. */
 const BAR_WIDTHS = [320, 375, 414];
@@ -133,17 +127,6 @@ async function pagesOf(folder: string, prefix = "/"): Promise<string[]> {
     }
   }
   return pages;
-}
-
-interface Reply {
-  readonly id?: number;
-  readonly method?: string;
-  readonly params?: {
-    readonly request?: { readonly url?: string };
-    readonly type?: string;
-  };
-  readonly result?: { readonly result?: { readonly value?: unknown } };
-  readonly error?: { readonly message: string };
 }
 
 /** What one load of a page at one width measures. */
@@ -226,70 +209,11 @@ interface HeroVideoMeasure {
   readonly playingBySpace: boolean;
 }
 
-/** A minimal DevTools protocol session with one browser tab. */
-class Tab {
-  readonly #socket: WebSocket;
-  #next = 0;
-  readonly #waiting = new Map<number, (reply: Reply) => void>();
-  #onLoad: (() => void) | null = null;
-  /** Every address the page asked for since the last `takeRequests`. */
-  #requests: string[] = [];
-
-  private constructor(socket: WebSocket) {
-    this.#socket = socket;
-    socket.addEventListener("message", (event) => {
-      const reply = JSON.parse(String(event.data)) as Reply;
-      if (reply.id !== undefined) {
-        this.#waiting.get(reply.id)?.(reply);
-        this.#waiting.delete(reply.id);
-      } else if (reply.method === "Page.loadEventFired") {
-        this.#onLoad?.();
-      } else if (reply.method === "Network.requestWillBeSent") {
-        const url = reply.params?.request?.url;
-        if (url !== undefined) this.#requests.push(url);
-      }
-    });
-  }
-
-  static async open(port: number): Promise<Tab> {
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      await sleep(200);
-      try {
-        const response = await fetch(`http://127.0.0.1:${String(port)}/json`);
-        const targets = (await response.json()) as {
-          type: string;
-          webSocketDebuggerUrl: string;
-        }[];
-        const target = targets.find(({ type }) => type === "page");
-        if (target !== undefined) {
-          const socket = new WebSocket(target.webSocketDebuggerUrl);
-          await new Promise((done) => {
-            socket.addEventListener("open", done, { once: true });
-          });
-          const tab = new Tab(socket);
-          await tab.send("Page.enable");
-          await tab.send("Network.enable");
-          return tab;
-        }
-      } catch {
-        // Chrome is still starting.
-      }
-    }
-    throw new Error("Chrome did not start.");
-  }
-
-  send(method: string, params: object = {}): Promise<Reply> {
-    this.#next += 1;
-    const id = this.#next;
-    this.#socket.send(JSON.stringify({ id, method, params }));
-    return new Promise((done, fail) => {
-      this.#waiting.set(id, (reply) => {
-        if (reply.error) fail(new Error(reply.error.message));
-        else done(reply);
-      });
-    });
-  }
-
+/**
+ * A tab that takes the reflow check's measurements. The DevTools session
+ * itself is `Tab`, from `@solise/headless-chrome`.
+ */
+class ReflowTab extends Tab {
   /**
    * A page's scroll width and screen width, and the most lines any of its
    * `h1`s takes, at a screen this wide, once its fonts have loaded.
@@ -301,11 +225,7 @@ class Tab {
       deviceScaleFactor: 1,
       mobile: true,
     });
-    const loaded = new Promise<void>((done) => {
-      this.#onLoad = done;
-    });
-    await this.send("Page.navigate", { url });
-    await loaded;
+    await this.navigate(url);
     await sleep(100);
     const reply = await this.send("Runtime.evaluate", {
       expression: `document.fonts.ready.then(() => JSON.stringify({
@@ -349,19 +269,8 @@ class Tab {
 
   /** Leaves the page now loaded for an empty one, and waits for it. */
   async blank(): Promise<void> {
-    const loaded = new Promise<void>((done) => {
-      this.#onLoad = done;
-    });
-    await this.send("Page.navigate", { url: "about:blank" });
-    await loaded;
+    await this.navigate("about:blank");
     await sleep(50);
-  }
-
-  /** Every address requested since the last call, and forgets them. */
-  takeRequests(): string[] {
-    const requests = this.#requests;
-    this.#requests = [];
-    return requests;
   }
 
   /** Loads a page at a screen this size, optionally asking for reduced motion. */
@@ -385,11 +294,7 @@ class Tab {
       deviceScaleFactor: 1,
       mobile: width < 768,
     });
-    const loaded = new Promise<void>((done) => {
-      this.#onLoad = done;
-    });
-    await this.send("Page.navigate", { url });
-    await loaded;
+    await this.navigate(url);
   }
 
   async #evaluate<T>(expression: string): Promise<T> {
@@ -756,7 +661,7 @@ class Tab {
       const frameLeft = await this.#evaluate<boolean>(
         `JSON.stringify((() => { try { return document.querySelector("iframe[data-booking-frame]").contentDocument?.URL !== "about:srcdoc"; } catch { return true; } })())`,
       );
-      const asked = this.#requests.some((address) =>
+      const asked = this.requests.some((address) =>
         address.startsWith(panel.href),
       );
       loadedAfter = frameLeft || asked;
@@ -881,11 +786,7 @@ class Tab {
       deviceScaleFactor: 1,
       mobile: width < 768,
     });
-    const loaded = new Promise<void>((done) => {
-      this.#onLoad = done;
-    });
-    await this.send("Page.navigate", { url });
-    await loaded;
+    await this.navigate(url);
     const reply = await this.send("Runtime.evaluate", {
       expression: `document.fonts.ready.then(() => {
         const cover = document.querySelector("main > section:first-child [data-hero-cover], body > section:first-child [data-hero-cover]");
@@ -908,10 +809,6 @@ class Tab {
       lowest: number;
       limit: number;
     } | null;
-  }
-
-  close(): void {
-    this.#socket.close();
   }
 }
 
@@ -1008,7 +905,7 @@ interface Job {
  * line for the report and what it found.
  */
 async function checkPage(
-  tab: Tab,
+  tab: ReflowTab,
   { site, origin, page }: Job,
   widths: readonly number[],
 ): Promise<{ line: string; tally: Tally }> {
@@ -1038,7 +935,7 @@ async function checkPage(
       );
     }
   };
-  const byWidth = new Map<number, Awaited<ReturnType<Tab["measure"]>>>();
+  const byWidth = new Map<number, Awaited<ReturnType<ReflowTab["measure"]>>>();
   for (const width of widths) {
     const pageMeasure = await tab.measure(url, width);
     byWidth.set(width, pageMeasure);
@@ -1221,29 +1118,15 @@ async function checkPage(
 }
 
 /** A headless browser with its own profile, and its one tab. */
-interface Browser {
-  readonly process: ReturnType<typeof spawn>;
-  readonly profile: string;
-  tab?: Tab;
+interface Browser extends ChromeProcess {
+  tab?: ReflowTab;
 }
 
 async function launch(chrome: string, port: number): Promise<Browser> {
-  const profile = await mkdtemp(join(tmpdir(), "solise-reflow-"));
-  const browser: Browser = {
-    process: spawn(
-      chrome,
-      [
-        "--headless=new",
-        `--remote-debugging-port=${String(port)}`,
-        `--user-data-dir=${profile}`,
-        "--hide-scrollbars",
-        "about:blank",
-      ],
-      { stdio: "ignore" },
-    ),
-    profile,
-  };
-  browser.tab = await Tab.open(port);
+  const browser: Browser = await launchChrome(chrome, port, {
+    profilePrefix: "solise-reflow-",
+  });
+  browser.tab = await ReflowTab.open(port);
   return browser;
 }
 
@@ -1272,9 +1155,8 @@ async function main(argv: readonly string[]): Promise<number> {
     console.error("check-reflow: --workers must be a whole number from 1.");
     return 2;
   }
-  const chrome =
-    values.chrome ?? CHROME_CANDIDATES.find((path) => existsSync(path));
-  if (chrome === undefined || !existsSync(chrome)) {
+  const chrome = findChrome(values.chrome);
+  if (chrome === undefined) {
     console.error(
       "check-reflow: Chrome was not found. Pass --chrome <path>; nothing is installed here.",
     );

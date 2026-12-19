@@ -155,7 +155,7 @@ solise-digitals/
 *Needs before starting: a Supabase project (Aziz creates the account).*
 
 - [x] **2.1 API shell** (M). Consistent error format, auth check on every route, OpenAPI spec exported to `contracts/`, generated `web/packages/api-client`. **Skill shipped:** `api-endpoint`. Done when: the team app can call a protected test route and an unauthenticated call is rejected.
-- [ ] **2.2 Team app shell and login** (M). Creates `web/apps/studio` and `web/packages/services`. Private app, accounts created by an admin, no public signup. Done when: an unauthenticated visitor sees nothing but the login page.
+- [x] **2.2 Team app shell and login** (M). Creates `web/apps/studio` and `web/packages/services`. Private app, accounts created by an admin, no public signup. Done when: an unauthenticated visitor sees nothing but the login page.
 - [ ] **2.3 Data model** (M). Clients, sites, site file versions, assets, activity log: rules and repository interfaces in `solise-domain`, Supabase implementations and migrations in `solise-data-access`. **Skill shipped:** `database-change`. Done when: creating a client and saving a site file round-trips through the API and database.
 - [ ] **2.4 Intake form** (M). Business info, services, hours, service area, the client's own email address for leads, links to existing website, Facebook and Google listing, free-text notes, chosen package. Done when: a completed intake is stored and viewable.
 - [ ] **2.5 Asset upload and processing** (M). Processing workflow in `solise-services`, storage in `solise-data-access`. Images resized and compressed; videos compressed with a poster frame. Done when: a phone photo and a phone video upload and appear in the asset library.

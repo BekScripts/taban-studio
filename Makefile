@@ -2,7 +2,7 @@
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
-        build-site build-fixtures fixtures-media check-reflow catalog
+        build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio
 
 UV := uv
 
@@ -44,6 +44,9 @@ setup:  ## First-time setup: install everything, the git hooks, and the agent sk
 	$(UV) run pre-commit install --install-hooks
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
+	@test -f web/apps/studio/.env.local || \
+	  (cp web/apps/studio/.env.example web/apps/studio/.env.local && \
+	   echo "created web/apps/studio/.env.local from its .env.example")
 	@echo "Ready. Run 'make check' to verify."
 
 sync:  ## Reinstall the workspace after dependency changes
@@ -135,6 +138,14 @@ catalog:  ## Build the section catalog from the fixtures into build/catalog/
 check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, then fail if any page scrolls sideways from 320 to 1024px, or an opening period wraps (needs Chrome)
 	@$(WEB) --silent --filter @solise/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
+
+studio:  ## Run the API and the team app together for local work; Ctrl-C stops both. Reads .env and web/apps/studio/.env.local
+	@trap 'kill $$api 2>/dev/null' EXIT; \
+	$(UV) run solise-digitals & api=$$!; \
+	cd web && NEXT_TELEMETRY_DISABLED=1 $(PNPM) --filter @solise/studio run dev
+
+check-studio-browser:  ## Build the team app and drive it in headless Chrome against the test API and a fake Supabase Auth: sign-in by keyboard, axe, reflow, back button, hosts (needs Chrome)
+	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @solise/studio run check-browser
 
 fixtures-media:  ## Regenerate the fixture sites' media with ffmpeg (the files are committed)
 	$(UV) run scripts/generate_fixture_media.py

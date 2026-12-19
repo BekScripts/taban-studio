@@ -138,7 +138,10 @@ jobs:
   web:
     name: web
     needs: changes
-    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
+    # code: the web end-to-end tests start the API, so a Python change can break them.
+    if: >-
+      needs.changes.outputs.code == 'true' || needs.changes.outputs.web == 'true' ||
+      needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

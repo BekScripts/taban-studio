@@ -1,6 +1,9 @@
 mockups/
 pnpm-lock.yaml
 **/dist/
+# Next.js build output and its generated type file.
+apps/*/.next/
+apps/*/next-env.d.ts
 **/coverage/
 # Written by `make contracts` and formatted by the generator with its own pinned
 # Prettier, so a root Prettier upgrade cannot make it look stale.

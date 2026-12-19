@@ -1,0 +1,1087 @@
+/**
+ * The built team app, against the real API and a fake Supabase Auth.
+ *
+ * `beforeAll` starts `scripts/serve_test_api.py` (the API and the fake, on
+ * 127.0.0.1), runs `next build`, and starts `next start` on a free port. The
+ * tests then talk to it over plain HTTP with a cookie jar: no browser, no
+ * Next.js internals, and the real Supabase client libraries throughout.
+ *
+ * Needs `uv` and the Python environment (`make setup`), as the builder's
+ * tests do. The setup allows two minutes: slow machines run `next build`
+ * far slower than fast ones.
+ */
+import { spawn } from "node:child_process";
+import { request as httpRequest } from "node:http";
+import type { ChildProcess } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+
+import axe from "axe-core";
+import { JSDOM } from "jsdom";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { PUBLIC_PATHS, SESSION_PATHS } from "./lib/routes";
+
+const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = join(APP_DIR, "../../..");
+const NEXT = join(APP_DIR, "node_modules/.bin/next");
+
+interface User {
+  readonly id: string;
+  readonly email: string;
+  readonly password: string;
+}
+
+interface Stack {
+  readonly base_url: string;
+  readonly supabase_url: string;
+  readonly publishable_key: string;
+  readonly users: Readonly<
+    Record<"member" | "admin" | "stranger" | "limited", User>
+  >;
+}
+
+/** Text that only a signed-in team member's pages contain. */
+const PROTECTED = [
+  /You(&#x27;|')re signed in/,
+  /home-title/,
+  /e2e-(member|admin|stranger)@solise\.example/,
+  /isn(&#x27;|')t on the Solise team/,
+];
+
+let stack: Stack;
+let origin: string;
+let api: ChildProcess | undefined;
+let next: ChildProcess | undefined;
+const output: string[] = [];
+const setCookies: string[] = [];
+const locations: string[] = [];
+
+// --- setup ---------------------------------------------------------------------------
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => {
+        resolve(port);
+      });
+    });
+  });
+}
+
+function collect(child: ChildProcess): void {
+  child.stdout?.setEncoding("utf8");
+  child.stderr?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk: string) => output.push(chunk));
+  child.stderr?.on("data", (chunk: string) => output.push(chunk));
+}
+
+function run(
+  file: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, {
+      cwd: APP_DIR,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let log = "";
+    child.stdout.on("data", (chunk: Buffer) => (log += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (log += chunk.toString()));
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code === 0) resolve();
+      else
+        reject(
+          new Error(
+            `${file} ${args.join(" ")} failed (${String(code)}):\n${log}`,
+          ),
+        );
+    });
+  });
+}
+
+async function startStack(): Promise<Stack> {
+  const child = spawn("uv", ["run", "--quiet", "scripts/serve_test_api.py"], {
+    cwd: ROOT,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  api = child;
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk: string) => output.push(chunk));
+  return new Promise<Stack>((resolve, reject) => {
+    createInterface({ input: child.stdout }).once("line", (line) => {
+      resolve(JSON.parse(line) as Stack);
+    });
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      reject(
+        new Error(`The test API stopped (${String(code)}) before it was ready`),
+      );
+    });
+  });
+}
+
+async function waitUntilUp(url: string): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`${url} never answered`);
+}
+
+beforeAll(async () => {
+  stack = await startStack();
+  const port = await freePort();
+  origin = `http://127.0.0.1:${String(port)}`;
+  // Next sets NODE_ENV itself for build and start.
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => name !== "NODE_ENV"),
+  );
+  // Typed as a plain record: Next's types make NODE_ENV required on ProcessEnv.
+  const vars: Record<string, string | undefined> = {
+    ...inherited,
+    SUPABASE_URL: stack.supabase_url,
+    SUPABASE_PUBLISHABLE_KEY: stack.publishable_key,
+    SOLISE_API_URL: stack.base_url,
+    STUDIO_ORIGIN: origin,
+    NEXT_TELEMETRY_DISABLED: "1",
+  };
+  const env = vars as NodeJS.ProcessEnv;
+  await run(NEXT, ["build"], env);
+  next = spawn(NEXT, ["start", "-H", "127.0.0.1", "-p", String(port)], {
+    cwd: APP_DIR,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  collect(next);
+  await waitUntilUp(`${origin}/robots.txt`);
+}, 120_000);
+
+afterAll(async () => {
+  const stopped = (child: ChildProcess | undefined): Promise<void> =>
+    child?.exitCode !== null
+      ? Promise.resolve()
+      : new Promise((resolve) => {
+          child.once("exit", () => {
+            resolve();
+          });
+        });
+  next?.kill("SIGTERM");
+  api?.stdin?.end();
+  await Promise.all([stopped(next), stopped(api)]);
+}, 20_000);
+
+beforeEach(async () => {
+  await fake("outage", { mode: "none" });
+  await fake("token-lifetime", { seconds: 3600 });
+});
+
+// --- helpers -------------------------------------------------------------------------
+
+/** A browser's cookie jar, for one visitor. */
+class Jar {
+  readonly #cookies = new Map<string, string>();
+
+  absorb(response: Response): void {
+    for (const line of response.headers.getSetCookie()) {
+      setCookies.push(line);
+      const pair = line.split(";")[0] ?? "";
+      const name = pair.slice(0, pair.indexOf("="));
+      const value = pair.slice(pair.indexOf("=") + 1);
+      if (value === "" || /max-age=0/i.test(line)) this.#cookies.delete(name);
+      else this.#cookies.set(name, value);
+    }
+  }
+
+  get header(): string {
+    return [...this.#cookies]
+      .map(([name, value]) => `${name}=${value}`)
+      .join("; ");
+  }
+
+  get size(): number {
+    return this.#cookies.size;
+  }
+
+  copy(): Jar {
+    const twin = new Jar();
+    for (const [name, value] of this.#cookies) twin.#cookies.set(name, value);
+    return twin;
+  }
+}
+
+interface Call {
+  readonly method?: string;
+  readonly jar?: Jar | undefined;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string;
+}
+
+async function call(path: string, options: Call = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...options.headers };
+  if (options.jar !== undefined && options.jar.size > 0)
+    headers.cookie = options.jar.header;
+  const init: RequestInit = {
+    method: options.method ?? "GET",
+    headers,
+    redirect: "manual",
+  };
+  if (options.body !== undefined) init.body = options.body;
+  const response = await fetch(`${origin}${path}`, init);
+  options.jar?.absorb(response);
+  const location = response.headers.get("location");
+  if (location !== null) locations.push(location);
+  return response;
+}
+
+/** Where a redirect goes, as a path and query inside the app. */
+function target(response: Response): string | null {
+  const location = response.headers.get("location");
+  if (location === null) return null;
+  const url = new URL(location, origin);
+  return url.origin === origin ? url.pathname + url.search : url.href;
+}
+
+function form(fields: Readonly<Record<string, string>>): Call {
+  return {
+    method: "POST",
+    headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(fields).toString(),
+  };
+}
+
+async function signIn(
+  user: User,
+  nextPath = "/",
+): Promise<{ readonly response: Response; readonly jar: Jar }> {
+  const jar = new Jar();
+  const response = await call("/auth/sign-in", {
+    ...form({ email: user.email, password: user.password, next: nextPath }),
+    jar,
+  });
+  return { response, jar };
+}
+
+async function fake(
+  path: string,
+  body?: unknown,
+): Promise<Record<string, number>> {
+  const response = await fetch(`${stack.supabase_url}/__fake__/${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    body: body === undefined ? null : JSON.stringify(body),
+  });
+  return (await response.json()) as Record<string, number>;
+}
+
+/**
+ * A GET sent exactly as written. `fetch` normalises dot segments before
+ * sending, which would hide the very paths these tests attack with.
+ */
+function rawGet(
+  path: string,
+  jar?: Jar,
+): Promise<{
+  readonly status: number;
+  readonly location: string;
+  readonly body: string;
+}> {
+  const url = new URL(origin);
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        host: url.hostname,
+        port: url.port,
+        path,
+        method: "GET",
+        headers:
+          jar !== undefined && jar.size > 0 ? { cookie: jar.header } : {},
+      },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk: string) => (body += chunk));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            location: res.headers.location ?? "",
+            body,
+          });
+        });
+      },
+    );
+    req.once("error", reject);
+    req.end();
+  });
+}
+
+/** Paths that normalise to `//evil.example`, another site, if not refused. */
+const ESCAPES = [
+  "/.//evil.example",
+  "/..//evil.example",
+  "/x/..//evil.example",
+  "/%2e//evil.example",
+  "/.%2e//evil.example",
+  "/.//@evil.example",
+  "/login/..//evil.example",
+];
+
+/**
+ * Every URL a page renders where a browser would follow or submit it. Next.js
+ * also records the page's own address in its hydration data, percent-encoded
+ * inside a script; that is the current location, never a link, so it is not
+ * checked here.
+ */
+function renderedUrls(html: string): string[] {
+  return [
+    ...html.matchAll(
+      /\s(?:href|action|src|formaction|content|value)="([^"]*)"/g,
+    ),
+  ]
+    .map((match) => match[1] ?? "")
+    .filter(
+      (url) =>
+        url.startsWith("/") || /^[a-z]+:/i.test(url) || url.includes("evil"),
+    );
+}
+
+/** Whether a URL the app sent stays on the app. */
+function staysOnApp(url: string): boolean {
+  if (url === "") return true;
+  return new URL(url, origin).origin === origin && !url.startsWith("//");
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Signs in with access tokens that expire after a second, and waits for that. */
+async function signInExpiring(user: User): Promise<Jar> {
+  await fake("token-lifetime", { seconds: 1 });
+  const { jar } = await signIn(user);
+  await sleep(1_100);
+  return jar;
+}
+
+function expectNothingProtected(body: string): void {
+  for (const marker of PROTECTED) expect(body).not.toMatch(marker);
+}
+
+async function routes(): Promise<readonly string[]> {
+  const manifest = JSON.parse(
+    await readFile(
+      join(APP_DIR, ".next/app-path-routes-manifest.json"),
+      "utf8",
+    ),
+  ) as Record<string, string>;
+  const internal = new Set(["/_global-error", "/_not-found"]);
+  return Object.entries(manifest).flatMap(([source, path]) => {
+    if (!/\/(page|route)$/.test(source)) {
+      throw new Error(
+        `Unrecognised route in the manifest, add a check for it: ${source}`,
+      );
+    }
+    return internal.has(path) ? [] : [path];
+  });
+}
+
+// --- signed out ------------------------------------------------------------------------
+
+describe("signed out", () => {
+  it("knows every route the build serves", async () => {
+    const known = new Set([...PUBLIC_PATHS, ...SESSION_PATHS, "/"]);
+
+    expect(new Set(await routes())).toEqual(known);
+  });
+
+  it("can reach nothing outside the public list: every route goes to sign in", async () => {
+    const reached: string[] = [];
+    for (const path of await routes()) {
+      if (PUBLIC_PATHS.has(path)) continue;
+      for (const method of ["GET", "HEAD"]) {
+        const response = await call(path, { method });
+        const body = await response.text();
+        expectNothingProtected(body);
+        if (
+          response.status !== 307 ||
+          !(target(response) ?? "").startsWith("/login?next=")
+        ) {
+          reached.push(`${method} ${path} -> ${String(response.status)}`);
+        }
+      }
+      for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
+        const response = await call(path, { method, headers: { origin } });
+        expectNothingProtected(await response.text());
+        if (response.status !== 401)
+          reached.push(`${method} ${path} -> ${String(response.status)}`);
+      }
+    }
+
+    expect(reached).toEqual([]);
+  });
+
+  it.each([
+    "/%2e%2e/",
+    "/%2E%2E%2F",
+    "/login/%2e%2e/",
+    "/login/..%2f",
+    "/login/",
+    "/LOGIN",
+    "/Login",
+    "//",
+    "//login",
+    "///",
+    "/./",
+    "/login/./../",
+    "/_next/static/..",
+    "/_next/static/../",
+    "/_next/static/%2e%2e/",
+    "/_next/static/..%2f..%2f",
+    "/auth/sign-in/../../",
+    "/robots.txt/..",
+    "/icon.svg/%2e%2e/",
+    "/not-on-team/",
+    "/NOT-ON-TEAM",
+    "/_next/image?url=%2F&w=64&q=75",
+    "/index",
+    "/page",
+  ])("finds nothing protected at %s", async (path) => {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await call(path, { method });
+
+      expectNothingProtected(await response.text());
+      expect(response.status).not.toBe(200);
+      if (response.status === 200) throw new Error(`${path} answered 200`);
+    }
+  });
+
+  it("ignores headers that try to skip the proxy or reach the app's internals", async () => {
+    for (const headers of [
+      {
+        "x-middleware-subrequest":
+          "middleware:middleware:middleware:middleware:middleware",
+      },
+      {
+        "x-middleware-subrequest":
+          "src/proxy:src/proxy:src/proxy:src/proxy:src/proxy",
+      },
+      { rsc: "1" },
+      { rsc: "1", "next-router-prefetch": "1" },
+      { "next-action": "0123456789abcdef0123456789abcdef01234567" },
+      { "x-solise-path": "//evil.example" },
+    ]) {
+      const response = await call("/", { headers });
+
+      expectNothingProtected(await response.text());
+      expect(response.status).toBe(307);
+    }
+  });
+
+  it("is refused any post from another site, or with no origin at all: 403", async () => {
+    for (const path of await routes()) {
+      for (const headers of [{ origin: "https://evil.example" }, {}]) {
+        const response = await call(path, { method: "POST", headers });
+
+        expect([path, response.status]).toEqual([path, 403]);
+        expect(await response.text()).toContain(
+          "doesn't match the team app's configured origin",
+        );
+      }
+    }
+  });
+});
+
+// --- security headers ---------------------------------------------------------------------
+
+describe("security headers", () => {
+  const FIXED = {
+    "referrer-policy": "same-origin",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex, nofollow",
+    "cross-origin-opener-policy": "same-origin",
+    "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  };
+
+  it("are on every kind of response", async () => {
+    const member = await signIn(stack.users.member);
+    const login = await call("/login");
+    const html = await login.text();
+    const chunk = /src="(\/_next\/static\/[^"]+\.js)"/.exec(html)?.[1];
+    expect(chunk).toBeDefined();
+    const responses = {
+      page: login,
+      "signed-in page": await call("/", { jar: member.jar }),
+      redirect: await call("/"),
+      "route handler": member.response,
+      "not found": await call("/no-such-page", { jar: member.jar }),
+      refused: await call("/auth/sign-in", { method: "POST" }),
+      robots: await call("/robots.txt"),
+      icon: await call("/icon.svg"),
+      static: await call(chunk ?? "/"),
+    };
+
+    for (const [kind, response] of Object.entries(responses)) {
+      const headers = Object.fromEntries(response.headers);
+      expect([kind, headers]).toEqual([kind, expect.objectContaining(FIXED)]);
+      expect([kind, headers["content-security-policy"]]).toEqual([
+        kind,
+        expect.stringContaining("frame-ancestors 'none'"),
+      ]);
+      expect([kind, headers["x-powered-by"]]).toEqual([kind, undefined]);
+      if (kind !== "static" && kind !== "icon") {
+        expect([kind, headers["cache-control"]]).toEqual([
+          kind,
+          expect.stringContaining("no-store"),
+        ]);
+      }
+    }
+    expect(responses.static.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+  });
+
+  it("carry a fresh nonce every time, on every script in the page, and no unsafe source", async () => {
+    const first = await call("/login");
+    const second = await call("/login");
+    const policy = first.headers.get("content-security-policy") ?? "";
+    const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
+    const html = await first.text();
+    const scripts = html.match(/<script[^>]*>/g) ?? [];
+
+    expect(nonce).toBeDefined();
+    expect(second.headers.get("content-security-policy")).not.toBe(policy);
+    expect(policy).not.toMatch(/unsafe-inline|unsafe-eval/);
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const script of scripts)
+      expect(script).toContain(`nonce="${nonce ?? ""}"`);
+  });
+});
+
+// --- signing in -----------------------------------------------------------------------------
+
+describe("signing in", () => {
+  it("lets a team member in and shows their email and role", async () => {
+    const { response, jar } = await signIn(stack.users.member);
+    const home = await call("/", { jar });
+    const html = await home.text();
+
+    expect(response.status).toBe(303);
+    expect(target(response)).toBe("/");
+    expect(home.status).toBe(200);
+    expect(html).toContain(stack.users.member.email);
+    expect(html).toMatch(/<dd>Member<\/dd>/);
+  });
+
+  it("sets the session cookie with every flag, and nothing readable by scripts", async () => {
+    const { response } = await signIn(stack.users.member);
+    const cookies = response.headers.getSetCookie();
+
+    expect(cookies.length).toBeGreaterThan(0);
+    for (const cookie of cookies) {
+      expect(cookie).toMatch(/^__Host-solise-session(\.\d+)?=/);
+      expect(cookie).toMatch(/; HttpOnly/i);
+      expect(cookie).toMatch(/; Secure/i);
+      expect(cookie).toMatch(/; SameSite=lax/i);
+      expect(cookie).toMatch(/; Path=\//);
+      expect(cookie).toMatch(/; Max-Age=604800/);
+      expect(cookie).not.toMatch(/; Domain=/i);
+    }
+  });
+
+  it("gives a wrong password and an unknown email the same answer", async () => {
+    const wrong = await signIn({
+      ...stack.users.member,
+      password: "not-the-password",
+    });
+    const unknown = await signIn({
+      ...stack.users.member,
+      email: "nobody@solise.example",
+    });
+
+    expect(target(wrong.response)).toBe("/login?error=credentials&next=%2F");
+    expect(target(unknown.response)).toBe(target(wrong.response));
+    expect(wrong.response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("says so when sign-in is rate-limited", async () => {
+    const { response } = await signIn(stack.users.limited);
+
+    expect(target(response)).toBe("/login?error=rate-limited&next=%2F");
+  });
+
+  it("says so when Supabase can't be reached", async () => {
+    await fake("outage", { mode: "error" });
+
+    const { response } = await signIn(stack.users.member);
+
+    expect(target(response)).toBe("/login?error=unavailable&next=%2F");
+  });
+
+  it("gives up on a hanging Supabase at the deadline", async () => {
+    await fake("outage", { mode: "hang" });
+    const began = Date.now();
+
+    const { response } = await signIn(stack.users.member);
+    const took = Date.now() - began;
+    await fake("outage", { mode: "none" });
+
+    expect(target(response)).toBe("/login?error=unavailable&next=%2F");
+    expect(took).toBeLessThan(8_000);
+  }, 20_000);
+
+  it("shows the login page's messages, announced to screen readers", async () => {
+    for (const [query, message] of [
+      [
+        "error=credentials",
+        "That email and password don&#x27;t match an account.",
+      ],
+      ["error=rate-limited", "Too many attempts."],
+      ["error=unavailable", "Sign-in isn&#x27;t reachable right now."],
+      ["ended=1", "Your session ended. Sign in again."],
+      ["signed-out=1", "You&#x27;ve signed out."],
+    ] as const) {
+      const html = await (await call(`/login?${query}`)).text();
+
+      expect(html).toMatch(
+        new RegExp(`role="alert"[^>]*>${message.replace(/[.?]/g, "\\$&")}`),
+      );
+    }
+  });
+
+  it.each([
+    "constructor",
+    "__proto__",
+    "toString",
+    "hasOwnProperty",
+    "valueOf",
+  ])(
+    "answers an unknown error code (%s) with the generic message",
+    async (code) => {
+      const response = await call(`/login?error=${code}`);
+      const html = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(html).toMatch(
+        /role="alert"[^>]*>Sign-in didn(&#x27;|')t work\. Try again\./,
+      );
+    },
+  );
+
+  it.each(["constructor", "__proto__", "toString"])(
+    "ignores a query parameter named %s",
+    async (name) => {
+      const response = await call(`/login?${name}=1&next=/clients`);
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('name="next" value="/clients"');
+    },
+  );
+
+  it("refuses a form over 16 KiB with 413, before parsing it or asking Supabase", async () => {
+    const before = (await fake("stats")).password_attempts ?? 0;
+
+    const response = await call(
+      "/auth/sign-in",
+      form({
+        email: stack.users.member.email,
+        password: stack.users.member.password,
+        padding: "x".repeat(17 * 1024),
+      }),
+    );
+
+    expect(response.status).toBe(413);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect((await fake("stats")).password_attempts).toBe(before);
+  });
+
+  it("refuses an oversized body sent without a declared length", async () => {
+    const chunk = new TextEncoder().encode(
+      `email=a%40b.c&password=${"x".repeat(1024)}`,
+    );
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= 40) {
+          controller.close();
+          return;
+        }
+        sent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+
+    const response = await fetch(`${origin}/auth/sign-in`, {
+      method: "POST",
+      headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+      body,
+      duplex: "half",
+      redirect: "manual",
+    } as RequestInit);
+
+    expect(response.status).toBe(413);
+  });
+
+  it.each([
+    [
+      "an email over 320 characters",
+      `${"a".repeat(320)}@solise.example`,
+      "secret-1",
+    ],
+    [
+      "a password over 1,024 characters",
+      "someone@solise.example",
+      "p".repeat(1025),
+    ],
+  ])(
+    "answers %s as wrong credentials without asking Supabase",
+    async (_name, email, password) => {
+      const before = (await fake("stats")).password_attempts ?? 0;
+
+      const { response } = await signIn({ id: "", email, password });
+
+      expect(target(response)).toBe("/login?error=credentials&next=%2F");
+      expect((await fake("stats")).password_attempts).toBe(before);
+    },
+  );
+
+  it("still asks Supabase for an email and password at their limits", async () => {
+    const before = (await fake("stats")).password_attempts ?? 0;
+
+    const { response } = await signIn({
+      id: "",
+      email: `${"a".repeat(300)}@solise.example`,
+      password: "p".repeat(1024),
+    });
+
+    expect(target(response)).toBe("/login?error=credentials&next=%2F");
+    expect((await fake("stats")).password_attempts).toBe(before + 1);
+  });
+
+  it("goes back to the page first asked for, inside the app", async () => {
+    const { response } = await signIn(stack.users.member, "/?from=link");
+
+    expect(target(response)).toBe("/?from=link");
+  });
+
+  it.each([
+    "//evil.example",
+    "https://evil.example/",
+    "/\\evil.example",
+    "\\\\evil.example",
+    "/%2F%2Fevil.example",
+    "javascript:alert(1)",
+    "/login",
+  ])("ignores a way back that leaves the app or loops: %s", async (way) => {
+    const { response } = await signIn(stack.users.member, way);
+
+    expect(target(response)).toBe("/");
+  });
+
+  it.each(ESCAPES)(
+    "never sends anyone off the app after signing in: next=%s",
+    async (way) => {
+      const { response } = await signIn(stack.users.member, way);
+
+      expect(target(response)).toBe("/");
+      expect(staysOnApp(response.headers.get("location") ?? "")).toBe(true);
+    },
+  );
+
+  it.each(ESCAPES)(
+    "never sends anyone off the app after a refresh: next=%s",
+    async (way) => {
+      const { jar } = await signIn(stack.users.member);
+
+      const response = await call(
+        `/auth/refresh?next=${encodeURIComponent(way)}`,
+        { jar },
+      );
+
+      expect(response.status).toBe(303);
+      expect(target(response)).toBe("/");
+    },
+  );
+
+  it.each(ESCAPES)(
+    "never puts an outside address in the login form: next=%s",
+    async (way) => {
+      const html = await (
+        await call(`/login?next=${encodeURIComponent(way)}`)
+      ).text();
+
+      expect(html).toContain('name="next" value="/"');
+      for (const url of renderedUrls(html)) {
+        expect([url, staysOnApp(url)]).toEqual([url, true]);
+      }
+      expect(renderedUrls(html).join(" ")).not.toContain("evil.example");
+    },
+  );
+
+  it("never renders a way back from the URL except through safeNext", async () => {
+    const html = await (
+      await call(`/login?next=${encodeURIComponent('"><script>x</script>')}`)
+    ).text();
+
+    expect(html).toContain('name="next" value="/"');
+    expect(html).not.toContain("<script>x");
+  });
+
+  it("sends a signed-in user who isn't on the team to the not-on-team page, from every route", async () => {
+    const { jar } = await signIn(stack.users.stranger);
+    const landed: string[] = [];
+    for (const path of await routes()) {
+      if (PUBLIC_PATHS.has(path) || SESSION_PATHS.has(path)) continue;
+      const response = await call(path, { jar });
+      expectNothingProtected(await response.text());
+      landed.push(
+        `${path} -> ${String(response.status)} ${target(response) ?? ""}`,
+      );
+    }
+    const page = await call("/not-on-team", { jar });
+
+    expect(landed).toEqual(["/ -> 307 /not-on-team"]);
+    expect(await page.text()).toMatch(/isn(&#x27;|')t on the Solise team/);
+  });
+});
+
+// --- the session --------------------------------------------------------------------------
+
+describe("the session", () => {
+  it("is refreshed by every request inside the refresh margin, and keeps working", async () => {
+    await fake("token-lifetime", { seconds: 60 });
+    const { jar } = await signIn(stack.users.member);
+    const before = (await fake("stats")).refresh_grants ?? 0;
+
+    const statuses = [];
+    for (let i = 0; i < 3; i++)
+      statuses.push((await call("/", { jar })).status);
+    const after = (await fake("stats")).refresh_grants ?? 0;
+
+    expect(statuses).toEqual([200, 200, 200]);
+    expect(after - before).toBeGreaterThanOrEqual(3);
+  });
+
+  it("survives ten parallel requests refreshing with the same token", async () => {
+    await fake("token-lifetime", { seconds: 60 });
+    const { jar } = await signIn(stack.users.member);
+    const revocationsBefore = (await fake("stats")).reuse_revocations ?? 0;
+
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () => call("/", { jar: jar.copy() })),
+    );
+    for (const response of responses) jar.absorb(response);
+    const afterwards = await call("/", { jar });
+
+    expect(responses.map((response) => response.status)).toEqual(
+      Array(10).fill(200),
+    );
+    expect(afterwards.status).toBe(200);
+    expect((await fake("stats")).reuse_revocations).toBe(revocationsBefore);
+  });
+
+  it("ends when an old refresh token is reused later, as Supabase does", async () => {
+    const jar = await signInExpiring(stack.users.member);
+    const original = jar.copy();
+    expect((await call("/", { jar })).status).toBe(200);
+    await sleep(1_100);
+    expect((await call("/", { jar })).status).toBe(200);
+    await fake("advance", { seconds: 11 });
+    await sleep(1_100);
+
+    const reused = await call("/", { jar: original });
+    const latest = await call("/", { jar });
+
+    expect(target(reused)).toBe("/login?ended=1&next=%2F");
+    expect(target(latest)).toBe("/login?ended=1&next=%2F");
+    expect(original.size).toBe(0);
+    expect(jar.size).toBe(0);
+  }, 20_000);
+
+  it("ends, clearing the cookies, when the refresh token is revoked", async () => {
+    const jar = await signInExpiring(stack.users.member);
+    await fake("revoke", { email: stack.users.member.email });
+
+    const response = await call("/", { jar });
+
+    expect(target(response)).toBe("/login?ended=1&next=%2F");
+    expect(response.headers.getSetCookie().length).toBeGreaterThan(0);
+    expect(
+      response.headers.getSetCookie().every((c) => /max-age=0/i.test(c)),
+    ).toBe(true);
+    expect(jar.size).toBe(0);
+  }, 20_000);
+
+  it.each(["error", "hang"] as const)(
+    "survives a Supabase %s with an expired token: 503 within the deadline, cookies untouched, then works again",
+    async (mode) => {
+      const jar = await signInExpiring(stack.users.member);
+      const kept = jar.header;
+      await fake("outage", { mode, keys: true });
+      const began = Date.now();
+
+      const down = await call("/", { jar });
+      const took = Date.now() - began;
+      const html = await down.text();
+      const afterOutage = jar.header;
+      await fake("outage", { mode: "none" });
+      const recovered = await call("/", { jar });
+
+      expect(down.status).toBe(503);
+      expect(html).toContain("We can't check your sign-in right now");
+      expect(html).toContain('<a href="/login">sign in again</a>');
+      expect(down.headers.getSetCookie()).toEqual([]);
+      expect(afterOutage).toBe(kept);
+      expect(took).toBeLessThan(8_000);
+      expect(recovered.status).toBe(200);
+    },
+    30_000,
+  );
+
+  it("never links off the app from the outage page, whatever the path", async () => {
+    const jar = await signInExpiring(stack.users.member);
+    await fake("outage", { mode: "error", keys: true });
+
+    // As a raw path, Next.js normalises each one itself with a same-origin 308
+    // before the proxy runs; as a query value, it reaches the 503 page.
+    const answers = [];
+    for (const way of ESCAPES) {
+      answers.push(await rawGet(way, jar));
+      answers.push(await rawGet(`/?next=${way}`, jar));
+    }
+    await fake("outage", { mode: "none" });
+
+    expect(answers.filter((answer) => answer.status === 503)).toHaveLength(
+      ESCAPES.length,
+    );
+    for (const answer of answers) {
+      expect(staysOnApp(answer.location)).toBe(true);
+      for (const url of renderedUrls(answer.body)) {
+        expect([url, staysOnApp(url)]).toEqual([url, true]);
+      }
+    }
+  }, 120_000);
+
+  it("keeps a still-valid session through a Supabase outage, signing nobody out", async () => {
+    await fake("token-lifetime", { seconds: 60 });
+    const { jar } = await signIn(stack.users.member);
+    const kept = jar.header;
+    await fake("outage", { mode: "error", keys: true });
+    const began = Date.now();
+
+    const during = await call("/", { jar });
+    const took = Date.now() - began;
+    await fake("outage", { mode: "none" });
+
+    expect(during.status).toBe(200);
+    expect(await during.text()).toContain(stack.users.member.email);
+    expect(during.headers.getSetCookie()).toEqual([]);
+    expect(jar.header).toBe(kept);
+    expect(took).toBeLessThan(8_000);
+  }, 30_000);
+
+  it("ends on sign-out: cookies deleted, cache cleared, the session revoked at Supabase", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const stolen = jar.copy();
+    const logoutsBefore = (await fake("stats")).logouts ?? 0;
+
+    const out = await call("/auth/sign-out", {
+      method: "POST",
+      headers: { origin },
+      jar,
+    });
+    const after = await call("/", { jar });
+    await fake("token-lifetime", { seconds: 60 });
+
+    expect(target(out)).toBe("/login?signed-out=1");
+    expect(out.headers.get("clear-site-data")).toBe('"cache"');
+    expect(out.headers.getSetCookie().length).toBeGreaterThan(0);
+    expect(out.headers.getSetCookie().every((c) => /max-age=0/i.test(c))).toBe(
+      true,
+    );
+    expect(target(after)).toBe("/login?next=%2F");
+    expect((await fake("stats")).logouts).toBe(logoutsBefore + 1);
+    expect(stolen.size).toBeGreaterThan(0);
+  });
+
+  it("never mixes two people's pages up", async () => {
+    const member = await signIn(stack.users.member);
+    const admin = await signIn(stack.users.admin);
+    const seen: string[] = [];
+
+    for (let round = 0; round < 3; round++) {
+      for (const [who, jar] of [
+        ["member", member.jar],
+        ["admin", admin.jar],
+      ] as const) {
+        const html = await (await call("/", { jar })).text();
+        const other = who === "member" ? stack.users.admin : stack.users.member;
+        expect(html).toContain(stack.users[who].email);
+        expect(html).not.toContain(other.email);
+        seen.push(who);
+      }
+    }
+
+    expect(seen).toHaveLength(6);
+  });
+});
+
+// --- accessibility and leaks ----------------------------------------------------------------
+
+describe("accessibility", () => {
+  async function violations(path: string, jar?: Jar): Promise<string[]> {
+    const html = await (await call(path, { jar })).text();
+    const dom = new JSDOM(html, { runScripts: "outside-only" });
+    dom.window.eval(axe.source);
+    const runner = (dom.window as unknown as { axe: typeof axe }).axe;
+    const result = await runner.run(dom.window.document, {
+      // jsdom has no layout, so contrast is checked in the real-browser run.
+      rules: { "color-contrast": { enabled: false } },
+    });
+    return result.violations.map((v) => `${v.id}: ${v.help}`);
+  }
+
+  it("finds nothing wrong on the login page", async () => {
+    expect(await violations("/login?error=credentials")).toEqual([]);
+  });
+
+  it("finds nothing wrong on the home page", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    expect(await violations("/", jar)).toEqual([]);
+  });
+});
+
+describe("secrets", () => {
+  it("never appear in a log, a cookie name or a URL", async () => {
+    const { jar } = await signIn(stack.users.member);
+    await call("/", { jar });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const logs = output.join("");
+    const passwords = Object.values(stack.users).map((user) => user.password);
+
+    for (const password of passwords) {
+      expect(logs).not.toContain(password);
+      for (const location of locations)
+        expect(location).not.toContain(password);
+    }
+    expect(logs).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/);
+    for (const location of locations)
+      expect(location).not.toMatch(/eyJ|access_token|refresh_token/);
+    for (const cookie of setCookies)
+      expect(cookie.split("=")[0]).not.toMatch(/token/i);
+  });
+});

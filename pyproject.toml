@@ -235,8 +235,9 @@ addopts = [
     "-ra",
     "--import-mode=importlib",
 ]
-# Lets the root suite share helpers such as tests/auth_kit.py (`from auth_kit import ...`).
-pythonpath = ["tests"]
+# Lets the root suite share helpers such as tests/auth_kit.py (`from auth_kit import ...`)
+# and import test tools from scripts/, such as the fake Supabase Auth.
+pythonpath = ["tests", "scripts"]
 markers = [
     "unit: fast, isolated, no I/O",
     "integration: touches a real dependency (DB, network, filesystem)",

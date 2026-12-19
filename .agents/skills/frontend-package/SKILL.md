@@ -131,8 +131,19 @@ the command line:
   through `uv run`, as `src/validate.ts` does. It never re-implements a rule
   the Python side owns.
 
-The team app (`studio`, task 2.2) adds its framework's own config and
-extends this section.
+The team app, `@solise/studio` (task 2.2, ADR 0020), is the Next.js app. On
+top of the shape above it has:
+
+- `next.config.ts`, and a `tsconfig.json` with the `next` plugin, the `DOM`
+  libraries, `next.config.ts` included, and `noPropertyAccessFromIndexSignature`
+  off so CSS Module class names read `styles.name`;
+- `src/app/` (pages and route handlers), `src/proxy.ts`, `src/settings.ts` (the
+  only reader of `process.env`) and `src/instrumentation.ts`;
+- scripts that set `NEXT_TELEMETRY_DISABLED=1`, and next dev's managed
+  `AGENTS.md` blocks turned off in `next.config.ts`;
+- `.next/` and `next-env.d.ts` ignored by git, ESLint and Prettier.
+
+Screens in it follow the `studio-screen` skill, not this one.
 
 ## Dependencies
 
