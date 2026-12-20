@@ -19,7 +19,7 @@ See the `adr` skill for when to write one and the format to use.
 | [0003](0003-typescript-workspace-in-web.md) | Keep a TypeScript workspace in web/ alongside the Python app | Accepted |
 | [0004](0004-package-layering.md) | Layer the four Python packages and enforce it with import-linter | Accepted |
 | [0005](0005-platform-choices.md) | Platform: FastAPI, Supabase, the Claude API, Netlify, and a Pydantic site file | Accepted |
-| [0006](0006-solise-package-prefix.md) | Prefix Python packages with solise- | Accepted |
+| [0006](0006-solise-package-prefix.md) | Prefix Python packages with solise- | Accepted; its prefix superseded by [0021](0021-rename-to-taban.md) |
 | [0007](0007-site-file-format.md) | The site file format, version 1 | Accepted |
 | [0008](0008-theme-tokens.md) | Theme tokens | Accepted |
 | [0009](0009-local-gate.md) | Local git hooks as the gate, hosted CI on demand | Accepted |
@@ -34,3 +34,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0018](0018-api-authentication.md) | API sign-in: Supabase tokens checked against published keys, and a team list | Accepted |
 | [0019](0019-api-errors-and-generated-client.md) | API errors as problem details, and a client generated from the spec | Accepted |
 | [0020](0020-team-app-sign-in-and-session.md) | The team app's sign-in and session: on the server, in httpOnly cookies | Accepted |
+| [0021](0021-rename-to-taban.md) | Rename the project to Taban Studio, and the package prefix to taban- | Accepted |

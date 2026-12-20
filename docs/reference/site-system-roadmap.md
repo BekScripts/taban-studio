@@ -237,6 +237,7 @@ More hosting targets (AWS is the likely second, once client count makes the savi
 | D9 | Licence metadata | Orchestrator default: proprietary, replacing the template's MIT |
 | D10 | Jira and Atlassian tooling | Orchestrator default: removed from the repo |
 | D11 | Client email | **Decided 2026-12-03:** clients keep their own email. Solise does not provide or manage it. The tool must preserve existing email DNS records (task 4.4) |
+| D33 | Rename to Taban | **Decided 2026-12-18 by Aziz:** the business is Taban Digital and this tool is Taban Studio. Repo `BekScripts/taban-studio`, packages `taban-domain`, `taban-data-access`, `taban-api-clients` and `taban-services`, web scope `@taban/*` (ADR 0021) |
 
 Parked for later: ownership and agreements with the second developer.
 

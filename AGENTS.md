@@ -175,7 +175,8 @@ mechanically:
 
 The bare names (`domain`, `data-access`, `api-clients`, `services`) are all
 taken on PyPI, and a workspace package silently shadows a PyPI package of the
-same name ([ADR 0006](docs/adr/0006-solise-package-prefix.md)). Run
+same name ([ADR 0006](docs/adr/0006-solise-package-prefix.md), with the
+prefix changed by [ADR 0021](docs/adr/0021-rename-to-taban.md)). Run
 `make check-name NAME=<name>` for every new package. kebab-case on disk and in
 metadata, snake_case in code. Never invent a fourth form, and never let the
 import name drift from the directory name.

@@ -24,7 +24,7 @@ extract later — that refactor is cheap; an unnecessary package is not.
 Names are lowercase, start with a letter, and use single hyphens. No suffixes
 like `-lib` or `-utils`, and no plural/singular drift between forms. A project
 prefix is the one permitted addition, and is required when the bare name is
-taken on PyPI — this repo uses `solise-` (ADR 0006).
+taken on PyPI — this repo uses `solise-` (ADRs 0006 and 0021).
 
 Name the package for the concern it owns, not the layer it sits in. `billing`
 and `api-clients` say something; `utils`, `common`, `helpers`, `core`, and

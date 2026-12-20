@@ -64,7 +64,8 @@ providers replaceable.
 reviewer to notice it.
 
 Packages carry a `solise-` prefix because every bare name was already taken on
-PyPI ([ADR 0006](../adr/0006-solise-package-prefix.md)).
+PyPI ([ADR 0006](../adr/0006-solise-package-prefix.md), with the prefix
+changed by [ADR 0021](../adr/0021-rename-to-taban.md)).
 
 ## TypeScript: one workspace
 
