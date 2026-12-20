@@ -2,7 +2,8 @@
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
-        build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio
+        build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
+        studio-local check-studio-local
 
 UV := uv
 
@@ -139,10 +140,14 @@ check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, the
 	@$(WEB) --silent --filter @solise/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
 
-studio:  ## Run the API and the team app together for local work; Ctrl-C stops both. Reads .env and web/apps/studio/.env.local
-	@trap 'kill $$api 2>/dev/null' EXIT; \
-	$(UV) run solise-digitals & api=$$!; \
-	cd web && NEXT_TELEMETRY_DISABLED=1 $(PNPM) --filter @solise/studio run dev
+studio:  ## Run the API and the team app against your Supabase project, on 127.0.0.1 only; Ctrl-C stops both. Reads .env and web/apps/studio/.env.local
+	@$(WEB) --silent --filter @solise/studio run studio
+
+studio-local:  ## Run the team app against the test API and a fake Supabase Auth, with fictional accounts, on 127.0.0.1 only; needs no .env values; Ctrl-C stops everything
+	@$(WEB) --silent --filter @solise/studio run studio-local
+
+check-studio-local:  ## Start studio-local, prove nothing listens beyond 127.0.0.1, sign in over HTTP, and check Ctrl-C stops everything
+	@$(WEB) --silent --filter @solise/studio run check-local
 
 check-studio-browser:  ## Build the team app and drive it in headless Chrome against the test API and a fake Supabase Auth: sign-in by keyboard, axe, reflow, back button, hosts (needs Chrome)
 	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @solise/studio run check-browser

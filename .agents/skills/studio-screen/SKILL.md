@@ -138,6 +138,11 @@ A route handler can refresh in place: give its `TokenSource` a `refresh`, and
   `scripts/check-browser.ts` for contrast.
 - **The real browser**: `make check-studio-browser` (needs Chrome). Run it
   after any change to a page's layout or flow.
+- **By hand**: `make studio-local` runs the team app against the test API and
+  a fake Supabase Auth, on 127.0.0.1 only, and prints fictional accounts to
+  sign in with. It needs no `.env` value. Never point the team app or the API
+  at the fake any other way: their settings refuse plain-http Supabase outside
+  loopback and the `local` and `test` environments.
 
 ## Checklist
 
