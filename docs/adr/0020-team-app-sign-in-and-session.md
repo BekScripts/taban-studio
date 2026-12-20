@@ -159,3 +159,8 @@ every device; a team member signing out of one laptop shouldn't.
 - `@supabase/ssr` is pre-1.0 and pinned exactly. Its cookie defaults, and
   auth-js's retry and session-keeping rules, are behaviour this design relies
   on; an upgrade re-runs both checks.
+
+Addendum, 2026-12-20 (task 2.2b; the decision above is unchanged): local
+sign-in goes through the same fake Supabase Auth, with fictional accounts, in
+`make studio-local`, on 127.0.0.1 only; a real Supabase project is first used
+on the home server (task 2.3b).

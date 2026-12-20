@@ -15,8 +15,9 @@ beginner stop and think belongs elsewhere.
 
 - [Set up your machine](set-up-your-machine.md) — from a fresh clone to every
   check passing and the API answering, plus how work flows here. Start here.
-- [Sign in to the team app locally](sign-in-locally.md) — the API and the team
-  app running together, and you signed in with your own Supabase account.
+- [Sign in to the team app locally](sign-in-locally.md) — the team app running
+  on your computer and you signed in with a fictional account, no Supabase
+  needed; and, for later, the same with a real Supabase project.
 
 If you already know the basics and need to get something done, see the
 [How-to guides](../how-to/index.md).
