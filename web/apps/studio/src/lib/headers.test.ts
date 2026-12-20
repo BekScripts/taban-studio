@@ -46,6 +46,16 @@ describe("contentSecurityPolicy", () => {
     expect(policy).toContain("'unsafe-eval'");
     expect(policy).toContain("connect-src 'self' ws:");
   });
+
+  it("allows next dev's inline styles in development only, without a nonce that would cancel them", () => {
+    const policy = contentSecurityPolicy("abc", {
+      development: true,
+      https: false,
+    });
+
+    expect(policy).toContain("style-src 'self' 'unsafe-inline';");
+    expect(policy).toContain("script-src 'self' 'nonce-abc'");
+  });
 });
 
 describe("the other headers", () => {

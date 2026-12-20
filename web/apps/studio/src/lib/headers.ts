@@ -7,7 +7,10 @@
  */
 
 export interface PolicyOptions {
-  /** `next dev` needs `'unsafe-eval'` and a websocket for hot reload. */
+  /**
+   * `next dev` needs `'unsafe-eval'` and a websocket for hot reload, and
+   * inline styles for its developer tools.
+   */
   readonly development: boolean;
   /** Whether the app is served over https. */
   readonly https: boolean;
@@ -26,6 +29,11 @@ export function contentSecurityPolicy(
   options: PolicyOptions,
 ): string {
   const script = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];
+  // Next.js's developer tools style themselves inline. A browser ignores
+  // 'unsafe-inline' next to a nonce, so in development the nonce goes.
+  const style = options.development
+    ? ["'self'", "'unsafe-inline'"]
+    : ["'self'", `'nonce-${nonce}'`];
   const connect = ["'self'"];
   if (options.development) {
     script.push("'unsafe-eval'");
@@ -34,7 +42,7 @@ export function contentSecurityPolicy(
   const directives = [
     "default-src 'self'",
     `script-src ${script.join(" ")}`,
-    `style-src 'self' 'nonce-${nonce}'`,
+    `style-src ${style.join(" ")}`,
     "img-src 'self'",
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
