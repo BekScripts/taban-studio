@@ -159,6 +159,47 @@ def test_supabase_url_may_use_http_on_loopback(monkeypatch: pytest.MonkeyPatch, 
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("environment", ["local", "test"])
+def test_supabase_url_may_use_http_on_loopback_where_the_fake_runs(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setenv("SUPABASE_URL", "http://127.0.0.1:54321")
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    assert Settings().auth_configured is True
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("environment", ["staging", "production"])
+@pytest.mark.parametrize("url", ["http://127.0.0.1:54321", "http://localhost:54321"])
+def test_a_deployed_api_refuses_supabase_over_plain_http_even_on_loopback(
+    monkeypatch: pytest.MonkeyPatch, environment: str, url: str
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setenv("SUPABASE_URL", url)
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    with pytest.raises(ValueError, match="only in the local and test environments"):
+        Settings()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_a_deployed_api_accepts_supabase_over_https(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co")
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    assert Settings().auth_configured is True
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize(
     ("value", "complaint"),
     [

@@ -19,7 +19,10 @@ from solise_domain import TeamRole  # noqa: TC001 — pydantic resolves the anno
 Environment = Literal["local", "test", "staging", "production"]
 
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
-"""Hosts `SUPABASE_URL` may reach over plain http: only tests serve keys there."""
+"""Hosts `SUPABASE_URL` may reach over plain http: only the fake Supabase Auth serves keys there."""
+
+PLAIN_HTTP_ENVIRONMENTS: frozenset[Environment] = frozenset({"local", "test"})
+"""Environments where `SUPABASE_URL` may use plain http on loopback: where the fake runs."""
 
 
 class Settings(BaseSettings):
@@ -109,8 +112,16 @@ class Settings(BaseSettings):
             missing = ", ".join(name for name, present in given.items() if not present)
             raise ValueError(f"auth is partly configured; also set {missing}")
         url = self.supabase_url
-        if url is not None and url.scheme != "https" and url.host not in LOOPBACK_HOSTS:
-            raise ValueError("SUPABASE_URL must use https unless it is a loopback address")
+        if url is not None and url.scheme != "https":
+            if url.host not in LOOPBACK_HOSTS:
+                raise ValueError("SUPABASE_URL must use https unless it is a loopback address")
+            # Plain http on loopback is the fake Supabase Auth, whose accounts
+            # have published passwords: a deployed API must never trust it.
+            if self.environment not in PLAIN_HTTP_ENVIRONMENTS:
+                raise ValueError(
+                    "SUPABASE_URL may use plain http on a loopback address only in the "
+                    "local and test environments"
+                )
         return self
 
     @property
