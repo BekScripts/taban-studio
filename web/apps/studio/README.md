@@ -16,7 +16,19 @@ shapes their sites. A Next.js 16 app (App Router), rendered on the server.
   turns away requests without a session and sets the security headers, but
   it is a convenience, not the gate.
 - **Settings** are server-only and read in `src/settings.ts` alone; see
-  `.env.example`. Copy it to `.env.local` in this folder for local work.
+  `.env.example`. `make setup` copies it to `.env.local` in this folder.
+
+## Running it
+
+- `make studio-local` runs it against the test API and a fake Supabase Auth
+  (`scripts/serve_test_api.py`), with fictional accounts it prints. It needs
+  no `.env` value.
+- `make studio` runs it against a real Supabase project, from the root `.env`
+  and `.env.local`.
+
+Both run `scripts/run-studio.ts`: every process listens on 127.0.0.1 only,
+which it checks with `lsof` as it runs, and Ctrl-C stops everything.
+`make check-studio-local` proves both.
 
 To add a screen, follow the `studio-screen` skill.
 

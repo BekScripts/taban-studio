@@ -18,9 +18,9 @@ working directory. Field names map to upper-case variables: `log_level` reads
 | `ENVIRONMENT` | `local` \| `test` \| `staging` \| `production` | `local` | Deployment environment. |
 | `LOG_LEVEL` | `DEBUG` \| `INFO` \| `WARNING` \| `ERROR` | `INFO` | Minimum level emitted. |
 | `LOG_JSON` | bool | `false` | Emit JSON logs instead of console-formatted. |
-| `API_HOST` | str | `127.0.0.1` | Interface the API server binds to. |
+| `API_HOST` | str | `127.0.0.1` | Interface the API server binds to. `make studio` sets it to `127.0.0.1` whatever `.env` says. |
 | `API_PORT` | int, 1–65535 | `8000` | TCP port the API server listens on. |
-| `SUPABASE_URL` | URL, or empty | empty | The Supabase project URL. Sign-in tokens are checked against the keys published at `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Must use `https` unless the host is a loopback address. |
+| `SUPABASE_URL` | URL, or empty | empty | The Supabase project URL. Sign-in tokens are checked against the keys published at `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Must use `https`; plain http is accepted only on a loopback address, and only in the `local` and `test` environments, where the fake Supabase Auth runs. |
 | `AUTH_ISSUER` | str | empty | The `iss` every sign-in token must carry, such as `https://<ref>.supabase.co/auth/v1`. |
 | `AUTH_AUDIENCE` | str | empty | The `aud` every sign-in token must carry: `authenticated` for Supabase users. |
 | `TEAM_MEMBERS` | JSON object: user id → `admin` \| `member` | `{}` | Who is on the team, until task 2.3 moves the team into the database. Read at startup. |
@@ -56,13 +56,15 @@ missing or invalid.
 
 | Variable | Type | Example | Description |
 | --- | --- | --- | --- |
-| `SUPABASE_URL` | bare URL | `https://<ref>.supabase.co` | The Supabase project the team app signs in with. https unless the host is a loopback address; no path, query, user name or password. |
+| `SUPABASE_URL` | bare URL | `https://<ref>.supabase.co` | The Supabase project the team app signs in with. https, unless both it and `STUDIO_ORIGIN` are loopback addresses (plain http on loopback is the fake Supabase Auth); no path, query, user name or password. |
 | `SUPABASE_PUBLISHABLE_KEY` | str | `sb_publishable_…` | The project's publishable key, sent as `apikey` to Supabase Auth. |
 | `SOLISE_API_URL` | URL | `http://127.0.0.1:8000` | Where the team app's server calls the API. https unless loopback. |
-| `STUDIO_ORIGIN` | bare URL | `http://localhost:3000` | The team app's own origin, as the browser sees it. Posts from any other origin are refused, and redirects are built on it. https unless loopback. |
+| `STUDIO_ORIGIN` | bare URL | `http://127.0.0.1:3000` | The team app's own origin, as the browser sees it. Posts from any other origin are refused, and redirects are built on it. https unless loopback. |
 
 `NODE_ENV` is set by Next.js; `next dev` allows its own tools in the content
-security policy. See [ADR 0020](../adr/0020-team-app-sign-in-and-session.md).
+security policy (`'unsafe-eval'`, a websocket, and inline styles). `make studio`
+and `make studio-local` set `STUDIO_ORIGIN`'s port, 3000, and bind `next dev`
+to 127.0.0.1. See [ADR 0020](../adr/0020-team-app-sign-in-and-session.md).
 
 ## Related
 

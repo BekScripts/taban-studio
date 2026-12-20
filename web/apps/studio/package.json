@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
-    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev",
+    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev -H 127.0.0.1",
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
+    "studio": "node scripts/run-studio.ts",
+    "studio-local": "node scripts/run-studio.ts --local",
+    "check-local": "node scripts/run-studio.ts --local --check",
     "check-browser": "NEXT_TELEMETRY_DISABLED=1 node scripts/check-browser.ts"
   },
   "dependencies": {

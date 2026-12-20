@@ -14,6 +14,7 @@ export default defineConfig({
     include: [
       "packages/*/src/**/*.test.{ts,tsx}",
       "apps/*/src/**/*.test.{ts,tsx}",
+      "apps/*/scripts/**/*.test.ts",
     ],
     exclude: ["mockups/**", "**/node_modules/**"],
   },

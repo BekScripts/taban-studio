@@ -154,6 +154,9 @@ def main(argv: list[str] | None = None) -> int:
     threading.Thread(target=stop_when_stdin_closes, daemon=True).start()
     try:
         asyncio.run(server.serve(sockets=[api_socket]))
+    except KeyboardInterrupt:
+        # Ctrl-C in `make studio-local`: uvicorn has already shut down.
+        pass
     finally:
         fake.shutdown()
         fake.server_close()
