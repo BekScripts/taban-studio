@@ -30,10 +30,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
-import { dirname, join } from "node:path";
-import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import {
@@ -43,23 +40,11 @@ import {
   launchChrome,
 } from "@solise/headless-chrome";
 
-const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ROOT = join(APP_DIR, "../../..");
-const NEXT = join(APP_DIR, "node_modules/.bin/next");
+import { APP_DIR, NEXT, startTestStack } from "./test-stack.ts";
+import type { FakeAccount, Stack } from "./test-stack.ts";
+
 const DEBUG_PORT = 9447;
 const WIDTHS = [320, 375, 768, 1024, 1280];
-
-interface User {
-  readonly email: string;
-  readonly password: string;
-}
-
-interface Stack {
-  readonly base_url: string;
-  readonly supabase_url: string;
-  readonly publishable_key: string;
-  readonly users: Readonly<Record<"member" | "stranger", User>>;
-}
 
 const results: { readonly ok: boolean; readonly line: string }[] = [];
 
@@ -77,29 +62,6 @@ function freePort(): Promise<number> {
       server.close(() => {
         resolve(port);
       });
-    });
-  });
-}
-
-function startStack(): Promise<{
-  readonly stack: Stack;
-  readonly child: ChildProcess;
-}> {
-  const child = spawn("uv", ["run", "--quiet", "scripts/serve_test_api.py"], {
-    cwd: ROOT,
-    stdio: ["pipe", "pipe", "ignore"],
-  });
-  return new Promise((resolve, reject) => {
-    createInterface({ input: child.stdout }).once("line", (line) => {
-      resolve({ stack: JSON.parse(line) as Stack, child });
-    });
-    child.once("error", reject);
-    child.once("exit", (code) => {
-      reject(
-        new Error(
-          `The test API stopped (${String(code)}) before it was ready.`,
-        ),
-      );
     });
   });
 }
@@ -225,7 +187,7 @@ async function axeViolations(
 async function signInByKeyboard(
   tab: StudioTab,
   origin: string,
-  user: User,
+  user: FakeAccount,
 ): Promise<boolean> {
   await tab.navigate(`${origin}/login`);
   const reachedEmail = await tab.tabTo("#email");
@@ -256,7 +218,7 @@ async function main(argv: readonly string[]): Promise<number> {
     "utf8",
   );
 
-  const { stack, child: api } = await startStack();
+  const { stack, child: api } = await startTestStack("ignore");
   const port = await freePort();
   const origin = `http://127.0.0.1:${String(port)}`;
   const env: Record<string, string | undefined> = {
