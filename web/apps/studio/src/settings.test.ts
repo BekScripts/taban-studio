@@ -25,10 +25,19 @@ describe("readSettings", () => {
       ...GOOD,
       SUPABASE_URL: "http://127.0.0.1:54321",
       SOLISE_API_URL: "http://127.0.0.1:8000",
-      STUDIO_ORIGIN: "http://localhost:3000",
+      STUDIO_ORIGIN: "http://127.0.0.1:3000",
     });
 
-    expect(local.origin).toBe("http://localhost:3000");
+    expect(local.origin).toBe("http://127.0.0.1:3000");
+  });
+
+  it("allows a hosted team app to reach its API on loopback", () => {
+    const hosted = readSettings({
+      ...GOOD,
+      SOLISE_API_URL: "http://127.0.0.1:8000",
+    });
+
+    expect(hosted.apiUrl).toBe("http://127.0.0.1:8000");
   });
 
   it("names every missing setting at once, and no value", () => {
@@ -43,6 +52,11 @@ describe("readSettings", () => {
       "SUPABASE_URL",
       "http://abc.supabase.co",
       "must use https unless it is a loopback address",
+    ],
+    [
+      "SUPABASE_URL",
+      "http://127.0.0.1:54321",
+      "may use plain http only when STUDIO_ORIGIN is a loopback address",
     ],
     ["SUPABASE_URL", "https://abc.supabase.co/auth/v1", "must be a bare URL"],
     [

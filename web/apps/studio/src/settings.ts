@@ -37,6 +37,17 @@ export function readSettings(env: Env): StudioSettings {
   const origin = bareUrl(env, "STUDIO_ORIGIN", problems);
   const key = (env.SUPABASE_PUBLISHABLE_KEY ?? "").trim();
   if (key === "") problems.push("SUPABASE_PUBLISHABLE_KEY is not set");
+  // Plain http to Supabase is the fake Supabase Auth, whose accounts have
+  // published passwords: only a team app served on this machine may use it.
+  if (
+    supabaseUrl.startsWith("http:") &&
+    origin !== "" &&
+    !LOOPBACK.has(new URL(origin).hostname)
+  ) {
+    problems.push(
+      "SUPABASE_URL may use plain http only when STUDIO_ORIGIN is a loopback address",
+    );
+  }
   if (problems.length > 0) {
     throw new Error(
       `The team app's settings are wrong: ${problems.join("; ")}.`,
