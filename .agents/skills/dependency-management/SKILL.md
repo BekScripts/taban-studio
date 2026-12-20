@@ -66,7 +66,7 @@ dependencies = ["billing"]
 billing = { workspace = true }
 ```
 
-`uv add --package solise-services solise-domain` does not add the source entry — add it
+`uv add --package taban-services taban-domain` does not add the source entry — add it
 yourself, then `uv sync`.
 
 ## Constraints

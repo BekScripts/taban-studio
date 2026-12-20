@@ -1,0 +1,24 @@
+[project]
+name = "taban-data-access"
+version = "0.1.0"
+description = "Persistence for Solise Digitals: database repositories, migrations, and file storage."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+classifiers = ["Private :: Do Not Upload"]
+authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
+
+dependencies = [
+    "taban-domain",
+]
+
+[tool.uv.sources]
+taban-domain = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "taban_data_access"
+module-root = "src"

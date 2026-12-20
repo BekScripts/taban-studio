@@ -1,13 +1,13 @@
 ---
 name: site-schema-change
-description: Add or change a field, a section type or a layout in the site file, and regenerate the contracts. Covers where the models live, placeholders, cross-field rules, when a change needs a new schema_version and a migration, make contracts, updating the shared samples on both sides, and the reference page. Use whenever the task touches the site file format, contracts/, web/packages/site-types, or solise_domain's site file models.
+description: Add or change a field, a section type or a layout in the site file, and regenerate the contracts. Covers where the models live, placeholders, cross-field rules, when a change needs a new schema_version and a migration, make contracts, updating the shared samples on both sides, and the reference page. Use whenever the task touches the site file format, contracts/, web/packages/site-types, or taban_domain's site file models.
 ---
 
 # Changing the site file
 
 The site file is the contract the generator, the team app, the section library
 and the publisher all read and write (ADR 0007). It is defined once, as
-Pydantic models in `packages/solise-domain/src/solise_domain/site_file/`.
+Pydantic models in `packages/taban-domain/src/taban_domain/site_file/`.
 Everything else is generated from them or tested against them:
 
 | File | Made by |
@@ -61,7 +61,7 @@ theme, and the override contrast rule, follow the `site-theme` skill.
    layouts declared here (the `site-section` skill), and its catalog needs a
    fixture that uses the new type.
 2. Add it to `SECTION_TYPES` and to the `Section` union, and export it from
-   `solise_domain/__init__.py` and `web/packages/site-types/src/index.ts`.
+   `taban_domain/__init__.py` and `web/packages/site-types/src/index.ts`.
 3. Add it to `valid/full.json`, which uses every section type.
 
 ## Icons
@@ -117,7 +117,7 @@ A new version means, in `migrations.py` and `site.py`:
    file passes through unchanged; the migration's output is what you expect;
    and a file the migration gives a placeholder builds in preview and is
    refused in publish. Keep copies of the old samples and fixtures under
-   `packages/solise-domain/tests/data/v<N>/` so the migration stays tested.
+   `packages/taban-domain/tests/data/v<N>/` so the migration stays tested.
    A migration may copy or derive what a file already says, or add a flagged
    placeholder. It never invents a fact.
 4. Update every sample in `contracts/examples/` to the new version.
@@ -128,7 +128,7 @@ A new version means, in `migrations.py` and `site.py`:
 - `valid/full.json` uses every section type and every optional field.
 - Each new rule gets `invalid/<rule>.json`: `minimal.json` with that one rule
   broken, and nothing else. Then:
-  - add it to `EXPECTED_ERRORS` in `packages/solise-domain/tests/test_samples.py`
+  - add it to `EXPECTED_ERRORS` in `packages/taban-domain/tests/test_samples.py`
     (the location and a phrase from the message);
   - add it to `SCHEMA_RULES` or `PYTHON_ONLY` in
     `web/packages/site-types/src/index.test.ts`.

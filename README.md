@@ -46,8 +46,8 @@ curl http://127.0.0.1:8000/health    # {"status":"ok"}
 ```
 src/solise_digitals/  the FastAPI app — the deployable
 tests/                tests for src/, split unit/ and integration/
-packages/             Python packages: solise-domain, solise-data-access,
-                      solise-api-clients, solise-services
+packages/             Python packages: taban-domain, taban-data-access,
+                      taban-api-clients, taban-services
 web/                  the front end: one pnpm workspace
   packages/sections/  section components, and themes as CSS custom properties
   packages/site-types/  site file types and the theme catalogue, generated from contracts/
@@ -58,11 +58,11 @@ docs/                 mkdocs site, organised by Diátaxis type, plus ADRs
 .agents/skills/       the skills every agent follows (single source of truth)
 ```
 
-Python packages have three linked names — directory `solise-api-clients`,
-distribution `solise-api-clients`, import `solise_api_clients`:
+Python packages have three linked names — directory `taban-api-clients`,
+distribution `taban-api-clients`, import `taban_api_clients`:
 
 ```python
-from solise_api_clients import Client
+from taban_api_clients import Client
 ```
 
 Their dependency direction is enforced by import-linter; see

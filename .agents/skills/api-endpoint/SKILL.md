@@ -54,7 +54,7 @@ handler. **No handler reads `Authorization` or any other header itself.**
   422 `request.invalid` problem listing each field at fault, by itself.
 - **The response** is an API model declared beside the route (`Me`) and built
   from the domain model (`Me.from_teammate`). Never return a domain model
-  directly: a change to `solise-domain` must not silently change the API.
+  directly: a change to `taban-domain` must not silently change the API.
 - Annotate the return type (`-> Me`). That is what the spec and the client use.
 - Give the decorator a `summary=` and a `description=`. Without them, FastAPI
   copies the docstring into the spec, `Args:` and all. The Google-style
@@ -68,8 +68,8 @@ handler. **No handler reads `Authorization` or any other header itself.**
 A route never constructs a client, repository or session. `create_app` is the
 composition root:
 
-1. It builds the concrete objects (repositories from `solise_data_access`,
-   clients from `solise_api_clients`) and the services from `solise_services`
+1. It builds the concrete objects (repositories from `taban_data_access`,
+   clients from `taban_api_clients`) and the services from `taban_services`
    that use them.
 2. It stores them in `AppState` (`state.py`).
 3. The route takes the service through a dependency that reads `app_state(request)`.
@@ -91,8 +91,8 @@ async def create_client(
 ```
 
 import-linter enforces the rule: within `solise_digitals`, only `app.py` may
-import `solise_data_access` or `solise_api_clients`. A route may import
-`solise_services` and `solise_domain`.
+import `taban_data_access` or `taban_api_clients`. A route may import
+`taban_services` and `taban_domain`.
 
 ## Errors
 

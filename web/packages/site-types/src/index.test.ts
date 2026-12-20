@@ -68,7 +68,7 @@ const SCHEMA_RULES = [
 // whole number written with a decimal point. Python rejects it (StrictInt).
 
 // Python-only: rules that span fields, which JSON Schema cannot express.
-// parse_site_file in solise-domain rejects these files; the schema accepts them.
+// parse_site_file in taban-domain rejects these files; the schema accepts them.
 // - unique page slugs, section ids and media ids
 // - a home page (slug "") must exist
 // - media ids referenced by sections, pages and videos must exist, and be the

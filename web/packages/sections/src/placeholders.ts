@@ -41,7 +41,7 @@ function* walk(value: unknown, path: string): Generator<[Placeholder, string]> {
 
 /**
  * Every placeholder in a site file, in file order, with the same locations
- * as `find_placeholders` in solise-domain.
+ * as `find_placeholders` in taban-domain.
  */
 export function placeholderLocations(site: SiteFile): PlaceholderLocation[] {
   return [...walk(site, "")].map(([placeholder, location]) => ({

@@ -827,7 +827,7 @@ describe("a version 1 site file", () => {
   // and no service areas, so the migration gives it one placeholder area.
   const V1_MINIMAL = join(
     root,
-    "packages/solise-domain/tests/data/v1/sample-minimal.json",
+    "packages/taban-domain/tests/data/v1/sample-minimal.json",
   );
 
   it("is migrated by Python and builds in preview, showing the placeholder area", async () => {

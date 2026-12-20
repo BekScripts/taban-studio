@@ -10,10 +10,10 @@ everything else is generated from them or tested against them (ADR 0008):
 
 | File | Made by |
 | --- | --- |
-| `packages/solise-domain/src/solise_domain/themes/tokens.py` | **you**: the token models |
-| `packages/solise-domain/src/solise_domain/themes/catalogue.py` | **you**: `THEMES` and `ThemeId` |
-| `packages/solise-domain/src/solise_domain/themes/checks.py` | **you**: `CONTRAST_PAIRS` |
-| `packages/solise-domain/src/solise_domain/themes/palettes.py` | **you**: `PALETTES`, the derivation rule, the themes each is made for (ADR 0017) |
+| `packages/taban-domain/src/taban_domain/themes/tokens.py` | **you**: the token models |
+| `packages/taban-domain/src/taban_domain/themes/catalogue.py` | **you**: `THEMES` and `ThemeId` |
+| `packages/taban-domain/src/taban_domain/themes/checks.py` | **you**: `CONTRAST_PAIRS` |
+| `packages/taban-domain/src/taban_domain/themes/palettes.py` | **you**: `PALETTES`, the derivation rule, the themes each is made for (ADR 0017) |
 | `scripts/export_contracts.py` | **you**: `CSS_PROPERTIES` and `DERIVED_PROPERTIES`, the naming table |
 | `web/packages/sections/src/theme.ts` | **you**: `themeVariables`, the same naming table in code |
 | `contracts/themes.json`, `contracts/theme-tokens.schema.json`, `contracts/theme-override-cases.json`, `contracts/palettes.json` | `make contracts` |
@@ -103,7 +103,7 @@ it does not. The scrim's colour, solid, must also reach 4.5:1 against
 
 - Pick a near-black tinted towards the theme, an opacity of about 0.6, and
   a near white. Check before writing code:
-  `uv run python -c "from solise_domain import THEMES, scrim_contrast as s; print(s(THEMES['warm']))"`.
+  `uv run python -c "from taban_domain import THEMES, scrim_contrast as s; print(s(THEMES['warm']))"`.
 - Overrides never touch the scrim. It becomes `--color-scrim` (with its
   opacity, as `rgb(r g b / a)`), `--color-on-scrim` and `--color-scrim-solid`.
 
@@ -144,7 +144,7 @@ against the palette's background and surface.
 ## Add a theme
 
 1. Pick the values. Check the ratios before writing code:
-   `uv run python -c "from solise_domain import contrast_ratio as c; print(c('#4a5567', '#f1f4f8'))"`.
+   `uv run python -c "from taban_domain import contrast_ratio as c; print(c('#4a5567', '#f1f4f8'))"`.
 2. Add the id to `ThemeId` and a `ThemeTokens` entry to `THEMES` in
    `catalogue.py`. Fictional names only; a theme is named for its feel, not a
    client.

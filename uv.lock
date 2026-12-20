@@ -9,11 +9,11 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "solise-api-clients",
-    "solise-data-access",
     "solise-digitals",
-    "solise-domain",
-    "solise-services",
+    "taban-api-clients",
+    "taban-data-access",
+    "taban-domain",
+    "taban-services",
 ]
 
 [[package]]
@@ -1455,28 +1455,6 @@ wheels = [
 ]
 
 [[package]]
-name = "solise-api-clients"
-version = "0.1.0"
-source = { editable = "packages/solise-api-clients" }
-dependencies = [
-    { name = "httpx2" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "httpx2", specifier = ">=2.18.1" }]
-
-[[package]]
-name = "solise-data-access"
-version = "0.1.0"
-source = { editable = "packages/solise-data-access" }
-dependencies = [
-    { name = "solise-domain" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "solise-domain", editable = "packages/solise-domain" }]
-
-[[package]]
 name = "solise-digitals"
 version = "0.1.0"
 source = { editable = "." }
@@ -1485,11 +1463,11 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
-    { name = "solise-api-clients" },
-    { name = "solise-data-access" },
-    { name = "solise-domain" },
-    { name = "solise-services" },
     { name = "structlog" },
+    { name = "taban-api-clients" },
+    { name = "taban-data-access" },
+    { name = "taban-domain" },
+    { name = "taban-services" },
     { name = "uvicorn" },
 ]
 
@@ -1533,11 +1511,11 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
-    { name = "solise-api-clients", editable = "packages/solise-api-clients" },
-    { name = "solise-data-access", editable = "packages/solise-data-access" },
-    { name = "solise-domain", editable = "packages/solise-domain" },
-    { name = "solise-services", editable = "packages/solise-services" },
     { name = "structlog", specifier = ">=24.4" },
+    { name = "taban-api-clients", editable = "packages/taban-api-clients" },
+    { name = "taban-data-access", editable = "packages/taban-data-access" },
+    { name = "taban-domain", editable = "packages/taban-domain" },
+    { name = "taban-services", editable = "packages/taban-services" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 
@@ -1576,22 +1554,6 @@ test = [
 ]
 
 [[package]]
-name = "solise-domain"
-version = "0.1.0"
-source = { editable = "packages/solise-domain" }
-dependencies = [
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "pydantic", specifier = ">=2.9" }]
-
-[[package]]
-name = "solise-services"
-version = "0.1.0"
-source = { editable = "packages/solise-services" }
-
-[[package]]
 name = "starlette"
 version = "1.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1612,6 +1574,44 @@ sdist = { url = "https://files.pythonhosted.org/packages/5e/89/b4a0bcfdf4f71a3de
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/18/489c97b834dfff9cf2fc2507cede4bcd4b11e67f84bc462acd1992496f86/structlog-26.1.0-py3-none-any.whl", hash = "sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e", size = 73764, upload-time = "2026-06-06T07:33:38.046Z" },
 ]
+
+[[package]]
+name = "taban-api-clients"
+version = "0.1.0"
+source = { editable = "packages/taban-api-clients" }
+dependencies = [
+    { name = "httpx2" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "httpx2", specifier = ">=2.18.1" }]
+
+[[package]]
+name = "taban-data-access"
+version = "0.1.0"
+source = { editable = "packages/taban-data-access" }
+dependencies = [
+    { name = "taban-domain" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "taban-domain", editable = "packages/taban-domain" }]
+
+[[package]]
+name = "taban-domain"
+version = "0.1.0"
+source = { editable = "packages/taban-domain" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.9" }]
+
+[[package]]
+name = "taban-services"
+version = "0.1.0"
+source = { editable = "packages/taban-services" }
 
 [[package]]
 name = "truststore"

@@ -14,7 +14,7 @@ from uuid import UUID  # noqa: TC003 — pydantic resolves the annotation at run
 from pydantic import Field, HttpUrl, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from solise_domain import TeamRole  # noqa: TC001 — pydantic resolves the annotation at runtime
+from taban_domain import TeamRole  # noqa: TC001 — pydantic resolves the annotation at runtime
 
 Environment = Literal["local", "test", "staging", "production"]
 

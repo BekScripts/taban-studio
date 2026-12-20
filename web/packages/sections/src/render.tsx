@@ -17,7 +17,7 @@ import { themeCss } from "./theme.ts";
  * exactly the classes the page uses inlined in the head. The theme's
  * properties are a `:root` rule in the head, after `<meta charset>`.
  *
- * @param site - A site file that has passed validation in solise-domain.
+ * @param site - A site file that has passed validation in taban-domain.
  * @param pageSlug - The page to render: `""` for the home page.
  * @param context - Preview or publish, and how to resolve media ids.
  * @returns The document, starting with `<!doctype html>`.

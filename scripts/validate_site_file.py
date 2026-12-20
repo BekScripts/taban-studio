@@ -1,8 +1,8 @@
-"""Validate a site file with the solise-domain parser, and print it back as JSON.
+"""Validate a site file with the taban-domain parser, and print it back as JSON.
 
 The static builder (`make build-site`) calls this before it renders anything,
 so Python stays the one authority on what a valid site file is. Runs in the
-project environment (no PEP 723 header) because it imports the `solise_domain`
+project environment (no PEP 723 header) because it imports the `taban_domain`
 workspace package. It reads one file and changes nothing.
 
 On success, the validated site file goes to stdout as JSON, after any
@@ -19,7 +19,7 @@ import json
 import sys
 from pathlib import Path
 
-from solise_domain import SiteFileError, parse_site_file
+from taban_domain import SiteFileError, parse_site_file
 
 EXIT_INVALID = 1
 EXIT_UNREADABLE = 2

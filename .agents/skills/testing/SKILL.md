@@ -82,7 +82,7 @@ in its internals — that pins your test to a library's private behaviour.
 
 ```python
 transport = httpx.MockTransport(handler)  # good — real client code still runs
-mock.patch("solise_services.billing.charge")  # bad — you're testing the mock
+mock.patch("taban_services.billing.charge")  # bad — you're testing the mock
 ```
 
 Prefer a small fake class over `MagicMock`. A fake fails when the interface

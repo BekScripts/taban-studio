@@ -93,10 +93,10 @@ solise-digitals/
 ├── src/solise_digitals/          the deployable: FastAPI app. Routes, auth, wiring. Thin.
 ├── tests/                        unit/ and integration/ for the app
 ├── packages/                     Python packages, one uv workspace
-│   ├── solise-domain/            the site file format and business rules. Pure: no I/O.
-│   ├── solise-data-access/       persistence: database repositories, migrations, file storage
-│   ├── solise-api-clients/       thin clients for outside services: Claude API, Netlify
-│   └── solise-services/          use cases that combine the others: generation, media, publishing
+│   ├── taban-domain/            the site file format and business rules. Pure: no I/O.
+│   ├── taban-data-access/       persistence: database repositories, migrations, file storage
+│   ├── taban-api-clients/       thin clients for outside services: Claude API, Netlify
+│   └── taban-services/          use cases that combine the others: generation, media, publishing
 │
 └── web/                          the front end. TypeScript, one pnpm workspace.
     ├── apps/
@@ -131,10 +131,10 @@ page declares `type:` in frontmatter and belongs to exactly one.
 
 | It is… | It goes in |
 | --- | --- |
-| A rule about clients, sites, versions or publishing that needs no I/O; the site file models | `packages/solise-domain` |
-| Reading or writing the database or file storage | `packages/solise-data-access` |
-| Calling an outside HTTP service | `packages/solise-api-clients` |
-| A workflow that combines the above (generate a site, process an upload, publish) | `packages/solise-services` |
+| A rule about clients, sites, versions or publishing that needs no I/O; the site file models | `packages/taban-domain` |
+| Reading or writing the database or file storage | `packages/taban-data-access` |
+| Calling an outside HTTP service | `packages/taban-api-clients` |
+| A workflow that combines the above (generate a site, process an upload, publish) | `packages/taban-services` |
 | An HTTP route, auth, or wiring things together | `src/solise_digitals` |
 | Anything that draws a page, or a front-end service that feeds one | `web/` |
 | A design mockup or throwaway prototype | `web/mockups/` |
@@ -143,16 +143,16 @@ page declares `type:` in frontmatter and belongs to exactly one.
 
 ```
 solise_digitals       →  any package
-solise_services       →  solise_data_access, solise_api_clients, solise_domain
-solise_data_access    →  solise_domain
-solise_api_clients    →  solise_domain
-solise_domain         →  nothing in this repo
+taban_services       →  taban_data_access, taban_api_clients, taban_domain
+taban_data_access    →  taban_domain
+taban_api_clients    →  taban_domain
+taban_domain         →  nothing in this repo
 ```
 
-One way only. `solise_data_access` and `solise_api_clients` never import each
-other or `solise_services`. No package imports `solise_digitals`.
-`solise_domain` declares the interfaces it needs (for example a repository
-protocol); `solise_data_access` implements them. These rules are enforced by
+One way only. `taban_data_access` and `taban_api_clients` never import each
+other or `taban_services`. No package imports `solise_digitals`.
+`taban_domain` declares the interfaces it needs (for example a repository
+protocol); `taban_data_access` implements them. These rules are enforced by
 `import-linter` in `make check` ([ADR 0004](docs/adr/0004-package-layering.md)).
 
 ### The line between Python and `web/`
@@ -164,14 +164,14 @@ change to the site file or the API is made in Python, then regenerated.
 
 ## Naming
 
-Python packages carry the `solise-` prefix and have three linked names, derived
+Python packages carry the `taban-` prefix and have three linked names, derived
 mechanically:
 
 | Form | Example | Where |
 | --- | --- | --- |
-| directory | `solise-api-clients` | `packages/solise-api-clients/` |
-| distribution | `solise-api-clients` | `name` in its `pyproject.toml` |
-| import | `solise_api_clients` | `src/solise_api_clients/`, and in every import |
+| directory | `taban-api-clients` | `packages/taban-api-clients/` |
+| distribution | `taban-api-clients` | `name` in its `pyproject.toml` |
+| import | `taban_api_clients` | `src/taban_api_clients/`, and in every import |
 
 The bare names (`domain`, `data-access`, `api-clients`, `services`) are all
 taken on PyPI, and a workspace package silently shadows a PyPI package of the
@@ -182,9 +182,9 @@ metadata, snake_case in code. Never invent a fourth form, and never let the
 import name drift from the directory name.
 
 ```python
-from solise_api_clients import Client  # correct — solise-api-clients on disk
+from taban_api_clients import Client  # correct — taban-api-clients on disk
 from api_clients import Client  # wrong — the bare name is someone else's package
-import packages.solise_domain  # wrong — never do this
+import packages.taban_domain  # wrong — never do this
 ```
 
 Web packages and apps are named `@solise/<directory>`: `web/packages/sections/`

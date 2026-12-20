@@ -9,7 +9,7 @@ import {
 import { loadSample } from "./testing.tsx";
 
 describe("placeholderLocations", () => {
-  it("finds the full sample's placeholders where solise-domain does", () => {
+  it("finds the full sample's placeholders where taban-domain does", () => {
     expect(placeholderLocations(loadSample("full"))).toEqual([
       {
         location: "business.service_areas[2]",

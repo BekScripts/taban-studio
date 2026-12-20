@@ -3,7 +3,7 @@
  *
  * Generated from `contracts/site-file.schema.json`, `contracts/themes.json` and
  * `contracts/theme-tokens.schema.json`, which are exported from the Pydantic
- * models in `solise-domain`. Never edit `src/generated/` by hand:
+ * models in `taban-domain`. Never edit `src/generated/` by hand:
  * change the models and run `make contracts`. `make check` fails if the
  * generated files are stale.
  *

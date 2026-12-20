@@ -19,7 +19,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from solise_digitals.auth import CurrentMember  # noqa: TC001 — FastAPI reads it at runtime
-from solise_domain import Teammate, TeamRole  # noqa: TC001 — pydantic and FastAPI read them
+from taban_domain import Teammate, TeamRole  # noqa: TC001 — pydantic and FastAPI read them
 
 router = APIRouter(tags=["team"])
 

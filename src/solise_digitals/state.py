@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from fastapi import Request
 
     from solise_digitals.auth.tokens import TokenVerifier
-    from solise_domain import TeamDirectory
+    from taban_domain import TeamDirectory
 
 
 @dataclass(frozen=True)

@@ -4,8 +4,8 @@ Build the app with `create_app()` rather than importing a module-level
 instance, so tests and the entry point each construct their own and nothing
 runs at import time.
 
-This is the only module that imports `solise_data_access` or
-`solise_api_clients`; import-linter enforces it. Everything a route needs is
+This is the only module that imports `taban_data_access` or
+`taban_api_clients`; import-linter enforces it. Everything a route needs is
 built here and stored in `AppState`.
 
 Every route is protected unless it is in `PUBLIC_PATHS`: feature routers mount
@@ -24,14 +24,14 @@ import structlog
 from fastapi import APIRouter, FastAPI, Security
 from fastapi.openapi.utils import get_openapi
 
-from solise_api_clients import AuthServiceUnavailableError, SupabaseAuthClient
-from solise_data_access import StaticTeamDirectory
 from solise_digitals import __version__, health, me
 from solise_digitals.auth import KeySourceError, KeyStore, TokenVerifier, current_member
 from solise_digitals.config import Settings, get_settings
 from solise_digitals.errors import PROBLEM_MEDIA_TYPE, Problem, install_error_handlers
 from solise_digitals.middleware import RequestContextMiddleware
 from solise_digitals.state import AppState
+from taban_api_clients import AuthServiceUnavailableError, SupabaseAuthClient
+from taban_data_access import StaticTeamDirectory
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from fastapi.routing import APIRoute
 
     from solise_digitals.auth import JwksSource
-    from solise_domain import TeamDirectory
+    from taban_domain import TeamDirectory
 
 API_TITLE: Final = "Solise Digitals API"
 

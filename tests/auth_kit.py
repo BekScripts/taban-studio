@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
-    from solise_domain import TeamDirectory
+    from taban_domain import TeamDirectory
 
 PROJECT_URL = "https://test-ref.supabase.example"
 ISSUER = f"{PROJECT_URL}/auth/v1"

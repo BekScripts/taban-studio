@@ -17,7 +17,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from solise_digitals.auth.bearer import bearer_token
 from solise_digitals.auth.errors import not_team_member, unavailable
 from solise_digitals.state import app_state
-from solise_domain import Teammate
+from taban_domain import Teammate
 
 bearer_scheme = HTTPBearer(
     auto_error=False,

@@ -120,8 +120,8 @@ default for a workspace with few packages — a per-package matrix costs more in
 maintenance than it saves in minutes until the suite is genuinely slow.
 
 When you do split it per package, know the trap: **path filters miss transitive
-dependencies.** If `solise_services` imports `solise_domain`, a change to
-`solise_domain` must also retest `solise_services`. The filter has to encode that, and it has to be updated in the
+dependencies.** If `taban_services` imports `taban_domain`, a change to
+`taban_domain` must also retest `taban_services`. The filter has to encode that, and it has to be updated in the
 same commit that adds the dependency to `pyproject.toml`. Forget, and CI reports
 green on a break.
 

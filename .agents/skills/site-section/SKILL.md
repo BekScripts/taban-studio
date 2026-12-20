@@ -619,7 +619,7 @@ Three to six short reasons to choose the business (`highlights`), as a
 ### Icons from the site file
 
 A service item and a highlight item may name an `icon` from the fixed list in
-`solise-domain` (`ICON_NAMES`): about 70 plain names covering trades, beauty,
+`taban-domain` (`ICON_NAMES`): about 70 plain names covering trades, beauty,
 food and drink, shops, health, teaching, and practical facts such as parking
 and card payment. `scripts/generate-icons.ts` reads that list
 from the schema, so the generated module always holds every name; a test
@@ -629,7 +629,7 @@ fails if it does not.
   every item has one and no item has a picture. The services list swaps its
   tick for the item's icon only when every item has one.
 - To add an icon to the list: add the name to `IconName` in
-  `packages/solise-domain/src/solise_domain/site_file/icons.py` (it must be a
+  `packages/taban-domain/src/taban_domain/site_file/icons.py` (it must be a
   file in `lucide-static/icons`), run `make contracts`, then
   `pnpm --filter @solise/sections run icons` from `web/`.
 

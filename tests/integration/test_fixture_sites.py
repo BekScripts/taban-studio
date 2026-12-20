@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from solise_domain import (
+from taban_domain import (
     SiteFile,
     VideoLink,
     VideoSection,

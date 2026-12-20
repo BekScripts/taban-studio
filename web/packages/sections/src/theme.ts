@@ -54,7 +54,7 @@ export interface ThemeOverrides {
 
 /**
  * A theme's tokens before overrides: its own, or with the colours and scrim a
- * palette gives it, as `solise-domain` resolved them into the catalogue. The
+ * palette gives it, as `taban-domain` resolved them into the catalogue. The
  * web side never derives a palette's colours.
  *
  * @throws Error if the palette is not made for the theme: validation in
@@ -78,7 +78,7 @@ export function baseTokens(
 const BLACK = "#000000";
 const WHITE = "#ffffff";
 
-/** The screen widths a fluid size runs between, as in solise-domain. */
+/** The screen widths a fluid size runs between, as in taban-domain. */
 const PHONE_WIDTH_PX = 375;
 const DESKTOP_WIDTH_PX = 1280;
 const ROOT_FONT_PX = 16;
@@ -117,7 +117,7 @@ function linear(channel: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
-/** WCAG 2.x relative luminance, the same formula as solise-domain. */
+/** WCAG 2.x relative luminance, the same formula as taban-domain. */
 function luminance(colour: string): number {
   const red = Number.parseInt(colour.slice(1, 3), 16);
   const green = Number.parseInt(colour.slice(3, 5), 16);

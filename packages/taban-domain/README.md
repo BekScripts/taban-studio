@@ -1,0 +1,44 @@
+# taban-domain
+
+The Solise Digitals site file format and business rules, with no I/O.
+
+## Use
+
+```python
+import json
+
+from taban_domain import find_placeholders, parse_site_file
+
+site = parse_site_file(json.loads(text))  # raises SiteFileError, listing every problem
+for missing in find_placeholders(site):
+    print(missing.path, missing.note)  # e.g. pages[0].sections[2].heading
+```
+
+`parse_site_file` migrates the data to the current `schema_version`, then
+validates it, including the contrast of a primary colour override.
+
+Themes live here too: `THEMES` is the catalogue, `resolve_theme(site.theme)`
+returns the final tokens with overrides applied, and `check_theme` lists any
+contrast pair a theme fails. `docs/reference/themes.md` lists every token, and
+ADR 0008 records the design. `site_file_json_schema()` returns the JSON Schema that
+`make contracts` exports to `contracts/`. The format is described field by field
+in `docs/reference/site-file.md`, and the reasoning in ADR 0007.
+
+To depend on this package, add it in two places in the consuming
+`pyproject.toml`:
+
+```toml
+[project]
+dependencies = ["taban-domain"]
+
+[tool.uv.sources]
+taban-domain = { workspace = true }
+```
+
+## Boundaries
+
+**Belongs here:** the site file models; rules about clients, sites, versions and publishing that need no I/O; and the interfaces (for example repository protocols) that the outer packages implement.
+
+**Does not belong here:** anything that touches a database, file storage, the network, the clock or the environment. Implementations of the interfaces declared here belong in `taban-data-access` or `taban-api-clients`.
+
+**May depend on:** nothing else in this repo. `taban_domain` is the innermost layer; every other package may import it, and it imports none of them.
