@@ -124,6 +124,21 @@ jobs:
 
       - run: uv sync --all-packages --all-groups
 
+      # The database tests start their own throwaway PostgreSQL 17 (task 2.3,
+      # scripts/local_postgres.py). Install it from the PostgreSQL apt
+      # repository with create_main_cluster off, so no cluster starts on its own.
+      - name: PostgreSQL 17, with no cluster of its own
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common
+          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-17
+          if pg_lsclusters --no-header | grep -q '^17 '; then
+            echo "a PostgreSQL 17 cluster was created; it must not be"; exit 1
+          fi
+          /usr/lib/postgresql/17/bin/postgres --version
+
       - name: pytest
         run: make test-ci
 
