@@ -7,20 +7,23 @@ from typing import TYPE_CHECKING
 import pytest
 import structlog
 
-from taban_studio.config import Settings
+from taban_studio.config import OWNER_PREFIX, RETIRED, OwnerSettings, Settings
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 
 def settings_env_vars() -> list[str]:
-    """Return the environment variable names `Settings` reads.
+    """Return the environment variable names the settings read or refuse.
 
-    Derived from the model rather than kept by hand, so a newly added setting
+    Derived from the models rather than kept by hand, so a newly added setting
     is isolated automatically and cannot leak in from the developer's shell.
+    The retired names are included: one left in a shell would stop every test.
     """
     prefix = str(Settings.model_config.get("env_prefix", ""))
-    return [f"{prefix}{name}".upper() for name in Settings.model_fields]
+    names = [f"{prefix}{name}".upper() for name in Settings.model_fields]
+    names += [f"{OWNER_PREFIX}{name}".upper() for name in OwnerSettings.model_fields]
+    return [*names, *RETIRED]
 
 
 @pytest.fixture(autouse=True)

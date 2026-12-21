@@ -24,7 +24,6 @@ from taban_data_access.postgres import (
     create_database_engine,
 )
 from taban_data_access.schema import APP_PRIVILEGES, APPEND_ONLY, SCHEMA, metadata
-from taban_data_access.team import StaticTeamDirectory
 
 __all__ = [
     "APPEND_ONLY",
@@ -33,7 +32,6 @@ __all__ = [
     "DatabaseConfig",
     "PostgresStore",
     "PostgresTeamDirectory",
-    "StaticTeamDirectory",
     "app_role_problems",
     "create_database_engine",
     "head_revision",

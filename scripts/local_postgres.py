@@ -6,6 +6,8 @@ settings and migrations. Used by:
 - the tests (`tests/postgres_fixtures.py`) and `scripts/serve_test_api.py`
   (`make studio-local`): `throwaway_server()`, a server in a temporary
   folder with random passwords, deleted when it stops;
+- `make db` and `make studio`: `serve`, the development server in
+  `.local/postgres/`, which keeps its data;
 - `make db-revision`: `revision`, which drafts the next migration against a
   throwaway server.
 
@@ -23,6 +25,7 @@ server's folder starts with `taban-pg-` and records which process owns it;
 deletes the folder. It never touches anything else.
 
 Usage:
+    uv run scripts/local_postgres.py serve       # make db
     uv run scripts/local_postgres.py revision --message "add invoices"
 """
 
@@ -41,6 +44,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,6 +69,7 @@ SUPERUSER: Final = "postgres"
 THROWAWAY_PREFIX: Final = "taban-pg-"
 OWNER_FILE: Final = "owner.json"
 ROOT: Final = Path(__file__).resolve().parents[1]
+DEV_ROOT: Final = ROOT / ".local" / "postgres"
 READY_WITHIN_SECONDS: Final = 30
 STOP_WITHIN_SECONDS: Final = 10
 
@@ -540,6 +545,68 @@ def new_role(name: str) -> Role:
     return Role(name, secrets.token_urlsafe(24))
 
 
+def _serve(arguments: argparse.Namespace) -> int:
+    """`make db`: run the development server until Ctrl-C or stdin closes."""
+    from taban_studio.config import OwnerSettings, Settings
+
+    settings = Settings()
+    app_password = settings.database_password.get_secret_value()
+    if not app_password:
+        print(
+            "local_postgres: set DATABASE_PASSWORD in .env to a long random value first, "
+            "e.g. the output of `openssl rand -base64 24`.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        owner_settings = OwnerSettings()  # type: ignore[call-arg]  # read from .env.owner
+    except ValueError:
+        print(
+            "local_postgres: set DATABASE_OWNER_PASSWORD in .env.owner (see .env.owner.example).",
+            file=sys.stderr,
+        )
+        return 2
+    owner = Role(owner_settings.user, owner_settings.password.get_secret_value())
+    app = Role(settings.database_user, app_password)
+    bin_dir = find_bin_dir()
+    root: Path = arguments.data_dir
+    data_dir = root / "data"
+    secret_file = root / "superuser-password"
+    if not data_dir.exists():
+        root.mkdir(parents=True, exist_ok=True)
+        superuser = new_role(SUPERUSER)
+        secret_file.touch(mode=0o600)
+        secret_file.write_text(superuser.password)
+        init_data_dir(bin_dir, data_dir, superuser)
+    superuser = Role(SUPERUSER, secret_file.read_text().strip())
+    with (root / "server.log").open("ab") as log:
+        server = start_server(bin_dir, data_dir, superuser, port=settings.database_port, log=log)
+        try:
+            ensure_roles(server, owner, app)
+            ensure_database(server, settings.database_name, owner=owner.name, app=app.name)
+            migrate(server, settings.database_name, owner=owner, app=app.name)
+            print(json.dumps({"database_port": server.port}), flush=True)
+            print(
+                f"local_postgres: PostgreSQL {PG_MAJOR} is serving {settings.database_name} on "
+                f"{HOST}:{server.port}. Ctrl-C stops it.",
+                file=sys.stderr,
+            )
+            stopped = threading.Event()
+            if not sys.stdin.isatty():
+
+                def stop_when_stdin_closes() -> None:
+                    sys.stdin.buffer.read()
+                    stopped.set()
+
+                threading.Thread(target=stop_when_stdin_closes, daemon=True).start()
+            with contextlib.suppress(KeyboardInterrupt):
+                while not stopped.is_set() and server.process.poll() is None:
+                    stopped.wait(0.5)
+        finally:
+            server.stop()
+    return 0
+
+
 def _revision(arguments: argparse.Namespace) -> int:
     """`make db-revision`: draft the next migration against a throwaway server."""
     owner, app = new_role("taban_owner"), new_role("taban_app")
@@ -571,10 +638,19 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     commands = parser.add_subparsers(dest="command", required=True)
+    serve = commands.add_parser("serve", help="run the development server in .local/postgres")
+    serve.add_argument(
+        "--data-dir",
+        type=Path,
+        default=DEV_ROOT,
+        help="where the server keeps its data (default: .local/postgres)",
+    )
     revision = commands.add_parser("revision", help="draft the next migration")
     revision.add_argument("--message", required=True, help="what the migration does")
     arguments = parser.parse_args(argv)
     try:
+        if arguments.command == "serve":
+            return _serve(arguments)
         return _revision(arguments)
     except PostgresNotFoundError as error:
         print(f"local_postgres: {error}", file=sys.stderr)

@@ -6,7 +6,12 @@ runs at import time.
 
 This is the only module that imports `taban_data_access` or
 `taban_api_clients`; import-linter enforces it. Everything a route needs is
-built here and stored in `AppState`.
+built here and stored in `AppState`. The command line (`admin.py`) reaches
+the database through `open_team_service` and `migrate_database`, also here.
+
+Before serving anything, the app checks its database: the schema must be at
+the newest migration, and its role must be the limited app role (no
+superuser, no owner, no way to change history). Either failure stops startup.
 
 Every route is protected unless it is in `PUBLIC_PATHS`: feature routers mount
 under the `/v1` router, whose dependency is `current_member`. Tests fail if any
@@ -15,7 +20,7 @@ other route is reachable without a token.
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
@@ -25,7 +30,17 @@ from fastapi import APIRouter, FastAPI, Security
 from fastapi.openapi.utils import get_openapi
 
 from taban_api_clients import AuthServiceUnavailableError, SupabaseAuthClient
-from taban_data_access import StaticTeamDirectory
+from taban_data_access import (
+    DatabaseConfig,
+    PostgresStore,
+    PostgresTeamDirectory,
+    app_role_problems,
+    create_database_engine,
+    schema_is_current,
+    upgrade_to_head,
+)
+from taban_domain import StoreUnavailableError
+from taban_services import ClientService, SiteService, TeamService
 from taban_studio import __version__, health, me
 from taban_studio.auth import KeySourceError, KeyStore, TokenVerifier, current_member
 from taban_studio.config import Settings, get_settings
@@ -35,11 +50,14 @@ from taban_studio.state import AppState
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping
+    from uuid import UUID
 
     from fastapi.routing import APIRoute
+    from sqlalchemy.ext.asyncio import AsyncEngine
 
-    from taban_domain import TeamDirectory
+    from taban_domain import Store, TeamDirectory, TeamRole, Transaction
     from taban_studio.auth import JwksSource
+    from taban_studio.config import OwnerSettings
 
 API_TITLE: Final = "Taban Studio API"
 
@@ -57,22 +75,78 @@ PROTECTED_ERRORS: Final = (
 log = structlog.get_logger(__name__)
 
 
+class DatabaseRoleError(RuntimeError):
+    """The API's database role may do more than the API's role may."""
+
+
+class SchemaNotCurrentError(RuntimeError):
+    """The database is missing migrations."""
+
+
+class _NoDatabase:
+    """The store and team when no database is configured: every use is refused."""
+
+    def transaction(self) -> AbstractAsyncContextManager[Transaction]:
+        raise StoreUnavailableError("no database is configured")
+
+    async def role_of(self, user_id: UUID) -> TeamRole | None:
+        raise StoreUnavailableError("no database is configured")
+
+
+def database_config(settings: Settings) -> DatabaseConfig:
+    """Say how the API reaches its database: as the app role."""
+    return DatabaseConfig(
+        host=settings.database_host,
+        port=settings.database_port,
+        name=settings.database_name,
+        user=settings.database_user,
+        password=settings.database_password.get_secret_value(),
+    )
+
+
+async def check_database(engine: AsyncEngine) -> None:
+    """Refuse to go on unless the database is migrated and the role is the app role.
+
+    Args:
+        engine: The engine the API will use.
+
+    Raises:
+        DatabaseRoleError: The role may do more than the API's role may.
+        SchemaNotCurrentError: Migrations are missing.
+        StoreUnavailableError: The database can't be reached.
+    """
+    problems = await app_role_problems(engine)
+    if problems:
+        raise DatabaseRoleError(
+            "the API's database role may do more than it should, so the API will not start: "
+            + "; ".join(problems)
+            + ". Set DATABASE_USER to the app role, never the owner or a superuser."
+        )
+    if not await schema_is_current(engine):
+        raise SchemaNotCurrentError(
+            "the database is missing migrations, so the API will not start: run make db-migrate"
+        )
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     jwks: JwksSource | None = None,
     team: TeamDirectory | None = None,
+    store: Store | None = None,
 ) -> FastAPI:
     """Build the Taban Studio API.
 
-    The key source and the team can be replaced only through these arguments,
-    never through a setting, so no configuration can swap in a test key.
+    The key source, the team and the store can be replaced only through these
+    arguments, never through a setting, so no configuration can swap in a
+    test key or a fake team.
 
     Args:
         settings: The settings to build from; `get_settings()` when omitted.
         jwks: Where the signing keys come from; Supabase's published set when
             omitted.
-        team: Who is on the team; `TEAM_MEMBERS` from the settings when omitted.
+        team: Who is on the team; the database's team list when omitted.
+        store: Where records are kept; the database when omitted.
 
     Returns:
         A FastAPI application with every router mounted.
@@ -88,15 +162,29 @@ def create_app(
             KeyStore(jwks), issuer=settings.auth_issuer, audience=settings.auth_audience
         )
 
+    engine: AsyncEngine | None = None
+    if settings.database_configured and (store is None or team is None):
+        engine = create_database_engine(database_config(settings))
+        store = store if store is not None else PostgresStore(engine)
+        team = team if team is not None else PostgresTeamDirectory(engine)
+    store = store if store is not None else _NoDatabase()
+    team = team if team is not None else _NoDatabase()
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if verifier is None:
             log.warning("auth not configured; every route but /health will refuse")
+        if not settings.database_configured:
+            log.warning("database not configured; every route but /health will refuse")
         try:
+            if engine is not None:
+                await check_database(engine)
             yield
         finally:
             if http is not None:
                 await http.aclose()
+            if engine is not None:
+                await engine.dispose()
 
     app = FastAPI(
         title=API_TITLE,
@@ -110,7 +198,9 @@ def create_app(
     )
     app.state.taban = AppState(
         verifier=verifier,
-        team=team if team is not None else StaticTeamDirectory(settings.team_members),
+        team=team,
+        clients=ClientService(store),
+        sites=SiteService(store),
     )
     install_error_handlers(app)
     app.add_middleware(RequestContextMiddleware)
@@ -126,6 +216,45 @@ def create_app(
 
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]  # FastAPI's documented override
     return app
+
+
+@asynccontextmanager
+async def open_team_service(settings: Settings) -> AsyncIterator[TeamService]:
+    """Open the team list for the command line, as the app role.
+
+    Args:
+        settings: The settings, with the database configured.
+
+    Yields:
+        The team service, on its own engine, disposed of afterwards.
+    """
+    engine = create_database_engine(database_config(settings))
+    try:
+        await check_database(engine)
+        yield TeamService(PostgresStore(engine))
+    finally:
+        await engine.dispose()
+
+
+async def migrate_database(settings: Settings, owner: OwnerSettings) -> None:
+    """Run every migration not yet applied, as the owner role.
+
+    Args:
+        settings: Where the database is, and the app role's name to grant to.
+        owner: The owner role's credentials, from `.env.owner`.
+    """
+    config = DatabaseConfig(
+        host=settings.database_host,
+        port=settings.database_port,
+        name=settings.database_name,
+        user=owner.user,
+        password=owner.password.get_secret_value(),
+    )
+    engine = create_database_engine(config)
+    try:
+        await upgrade_to_head(engine, app_role=settings.database_user)
+    finally:
+        await engine.dispose()
 
 
 class SupabaseKeySource:

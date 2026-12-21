@@ -61,6 +61,7 @@ export type components = {
       | "auth.token_expired"
       | "auth.not_team_member"
       | "auth.unavailable"
+      | "database.unavailable"
       | "internal";
     /**
      * FieldError

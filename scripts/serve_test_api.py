@@ -6,8 +6,11 @@ Runs in the project environment (no PEP 723 header) because it imports the
 - a fake Supabase Auth (`fake_supabase_auth.py`): sign-in, refresh, sign-out
   and the published signing key, at the paths Supabase uses, with a throwaway
   key that lives only in this process;
+- a throwaway PostgreSQL 17 (`local_postgres.py`), migrated, with the two
+  fictional team members (`member`, `admin`) added as `make team-add` would;
 - the API, built by `create_app` from ordinary settings that point
-  `SUPABASE_URL` at the fake, with two team members (`member`, `admin`).
+  `SUPABASE_URL` at the fake and the database settings at the throwaway
+  server, connecting as its app role.
 
 Nothing here swaps a key source or a team by a setting: the API fetches its
 keys over HTTP exactly as it would from Supabase. The settings are built from
@@ -20,8 +23,9 @@ when it starts and its signing key dies with it.
 
 When both are listening it prints one JSON line to stdout and nothing else:
 `base_url` (the API), `token`, `user_id` and `email` (a valid access token for
-the team member), `supabase_url`, `publishable_key`, and `users`: the fixed
-fictional accounts with their passwords. Logs go to stderr. It serves until
+the team member), `supabase_url`, `publishable_key`, `database_port`, and
+`users`: the fixed fictional accounts with their passwords. The database's
+passwords are never printed. Logs go to stderr. It serves until
 its stdin closes (so a crashed test run leaves nothing listening), or until
 SIGINT or SIGTERM.
 
@@ -40,13 +44,39 @@ import uuid
 import structlog
 import uvicorn
 from fake_supabase_auth import PUBLISHABLE_KEY, USERS, start_fake_auth
-from pydantic import HttpUrl
+from local_postgres import ensure_database, ensure_roles, migrate, new_role, throwaway_server
+from pydantic import HttpUrl, SecretStr
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
-from taban_studio.app import create_app
+from taban_studio.app import create_app, open_team_service
 from taban_studio.config import Settings
 
 HOST = "127.0.0.1"
+DATABASE = "taban_studio"
+
+
+class StackDatabase:
+    """Where the test stack's database is, and the app role's credentials.
+
+    Args:
+        port: The throwaway server's port, on 127.0.0.1.
+        user: The app role's name.
+        password: The app role's password. Never printed.
+    """
+
+    def __init__(self, port: int, user: str, password: str) -> None:
+        self.port = port
+        self.user = user
+        self._password = password
+
+    @property
+    def password(self) -> str:
+        """The app role's password."""
+        return self._password
+
+    def __repr__(self) -> str:
+        """Show where the database is, never its password."""
+        return f"StackDatabase(port={self.port}, user={self.user!r})"
 
 
 class _StackSettings(Settings):
@@ -62,21 +92,22 @@ class _StackSettings(Settings):
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         # Not even a value given here is safe from the environment: a
-        # TEAM_MEMBERS variable would be merged into the team passed in.
+        # DATABASE_PASSWORD variable, say, would beat the one passed in.
         return (init_settings,)
 
 
-def stack_settings(project_url: str, issuer: str, port: int) -> Settings:
+def stack_settings(project_url: str, issuer: str, port: int, database: StackDatabase) -> Settings:
     """Build the API's settings from these values alone.
 
     No environment variable and no `.env` file is read, so nothing from a
-    developer's own settings (their Supabase project, their team) reaches the
-    test API.
+    developer's own settings (their Supabase project, their database) reaches
+    the test API.
 
     Args:
         project_url: The fake Supabase Auth's project URL.
         issuer: The `iss` the fake puts in its tokens.
         port: The port the API's socket is bound to.
+        database: The throwaway database, reached as its app role.
 
     Returns:
         Settings for the test environment, trusting only the fake.
@@ -90,8 +121,20 @@ def stack_settings(project_url: str, issuer: str, port: int) -> Settings:
         supabase_url=HttpUrl(project_url),
         auth_issuer=issuer,
         auth_audience="authenticated",
-        team_members={USERS["member"].id: "member", USERS["admin"].id: "admin"},
+        database_host=HOST,
+        database_port=database.port,
+        database_name=DATABASE,
+        database_user=database.user,
+        database_password=SecretStr(database.password),
     )
+
+
+async def seed_team(settings: Settings) -> None:
+    """Add the two fictional accounts to the team, as `make team-add` would."""
+    async with open_team_service(settings) as team:
+        for name in ("member", "admin"):
+            user = USERS[name]
+            await team.add_member(user.id, user.email, name, by=None)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -114,13 +157,23 @@ def main(argv: list[str] | None = None) -> int:
     # Logs to stderr: stdout carries only the one JSON line the test reads.
     structlog.configure(logger_factory=structlog.PrintLoggerFactory(sys.stderr))
 
+    with throwaway_server(log=sys.stderr.buffer) as postgres:
+        owner, app = new_role("taban_owner"), new_role("taban_app")
+        ensure_roles(postgres, owner, app)
+        ensure_database(postgres, DATABASE, owner=owner.name, app=app.name)
+        migrate(postgres, DATABASE, owner=owner, app=app.name)
+        return _serve(args, StackDatabase(postgres.port, app.name, app.password))
+
+
+def _serve(args: argparse.Namespace, database: StackDatabase) -> int:
     fake = start_fake_auth()
     project_url = fake.project_url
 
     api_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     api_socket.bind((HOST, 0))
     api_socket.listen(64)
-    settings = stack_settings(project_url, fake.auth.issuer, api_socket.getsockname()[1])
+    settings = stack_settings(project_url, fake.auth.issuer, api_socket.getsockname()[1], database)
+    asyncio.run(seed_team(settings))
     server = uvicorn.Server(
         uvicorn.Config(create_app(settings), log_level="warning", access_log=False)
     )
@@ -138,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
                 "email": member.email,
                 "supabase_url": project_url,
                 "publishable_key": PUBLISHABLE_KEY,
+                "database_port": database.port,
                 "users": {
                     name: {"id": str(user.id), "email": user.email, "password": user.password}
                     for name, user in USERS.items()

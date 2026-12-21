@@ -292,6 +292,7 @@ async function main(argv: readonly string[]): Promise<number> {
     expected.push(
       portOf(new URL(stack.base_url).host),
       portOf(new URL(stack.supabase_url).host),
+      stack.database_port,
     );
   } else {
     // The API's port is in the root .env: wait until `uv`, or the Python it
@@ -363,6 +364,7 @@ async function runChecks(
     port,
     portOf(new URL(stack.base_url).host),
     portOf(new URL(stack.supabase_url).host),
+    stack.database_port,
   ];
 
   try {
@@ -373,7 +375,7 @@ async function runChecks(
     );
     report(
       expected.every((wanted) => listening.has(wanted)),
-      "the team app, the test API and the fake Supabase Auth are listening",
+      "the team app, the test API, the fake Supabase Auth and the database are listening",
     );
     report(
       outside.length === 0,

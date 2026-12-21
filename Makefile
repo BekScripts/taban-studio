@@ -3,7 +3,7 @@
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
         build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
-        studio-local check-studio-local
+        studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
 
 UV := uv
 
@@ -35,6 +35,17 @@ CONTRACT_PATHS := contracts/site-file.schema.json docs/reference/site-file.md \
                   web/packages/site-types/src/generated \
                   web/packages/api-client/src/generated
 
+# Fills an empty NAME= line in a settings file with a random value, in place.
+define FILL_SECRET
+import pathlib, secrets, sys
+path, name = pathlib.Path(sys.argv[1]), sys.argv[2]
+lines = path.read_text().splitlines()
+path.write_text("".join(
+    (f"{name}={secrets.token_urlsafe(24)}" if line == f"{name}=" else line) + "\n"
+    for line in lines))
+endef
+export FILL_SECRET
+
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -44,7 +55,12 @@ setup:  ## First-time setup: install everything, the git hooks, and the agent sk
 	$(WEB) install --frozen-lockfile
 	$(UV) run pre-commit install --install-hooks
 	$(MAKE) sync-skills
-	@test -f .env || (cp .env.example .env && echo "created .env from .env.example")
+	@test -f .env || (cp .env.example .env && \
+	  $(UV) run --no-sync python -c "$$FILL_SECRET" .env DATABASE_PASSWORD && \
+	  echo "created .env from .env.example, with a random DATABASE_PASSWORD")
+	@test -f .env.owner || (cp .env.owner.example .env.owner && \
+	  $(UV) run --no-sync python -c "$$FILL_SECRET" .env.owner DATABASE_OWNER_PASSWORD && \
+	  echo "created .env.owner from .env.owner.example, with a random DATABASE_OWNER_PASSWORD")
 	@test -f web/apps/studio/.env.local || \
 	  (cp web/apps/studio/.env.example web/apps/studio/.env.local && \
 	   echo "created web/apps/studio/.env.local from its .env.example")
@@ -151,6 +167,28 @@ check-studio-local:  ## Start studio-local, prove nothing listens beyond 127.0.0
 
 check-studio-browser:  ## Build the team app and drive it in headless Chrome against the test API and a fake Supabase Auth: sign-in by keyboard, axe, reflow, back button, hosts (needs Chrome)
 	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @taban/studio run check-browser
+
+db:  ## Run the local PostgreSQL 17 on 127.0.0.1: creates .local/postgres, the roles and the database on first run, and migrates; Ctrl-C stops it
+	@$(UV) run scripts/local_postgres.py serve
+
+db-migrate:  ## Run every migration not yet applied, as the owner role from .env.owner
+	@$(UV) run taban-studio-admin migrate
+
+db-revision:  ## Draft the next migration from the tables in schema.py: make db-revision MESSAGE="add invoices"
+	@test -n "$(MESSAGE)" || { echo 'usage: make db-revision MESSAGE="what the migration does"'; exit 2; }
+	@$(UV) run scripts/local_postgres.py revision --message "$(MESSAGE)"
+
+team-add:  ## Put someone on the team: make team-add USER_ID=<Supabase user id> EMAIL=<address> [ROLE=admin]
+	@test -n "$(USER_ID)" -a -n "$(EMAIL)" || \
+	  { echo "usage: make team-add USER_ID=<Supabase user id> EMAIL=<address> [ROLE=admin]"; exit 2; }
+	@$(UV) run taban-studio-admin team add "$(USER_ID)" "$(EMAIL)" --role "$(or $(ROLE),member)"
+
+team-remove:  ## Take someone off the team; their next request is refused: make team-remove USER_ID=<id>
+	@test -n "$(USER_ID)" || { echo "usage: make team-remove USER_ID=<Supabase user id>"; exit 2; }
+	@$(UV) run taban-studio-admin team remove "$(USER_ID)"
+
+team-list:  ## Show everyone on the team
+	@$(UV) run taban-studio-admin team list
 
 fixtures-media:  ## Regenerate the fixture sites' media with ffmpeg (the files are committed)
 	$(UV) run scripts/generate_fixture_media.py

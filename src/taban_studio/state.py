@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from fastapi import Request
 
     from taban_domain import TeamDirectory
+    from taban_services import ClientService, SiteService
     from taban_studio.auth.tokens import TokenVerifier
 
 
@@ -26,10 +27,14 @@ class AppState:
         verifier: Checks sign-in tokens; None when auth is not configured, in
             which case every protected route refuses.
         team: Says who is on the team.
+        clients: What the team does with clients.
+        sites: What the team does with sites and their versions.
     """
 
     verifier: TokenVerifier | None
     team: TeamDirectory
+    clients: ClientService
+    sites: SiteService
 
 
 def app_state(request: Request) -> AppState:

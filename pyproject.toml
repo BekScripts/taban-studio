@@ -35,6 +35,8 @@ dependencies = [
 [project.scripts]
 # Console entry point.
 taban-studio = "taban_studio.__main__:main"
+# Database chores: migrations and the team list. Never an API route.
+taban-studio-admin = "taban_studio.admin:main"
 
 # ----------------------------------------------------------------------------
 # Workspace

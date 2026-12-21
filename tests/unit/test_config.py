@@ -1,8 +1,8 @@
-from uuid import UUID
+from pathlib import Path
 
 import pytest
 
-from taban_studio.config import Settings, get_settings
+from taban_studio.config import OwnerSettings, Settings, get_settings
 
 
 @pytest.mark.unit
@@ -82,12 +82,11 @@ MEMBER = "6f1c2a4e-0b7d-4c1a-9e3f-2d5b8a7c9e10"
 
 
 @pytest.mark.unit
-def test_auth_is_unconfigured_and_the_team_empty_by_default() -> None:
+def test_auth_is_unconfigured_by_default() -> None:
     settings = Settings()
 
     assert settings.supabase_url is None
     assert (settings.auth_issuer, settings.auth_audience) == ("", "")
-    assert settings.team_members == {}
     assert settings.auth_configured is False
 
 
@@ -97,23 +96,20 @@ def test_empty_auth_values_as_in_env_example_count_as_unset(
 ) -> None:
     for name in ("SUPABASE_URL", "AUTH_ISSUER", "AUTH_AUDIENCE"):
         monkeypatch.setenv(name, "")
-    monkeypatch.setenv("TEAM_MEMBERS", "{}")
 
     assert Settings().auth_configured is False
 
 
 @pytest.mark.unit
-def test_reads_auth_settings_and_the_team(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reads_auth_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SUPABASE_URL", "https://abc.supabase.co")
     monkeypatch.setenv("AUTH_ISSUER", "https://abc.supabase.co/auth/v1")
     monkeypatch.setenv("AUTH_AUDIENCE", "authenticated")
-    monkeypatch.setenv("TEAM_MEMBERS", f'{{"{MEMBER}": "admin"}}')
 
     settings = Settings()
 
     assert settings.auth_configured is True
     assert str(settings.supabase_url) == "https://abc.supabase.co/"
-    assert settings.team_members == {UUID(MEMBER): "admin"}
 
 
 @pytest.mark.unit
@@ -201,25 +197,6 @@ def test_a_deployed_api_accepts_supabase_over_https(
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("value", "complaint"),
-    [
-        ('{"' + MEMBER + '": "owner"}', "'admin' or 'member'"),
-        ('{"not-a-uuid": "member"}', "valid UUID"),
-        ('{"' + MEMBER + '": "admin"', "team_members"),
-        ('["' + MEMBER + '"]', "valid dictionary"),
-    ],
-)
-def test_a_bad_team_fails_at_startup(
-    monkeypatch: pytest.MonkeyPatch, value: str, complaint: str
-) -> None:
-    monkeypatch.setenv("TEAM_MEMBERS", value)
-
-    with pytest.raises(ValueError, match=complaint):
-        Settings()
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
     "url",
     [
         "https://abc.supabase.co/auth/v1",
@@ -265,3 +242,97 @@ def test_a_rejected_setting_is_not_repeated_in_the_error(
         Settings()
 
     assert "hunter2" not in str(caught.value)
+
+
+# The database
+
+
+@pytest.mark.unit
+def test_the_database_is_unconfigured_by_default_and_on_loopback() -> None:
+    settings = Settings()
+
+    assert settings.database_configured is False
+    assert (settings.database_host, settings.database_port) == ("127.0.0.1", 5432)
+    assert (settings.database_name, settings.database_user) == ("taban_studio", "taban_app")
+
+
+@pytest.mark.unit
+def test_reads_the_database_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_PORT", "54317")
+    monkeypatch.setenv("DATABASE_PASSWORD", "app-role-password-for-the-test")
+
+    settings = Settings()
+
+    assert settings.database_configured is True
+    assert settings.database_port == 54317
+    assert "app-role-password-for-the-test" not in repr(settings)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("host", ["10.0.0.5", "db.example", "0.0.0.0"])  # noqa: S104 — refused
+def test_the_database_must_be_on_loopback(monkeypatch: pytest.MonkeyPatch, host: str) -> None:
+    monkeypatch.setenv("DATABASE_HOST", host)
+
+    with pytest.raises(ValueError, match="DATABASE_HOST must be a loopback address"):
+        Settings()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("name", "value"), [("DATABASE_USER", "App"), ("DATABASE_NAME", "a b")])
+def test_database_and_role_names_are_plain_identifiers(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValueError, match="should match pattern"):
+        Settings()
+
+
+@pytest.mark.unit
+def test_a_team_left_in_the_environment_stops_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEAM_MEMBERS", f'{{"{MEMBER}": "admin"}}')
+
+    with pytest.raises(ValueError, match="TEAM_MEMBERS is no longer read") as caught:
+        Settings()
+
+    assert "make team-add" in str(caught.value)
+    assert MEMBER not in str(caught.value)
+
+
+@pytest.mark.integration  # reads a .env file
+def test_an_empty_team_left_in_dotenv_stops_the_app() -> None:
+    Path(".env").write_text("TEAM_MEMBERS={}\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Add each member with `make team-add`"):
+        Settings()
+
+
+@pytest.mark.integration  # reads a .env file
+def test_the_owners_password_in_dotenv_stops_the_app() -> None:
+    Path(".env").write_text("DATABASE_OWNER_PASSWORD=owner-secret-for-the-test\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"belong in \.env\.owner") as caught:
+        Settings()
+
+    assert "owner-secret-for-the-test" not in str(caught.value)
+
+
+@pytest.mark.integration  # reads a .env file
+def test_the_owners_settings_come_from_env_owner_only() -> None:
+    Path(".env").write_text("DATABASE_PASSWORD=app-secret\n", encoding="utf-8")
+    Path(".env.owner").write_text(
+        "DATABASE_OWNER_USER=taban_owner\nDATABASE_OWNER_PASSWORD=owner-secret\n",
+        encoding="utf-8",
+    )
+
+    owner = OwnerSettings()  # type: ignore[call-arg]  # read from .env.owner
+    settings = Settings()
+
+    assert (owner.user, owner.password.get_secret_value()) == ("taban_owner", "owner-secret")
+    assert "owner-secret" not in repr(settings)
+
+
+@pytest.mark.unit
+def test_the_owners_password_is_required() -> None:
+    with pytest.raises(ValueError, match="password"):
+        OwnerSettings()  # type: ignore[call-arg]  # nothing to read

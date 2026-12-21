@@ -7,14 +7,12 @@ startup, and documented in `.env.example`.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
-from typing import Literal
-from uuid import UUID  # noqa: TC003 — pydantic resolves the annotation at runtime
+from typing import Final, Literal
 
-from pydantic import Field, HttpUrl, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from taban_domain import TeamRole  # noqa: TC001 — pydantic resolves the annotation at runtime
+from pydantic import Field, HttpUrl, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 Environment = Literal["local", "test", "staging", "production"]
 
@@ -23,6 +21,36 @@ LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
 
 PLAIN_HTTP_ENVIRONMENTS: frozenset[Environment] = frozenset({"local", "test"})
 """Environments where `SUPABASE_URL` may use plain http on loopback: where the fake runs."""
+
+SQL_NAME_PATTERN: Final = r"^[a-z_][a-z0-9_]{0,62}$"
+"""A database or role name: a plain lowercase SQL identifier."""
+
+RETIRED: Final = {
+    "TEAM_MEMBERS": (
+        "TEAM_MEMBERS is no longer read: the team lives in the database. "
+        "Add each member with `make team-add`, then delete TEAM_MEMBERS."
+    ),
+}
+"""Settings that were removed, and what to do instead. Each one still set stops
+the app at startup, so a value someone relies on is never silently ignored."""
+
+OWNER_PREFIX: Final = "DATABASE_OWNER_"
+"""The owner role's settings live in `.env.owner`, read only by `OwnerSettings`."""
+
+
+class _RetiredSource(PydanticBaseSettingsSource):
+    """Reports a retired setting found in the environment.
+
+    The `.env` file needs no help: an unknown name there already reaches
+    validation, because `extra` is forbidden.
+    """
+
+    def get_field_value(self, field: object, field_name: str) -> tuple[object, str, bool]:
+        return None, field_name, False
+
+    def __call__(self) -> dict[str, object]:
+        present = {name.upper() for name in os.environ}
+        return {name.lower(): "set" for name in RETIRED if name in present}
 
 
 class Settings(BaseSettings):
@@ -73,10 +101,65 @@ class Settings(BaseSettings):
         default="",
         description="The `aud` a sign-in token must carry: `authenticated` for Supabase users.",
     )
-    team_members: dict[UUID, TeamRole] = Field(
-        default_factory=dict,
-        description="The team until task 2.3: a JSON object of Supabase user id to role.",
+    database_host: str = Field(
+        default="127.0.0.1",
+        description="The PostgreSQL server's address: loopback until TLS is configurable.",
     )
+    database_port: int = Field(
+        default=5432, ge=1, le=65535, description="The PostgreSQL server's port."
+    )
+    database_name: str = Field(
+        default="taban_studio", pattern=SQL_NAME_PATTERN, description="The database's name."
+    )
+    database_user: str = Field(
+        default="taban_app",
+        pattern=SQL_NAME_PATTERN,
+        description="The app role the API connects as: it may read and add rows, never delete.",
+    )
+    database_password: SecretStr = Field(
+        default=SecretStr(""),
+        description="The app role's password. Empty: every route but /health answers 503.",
+    )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Read the usual sources, and report any retired setting still in the environment."""
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            file_secret_settings,
+            _RetiredSource(settings_cls),
+        )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _nothing_retired_or_misplaced(cls, data: object) -> object:
+        if isinstance(data, dict):
+            for name, advice in RETIRED.items():
+                if name.lower() in data:
+                    raise ValueError(advice)
+            if any(str(key).upper().startswith(OWNER_PREFIX) for key in data):
+                raise ValueError(
+                    "the owner role's settings belong in .env.owner, which the API never reads"
+                )
+        return data
+
+    @field_validator("database_host")
+    @classmethod
+    def _database_on_loopback(cls, host: str) -> str:
+        # Until the database settings include TLS (task 2.3b), nothing may
+        # cross a network to reach it.
+        if host not in LOOPBACK_HOSTS:
+            raise ValueError("DATABASE_HOST must be a loopback address, such as 127.0.0.1")
+        return host
 
     @field_validator("supabase_url", mode="before")
     @classmethod
@@ -130,9 +213,40 @@ class Settings(BaseSettings):
         return self.environment == "production"
 
     @property
+    def database_configured(self) -> bool:
+        """Whether the API has a database. If not, every route but /health answers 503."""
+        return bool(self.database_password.get_secret_value())
+
+    @property
     def auth_configured(self) -> bool:
         """Whether sign-in tokens can be checked. If not, every protected route refuses."""
         return self.supabase_url is not None
+
+
+class OwnerSettings(BaseSettings):
+    """The owner role's credentials, for migrations and setting up the local server.
+
+    Read from the environment and from `.env.owner`, never from `.env`, and
+    never by the API process: only `make db-migrate`, `make db-revision` and
+    `scripts/local_postgres.py` load them. Variables carry the
+    `DATABASE_OWNER_` prefix: `DATABASE_OWNER_USER`, `DATABASE_OWNER_PASSWORD`.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env.owner",
+        env_file_encoding="utf-8",
+        env_prefix=OWNER_PREFIX,
+        extra="forbid",
+        frozen=True,
+        hide_input_in_errors=True,
+    )
+
+    user: str = Field(
+        default="taban_owner",
+        pattern=SQL_NAME_PATTERN,
+        description="The owner role: owns the taban schema and runs migrations.",
+    )
+    password: SecretStr = Field(description="The owner role's password.")
 
 
 @lru_cache(maxsize=1)

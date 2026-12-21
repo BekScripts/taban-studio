@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from taban_domain import StoreUnavailableError
 from taban_studio.request_context import current_request_id
 
 if TYPE_CHECKING:
@@ -57,6 +58,7 @@ class ErrorCode(StrEnum):
     AUTH_TOKEN_EXPIRED = "auth.token_expired"  # noqa: S105 — a code, not a secret
     AUTH_NOT_TEAM_MEMBER = "auth.not_team_member"
     AUTH_UNAVAILABLE = "auth.unavailable"
+    DATABASE_UNAVAILABLE = "database.unavailable"
     INTERNAL = "internal"
 
 
@@ -244,6 +246,27 @@ async def _on_http_exception(request: Request, error: Exception) -> JSONResponse
     return problem_response(code, status, detail, headers=headers)
 
 
+DATABASE_RETRY_AFTER_SECONDS = 5
+
+
+async def _on_store_unavailable(request: Request, error: Exception) -> JSONResponse:
+    if not isinstance(error, StoreUnavailableError):  # registered for it only
+        raise error
+    # The message names no value, but the reason is for the log only.
+    log.warning(
+        "request refused",
+        code=ErrorCode.DATABASE_UNAVAILABLE.value,
+        status=503,
+        reason=str(error),
+    )
+    return problem_response(
+        ErrorCode.DATABASE_UNAVAILABLE,
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "The database can't be reached right now. Try again shortly.",
+        headers={"Retry-After": str(DATABASE_RETRY_AFTER_SECONDS)},
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Make every handled failure answer in the problem details shape.
 
@@ -253,3 +276,4 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _on_api_error)
     app.add_exception_handler(RequestValidationError, _on_validation_error)
     app.add_exception_handler(StarletteHTTPException, _on_http_exception)
+    app.add_exception_handler(StoreUnavailableError, _on_store_unavailable)

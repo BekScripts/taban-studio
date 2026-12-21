@@ -17,6 +17,7 @@ from local_postgres import (
     _alive,
     clean_leftovers,
     find_bin_dir,
+    free_port,
     throwaway_server,
 )
 
@@ -123,3 +124,63 @@ def test_a_leftover_never_signals_a_process_that_is_not_its_server(tmp_path: Pat
     finally:
         bystander.kill()
         bystander.wait()
+
+
+def _serve(data_dir: Path, port: int, app_password: str) -> subprocess.Popen[str]:
+    env = {
+        **os.environ,
+        "DATABASE_PORT": str(port),
+        "DATABASE_PASSWORD": app_password,
+        "DATABASE_OWNER_PASSWORD": "owner-" + app_password,
+    }
+    return subprocess.Popen(  # noqa: S603 — this interpreter, the repo's own script
+        [
+            sys.executable,
+            str(ROOT / "scripts/local_postgres.py"),
+            "serve",
+            "--data-dir",
+            str(data_dir),
+        ],
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+
+
+def _stop(run: subprocess.Popen[str]) -> int:
+    assert run.stdin is not None
+    assert run.stdout is not None
+    run.stdin.close()
+    code = run.wait(30)
+    run.stdout.close()
+    return code
+
+
+def test_the_development_server_keeps_its_data_between_runs(tmp_path: Path) -> None:
+    import psycopg
+
+    port, password = free_port(), "app-password-for-the-test"
+    first = _serve(tmp_path / "pg", port, password)
+    assert first.stdout is not None
+    assert json.loads(first.stdout.readline()) == {"database_port": port}
+    with psycopg.connect(
+        host="127.0.0.1", port=port, user="taban_app", password=password, dbname="taban_studio"
+    ) as connection:
+        connection.execute(
+            "INSERT INTO taban.clients (name, business_kind) VALUES ('Fernbrook Gutters', 'trade')"
+        )
+    assert _stop(first) == 0
+
+    second = _serve(tmp_path / "pg", port, password)
+    assert second.stdout is not None
+    second.stdout.readline()
+    with psycopg.connect(
+        host="127.0.0.1", port=port, user="taban_app", password=password, dbname="taban_studio"
+    ) as connection:
+        count = connection.execute("SELECT count(*) FROM taban.clients").fetchone()
+    assert _stop(second) == 0
+
+    assert count == (1,)
+    assert ((tmp_path / "pg" / "superuser-password").stat().st_mode & 0o777) == 0o600
