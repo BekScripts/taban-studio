@@ -184,6 +184,20 @@ jobs:
 
       - run: uv sync --all-packages --all-groups
 
+      # The team app's built-server test starts the test stack, which starts a
+      # throwaway PostgreSQL 17. The same step as the test job's.
+      - name: PostgreSQL 17, with no cluster of its own
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common
+          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-17
+          if pg_lsclusters --no-header | grep -q '^17 '; then
+            echo "a PostgreSQL 17 cluster was created; it must not be"; exit 1
+          fi
+          /usr/lib/postgresql/17/bin/postgres --version
+
       - name: lint, format, types, tests
         run: make check-web PNPM=pnpm
 
