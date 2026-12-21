@@ -23,7 +23,11 @@ working directory. Field names map to upper-case variables: `log_level` reads
 | `SUPABASE_URL` | URL, or empty | empty | The Supabase project URL. Sign-in tokens are checked against the keys published at `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Must use `https`; plain http is accepted only on a loopback address, and only in the `local` and `test` environments, where the fake Supabase Auth runs. |
 | `AUTH_ISSUER` | str | empty | The `iss` every sign-in token must carry, such as `https://<ref>.supabase.co/auth/v1`. |
 | `AUTH_AUDIENCE` | str | empty | The `aud` every sign-in token must carry: `authenticated` for Supabase users. |
-| `TEAM_MEMBERS` | JSON object: user id → `admin` \| `member` | `{}` | Who is on the team, until task 2.3 moves the team into the database. Read at startup. |
+| `DATABASE_HOST` | str | `127.0.0.1` | The PostgreSQL server. Must be a loopback address (`127.0.0.1`, `localhost`, `::1`) until TLS settings exist. |
+| `DATABASE_PORT` | int, 1–65535 | `5432` | The PostgreSQL server's port. `.env.example` sets `54317`, where `make db` runs the local server. |
+| `DATABASE_NAME` | lowercase SQL name | `taban_studio` | The database. |
+| `DATABASE_USER` | lowercase SQL name | `taban_app` | The app role the API connects as. It may read and add rows and update the mutable tables, and never delete; the API refuses to start as anything more powerful (see [Database](database.md#roles)). |
+| `DATABASE_PASSWORD` | secret | empty | The app role's password. Empty: every route but `/health` answers 503 `database.unavailable`. Never logged or shown in an error. |
 
 A field without a default is required: the process fails at startup if the
 variable is absent.
@@ -31,16 +35,42 @@ variable is absent.
 `SUPABASE_URL`, `AUTH_ISSUER` and `AUTH_AUDIENCE` are set together or not at
 all. All three empty is a safe default: the API starts, and every route but
 `/health` answers 503 `auth.unavailable`. Some set and some empty stops the
-API at startup, naming the missing ones. So does a `TEAM_MEMBERS` value that is
-not a JSON object, holds a key that is not a UUID, or names a role other than
-`admin` or `member`. None of these values is a secret: tokens are checked
-against published public keys, so the API holds no shared key.
+API at startup, naming the missing ones. None of these values is a secret:
+tokens are checked against published public keys, so the API holds no shared
+key.
+
+At startup, with a database configured, the API also checks it: the schema
+must be at the newest migration, and `DATABASE_USER` must be the limited app
+role. Either failure stops the API with a message that names the role, never
+its password.
+
+### Retired
+
+| Variable | Since | Instead |
+| --- | --- | --- |
+| `TEAM_MEMBERS` | task 2.3 | The team lives in the database: `make team-add`, `make team-remove`, `make team-list`. If `TEAM_MEMBERS` is still set, in the environment or in `.env`, the settings refuse to load. |
+
+## The owner role
+
+The owner role owns the `taban` schema and runs migrations. Its settings are
+read by `OwnerSettings`, from the environment or from `.env.owner`, and only by
+`make db`, `make db-migrate` and `make db-revision`: never by the API. A
+`DATABASE_OWNER_*` line in `.env` stops the API at startup.
+
+| Variable | Type | Default | Description |
+| --- | --- | --- | --- |
+| `DATABASE_OWNER_USER` | lowercase SQL name | `taban_owner` | The owner role. |
+| `DATABASE_OWNER_PASSWORD` | secret | required | Its password. |
+
+`make setup` creates `.env` and `.env.owner` from their examples when absent,
+filling `DATABASE_PASSWORD` and `DATABASE_OWNER_PASSWORD` with random values.
 
 ## Behaviour
 
 `Settings` is frozen after construction and `extra="forbid"` rejects unknown
-keyword arguments. Undeclared environment variables are ignored rather than
-rejected — a typo'd variable name is silently unused.
+keyword arguments and unknown names in `.env`. Undeclared environment variables
+are ignored rather than rejected — a typo'd variable name is silently unused —
+except the retired ones above.
 
 `get_settings()` caches a single instance for the process lifetime. Tests call
 `get_settings.cache_clear()` to reset it.

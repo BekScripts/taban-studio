@@ -5,8 +5,23 @@ Taban Studio use cases that combine the domain, persistence, and outside clients
 ## Use
 
 ```python
-from taban_services import something
+from taban_services import ClientService, SiteService
+
+sites = SiteService(store)  # any taban_domain.Store
+version = await sites.save_version(
+    site_id, base_version_id=current_id, site_file=data, note=None, by=member_id
+)
 ```
+
+| Service | Does |
+| --- | --- |
+| `ClientService` | Adds, reads, lists and archives clients, and lists their activity |
+| `SiteService` | Adds sites; saves a site file as a new version (read with `parse_site_file` first, refused if its base is stale); reads sites and versions, migrating older files in memory |
+| `TeamService` | Adds and removes team members, for the command line |
+
+Each change and its one activity entry are written in the same transaction.
+The services depend on the protocols in `taban-domain` only; the app passes in
+the PostgreSQL implementations.
 
 To depend on this package, add it in two places in the consuming
 `pyproject.toml`:

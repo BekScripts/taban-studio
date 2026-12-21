@@ -29,6 +29,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `site-effect` | adding or changing a visual effect: an entrance, a reveal, a scroll-linked or hover effect, or what `theme.motion` turns on |
 | `api-endpoint` | adding or changing a route in the API, an error code, or how the web side calls the API |
 | `studio-screen` | adding or changing a page, form or route handler in the team app (`web/apps/studio`), or a call in `@taban/services` |
+| `database-change` | adding or changing a table, column, index, constraint, migration, grant or repository method, in `taban-data-access` |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -198,7 +199,7 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 
 | Command | Purpose |
 | --- | --- |
-| `make setup` | First-time install of both sides, the git hooks, skill links and `.env` |
+| `make setup` | First-time install of both sides, the git hooks, skill links, `.env` and `.env.owner` (with random database passwords) |
 | `make check` | The whole gate, both sides, plus `check-contracts`. The push hook runs it. |
 | `make signoff` | Run `make check` on the pushed, clean `HEAD` and post a green `local/make-check` status to GitHub |
 | `make check-python` | Ruff, mypy, import-linter, pytest |
@@ -217,7 +218,12 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make catalog` | Build the section catalog into `build/catalog/`: every section, layout and theme, from the fixtures |
 | `make check-reflow` | Build the fixtures and the catalog, and fail if any page scrolls sideways at any of five widths from 320 to 1024px (needs Chrome). Run after any sections change |
 | `make sync` | Reinstall both sides after dependency changes |
-| `uv run taban-studio` | Start the API on `API_HOST`:`API_PORT` |
+| `make db` | Run the local PostgreSQL 17 on 127.0.0.1, with its data in `.local/postgres/`; creates the roles and database and migrates. Needs PostgreSQL 17 installed |
+| `make db-migrate` | Run every migration not yet applied, as the owner role from `.env.owner` |
+| `make db-revision MESSAGE=…` | Draft the next migration from `schema.py`, against a throwaway server (the `database-change` skill) |
+| `make team-add USER_ID=… EMAIL=… [ROLE=admin]` / `make team-remove USER_ID=…` / `make team-list` | Change or show who is on the team. Never an API route |
+| `make studio` / `make studio-local` | Run the team app with the API and a database, on 127.0.0.1 only: against your Supabase project and `.local/postgres/`, or against a fake Supabase Auth and a throwaway database |
+| `uv run taban-studio` | Start the API on `API_HOST`:`API_PORT`. With a database configured, it must be running and migrated |
 
 ## Non-negotiables
 

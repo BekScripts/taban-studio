@@ -56,6 +56,7 @@ nav:
       - Configuration: reference/configuration.md
       - API: reference/api.md
       - Commands: reference/commands.md
+      - Database: reference/database.md
       - Site file: reference/site-file.md
       - Themes: reference/themes.md
       - Fixture sites: reference/fixtures.md
@@ -87,3 +88,4 @@ nav:
       - 0019 API errors and generated client: adr/0019-api-errors-and-generated-client.md
       - 0020 Team app sign-in and session: adr/0020-team-app-sign-in-and-session.md
       - 0021 Rename to Taban: adr/0021-rename-to-taban.md
+      - 0022 Data model and database: adr/0022-data-model-and-database.md
