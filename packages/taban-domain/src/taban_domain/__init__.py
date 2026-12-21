@@ -23,7 +23,16 @@ from taban_domain.records.activity import (
     site_version_saved,
 )
 from taban_domain.records.assets import AssetKind, AssetRecord, NewAsset
-from taban_domain.records.clients import Client, ClientStatus, NewClient, NewClientStatus
+from taban_domain.records.clients import (
+    Client,
+    ClientName,
+    ClientStatus,
+    ContactEmail,
+    ContactPhone,
+    NewClient,
+    NewClientStatus,
+    Notes,
+)
 from taban_domain.records.sites import (
     Site,
     SiteName,
@@ -181,10 +190,13 @@ __all__ = [
     "Captions",
     "Client",
     "ClientArchivedError",
+    "ClientName",
     "ClientNotFoundError",
     "ClientRepository",
     "ClientStatus",
     "ColourRole",
+    "ContactEmail",
+    "ContactPhone",
     "ContrastCheck",
     "ContrastPair",
     "CtaBandSection",
@@ -210,6 +222,7 @@ __all__ = [
     "NewAsset",
     "NewClient",
     "NewClientStatus",
+    "Notes",
     "OpeningHours",
     "OpeningPeriod",
     "Page",

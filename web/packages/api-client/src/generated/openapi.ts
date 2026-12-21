@@ -22,6 +22,110 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/clients": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List clients
+     * @description Lists the clients with any of the given statuses, newest first. With no status given, the leads and the active clients: archived ones only when asked for.
+     */
+    get: operations["list_clients"];
+    put?: never;
+    /**
+     * Add a client
+     * @description Adds a client as a lead, or as active. Recorded in the client's activity.
+     */
+    post: operations["create_client"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/clients/{client_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a client
+     * @description The client and its sites.
+     */
+    get: operations["get_client"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/clients/{client_id}/activity": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A client's activity
+     * @description What happened to the client and its sites, newest first, a page at a time. For the next page, pass the last entry's id as before.
+     */
+    get: operations["list_client_activity"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/clients/{client_id}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Archive a client
+     * @description Archives the client: it becomes read-only, with no new sites or versions. Clients are never deleted. Archiving an archived client changes nothing.
+     */
+    post: operations["archive_client"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/clients/{client_id}/sites": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add a site to a client
+     * @description Adds a site, with no version yet. Refused for an archived client.
+     */
+    post: operations["create_site"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/me": {
     parameters: {
       query?: never;
@@ -42,10 +146,307 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/sites/{site_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a site
+     * @description The site and its current version, with the site file at the current schema_version.
+     */
+    get: operations["get_site"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sites/{site_id}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List a site's versions
+     * @description The site's saved versions without their files, newest first, a page at a time. For the next page, pass the last version's number as before.
+     */
+    get: operations["list_site_versions"];
+    put?: never;
+    /**
+     * Save a site file
+     * @description Saves a site file as the site's new current version. The file is checked first, and an older schema_version is migrated. base_version_id must be the site's current version (null for the first save), or the save is refused with 409 site_version.conflict: read the site again and redo the change.
+     */
+    post: operations["save_site_version"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sites/{site_id}/versions/{version_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read one version
+     * @description One of the site's versions, with its site file at the current schema_version.
+     */
+    get: operations["get_site_version"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 };
 export type webhooks = Record<string, never>;
 export type components = {
   schemas: {
+    /**
+     * ActivityOut
+     * @description One change, as the activity log recorded it.
+     */
+    ActivityOut: {
+      /**
+       * Actor Id
+       * @description The team member who made it; null for a team change from the command line.
+       */
+      actor_id: string | null;
+      /**
+       * Client Id
+       * @description The client changed, or the site's client.
+       */
+      client_id: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The entry's id.
+       */
+      id: string;
+      /**
+       * Kind
+       * @description What changed.
+       * @enum {string}
+       */
+      kind:
+        | "client.created"
+        | "client.archived"
+        | "site.created"
+        | "site_version.saved"
+        | "team.member_added"
+        | "team.member_removed";
+      /**
+       * Member Id
+       * @description The team member added or removed.
+       */
+      member_id: string | null;
+      /**
+       * Occurred At
+       * Format: date-time
+       * @description When the change was made.
+       */
+      occurred_at: string;
+      /**
+       * Site Id
+       * @description The site changed, or the version's site.
+       */
+      site_id: string | null;
+      /**
+       * Version Id
+       * @description The version saved.
+       */
+      version_id: string | null;
+    };
+    /**
+     * ActivityPage
+     * @description One page of a client's activity, newest first.
+     */
+    ActivityPage: {
+      /**
+       * Has More
+       * @description Whether older entries follow: ask again with before set to the last item's id.
+       */
+      has_more: boolean;
+      /**
+       * Items
+       * @description The entries on this page.
+       */
+      items: components["schemas"]["ActivityOut"][];
+    };
+    /**
+     * ClientDetail
+     * @description A client with its sites.
+     */
+    ClientDetail: {
+      /**
+       * Business Kind
+       * @description What kind of business it is.
+       * @enum {string}
+       */
+      business_kind:
+        | "trade"
+        | "home_services"
+        | "beauty"
+        | "wellness"
+        | "food"
+        | "fitness"
+        | "health"
+        | "auto"
+        | "retail"
+        | "education"
+        | "pet_care"
+        | "other";
+      /**
+       * Contact Name
+       * @description The person the team deals with.
+       */
+      contact_name: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       * @description When the client was added.
+       */
+      created_at: string;
+      /**
+       * Email
+       * @description The contact's email address.
+       */
+      email: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The client's id.
+       */
+      id: string;
+      /**
+       * Name
+       * @description The business's name.
+       */
+      name: string;
+      /**
+       * Notes
+       * @description Anything else the team keeps.
+       */
+      notes: string | null;
+      /**
+       * Phone
+       * @description The contact's phone number.
+       */
+      phone: string | null;
+      /**
+       * Sites
+       * @description The client's sites, oldest first.
+       */
+      sites: components["schemas"]["SiteOut"][];
+      /**
+       * Status
+       * @description lead, active or archived. An archived client is read-only.
+       * @enum {string}
+       */
+      status: "lead" | "active" | "archived";
+      /**
+       * Updated At
+       * Format: date-time
+       * @description When the client last changed.
+       */
+      updated_at: string;
+    };
+    /**
+     * ClientList
+     * @description Clients, newest first.
+     */
+    ClientList: {
+      /**
+       * Items
+       * @description The clients.
+       */
+      items: components["schemas"]["ClientOut"][];
+    };
+    /**
+     * ClientOut
+     * @description A client.
+     */
+    ClientOut: {
+      /**
+       * Business Kind
+       * @description What kind of business it is.
+       * @enum {string}
+       */
+      business_kind:
+        | "trade"
+        | "home_services"
+        | "beauty"
+        | "wellness"
+        | "food"
+        | "fitness"
+        | "health"
+        | "auto"
+        | "retail"
+        | "education"
+        | "pet_care"
+        | "other";
+      /**
+       * Contact Name
+       * @description The person the team deals with.
+       */
+      contact_name: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       * @description When the client was added.
+       */
+      created_at: string;
+      /**
+       * Email
+       * @description The contact's email address.
+       */
+      email: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The client's id.
+       */
+      id: string;
+      /**
+       * Name
+       * @description The business's name.
+       */
+      name: string;
+      /**
+       * Notes
+       * @description Anything else the team keeps.
+       */
+      notes: string | null;
+      /**
+       * Phone
+       * @description The contact's phone number.
+       */
+      phone: string | null;
+      /**
+       * Status
+       * @description lead, active or archived. An archived client is read-only.
+       * @enum {string}
+       */
+      status: "lead" | "active" | "archived";
+      /**
+       * Updated At
+       * Format: date-time
+       * @description When the client last changed.
+       */
+      updated_at: string;
+    };
     /**
      * ErrorCode
      * @description Every `code` the API can return. A new kind of failure adds a member here.
@@ -62,6 +463,13 @@ export type components = {
       | "auth.not_team_member"
       | "auth.unavailable"
       | "database.unavailable"
+      | "request.too_large"
+      | "client.not_found"
+      | "client.archived"
+      | "site.not_found"
+      | "site_version.not_found"
+      | "site_version.conflict"
+      | "site_file.invalid"
       | "internal";
     /**
      * FieldError
@@ -70,7 +478,7 @@ export type components = {
     FieldError: {
       /**
        * Code
-       * @description pydantic's error type, such as missing or string_type.
+       * @description What kind of fault: pydantic's error type, such as missing or string_type; site_file for a broken site file rule; cursor or json_too_deep.
        */
       code: string;
       /**
@@ -96,6 +504,7 @@ export type components = {
        */
       status: "ok";
     };
+    JsonValue: unknown;
     /**
      * Me
      * @description The signed-in team member.
@@ -120,6 +529,96 @@ export type components = {
       user_id: string;
     };
     /**
+     * NewClientIn
+     * @description A client as the team enters it.
+     */
+    NewClientIn: {
+      /**
+       * Business Kind
+       * @description What kind of business it is, from the site file's list.
+       * @enum {string}
+       */
+      business_kind:
+        | "trade"
+        | "home_services"
+        | "beauty"
+        | "wellness"
+        | "food"
+        | "fitness"
+        | "health"
+        | "auto"
+        | "retail"
+        | "education"
+        | "pet_care"
+        | "other";
+      /**
+       * Contact Name
+       * @description The person the team deals with.
+       */
+      contact_name?: string | null;
+      /**
+       * Email
+       * @description The contact's email address.
+       */
+      email?: string | null;
+      /**
+       * Name
+       * @description The business's name.
+       */
+      name: string;
+      /**
+       * Notes
+       * @description Anything else the team wants to keep.
+       */
+      notes?: string | null;
+      /**
+       * Phone
+       * @description The contact's phone number, in international format.
+       */
+      phone?: string | null;
+      /**
+       * Status
+       * @description lead until the client signs, then active.
+       * @default lead
+       * @enum {string}
+       */
+      status: "lead" | "active";
+    };
+    /**
+     * NewSiteIn
+     * @description A site to add to a client.
+     */
+    NewSiteIn: {
+      /**
+       * Name
+       * @description The site's name, for the team.
+       */
+      name: string;
+    };
+    /**
+     * NewVersionIn
+     * @description A site file to save as the site's new current version.
+     */
+    NewVersionIn: {
+      /**
+       * Base Version Id
+       * @description The version this file was based on: the site's current version when it was read. Required; null only for a site's first save. If the site has moved on since, the save is refused with 409 site_version.conflict.
+       */
+      base_version_id: string | null;
+      /**
+       * Note
+       * @description An optional note about this version, up to 500 characters.
+       */
+      note?: string | null;
+      /**
+       * Site File
+       * @description A site file, as described by contracts/site-file.schema.json. Checked by the API, never by this schema: an older schema_version is accepted and migrated.
+       */
+      site_file: {
+        [key: string]: components["schemas"]["JsonValue"];
+      };
+    };
+    /**
      * Problem
      * @description The body of every error response (RFC 9457 problem details).
      */
@@ -133,7 +632,7 @@ export type components = {
       detail: string;
       /**
        * Errors
-       * @description The fields at fault. Only on request.invalid.
+       * @description The fields at fault. Only on request.invalid and site_file.invalid.
        */
       errors?: components["schemas"]["FieldError"][] | null;
       /**
@@ -151,6 +650,201 @@ export type components = {
        * @description The HTTP reason phrase.
        */
       title: string;
+    };
+    /**
+     * SiteDetail
+     * @description A site with its current version.
+     */
+    SiteDetail: {
+      /**
+       * Client Id
+       * Format: uuid
+       * @description The client it belongs to.
+       */
+      client_id: string;
+      /**
+       * Created At
+       * Format: date-time
+       * @description When the site was added.
+       */
+      created_at: string;
+      /** @description The version the site shows now, with its file; null until the first save. */
+      current_version: components["schemas"]["SiteVersionOut"] | null;
+      /**
+       * Current Version Id
+       * @description The version the site shows now; null until the first save.
+       */
+      current_version_id: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The site's id.
+       */
+      id: string;
+      /**
+       * Name
+       * @description The site's name, for the team.
+       */
+      name: string;
+      /**
+       * Updated At
+       * Format: date-time
+       * @description When the site last changed or was saved.
+       */
+      updated_at: string;
+    };
+    /**
+     * SiteOut
+     * @description A site.
+     */
+    SiteOut: {
+      /**
+       * Client Id
+       * Format: uuid
+       * @description The client it belongs to.
+       */
+      client_id: string;
+      /**
+       * Created At
+       * Format: date-time
+       * @description When the site was added.
+       */
+      created_at: string;
+      /**
+       * Current Version Id
+       * @description The version the site shows now; null until the first save.
+       */
+      current_version_id: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The site's id.
+       */
+      id: string;
+      /**
+       * Name
+       * @description The site's name, for the team.
+       */
+      name: string;
+      /**
+       * Updated At
+       * Format: date-time
+       * @description When the site last changed or was saved.
+       */
+      updated_at: string;
+    };
+    /**
+     * SiteVersionOut
+     * @description One saved version of a site file, with the file.
+     */
+    SiteVersionOut: {
+      /**
+       * Id
+       * Format: uuid
+       * @description The version's id.
+       */
+      id: string;
+      /**
+       * Note
+       * @description The note saved with it.
+       */
+      note: string | null;
+      /**
+       * Number
+       * @description 1, 2, 3… within its site, in the order they were saved.
+       */
+      number: number;
+      /**
+       * Saved At
+       * Format: date-time
+       * @description When it was saved.
+       */
+      saved_at: string;
+      /**
+       * Saved By
+       * Format: uuid
+       * @description The Supabase user id of the team member who saved it.
+       */
+      saved_by: string;
+      /**
+       * Schema Version
+       * @description The site file's schema_version as stored, which may be older than current.
+       */
+      schema_version: number;
+      /**
+       * Site File
+       * @description The site file, always at the current schema_version: an older stored file is migrated when it is read. See contracts/site-file.schema.json.
+       */
+      site_file: {
+        [key: string]: components["schemas"]["JsonValue"];
+      };
+      /**
+       * Site Id
+       * Format: uuid
+       * @description The site it belongs to.
+       */
+      site_id: string;
+    };
+    /**
+     * SiteVersionSummaryOut
+     * @description One saved version of a site file, without the file.
+     */
+    SiteVersionSummaryOut: {
+      /**
+       * Id
+       * Format: uuid
+       * @description The version's id.
+       */
+      id: string;
+      /**
+       * Note
+       * @description The note saved with it.
+       */
+      note: string | null;
+      /**
+       * Number
+       * @description 1, 2, 3… within its site, in the order they were saved.
+       */
+      number: number;
+      /**
+       * Saved At
+       * Format: date-time
+       * @description When it was saved.
+       */
+      saved_at: string;
+      /**
+       * Saved By
+       * Format: uuid
+       * @description The Supabase user id of the team member who saved it.
+       */
+      saved_by: string;
+      /**
+       * Schema Version
+       * @description The site file's schema_version as stored, which may be older than current.
+       */
+      schema_version: number;
+      /**
+       * Site Id
+       * Format: uuid
+       * @description The site it belongs to.
+       */
+      site_id: string;
+    };
+    /**
+     * VersionPage
+     * @description One page of a site's versions, newest first.
+     */
+    VersionPage: {
+      /**
+       * Has More
+       * @description Whether older versions follow: ask again with before set to the last item's number.
+       */
+      has_more: boolean;
+      /**
+       * Items
+       * @description The versions on this page.
+       */
+      items: components["schemas"]["SiteVersionSummaryOut"][];
     };
   };
   responses: never;
@@ -177,6 +871,465 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HealthStatus"];
+        };
+      };
+    };
+  };
+  list_clients: {
+    parameters: {
+      query?: {
+        /** @description Statuses to include; repeat for more. */
+        status?: ("lead" | "active" | "archived")[] | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClientList"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  create_client: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewClientIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClientOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_client: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        client_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClientDetail"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_client_activity: {
+    parameters: {
+      query?: {
+        /** @description The most entries to return. */
+        limit?: number;
+        /** @description Return entries older than this one, which must be this client's. */
+        before?: string | null;
+      };
+      header?: never;
+      path: {
+        client_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ActivityPage"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  archive_client: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        client_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ClientOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  create_site: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        client_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewSiteIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SiteOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
         };
       };
     };
@@ -210,6 +1363,329 @@ export interface operations {
       };
       /** @description Forbidden */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_site: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SiteDetail"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_site_versions: {
+    parameters: {
+      query?: {
+        /** @description The most versions to return. */
+        limit?: number;
+        /** @description Return versions numbered below this one. */
+        before?: number | null;
+      };
+      header?: never;
+      path: {
+        site_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["VersionPage"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  save_site_version: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewVersionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SiteVersionOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_site_version: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        version_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SiteVersionOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
         headers: {
           [name: string]: unknown;
         };

@@ -20,6 +20,15 @@ NewClientStatus = Literal["lead", "active"]
 Notes = Annotated[str, StringConstraints(max_length=10_000)]
 """Free-text notes about a client, up to 10,000 characters."""
 
+ClientName = Name
+"""A client's or contact's name: trimmed, 1 to 200 characters."""
+
+ContactEmail = Email
+"""A contact's email address, in the site file's format."""
+
+ContactPhone = Phone
+"""A contact's phone number, in international format, as in the site file."""
+
 
 class NewClient(RecordModel):
     """A client as the team enters it.

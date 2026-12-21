@@ -59,6 +59,13 @@ class ErrorCode(StrEnum):
     AUTH_NOT_TEAM_MEMBER = "auth.not_team_member"
     AUTH_UNAVAILABLE = "auth.unavailable"
     DATABASE_UNAVAILABLE = "database.unavailable"
+    REQUEST_TOO_LARGE = "request.too_large"
+    CLIENT_NOT_FOUND = "client.not_found"
+    CLIENT_ARCHIVED = "client.archived"
+    SITE_NOT_FOUND = "site.not_found"
+    SITE_VERSION_NOT_FOUND = "site_version.not_found"
+    SITE_VERSION_CONFLICT = "site_version.conflict"
+    SITE_FILE_INVALID = "site_file.invalid"
     INTERNAL = "internal"
 
 
@@ -73,7 +80,12 @@ class FieldError(BaseModel):
             "names joined by dots, with list positions in brackets: body.pages[0].heading."
         )
     )
-    code: str = Field(description="pydantic's error type, such as missing or string_type.")
+    code: str = Field(
+        description=(
+            "What kind of fault: pydantic's error type, such as missing or string_type; "
+            "site_file for a broken site file rule; cursor or json_too_deep."
+        )
+    )
     message: str = Field(description="What is wrong, for a person. Never repeats the value.")
 
 
@@ -88,7 +100,8 @@ class Problem(BaseModel):
     detail: str = Field(description="What went wrong, for a person.")
     request_id: str = Field(description="The same id as the X-Request-ID response header.")
     errors: list[FieldError] | None = Field(
-        default=None, description="The fields at fault. Only on request.invalid."
+        default=None,
+        description="The fields at fault. Only on request.invalid and site_file.invalid.",
     )
 
 
@@ -103,6 +116,7 @@ class ApiError(Exception):
         headers: Extra response headers.
         reason: A finer reason, written to the log only.
         log_level: The level the refusal is logged at.
+        errors: The fields at fault, for a 422 that names them.
     """
 
     def __init__(
@@ -114,6 +128,7 @@ class ApiError(Exception):
         headers: Mapping[str, str] | None = None,
         reason: str | None = None,
         log_level: LogLevel = "info",
+        errors: Sequence[FieldError] | None = None,
     ) -> None:
         super().__init__(detail)
         self.code = code
@@ -122,6 +137,7 @@ class ApiError(Exception):
         self.headers = dict(headers or {})
         self.reason = reason
         self.log_level: LogLevel = log_level
+        self.errors = list(errors) if errors is not None else None
 
 
 def problem_response(
@@ -158,6 +174,21 @@ def problem_response(
         headers=dict(headers or {}),
         media_type=PROBLEM_MEDIA_TYPE,
     )
+
+
+def problem_responses(*statuses: int) -> dict[int | str, dict[str, object]]:
+    """Document error statuses for a route's `responses=`, each as a problem.
+
+    Args:
+        *statuses: The statuses the route can answer with.
+
+    Returns:
+        The `responses` mapping FastAPI expects.
+    """
+    return {
+        status: {"model": Problem, "description": _TITLES.get(status) or HTTPStatus(status).phrase}
+        for status in statuses
+    }
 
 
 def internal_error_response() -> JSONResponse:
@@ -213,8 +244,11 @@ async def _on_api_error(request: Request, error: Exception) -> JSONResponse:
         code=error.code.value,
         status=int(error.status),
         reason=error.reason,
+        problems=None if error.errors is None else len(error.errors),
     )
-    return problem_response(error.code, error.status, error.detail, headers=error.headers)
+    return problem_response(
+        error.code, error.status, error.detail, headers=error.headers, errors=error.errors
+    )
 
 
 async def _on_validation_error(request: Request, error: Exception) -> JSONResponse:

@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from fastapi import Request
+from fastapi import Request  # noqa: TC002 — FastAPI reads the getters' annotations at runtime
 
+if TYPE_CHECKING:
     from taban_domain import TeamDirectory
     from taban_services import ClientService, SiteService
     from taban_studio.auth.tokens import TokenVerifier
@@ -53,3 +53,13 @@ def app_state(request: Request) -> AppState:
     if not isinstance(state, AppState):
         raise RuntimeError("the app was not built by create_app")
     return state
+
+
+def client_service(request: Request) -> ClientService:
+    """Return the client service, for a route's `Depends`."""
+    return app_state(request).clients
+
+
+def site_service(request: Request) -> SiteService:
+    """Return the site service, for a route's `Depends`."""
+    return app_state(request).sites
