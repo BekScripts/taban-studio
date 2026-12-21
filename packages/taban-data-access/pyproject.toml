@@ -9,6 +9,9 @@ classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 
 dependencies = [
+    "alembic>=1.20.1",
+    "psycopg[binary]>=3.3.10",
+    "sqlalchemy[asyncio]>=2.1.10",
     "taban-domain",
 ]
 
