@@ -38,7 +38,7 @@ import {
   closeChrome,
   findChrome,
   launchChrome,
-} from "@solise/headless-chrome";
+} from "@taban/headless-chrome";
 
 import { APP_DIR, NEXT, startTestStack } from "./test-stack.ts";
 import type { FakeAccount, Stack } from "./test-stack.ts";

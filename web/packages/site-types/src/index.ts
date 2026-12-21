@@ -8,7 +8,7 @@
  * generated files are stale.
  *
  * This file is the package's public entry point: consumers import from
- * `@solise/site-types` only. Value imports carry the `.ts` extension so that
+ * `@taban/site-types` only. Value imports carry the `.ts` extension so that
  * Node can run a script that imports this package without a build step.
  */
 import type { SiteFile } from "./generated/site-file";

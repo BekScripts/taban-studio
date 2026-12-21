@@ -16,7 +16,7 @@ custom properties below, and use nothing else. The design is recorded in
 
 The catalogue is `contracts/themes.json` and its token schema
 `contracts/theme-tokens.schema.json`; the TypeScript types and the catalogue are
-in `@solise/site-types`, and `themeVariables` in `@solise/sections` turns a
+in `@taban/site-types`, and `themeVariables` in `@taban/sections` turns a
 theme into CSS custom properties. In Python, `THEMES` holds the catalogue and
 `resolve_theme` applies a site file's overrides.
 

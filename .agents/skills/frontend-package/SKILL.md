@@ -1,6 +1,6 @@
 ---
 name: frontend-package
-description: Create, structure, rename, or remove a package or app under web/. Covers when to make an app versus a package, the @solise/ naming rule, the files to create, registering it in the pnpm workspace, the src/index.ts public entry point, what belongs in web/mockups/ and what never does, and the generated packages that are never edited by hand. Use whenever the task mentions web/, a front-end package, a Next.js app, the static builder, a pnpm workspace member, a mockup, or a prototype.
+description: Create, structure, rename, or remove a package or app under web/. Covers when to make an app versus a package, the @taban/ naming rule, the files to create, registering it in the pnpm workspace, the src/index.ts public entry point, what belongs in web/mockups/ and what never does, and the generated packages that are never edited by hand. Use whenever the task mentions web/, a front-end package, a Next.js app, the static builder, a pnpm workspace member, a mockup, or a prototype.
 ---
 
 # Front-end packages and apps
@@ -28,12 +28,12 @@ and a task needs it.
 | Form | Rule | Example |
 | --- | --- | --- |
 | directory | kebab-case | `web/packages/site-types/` |
-| package name | `@solise/` + the directory | `"name": "@solise/site-types"` |
-| import | identical to the package name | `import { Site } from "@solise/site-types"` |
+| package name | `@taban/` + the directory | `"name": "@taban/site-types"` |
+| import | identical to the package name | `import { Site } from "@taban/site-types"` |
 
-Apps use the same scope: `web/apps/studio/` is `@solise/studio`. Name a package
+Apps use the same scope: `web/apps/studio/` is `@taban/studio`. Name a package
 for the concern it owns. `utils`, `common`, `shared`, and `helpers` are
-not names. The `@solise` scope is never published, so it cannot clash with npm,
+not names. The `@taban` scope is never published, so it cannot clash with npm,
 and every `package.json` carries `"private": true`.
 
 ## Create a package
@@ -45,7 +45,7 @@ one-line description.
 
 ```json
 {
-  "name": "@solise/NAME",
+  "name": "@taban/NAME",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -90,7 +90,7 @@ package needs no registration beyond its own files.
 files. An app has a `typecheck` script, a `src/`, and tests under `src/`. It
 may import packages; a package never imports an app.
 
-The first app is `@solise/builder` (task 1.4, ADR 0011), a plain Node
+The first app is `@taban/builder` (task 1.4, ADR 0011), a plain Node
 program with no framework. Use it as the template for an app that runs from
 the command line:
 
@@ -98,7 +98,7 @@ the command line:
 
 ```json
 {
-  "name": "@solise/NAME",
+  "name": "@taban/NAME",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -107,7 +107,7 @@ the command line:
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "node --import @solise/sections/jsx-loader src/cli.ts"
+    "build": "node --import @taban/sections/jsx-loader src/cli.ts"
   }
 }
 ```
@@ -118,20 +118,20 @@ the command line:
   `if (import.meta.main) { process.exitCode = await main(…); }`, so tests can
   import `main`.
 - `src/index.ts` exports that function and its types, like a package.
-- An app that renders sections imports `@solise/sections`, whose `.tsx`
+- An app that renders sections imports `@taban/sections`, whose `.tsx`
   files Node cannot run by itself: start it with
-  `node --import @solise/sections/jsx-loader`. Its `tsconfig.json` then also
+  `node --import @taban/sections/jsx-loader`. Its `tsconfig.json` then also
   needs `"jsx": "react-jsx"` and the `DOM` libraries, because the type check
   follows the import into those files.
 - A root `make` target runs the script with
-  `$(WEB) --silent --filter @solise/NAME run build …`, passing paths through
+  `$(WEB) --silent --filter @taban/NAME run build …`, passing paths through
   `$(abspath …)`: pnpm runs the script from the app's folder, not the
   caller's.
 - An app that needs something from Python calls a script in `scripts/`
   through `uv run`, as `src/validate.ts` does. It never re-implements a rule
   the Python side owns.
 
-The team app, `@solise/studio` (task 2.2, ADR 0020), is the Next.js app. On
+The team app, `@taban/studio` (task 2.2, ADR 0020), is the Next.js app. On
 top of the shape above it has:
 
 - `next.config.ts`, and a `tsconfig.json` with the `next` plugin, the `DOM`
@@ -152,8 +152,8 @@ Run every command from inside `web/`, because corepack reads the pnpm version fr
 
 ```bash
 cd web
-corepack pnpm --filter @solise/NAME add <dep>          # runtime dep of one member
-corepack pnpm --filter @solise/NAME add @solise/other@workspace:*   # another member
+corepack pnpm --filter @taban/NAME add <dep>          # runtime dep of one member
+corepack pnpm --filter @taban/NAME add @taban/other@workspace:*   # another member
 corepack pnpm add --save-dev --workspace-root <tool>   # shared dev tooling
 ```
 
@@ -163,7 +163,7 @@ younger than its minimum release age; pick the previous release rather than
 adding a `minimumReleaseAgeExclude` entry.
 
 Do not add a framework (React, Next.js, Tailwind) before the task that
-needs it. React and Tailwind v4 arrived with `@solise/sections` in task 1.3a;
+needs it. React and Tailwind v4 arrived with `@taban/sections` in task 1.3a;
 anything that draws part of a client site is a section, and follows the
 `site-section` skill rather than this one.
 
@@ -177,7 +177,7 @@ export { Hero } from "./hero";
 export type { HeroProps } from "./hero";
 ```
 
-Importing a file inside another package (`@solise/sections/src/hero`) is a bug.
+Importing a file inside another package (`@taban/sections/src/hero`) is a bug.
 Fix the export instead of reaching in.
 
 ## Generated packages
@@ -190,7 +190,7 @@ out of date. Only `src/generated/` is generated; each package's `src/index.ts`,
 tests and generator script are written by hand.
 
 The web side calls the API only through `createApiClient` from
-`@solise/api-client`. Nothing else imports `openapi-fetch` or the package's
+`@taban/api-client`. Nothing else imports `openapi-fetch` or the package's
 `src/generated/`; ESLint refuses both (ADR 0019).
 
 ## Mockups
@@ -213,14 +213,14 @@ experiments that inform a section or theme before it is built.
 ## Renaming or removing
 
 Change the directory, the `name` in its `package.json`, every
-`"@solise/old": "workspace:*"` dependency on it, and every import
-(`rg '@solise/old' web --glob '!node_modules'`). Then `make sync` and
+`"@taban/old": "workspace:*"` dependency on it, and every import
+(`rg '@taban/old' web --glob '!node_modules'`). Then `make sync` and
 `make check-web`. Before removing a package, confirm nothing imports it.
 
 ## Checklist
 
 - [ ] The right kind: app, package, or mockup; created because a task needs it
-- [ ] Directory kebab-case; name `@solise/<directory>`; `"private": true`
+- [ ] Directory kebab-case; name `@taban/<directory>`; `"private": true`
 - [ ] `package.json`, `tsconfig.json`, `src/index.ts`, `src/index.test.ts` present
 - [ ] Public API only through `src/index.ts` and `"exports"`
 - [ ] Dependencies added with pnpm from inside `web/`; lockfile not hand-edited

@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { themes } from "@solise/site-types";
-import type { SiteFile, ThemeId } from "@solise/site-types";
+import { themes } from "@taban/site-types";
+import type { SiteFile, ThemeId } from "@taban/site-types";
 
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
 import type { RenderMode, SectionPosition } from "./context.tsx";

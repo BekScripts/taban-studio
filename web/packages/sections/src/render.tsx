@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import type { SiteFile } from "@solise/site-types";
+import type { SiteFile } from "@taban/site-types";
 
 import { RenderStateContext } from "./context.tsx";
 import type { RenderContext, RenderState } from "./context.tsx";

@@ -1,5 +1,5 @@
 {
-  "name": "@solise/services",
+  "name": "@taban/services",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@solise/api-client": "workspace:*",
+    "@taban/api-client": "workspace:*",
     "server-only": "0.0.1"
   }
 }

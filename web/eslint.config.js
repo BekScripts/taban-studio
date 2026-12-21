@@ -43,8 +43,8 @@ export default defineConfig(
       ],
     },
   },
-  // The API is called only through @solise/api-client (ADR 0019), and the
-  // team app reaches that only through @solise/services: nothing else imports
+  // The API is called only through @taban/api-client (ADR 0019), and the
+  // team app reaches that only through @taban/services: nothing else imports
   // openapi-fetch, the generated API types or the client itself.
   {
     ignores: ["packages/api-client/**", "packages/services/**"],
@@ -55,17 +55,17 @@ export default defineConfig(
           paths: [
             {
               name: "openapi-fetch",
-              message: "Call the API through @solise/api-client.",
+              message: "Call the API through @taban/api-client.",
             },
             {
-              name: "@solise/api-client",
-              message: "Screens call the API through @solise/services.",
+              name: "@taban/api-client",
+              message: "Screens call the API through @taban/services.",
             },
           ],
           patterns: [
             {
-              group: ["**/api-client/src/**", "@solise/api-client/*"],
-              message: "Import from @solise/api-client only.",
+              group: ["**/api-client/src/**", "@taban/api-client/*"],
+              message: "Import from @taban/api-client only.",
             },
           ],
         },
@@ -81,13 +81,13 @@ export default defineConfig(
           paths: [
             {
               name: "openapi-fetch",
-              message: "Call the API through @solise/api-client.",
+              message: "Call the API through @taban/api-client.",
             },
           ],
           patterns: [
             {
-              group: ["**/api-client/src/**", "@solise/api-client/*"],
-              message: "Import from @solise/api-client only.",
+              group: ["**/api-client/src/**", "@taban/api-client/*"],
+              message: "Import from @taban/api-client only.",
             },
           ],
         },
@@ -107,17 +107,17 @@ export default defineConfig(
           paths: [
             {
               name: "openapi-fetch",
-              message: "Call the API through @solise/api-client.",
+              message: "Call the API through @taban/api-client.",
             },
             {
-              name: "@solise/api-client",
-              message: "Screens call the API through @solise/services.",
+              name: "@taban/api-client",
+              message: "Screens call the API through @taban/services.",
             },
           ],
           patterns: [
             {
-              group: ["**/api-client/src/**", "@solise/api-client/*"],
-              message: "Import from @solise/api-client only.",
+              group: ["**/api-client/src/**", "@taban/api-client/*"],
+              message: "Import from @taban/api-client only.",
             },
             {
               group: ["@supabase/*"],

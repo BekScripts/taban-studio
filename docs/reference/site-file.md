@@ -16,7 +16,7 @@ Pydantic models in `taban-domain`, so it always matches them. The design is
 recorded in [ADR 0007](../adr/0007-site-file-format.md).
 
 The JSON Schema is `contracts/site-file.schema.json`; the TypeScript types are
-`@solise/site-types`. Read a site file in Python with `parse_site_file`.
+`@taban/site-types`. Read a site file in Python with `parse_site_file`.
 
 ## Versions
 

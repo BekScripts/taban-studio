@@ -181,7 +181,7 @@ new `schema_version` and a migration (the `site-schema-change` skill).
    `woff2`: variable, or for a one-weight family its single static file
    (Anton: `@fontsource/anton`, `anton-latin-400-normal.woff2`). Check the size: a theme's files must total under
    about 120 KB, and a theme has two families at most.
-2. Add the `@fontsource-variable/<name>` package to `@solise/sections` at an
+2. Add the `@fontsource-variable/<name>` package to `@taban/sections` at an
    exact version (the `frontend-package` skill), and the file to
    `PACKAGE_FILES` in `web/packages/sections/src/fonts.ts`.
 3. Add the name to `FontFile` in `tokens.py`, and a `FontFace` in

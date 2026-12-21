@@ -3,7 +3,7 @@
  * static host can serve out (ADR 0011).
  *
  * `buildSite` validates the site file with Python's parser, renders every
- * page with `@solise/sections`, writes the images at several widths, copies
+ * page with `@taban/sections`, writes the images at several widths, copies
  * the videos and the theme's fonts, and adds a default icon, `sitemap.xml` and `robots.txt`. `make build-site`
  * runs it through `src/cli.ts`.
  */

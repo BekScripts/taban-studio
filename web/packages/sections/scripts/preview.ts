@@ -12,8 +12,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
-import { themeContrast, themes } from "@solise/site-types";
-import type { ColourRole, ThemeId } from "@solise/site-types";
+import { themeContrast, themes } from "@taban/site-types";
+import type { ColourRole, ThemeId } from "@taban/site-types";
 
 import { fontCss } from "../src/fonts.ts";
 import { themeVariables } from "../src/theme.ts";

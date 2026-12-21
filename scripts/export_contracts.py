@@ -61,7 +61,7 @@ Pydantic models in `taban-domain`, so it always matches them. The design is
 recorded in [ADR 0007](../adr/0007-site-file-format.md).
 
 The JSON Schema is `contracts/site-file.schema.json`; the TypeScript types are
-`@solise/site-types`. Read a site file in Python with `parse_site_file`.
+`@taban/site-types`. Read a site file in Python with `parse_site_file`.
 
 ## Versions
 
@@ -393,7 +393,7 @@ CSS_PROPERTIES: tuple[tuple[str, str], ...] = (
     ("layout.text_width", "--text-width"),
 )
 """Every token that becomes one CSS custom property, by its path in ThemeTokens.
-`themeVariables` in `@solise/sections` implements the same table; its test
+`themeVariables` in `@taban/sections` implements the same table; its test
 reads the generated page, so the two cannot drift."""
 
 DERIVED_PROPERTIES: tuple[tuple[str, str], ...] = (
@@ -454,7 +454,7 @@ custom properties below, and use nothing else. The design is recorded in
 
 The catalogue is `contracts/themes.json` and its token schema
 `contracts/theme-tokens.schema.json`; the TypeScript types and the catalogue are
-in `@solise/site-types`, and `themeVariables` in `@solise/sections` turns a
+in `@taban/site-types`, and `themeVariables` in `@taban/sections` turns a
 theme into CSS custom properties. In Python, `THEMES` holds the catalogue and
 `resolve_theme` applies a site file's overrides.
 

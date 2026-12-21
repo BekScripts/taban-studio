@@ -4,7 +4,7 @@
  * catalog reach every layout without more sample files. Not exported by the
  * package.
  */
-import type { Section, SiteFile } from "@solise/site-types";
+import type { Section, SiteFile } from "@taban/site-types";
 
 type Layouts = {
   readonly [T in Section["type"]]: readonly Extract<

@@ -10,8 +10,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { palettes as PALETTES, themes } from "@solise/site-types";
-import type { PaletteId, ThemeColours, ThemeId } from "@solise/site-types";
+import { palettes as PALETTES, themes } from "@taban/site-types";
+import type { PaletteId, ThemeColours, ThemeId } from "@taban/site-types";
 import { describe, expect, it } from "vitest";
 
 import { themeVariables } from "../theme.ts";

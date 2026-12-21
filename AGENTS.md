@@ -28,7 +28,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `site-section` | adding or changing a section, a layout, the header, footer or navigation, or a building block in `web/packages/sections` |
 | `site-effect` | adding or changing a visual effect: an entrance, a reveal, a scroll-linked or hover effect, or what `theme.motion` turns on |
 | `api-endpoint` | adding or changing a route in the API, an error code, or how the web side calls the API |
-| `studio-screen` | adding or changing a page, form or route handler in the team app (`web/apps/studio`), or a call in `@solise/services` |
+| `studio-screen` | adding or changing a page, form or route handler in the team app (`web/apps/studio`), or a call in `@taban/services` |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -187,8 +187,8 @@ from api_clients import Client  # wrong — the bare name is someone else's pack
 import packages.taban_domain  # wrong — never do this
 ```
 
-Web packages and apps are named `@solise/<directory>`: `web/packages/sections/`
-is `@solise/sections`. See the `frontend-package` skill.
+Web packages and apps are named `@taban/<directory>`: `web/packages/sections/`
+is `@taban/sections`. See the `frontend-package` skill.
 
 ## Commands
 
@@ -207,7 +207,7 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |
 | `make imports` | import-linter layer contracts |
-| `make contracts` | Regenerate the site file and theme contracts, their reference pages and `@solise/site-types` |
+| `make contracts` | Regenerate the site file and theme contracts, their reference pages and `@taban/site-types` |
 | `make check-contracts` | Fail if a generated contract file is stale |
 | `make theme-preview` | Write `.preview/themes.html`: the themes side by side, for design review |
 | `make sections-preview` | Write `.preview/sections.html`: every sample page in every theme at 375px and 1280px |

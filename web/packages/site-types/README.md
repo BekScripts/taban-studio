@@ -1,10 +1,10 @@
-# @solise/site-types
+# @taban/site-types
 
 TypeScript types for the Solise Digitals site file. **Generated: never edit
 `src/generated/` by hand.**
 
 ```ts
-import type { SiteFile, Section } from "@solise/site-types";
+import type { SiteFile, Section } from "@taban/site-types";
 ```
 
 `make contracts` exports the JSON Schema from the Pydantic models in

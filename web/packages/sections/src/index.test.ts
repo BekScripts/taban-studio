@@ -29,7 +29,7 @@ const declared = Object.values(schema.$defs).flatMap((definition) => {
   return type && definition.properties.layout ? [type] : [];
 });
 
-describe("@solise/sections", () => {
+describe("@taban/sections", () => {
   it("draws every section type the schema declares", () => {
     expect(declared).toHaveLength(16);
     expect([...sectionNames].sort()).toEqual([...declared].sort());

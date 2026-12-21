@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { CtaBandSection } from "@solise/site-types";
+import type { CtaBandSection } from "@taban/site-types";
 
 import { Backdrop, Heading, Section, Text } from "../blocks/index.ts";
 import type { ButtonVariant } from "../blocks/index.ts";

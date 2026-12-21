@@ -3,7 +3,7 @@
  * caller passed, the site and page, and where in the page it sits.
  */
 import { createContext, useContext } from "react";
-import type { Page, Placeholder, SiteFile } from "@solise/site-types";
+import type { Page, Placeholder, SiteFile } from "@taban/site-types";
 
 import type { FontResolver } from "./fonts.ts";
 import type { Tone } from "./tones.ts";

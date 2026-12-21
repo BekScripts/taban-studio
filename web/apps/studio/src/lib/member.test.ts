@@ -13,7 +13,7 @@ vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve({ getAll: () => [], has: () => false }),
   headers: () => Promise.resolve(new Headers({ "x-solise-path": "/clients" })),
 }));
-vi.mock("@solise/services", () => ({
+vi.mock("@taban/services", () => ({
   createServices: () => {
     calledApi = true;
     return { getMe: () => Promise.reject(new Error("must not be called")) };

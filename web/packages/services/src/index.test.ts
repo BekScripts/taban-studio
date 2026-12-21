@@ -5,7 +5,7 @@ import type { Failure, Problem, TokenSource } from "./index";
 
 const ME = {
   user_id: "5b0e3c1d-7a2f-4e8b-9c6d-1f0a2b3c4d5e",
-  email: "e2e-member@solise.example",
+  email: "e2e-member@taban.example",
   role: "member",
 };
 

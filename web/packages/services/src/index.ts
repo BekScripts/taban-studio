@@ -4,7 +4,7 @@
  * Screens build the services for each request with `createServices` and call
  * typed functions such as `getMe()`. Every call returns an `Outcome`: the
  * data, or a `Failure` a screen handles by `kind` (see `outcome.ts`). Only this
- * package imports `@solise/api-client`; ESLint enforces it.
+ * package imports `@taban/api-client`; ESLint enforces it.
  *
  * Server-only: it handles access tokens, so a client component that imports it
  * fails the build.
@@ -15,4 +15,4 @@ export { API_DEADLINE_MS, call, createServices } from "./services.ts";
 export type { Services, ServicesOptions, TokenSource } from "./services.ts";
 export { failureOf } from "./outcome.ts";
 export type { Failure, Outcome } from "./outcome.ts";
-export type { ErrorCode, Me, Problem } from "@solise/api-client";
+export type { ErrorCode, Me, Problem } from "@taban/api-client";

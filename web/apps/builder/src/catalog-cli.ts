@@ -1,7 +1,7 @@
 /**
  * The catalog's command line. `make catalog` runs it:
  *
- *   node --import @solise/sections/jsx-loader src/catalog-cli.ts \
+ *   node --import @taban/sections/jsx-loader src/catalog-cli.ts \
  *     --fixtures <folder> --out <folder> [--year <yyyy>]
  */
 import { parseArgs } from "node:util";

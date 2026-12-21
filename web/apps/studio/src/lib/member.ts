@@ -12,8 +12,8 @@
  */
 import "server-only";
 
-import { createServices } from "@solise/services";
-import type { Me } from "@solise/services";
+import { createServices } from "@taban/services";
+import type { Me } from "@taban/services";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";

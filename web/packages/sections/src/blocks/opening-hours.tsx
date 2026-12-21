@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { OpeningHours } from "@solise/site-types";
+import type { OpeningHours } from "@taban/site-types";
 
 import { Fill } from "../fill.tsx";
 import { formatDay, WEEKDAYS } from "../format.ts";

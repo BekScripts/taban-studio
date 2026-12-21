@@ -9,7 +9,7 @@
  * a label such as "Ask about catering" would claim a service the site file
  * does not, so it is not here. A quote is "Get a quote" for every kind.
  */
-import type { SiteFile } from "@solise/site-types";
+import type { SiteFile } from "@taban/site-types";
 
 export type ActionKind = Exclude<SiteFile["primary_action"], "call">;
 export type BusinessKind = SiteFile["business"]["kind"];

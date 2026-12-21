@@ -16,8 +16,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
-import { themes } from "@solise/site-types";
-import type { SiteFile, ThemeId } from "@solise/site-types";
+import { themes } from "@taban/site-types";
+import type { SiteFile, ThemeId } from "@taban/site-types";
 
 import { fakeMediaResolver, fakeVideoResolver } from "../src/fake-media.ts";
 import { withOtherLayouts } from "../src/layouts.ts";

@@ -7,8 +7,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { fontFilePath } from "@solise/sections";
-import type { FontFile, FontResolver } from "@solise/sections";
+import { fontFilePath } from "@taban/sections";
+import type { FontFile, FontResolver } from "@taban/sections";
 
 import { BuildError } from "./errors.ts";
 import type { OutputFile } from "./media.ts";

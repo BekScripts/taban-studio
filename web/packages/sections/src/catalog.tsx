@@ -20,8 +20,8 @@ import type {
   Section,
   SiteFile,
   ThemeId,
-} from "@solise/site-types";
-import { palettes, themes } from "@solise/site-types";
+} from "@taban/site-types";
+import { palettes, themes } from "@taban/site-types";
 
 import { RenderStateContext, SectionPositionContext } from "./context.tsx";
 import type { MediaResolver, RenderState, VideoResolver } from "./context.tsx";

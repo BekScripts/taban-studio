@@ -67,7 +67,7 @@ check-web:  ## Web: ESLint, Prettier check, type check, Vitest
 	$(WEB) --recursive --include-workspace-root --if-present run typecheck
 	$(WEB) run test
 
-contracts:  ## Regenerate the site file, theme and API contracts, their reference pages, @solise/site-types and @solise/api-client
+contracts:  ## Regenerate the site file, theme and API contracts, their reference pages, @taban/site-types and @taban/api-client
 	$(UV) run scripts/export_contracts.py \
 	  --schema "$(CONTRACTS_OUT)/contracts/site-file.schema.json" \
 	  --docs "$(CONTRACTS_OUT)/docs/reference/site-file.md" \
@@ -78,14 +78,14 @@ contracts:  ## Regenerate the site file, theme and API contracts, their referenc
 	  --theme-docs "$(CONTRACTS_OUT)/docs/reference/themes.md" \
 	  --examples "$(CURDIR)/contracts/examples/valid" \
 	  --openapi "$(CONTRACTS_OUT)/contracts/openapi.json"
-	$(WEB) --filter @solise/site-types run generate \
+	$(WEB) --filter @taban/site-types run generate \
 	  --schema "$(CONTRACTS_OUT)/contracts/site-file.schema.json" \
 	  --example "$(CURDIR)/contracts/examples/valid/full.json" \
 	  --themes "$(CONTRACTS_OUT)/contracts/themes.json" \
 	  --theme-schema "$(CONTRACTS_OUT)/contracts/theme-tokens.schema.json" \
 	  --palettes "$(CONTRACTS_OUT)/contracts/palettes.json" \
 	  --out "$(CONTRACTS_OUT)/web/packages/site-types/src/generated"
-	$(WEB) --filter @solise/api-client run generate \
+	$(WEB) --filter @taban/api-client run generate \
 	  --spec "$(CONTRACTS_OUT)/contracts/openapi.json" \
 	  --out "$(CONTRACTS_OUT)/web/packages/api-client/src/generated"
 
@@ -109,15 +109,15 @@ check-contracts:  ## Fail if a generated contract file is stale (does not touch 
 	echo "contracts: up to date"
 
 theme-preview:  ## Write .preview/themes.html: the three themes side by side, for design review
-	$(WEB) --filter @solise/sections run preview --out "$(CURDIR)/.preview/themes.html"
+	$(WEB) --filter @taban/sections run preview --out "$(CURDIR)/.preview/themes.html"
 
 sections-preview:  ## Write .preview/sections.html: every sample page in every theme at 375px and 1280px
-	$(WEB) --filter @solise/sections run sections-preview --out "$(CURDIR)/.preview/sections.html"
+	$(WEB) --filter @taban/sections run sections-preview --out "$(CURDIR)/.preview/sections.html"
 
 build-site:  ## Build a static site: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1] [YEAR=yyyy] [CLEAN=1]
 	@test -n "$(SITE)" -a -n "$(MEDIA)" -a -n "$(OUT)" || \
 	  { echo "usage: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1] [YEAR=yyyy] [CLEAN=1]"; exit 2; }
-	@$(WEB) --silent --filter @solise/builder run build \
+	@$(WEB) --silent --filter @taban/builder run build \
 	  --site "$(abspath $(SITE))" --media "$(abspath $(MEDIA))" --out "$(abspath $(OUT))" \
 	  $(if $(BASE_URL),--base-url "$(BASE_URL)") $(if $(PREVIEW),--preview) \
 	  $(if $(YEAR),--year "$(YEAR)") $(if $(CLEAN),--clean)
@@ -133,24 +133,24 @@ build-fixtures:  ## Build every fixture site in publish mode into build/fixtures
 	done
 
 catalog:  ## Build the section catalog from the fixtures into build/catalog/
-	@$(WEB) --silent --filter @solise/builder run catalog \
+	@$(WEB) --silent --filter @taban/builder run catalog \
 	  --fixtures "$(CURDIR)/fixtures/sites" --out "$(CURDIR)/build/catalog"
 
 check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, then fail if any page scrolls sideways from 320 to 1024px, or an opening period wraps (needs Chrome)
-	@$(WEB) --silent --filter @solise/builder run check-reflow \
+	@$(WEB) --silent --filter @taban/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
 
 studio:  ## Run the API and the team app against your Supabase project, on 127.0.0.1 only; Ctrl-C stops both. Reads .env and web/apps/studio/.env.local
-	@$(WEB) --silent --filter @solise/studio run studio
+	@$(WEB) --silent --filter @taban/studio run studio
 
 studio-local:  ## Run the team app against the test API and a fake Supabase Auth, with fictional accounts, on 127.0.0.1 only; needs no .env values; Ctrl-C stops everything
-	@$(WEB) --silent --filter @solise/studio run studio-local
+	@$(WEB) --silent --filter @taban/studio run studio-local
 
 check-studio-local:  ## Start studio-local, prove nothing listens beyond 127.0.0.1, sign in over HTTP, and check Ctrl-C stops everything
-	@$(WEB) --silent --filter @solise/studio run check-local
+	@$(WEB) --silent --filter @taban/studio run check-local
 
 check-studio-browser:  ## Build the team app and drive it in headless Chrome against the test API and a fake Supabase Auth: sign-in by keyboard, axe, reflow, back button, hosts (needs Chrome)
-	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @solise/studio run check-browser
+	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @taban/studio run check-browser
 
 fixtures-media:  ## Regenerate the fixture sites' media with ffmpeg (the files are committed)
 	$(UV) run scripts/generate_fixture_media.py

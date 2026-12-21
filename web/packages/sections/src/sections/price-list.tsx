@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { PriceGroup, PriceListSection } from "@solise/site-types";
+import type { PriceGroup, PriceListSection } from "@taban/site-types";
 
 import {
   cardGrid,

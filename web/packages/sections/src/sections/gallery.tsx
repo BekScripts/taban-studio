@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { GallerySection } from "@solise/site-types";
+import type { GallerySection } from "@taban/site-types";
 
 import {
   Heading,

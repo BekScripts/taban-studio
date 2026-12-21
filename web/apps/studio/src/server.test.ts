@@ -49,7 +49,7 @@ interface Stack {
 const PROTECTED = [
   /You(&#x27;|')re signed in/,
   /home-title/,
-  /e2e-(member|admin|stranger)@solise\.example/,
+  /e2e-(member|admin|stranger)@taban\.example/,
   /isn(&#x27;|')t on the Solise team/,
 ];
 
@@ -609,7 +609,7 @@ describe("signing in", () => {
     });
     const unknown = await signIn({
       ...stack.users.member,
-      email: "nobody@solise.example",
+      email: "nobody@taban.example",
     });
 
     expect(target(wrong.response)).toBe("/login?error=credentials&next=%2F");
@@ -738,12 +738,12 @@ describe("signing in", () => {
   it.each([
     [
       "an email over 320 characters",
-      `${"a".repeat(320)}@solise.example`,
+      `${"a".repeat(320)}@taban.example`,
       "secret-1",
     ],
     [
       "a password over 1,024 characters",
-      "someone@solise.example",
+      "someone@taban.example",
       "p".repeat(1025),
     ],
   ])(
@@ -763,7 +763,7 @@ describe("signing in", () => {
 
     const { response } = await signIn({
       id: "",
-      email: `${"a".repeat(300)}@solise.example`,
+      email: `${"a".repeat(300)}@taban.example`,
       password: "p".repeat(1024),
     });
 

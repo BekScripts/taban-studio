@@ -28,7 +28,7 @@ SYSTEM_SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", A
 SYSTEM_SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif'
 
 # The fallback numbers are computed from the fonts' published metrics
-# (`@capsizecss/metrics`); a test in `@solise/sections` recomputes them.
+# (`@capsizecss/metrics`); a test in `@taban/sections` recomputes them.
 INTER = FontFace(
     family="Inter",
     file="inter",

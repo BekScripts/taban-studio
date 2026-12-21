@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fontFilePath, themeFontFiles } from "@solise/sections";
-import type { SiteFile, ThemeId } from "@solise/site-types";
+import { fontFilePath, themeFontFiles } from "@taban/sections";
+import type { SiteFile, ThemeId } from "@taban/site-types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildSite } from "./build.ts";

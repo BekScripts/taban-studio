@@ -1,5 +1,5 @@
 {
-  "name": "@solise/studio",
+  "name": "@taban/studio",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "check-browser": "NEXT_TELEMETRY_DISABLED=1 node scripts/check-browser.ts"
   },
   "dependencies": {
-    "@solise/services": "workspace:*",
+    "@taban/services": "workspace:*",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.1",
     "next": "16.5.3",
@@ -23,7 +23,7 @@
     "server-only": "0.0.1"
   },
   "devDependencies": {
-    "@solise/headless-chrome": "workspace:*",
+    "@taban/headless-chrome": "workspace:*",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "axe-core": "4.14.1"

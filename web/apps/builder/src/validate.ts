@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { SiteFile } from "@solise/site-types";
+import type { SiteFile } from "@taban/site-types";
 
 import { BuildError } from "./errors.ts";
 

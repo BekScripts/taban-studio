@@ -6,7 +6,7 @@
  * properties (ADR 0010). The theme's properties are exported too.
  *
  * This file is the package's public entry point: consumers import from
- * `@solise/sections` only. Value imports carry their `.ts` or `.tsx`
+ * `@taban/sections` only. Value imports carry their `.ts` or `.tsx`
  * extension so that Node scripts can run the package without a build step.
  */
 export { renderCatalog } from "./catalog.tsx";

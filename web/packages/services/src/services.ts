@@ -5,8 +5,8 @@
  * between requests and nothing is cached: each user's token goes only into
  * the client built for their request.
  */
-import { createApiClient } from "@solise/api-client";
-import type { Me, Problem } from "@solise/api-client";
+import { createApiClient } from "@taban/api-client";
+import type { Me, Problem } from "@taban/api-client";
 
 import { failureOf } from "./outcome.ts";
 import type { Outcome } from "./outcome.ts";

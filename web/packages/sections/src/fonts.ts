@@ -11,8 +11,8 @@
  */
 import { createRequire } from "node:module";
 
-import { themes } from "@solise/site-types";
-import type { ThemeId, ThemeTokens } from "@solise/site-types";
+import { themes } from "@taban/site-types";
+import type { ThemeId, ThemeTokens } from "@taban/site-types";
 
 /** A web font a theme uses: a theme token. */
 export type FontFace = ThemeTokens["typography"]["heading_face"];

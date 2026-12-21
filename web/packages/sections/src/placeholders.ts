@@ -2,7 +2,7 @@
  * Placeholders: facts the intake did not supply, which a site shows as a
  * marked badge in preview and must never publish with.
  */
-import type { Placeholder, SiteFile } from "@solise/site-types";
+import type { Placeholder, SiteFile } from "@taban/site-types";
 
 /** A site file value that may still be a placeholder. */
 export type Fillable<T> = T | Placeholder;

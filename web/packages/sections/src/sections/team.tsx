@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { TeamMember, TeamSection } from "@solise/site-types";
+import type { TeamMember, TeamSection } from "@taban/site-types";
 
 import {
   Button,

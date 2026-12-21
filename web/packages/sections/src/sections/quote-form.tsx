@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { QuoteFormSection } from "@solise/site-types";
+import type { QuoteFormSection } from "@taban/site-types";
 
 import { Button, Heading, Section, Text } from "../blocks/index.ts";
 

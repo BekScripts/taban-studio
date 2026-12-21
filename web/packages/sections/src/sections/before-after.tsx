@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { BeforeAfterPair, BeforeAfterSection } from "@solise/site-types";
+import type { BeforeAfterPair, BeforeAfterSection } from "@taban/site-types";
 
 import { Heading, Image, Section, SIZES, Text } from "../blocks/index.ts";
 import { useRenderState } from "../context.tsx";

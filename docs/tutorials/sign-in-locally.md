@@ -30,8 +30,8 @@ on 127.0.0.1 only. Nothing here talks to Supabase.
   Open http://127.0.0.1:3000 in Chrome.
 
   Sign in with a fictional account. They exist only while this runs:
-    member   e2e-member@solise.example   member-password-1
-    admin    e2e-admin@solise.example    admin-password-1
+    member   e2e-member@taban.example   member-password-1
+    admin    e2e-admin@taban.example    admin-password-1
 ```
 
 Leave the terminal open.
@@ -41,7 +41,7 @@ Leave the terminal open.
 Open exactly **http://127.0.0.1:3000** in Chrome. You land on the login page.
 
 Enter the admin's email and password, and press Enter. The home page shows
-`e2e-admin@solise.example` and the role: Admin.
+`e2e-admin@taban.example` and the role: Admin.
 
 Press **Sign out** at the top right. You are back on the login page, and the
 back button shows nothing from before. Sign in as the member, and the role

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { BookingSection } from "@solise/site-types";
+import type { BookingSection } from "@taban/site-types";
 
 import {
   Button,

@@ -161,7 +161,7 @@ jobs:
         working-directory: web
 
       # The web tests call Python: the builder validates site files with it, and
-      # @solise/api-client's end-to-end test starts the API.
+      # @taban/api-client's end-to-end test starts the API.
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true

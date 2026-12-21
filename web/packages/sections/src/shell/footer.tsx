@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { SocialLinks } from "@solise/site-types";
+import type { SocialLinks } from "@taban/site-types";
 
 import { AddressWithDirections } from "../blocks/address.tsx";
 import { Icon } from "../blocks/icon.tsx";

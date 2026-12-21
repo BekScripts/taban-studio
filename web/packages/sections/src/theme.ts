@@ -30,13 +30,13 @@
  * the derived button properties too. Focus outlines use `--color-primary`:
  * there is no separate focus token.
  */
-import { palettes, themes } from "@solise/site-types";
+import { palettes, themes } from "@taban/site-types";
 import type {
   PaletteId,
   ThemeColours,
   ThemeId,
   ThemeTokens,
-} from "@solise/site-types";
+} from "@taban/site-types";
 
 /** A CSS custom property name. */
 export type CssProperty = `--${string}`;

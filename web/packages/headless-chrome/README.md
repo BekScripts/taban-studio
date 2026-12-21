@@ -1,4 +1,4 @@
-# @solise/headless-chrome
+# @taban/headless-chrome
 
 Drives the Chrome already on the machine, headless, over the DevTools
 protocol, for the checks that need a real layout engine: `make check-reflow`
@@ -11,7 +11,7 @@ import {
   closeChrome,
   findChrome,
   launchChrome,
-} from "@solise/headless-chrome";
+} from "@taban/headless-chrome";
 
 const chrome = findChrome(); // or pass a path
 const browser = await launchChrome(chrome, 9347);

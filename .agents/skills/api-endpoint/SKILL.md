@@ -1,6 +1,6 @@
 ---
 name: api-endpoint
-description: Add or change a route in the Solise Digitals API (src/taban_studio). Covers where a route goes, the sign-in default and the one public route, request and response models, reaching services through AppState, errors as ApiError with an ErrorCode, unique operation ids, tests with tests/auth_kit.py, and regenerating contracts/openapi.json and @solise/api-client. Use whenever the task mentions an endpoint, a route, an API call, FastAPI, the OpenAPI spec, an error code, or @solise/api-client.
+description: Add or change a route in the Solise Digitals API (src/taban_studio). Covers where a route goes, the sign-in default and the one public route, request and response models, reaching services through AppState, errors as ApiError with an ErrorCode, unique operation ids, tests with tests/auth_kit.py, and regenerating contracts/openapi.json and @taban/api-client. Use whenever the task mentions an endpoint, a route, an API call, FastAPI, the OpenAPI spec, an error code, or @taban/api-client.
 ---
 
 # API endpoints
@@ -162,7 +162,7 @@ make check          # fails until both are regenerated and committed
 ```
 
 Commit the regenerated files with the route. The web side calls the route
-through `createApiClient` from `@solise/api-client`, never `fetch` or
+through `createApiClient` from `@taban/api-client`, never `fetch` or
 `openapi-fetch` directly (ESLint refuses them).
 
 ## Checklist

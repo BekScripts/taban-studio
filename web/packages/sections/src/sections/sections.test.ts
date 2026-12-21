@@ -29,8 +29,8 @@ import type {
   BeforeAfterSection,
   ThemeId,
   VideoSection,
-} from "@solise/site-types";
-import { themes } from "@solise/site-types";
+} from "@taban/site-types";
+import { themes } from "@taban/site-types";
 import { describe, expect, it } from "vitest";
 
 import { PANELS } from "../blocks/backdrop.tsx";

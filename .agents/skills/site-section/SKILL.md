@@ -1,11 +1,11 @@
 ---
 name: site-section
-description: Add or change a section type, a section layout, the page shell, or a shared building block in @solise/sections. Covers the design rules every section must keep (static HTML, theme tokens only, escaped text, images through the resolver, placeholders, accessibility), the building blocks, the heading rule, text over images, how to test a section and how to add it to the preview. Use whenever the task mentions a section, a layout, the header, footer or navigation, a component in web/packages/sections, renderPage, or the sections preview.
+description: Add or change a section type, a section layout, the page shell, or a shared building block in @taban/sections. Covers the design rules every section must keep (static HTML, theme tokens only, escaped text, images through the resolver, placeholders, accessibility), the building blocks, the heading rule, text over images, how to test a section and how to add it to the preview. Use whenever the task mentions a section, a layout, the header, footer or navigation, a component in web/packages/sections, renderPage, or the sections preview.
 ---
 
 # Sections
 
-Every client site is `@solise/sections` rendering a site file. `renderPage`
+Every client site is `@taban/sections` rendering a site file. `renderPage`
 turns one page into a static HTML document (ADR 0010):
 
 ```ts
@@ -268,7 +268,7 @@ around it: `<Icon name="phone" />`. Icons are Lucide (ISC), copied into
   schema has no field for that.
 - **Add one** by adding its Lucide name to `ICON_NAMES` in
   `scripts/generate-icons.ts` and running
-  `pnpm --filter @solise/sections run icons` from `web/`. A test fails if
+  `pnpm --filter @taban/sections run icons` from `web/`. A test fails if
   the generated file is out of date.
 - Colour it with a text colour utility (`text-primary`, `text-muted-text`),
   size it with a text size utility (`text-subheading`).
@@ -631,7 +631,7 @@ fails if it does not.
 - To add an icon to the list: add the name to `IconName` in
   `packages/taban-domain/src/taban_domain/site_file/icons.py` (it must be a
   file in `lucide-static/icons`), run `make contracts`, then
-  `pnpm --filter @solise/sections run icons` from `web/`.
+  `pnpm --filter @taban/sections run icons` from `web/`.
 
 ### A scroll container is `relative`
 
@@ -805,7 +805,7 @@ and all five themes, drawn from the fixture sites, plus each fixture's home
 page in each theme. It is where design work on a section is judged, on a
 phone first (the how-to "View the section catalog" says how to open it on
 one). `src/catalog.tsx` draws it with the same components and CSS build as
-`renderPage`; `@solise/builder` validates the fixtures, prepares their media
+`renderPage`; `@taban/builder` validates the fixtures, prepares their media
 and writes the folder.
 
 - A section type shows up when a fixture has one. A layout no fixture uses

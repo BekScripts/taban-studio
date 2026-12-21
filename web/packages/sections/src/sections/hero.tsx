@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { HeroSection } from "@solise/site-types";
+import type { HeroSection } from "@taban/site-types";
 
 import {
   Backdrop,

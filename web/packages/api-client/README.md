@@ -1,10 +1,10 @@
-# @solise/api-client
+# @taban/api-client
 
 A typed client for the Solise Digitals API. **Generated: never edit
 `src/generated/` by hand.**
 
 ```ts
-import { createApiClient } from "@solise/api-client";
+import { createApiClient } from "@taban/api-client";
 
 const api = createApiClient({
   baseUrl,

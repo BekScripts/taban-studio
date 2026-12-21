@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ThemeColours } from "@solise/site-types";
+import type { ThemeColours } from "@taban/site-types";
 
 import { Image } from "./image.tsx";
 /** The solid panels text may sit on over a picture. */

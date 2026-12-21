@@ -1,7 +1,7 @@
 /**
  * The builder's command line. `make build-site` runs it:
  *
- *   node --import @solise/sections/jsx-loader src/cli.ts \
+ *   node --import @taban/sections/jsx-loader src/cli.ts \
  *     --site <file> --media <folder> --out <folder> \
  *     [--base-url <address>] [--preview] [--year <yyyy>] [--clean]
  */
