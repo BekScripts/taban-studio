@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 import pytest
@@ -10,6 +11,7 @@ import structlog
 from taban_studio.config import OWNER_PREFIX, RETIRED, OwnerSettings, Settings
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 
@@ -48,6 +50,22 @@ def reset_structlog() -> None:
     defaults never cache, so `capture_logs` sees every module's log lines.
     """
     structlog.reset_defaults()
+
+
+@pytest.fixture
+def restore_root_logging() -> Iterator[None]:
+    """Put the root logger's handlers and level back after a test that configures logging.
+
+    A test that calls `configure_logging` should also call
+    `structlog.configure(cache_logger_on_first_use=False)` straight after: a
+    cached module logger stays pinned to that test's output for the rest of
+    the run, and later tests' captured logs come back empty.
+    """
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    yield
+    root.handlers[:] = handlers
+    root.setLevel(level)
 
 
 @pytest.fixture

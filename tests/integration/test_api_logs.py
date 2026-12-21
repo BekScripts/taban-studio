@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
+import structlog
 from fastapi.testclient import TestClient
 
 from api_kit import app_settings, database_app, example, seed_team
@@ -67,11 +68,15 @@ def sql_logged() -> Iterator[None]:
         engine_log.setLevel(before)
 
 
+@pytest.mark.usefixtures("restore_root_logging")
 def test_nothing_private_reaches_the_logs(
     database: Database, capsys: pytest.CaptureFixture[str], sql_logged: None
 ) -> None:
     seed_team(database.app)
     configure_logging(app_settings(database.app, log_level="DEBUG", log_json=True))
+    # Keep the processors, not the logger cache, which would pin module
+    # loggers to this test's captured output for the rest of the run.
+    structlog.configure(cache_logger_on_first_use=False)
     statuses = []
 
     with TestClient(database_app(database.app, ISSUER), raise_server_exceptions=False) as api:

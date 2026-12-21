@@ -17,7 +17,8 @@ if TYPE_CHECKING:
     from postgres_fixtures import Database, RunPostgres
     from taban_data_access import DatabaseConfig
 
-pytestmark = pytest.mark.integration
+# Every command configures logging: put the root logger back afterwards.
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("restore_root_logging")]
 
 USER = uuid4()
 
