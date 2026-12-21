@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, TypeAdapter
 
 from taban_domain.site_file._types import Email
 
@@ -19,6 +19,23 @@ TeamRole = Literal["admin", "member"]
 
 MemberEmail = Annotated[Email, AfterValidator(str.lower)]
 """A team member's email address, kept in lower case."""
+
+_MEMBER_EMAIL: TypeAdapter[str] = TypeAdapter(MemberEmail)
+
+
+def member_email(value: str) -> str:
+    """Check a team member's email address and put it in lower case.
+
+    Args:
+        value: The address as typed.
+
+    Returns:
+        The address in lower case.
+
+    Raises:
+        pydantic.ValidationError: It is not an email address.
+    """
+    return _MEMBER_EMAIL.validate_python(value)
 
 
 class Teammate(BaseModel):

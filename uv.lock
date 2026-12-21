@@ -1760,6 +1760,12 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.9" }]
 name = "taban-services"
 version = "0.1.0"
 source = { editable = "packages/taban-services" }
+dependencies = [
+    { name = "taban-domain" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "taban-domain", editable = "packages/taban-domain" }]
 
 [[package]]
 name = "taban-studio"

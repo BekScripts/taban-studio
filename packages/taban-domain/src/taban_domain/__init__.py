@@ -116,6 +116,7 @@ from taban_domain.team import (
     TeamMembership,
     TeamRole,
     TeamRoster,
+    member_email,
 )
 from taban_domain.themes._contrast import best_on_colour, contrast_ratio, floor_ratio
 from taban_domain.themes.catalogue import THEMES, ThemeId
@@ -286,6 +287,7 @@ __all__ = [
     "find_placeholders",
     "floor_ratio",
     "member_added",
+    "member_email",
     "member_removed",
     "palette_allowed",
     "palette_failures",

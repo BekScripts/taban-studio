@@ -1,0 +1,399 @@
+# ruff: noqa: S608 — every statement here is a fixed string written for the test, with no input.
+"""The rules the database itself enforces, and what errors may say."""
+
+from __future__ import annotations
+
+import secrets
+import traceback
+from typing import TYPE_CHECKING
+from uuid import UUID, uuid4
+
+import pytest
+from local_postgres import free_port
+from psycopg import sql
+from sqlalchemy import exc as sa_exc
+from sqlalchemy import text
+
+from taban_data_access import (
+    DatabaseConfig,
+    PostgresStore,
+    app_role_problems,
+    create_database_engine,
+)
+from taban_domain import (
+    Client,
+    NewClient,
+    Site,
+    StoreError,
+    StoreUnavailableError,
+    client_created,
+)
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    from postgres_fixtures import Database, RunPostgres
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+async def version(store: PostgresStore, site: Site, member: UUID) -> UUID:
+    """A saved version, with its activity entry."""
+    async with store.transaction() as tx:
+        saved = await tx.versions.add(
+            site.id,
+            number=1,
+            site_file={"schema_version": 2},
+            schema_version=2,
+            note=None,
+            saved_by=member,
+        )
+        await tx.sites.set_current_version(site.id, saved.id)
+    return saved.id
+
+
+async def _refusal(engine: AsyncEngine, statement: str, **values: object) -> str:
+    """Run a statement that must fail, and return PostgreSQL's message."""
+    with pytest.raises(sa_exc.DBAPIError) as caught:
+        async with engine.begin() as connection:
+            await connection.execute(text(statement), values)
+    return str(caught.value.orig)
+
+
+# Append-only: the app role is refused by its grants, the owner by the triggers.
+
+CHANGES = [
+    "UPDATE taban.site_versions SET note = 'changed'",
+    "DELETE FROM taban.site_versions",
+    "TRUNCATE taban.site_versions CASCADE",
+    "UPDATE taban.activity SET kind = 'changed'",
+    "DELETE FROM taban.activity",
+    "TRUNCATE taban.activity",
+]
+
+
+@pytest.mark.parametrize("statement", CHANGES)
+async def test_the_app_role_cannot_change_an_append_only_table(
+    app_engine: AsyncEngine, version: UUID, statement: str
+) -> None:
+    message = await _refusal(app_engine, statement)
+
+    assert "permission denied" in message
+
+
+@pytest.mark.parametrize("statement", CHANGES)
+async def test_even_the_owner_cannot_change_an_append_only_table(
+    owner_engine: AsyncEngine,
+    store: PostgresStore,
+    client: Client,
+    member: UUID,
+    version: UUID,
+    statement: str,
+) -> None:
+
+    async with store.transaction() as tx:
+        await tx.activity.record(client_created(actor_id=member, client_id=client.id))
+
+    message = await _refusal(owner_engine, statement)
+
+    assert "is append-only" in message
+
+
+@pytest.mark.parametrize("table", ["clients", "sites", "assets", "team_members"])
+async def test_the_app_role_can_delete_nothing(app_engine: AsyncEngine, table: str) -> None:
+    message = await _refusal(app_engine, f"DELETE FROM taban.{table}")
+
+    assert "permission denied" in message
+
+
+# Every CHECK and key, violated once, as the app role.
+
+CLIENT = "(SELECT id FROM taban.clients LIMIT 1)"
+SITE = "(SELECT id FROM taban.sites LIMIT 1)"
+MEMBER = "(SELECT user_id FROM taban.team_members LIMIT 1)"
+
+VIOLATIONS = [
+    (
+        "INSERT INTO taban.team_members (user_id, email, role) VALUES "
+        "(gen_random_uuid(), 'Ops@Taban.Example', 'member')",
+        "ck_team_members_email",
+    ),
+    (
+        "INSERT INTO taban.team_members (user_id, email, role) VALUES "
+        "(gen_random_uuid(), 'ops@taban.example', 'owner')",
+        "ck_team_members_role",
+    ),
+    (
+        f"UPDATE taban.team_members SET removed_at = added_at - interval '1 day' "
+        f"WHERE user_id = {MEMBER}",
+        "ck_team_members_removed_after_added",
+    ),
+    (
+        "INSERT INTO taban.clients (name, business_kind) VALUES ('', 'trade')",
+        "ck_clients_name_length",
+    ),
+    (
+        "INSERT INTO taban.clients (name, business_kind, contact_name) VALUES ('A', 'trade', '')",
+        "ck_clients_contact_name_length",
+    ),
+    (
+        "INSERT INTO taban.clients (name, business_kind, email) VALUES ('A', 'trade', 'a')",
+        "ck_clients_email_length",
+    ),
+    (
+        "INSERT INTO taban.clients (name, business_kind, phone) VALUES ('A', 'trade', '+1')",
+        "ck_clients_phone_length",
+    ),
+    (
+        "INSERT INTO taban.clients (name, business_kind, notes) "
+        "VALUES ('A', 'trade', repeat('x', 10001))",
+        "ck_clients_notes_length",
+    ),
+    (
+        "INSERT INTO taban.clients (name, business_kind, status) VALUES ('A', 'trade', 'gone')",
+        "ck_clients_status",
+    ),
+    (
+        "INSERT INTO taban.sites (client_id, name) VALUES (gen_random_uuid(), 'A')",
+        "fk_sites_client_id",
+    ),
+    (f"INSERT INTO taban.sites (client_id, name) VALUES ({CLIENT}, '')", "ck_sites_name_length"),
+    (
+        "INSERT INTO taban.site_versions (site_id, number, schema_version, site_file, saved_by) "
+        f"VALUES ({SITE}, 0, 2, '{{\"schema_version\": 2}}', {MEMBER})",
+        "ck_site_versions_number_positive",
+    ),
+    (
+        "INSERT INTO taban.site_versions (site_id, number, schema_version, site_file, saved_by) "
+        f"VALUES ({SITE}, 9, 0, '{{\"schema_version\": 0}}', {MEMBER})",
+        "ck_site_versions_schema_version_positive",
+    ),
+    (
+        "INSERT INTO taban.site_versions (site_id, number, schema_version, site_file, saved_by) "
+        f"VALUES ({SITE}, 9, 2, '[2]', {MEMBER})",
+        "ck_site_versions_site_file_matches_schema_version",
+    ),
+    (
+        "INSERT INTO taban.site_versions (site_id, number, schema_version, site_file, saved_by) "
+        f"VALUES ({SITE}, 9, 2, '{{\"pages\": []}}', {MEMBER})",
+        "ck_site_versions_site_file_matches_schema_version",
+    ),
+    (
+        "INSERT INTO taban.site_versions "
+        "(site_id, number, schema_version, site_file, saved_by, note) "
+        f"VALUES ({SITE}, 9, 2, '{{\"schema_version\": 2}}', {MEMBER}, repeat('x', 501))",
+        "ck_site_versions_note_length",
+    ),
+    (
+        "INSERT INTO taban.site_versions (site_id, number, schema_version, site_file, saved_by) "
+        f"VALUES ({SITE}, 9, 2, '{{\"schema_version\": 2}}', gen_random_uuid())",
+        "fk_site_versions_saved_by",
+    ),
+    (
+        "INSERT INTO taban.assets (client_id, storage_key, kind, content_type, size_bytes, "
+        f"created_by) VALUES ({CLIENT}, '', 'image', 'image/png', 1, {MEMBER})",
+        "ck_assets_storage_key_length",
+    ),
+    (
+        "INSERT INTO taban.assets (client_id, storage_key, kind, content_type, size_bytes, "
+        f"created_by) VALUES ({CLIENT}, 'a.pdf', 'document', 'document/pdf', 1, {MEMBER})",
+        "ck_assets_kind",
+    ),
+    (
+        "INSERT INTO taban.assets (client_id, storage_key, kind, content_type, size_bytes, "
+        f"created_by) VALUES ({CLIENT}, 'a.png', 'video', 'image/png', 1, {MEMBER})",
+        "ck_assets_content_type_matches_kind",
+    ),
+    (
+        "INSERT INTO taban.assets (client_id, storage_key, kind, content_type, size_bytes, "
+        f"created_by) VALUES ({CLIENT}, 'a.png', 'image', 'image/png', 0, {MEMBER})",
+        "ck_assets_size_positive",
+    ),
+    (
+        "INSERT INTO taban.assets (client_id, storage_key, kind, content_type, size_bytes, "
+        f"width, created_by) VALUES ({CLIENT}, 'a.png', 'image', 'image/png', 1, 800, {MEMBER})",
+        "ck_assets_dimensions",
+    ),
+    (
+        "INSERT INTO taban.assets (client_id, storage_key, kind, content_type, size_bytes, "
+        f"width, height, created_by) VALUES ({CLIENT}, 'b.png', 'image', 'image/png', 1, 0, 0, "
+        f"{MEMBER})",
+        "ck_assets_dimensions",
+    ),
+    (
+        f"INSERT INTO taban.activity (actor_id, kind) VALUES ({MEMBER}, 'client.created')",
+        "ck_activity_subject",
+    ),
+    (
+        f"INSERT INTO taban.activity (kind, client_id) VALUES ('client.created', {CLIENT})",
+        "ck_activity_actor",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, site_id) VALUES "
+        f"({MEMBER}, 'site.created', {SITE})",
+        "ck_activity_site_has_client",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, client_id, version_id) VALUES "
+        f"({MEMBER}, 'site_version.saved', {CLIENT}, gen_random_uuid())",
+        "ck_activity_version_has_site",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, client_id, site_id, version_id) VALUES "
+        f"({MEMBER}, 'site_version.saved', {CLIENT}, {SITE}, gen_random_uuid())",
+        "fk_activity_site_id_version_id",
+    ),
+]
+
+
+@pytest.mark.parametrize(("statement", "constraint"), VIOLATIONS)
+async def test_the_database_refuses_a_row_that_breaks_a_rule(
+    app_engine: AsyncEngine, site: Site, member: UUID, statement: str, constraint: str
+) -> None:
+    with pytest.raises(sa_exc.IntegrityError) as caught:
+        async with app_engine.begin() as connection:
+            await connection.execute(text(statement))
+
+    assert caught.value.orig is not None
+    assert caught.value.orig.diag.constraint_name == constraint  # type: ignore[attr-defined]  # psycopg's error
+
+
+# What errors may say
+
+
+async def test_a_refused_row_is_never_quoted_in_the_error(store: PostgresStore) -> None:
+    # Built without validation, so only the database can refuse it.
+    bad = NewClient.model_construct(
+        name="Fernbrook Gutters " + "x" * 300,
+        business_kind="trade",
+        contact_name="Rowan Fictional",
+        email="rowan@fernbrook.example",
+        phone="+15555550123",
+        notes=None,
+        status="lead",
+    )
+
+    with pytest.raises(StoreError, match="ck_clients_name_length") as caught:
+        async with store.transaction() as tx:
+            await tx.clients.add(bad)
+
+    shown = "".join(traceback.format_exception(caught.value))
+    for value in ("Fernbrook", "Rowan", "rowan@fernbrook.example", "+15555550123"):
+        assert value not in shown
+
+
+async def test_a_wrong_password_is_unavailable_and_never_shown(database: Database) -> None:
+    password = "wrong-" + secrets.token_hex(8)
+    config = DatabaseConfig(
+        host=database.app.host,
+        port=database.app.port,
+        name=database.name,
+        user=database.app.user,
+        password=password,
+    )
+    engine = create_database_engine(config)
+    try:
+        with pytest.raises(StoreUnavailableError, match="can't be reached") as caught:
+            async with PostgresStore(engine).transaction():
+                pass
+    finally:
+        await engine.dispose()
+
+    assert password not in "".join(traceback.format_exception(caught.value))
+    assert password not in repr(config)
+    assert password not in repr(engine)
+
+
+async def test_a_server_that_is_not_there_is_unavailable() -> None:
+    config = DatabaseConfig(host="127.0.0.1", port=free_port(), name="x", user="x", password="x")  # noqa: S106 — no server listens
+    engine = create_database_engine(config)
+    try:
+        with pytest.raises(StoreUnavailableError, match="can't be reached"):
+            async with PostgresStore(engine).transaction():
+                pass
+    finally:
+        await engine.dispose()
+
+
+# The startup check on the API's role
+
+
+def _role_with(postgres: RunPostgres, database: Database, attribute: str) -> DatabaseConfig:
+    name = f"probe_{uuid4().hex[:12]}"
+    password = secrets.token_urlsafe(16)
+    with postgres.server.admin() as connection:
+        connection.execute(
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} " + attribute).format(
+                sql.Identifier(name), sql.Literal(password)
+            )
+        )
+        connection.execute(
+            sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+                sql.Identifier(database.name), sql.Identifier(name)
+            )
+        )
+    with postgres.server.admin(database.name) as connection:
+        connection.execute(
+            sql.SQL("GRANT USAGE ON SCHEMA taban TO {}").format(sql.Identifier(name))
+        )
+    return DatabaseConfig(
+        host=database.app.host,
+        port=database.app.port,
+        name=database.name,
+        user=name,
+        password=password,
+    )
+
+
+@pytest.mark.parametrize(
+    ("attribute", "problem"),
+    [
+        ("SUPERUSER", "is a superuser"),
+        ("CREATEROLE", "can create roles (CREATEROLE)"),
+        ("CREATEDB", "can create databases (CREATEDB)"),
+        ("BYPASSRLS", "bypasses row-level security (BYPASSRLS)"),
+    ],
+)
+async def test_the_startup_check_refuses_a_privileged_role(
+    postgres: RunPostgres, database: Database, attribute: str, problem: str
+) -> None:
+    engine = create_database_engine(_role_with(postgres, database, attribute))
+    try:
+        problems = await app_role_problems(engine)
+    finally:
+        await engine.dispose()
+
+    assert any(found.endswith(problem) for found in problems)
+
+
+async def test_the_startup_check_refuses_the_owner(owner_engine: AsyncEngine) -> None:
+    problems = await app_role_problems(owner_engine)
+
+    assert any("owns" in found and "in the taban schema" in found for found in problems)
+
+
+@pytest.mark.parametrize(
+    ("grant", "problem"),
+    [
+        ("UPDATE ON taban.site_versions", "has UPDATE on taban.site_versions"),
+        ("DELETE ON taban.site_versions", "has DELETE on taban.site_versions"),
+        ("TRUNCATE ON taban.site_versions", "has TRUNCATE on taban.site_versions"),
+        ("UPDATE ON taban.activity", "has UPDATE on taban.activity"),
+        ("DELETE ON taban.activity", "has DELETE on taban.activity"),
+        ("TRUNCATE ON taban.activity", "has TRUNCATE on taban.activity"),
+    ],
+)
+async def test_the_startup_check_refuses_a_role_that_can_change_history(
+    owner_engine: AsyncEngine,
+    app_engine: AsyncEngine,
+    database: Database,
+    grant: str,
+    problem: str,
+) -> None:
+    async with owner_engine.begin() as connection:
+        await connection.execute(text(f'GRANT {grant} TO "{database.app.user}"'))
+
+    problems = await app_role_problems(app_engine)
+
+    assert problems == [f"{database.app.user} {problem}"]

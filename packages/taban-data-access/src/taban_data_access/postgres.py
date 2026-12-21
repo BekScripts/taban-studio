@@ -1,0 +1,536 @@
+"""The PostgreSQL implementations of the store and the team directory.
+
+`create_database_engine` builds the one engine a process uses. `PostgresStore`
+opens transactions; the repositories in a `PostgresTransaction` all act inside
+one. `PostgresTeamDirectory` answers `role_of` with a fresh query every time.
+
+Driver errors never leave this module as they are. Their messages can quote
+row values (PostgreSQL's "Failing row contains (…)"), so each is replaced, with
+its context dropped, by a domain error that carries only ids, SQLSTATE codes
+and constraint names.
+"""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Final
+
+from sqlalchemy import URL, Select, case, func, select, tuple_
+from sqlalchemy import exc as sa_exc
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
+
+from taban_data_access.schema import (
+    activity,
+    assets,
+    clients,
+    site_versions,
+    sites,
+    team_members,
+)
+from taban_domain import (
+    ActivityEntry,
+    AssetRecord,
+    Client,
+    ClientNotFoundError,
+    ClientStatus,
+    CursorError,
+    Lock,
+    NewActivity,
+    NewAsset,
+    NewClient,
+    ResultPage,
+    Site,
+    SiteNotFoundError,
+    SiteVersionSummary,
+    StorageKeyTakenError,
+    StoredSiteVersion,
+    StoreError,
+    StoreUnavailableError,
+    TeamMembership,
+    TeamRole,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping
+    from uuid import UUID
+
+    from pydantic import JsonValue
+    from sqlalchemy.engine import RowMapping
+
+
+@dataclass(frozen=True)
+class DatabaseConfig:
+    """Where the database is and which role to connect as.
+
+    Attributes:
+        host: The server's address.
+        port: The server's port.
+        name: The database's name.
+        user: The role to connect as.
+        password: The role's password. Never printed: it is left out of repr.
+    """
+
+    host: str
+    port: int
+    name: str
+    user: str
+    password: str = field(repr=False)
+
+
+CONNECT_TIMEOUT_SECONDS: Final = 5
+STATEMENT_TIMEOUT: Final = "10s"
+LOCK_TIMEOUT: Final = "5s"
+
+
+def create_database_engine(config: DatabaseConfig) -> AsyncEngine:
+    """Build the engine a process uses for every connection.
+
+    The URL is built as an object, whose repr masks the password, and is never
+    turned into a string. `hide_parameters` keeps bound values out of every
+    error and log line SQLAlchemy writes.
+
+    Args:
+        config: Where to connect, and as whom.
+
+    Returns:
+        An engine. It connects lazily, on first use.
+    """
+    url = URL.create(
+        "postgresql+psycopg",
+        username=config.user,
+        password=config.password,
+        host=config.host,
+        port=config.port,
+        database=config.name,
+    )
+    return create_async_engine(
+        url,
+        hide_parameters=True,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=5,
+        connect_args={
+            "connect_timeout": CONNECT_TIMEOUT_SECONDS,
+            "options": (
+                f"-c TimeZone=UTC -c statement_timeout={STATEMENT_TIMEOUT} "
+                f"-c lock_timeout={LOCK_TIMEOUT}"
+            ),
+        },
+    )
+
+
+_KNOWN_CONSTRAINTS: Final[dict[str, Callable[[], StoreError]]] = {
+    "uq_assets_storage_key": lambda: StorageKeyTakenError("that storage key is taken"),
+}
+
+
+def translate(error: sa_exc.SQLAlchemyError) -> StoreError:
+    """Turn a driver error into a domain error that quotes no stored value.
+
+    Args:
+        error: What SQLAlchemy raised.
+
+    Returns:
+        `StoreUnavailableError` when the database can't be reached or timed
+        out; the matching domain error for a known constraint; otherwise a
+        `StoreError` naming only the SQLSTATE and the constraint.
+    """
+    if isinstance(error, sa_exc.OperationalError | sa_exc.InterfaceError | sa_exc.TimeoutError):
+        return StoreUnavailableError("the database can't be reached or timed out")
+    original = getattr(error, "orig", None)
+    sqlstate = getattr(original, "sqlstate", None)
+    diag = getattr(original, "diag", None)
+    constraint = getattr(diag, "constraint_name", None)
+    if constraint in _KNOWN_CONSTRAINTS:
+        return _KNOWN_CONSTRAINTS[constraint]()
+    return StoreError(f"the database refused the statement (SQLSTATE {sqlstate}, {constraint=})")
+
+
+@contextmanager
+def translated() -> Iterator[None]:
+    """Translate any driver error raised inside the block; see `translate`."""
+    try:
+        yield
+    except sa_exc.SQLAlchemyError as error:
+        raise translate(error) from None
+
+
+def _client(row: RowMapping) -> Client:
+    return Client.model_validate(dict(row))
+
+
+def _site(row: RowMapping) -> Site:
+    return Site.model_validate(dict(row))
+
+
+def _locked(query: Select[tuple[object, ...]], lock: Lock | None) -> Select[tuple[object, ...]]:
+    if lock is None:
+        return query
+    return query.with_for_update(read=lock == "share")
+
+
+class PostgresClients:
+    """Clients, inside one transaction."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def add(self, client: NewClient) -> Client:
+        """Store a new client and return it."""
+        result = await self._connection.execute(
+            clients.insert().values(**client.model_dump()).returning(*clients.c)
+        )
+        return _client(result.mappings().one())
+
+    async def get(self, client_id: UUID, *, lock: Lock | None = None) -> Client | None:
+        """Return the client, or None."""
+        query = _locked(select(*clients.c).where(clients.c.id == client_id), lock)
+        row = (await self._connection.execute(query)).mappings().first()
+        return None if row is None else _client(row)
+
+    async def list_by_status(self, statuses: Collection[ClientStatus]) -> list[Client]:
+        """Return every client with one of these statuses, newest first."""
+        query = (
+            select(*clients.c)
+            .where(clients.c.status.in_(list(statuses)))
+            .order_by(clients.c.created_at.desc(), clients.c.id.desc())
+        )
+        return [_client(row) for row in (await self._connection.execute(query)).mappings()]
+
+    async def set_status(self, client_id: UUID, status: ClientStatus) -> Client:
+        """Change the client's status and return it."""
+        result = await self._connection.execute(
+            clients.update()
+            .where(clients.c.id == client_id)
+            .values(status=status, updated_at=func.now())
+            .returning(*clients.c)
+        )
+        row = result.mappings().first()
+        if row is None:
+            raise ClientNotFoundError(f"no client {client_id}")
+        return _client(row)
+
+
+class PostgresSites:
+    """Sites, inside one transaction."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def add(self, client_id: UUID, name: str) -> Site:
+        """Store a new site with no version yet, and return it."""
+        result = await self._connection.execute(
+            sites.insert().values(client_id=client_id, name=name).returning(*sites.c)
+        )
+        return _site(result.mappings().one())
+
+    async def get(self, site_id: UUID, *, lock: Lock | None = None) -> Site | None:
+        """Return the site, or None."""
+        query = _locked(select(*sites.c).where(sites.c.id == site_id), lock)
+        row = (await self._connection.execute(query)).mappings().first()
+        return None if row is None else _site(row)
+
+    async def list_for_client(self, client_id: UUID) -> list[Site]:
+        """Return the client's sites, oldest first."""
+        query = (
+            select(*sites.c)
+            .where(sites.c.client_id == client_id)
+            .order_by(sites.c.created_at, sites.c.id)
+        )
+        return [_site(row) for row in (await self._connection.execute(query)).mappings()]
+
+    async def set_current_version(self, site_id: UUID, version_id: UUID) -> Site:
+        """Point the site at one of its versions and return it."""
+        result = await self._connection.execute(
+            sites.update()
+            .where(sites.c.id == site_id)
+            .values(current_version_id=version_id, updated_at=func.now())
+            .returning(*sites.c)
+        )
+        row = result.mappings().first()
+        if row is None:
+            raise SiteNotFoundError(f"no site {site_id}")
+        return _site(row)
+
+
+_SUMMARY_COLUMNS: Final = [c for c in site_versions.c if c.name != "site_file"]
+
+
+class PostgresSiteVersions:
+    """Saved site file versions, inside one transaction. Added, never changed."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def add(
+        self,
+        site_id: UUID,
+        *,
+        number: int,
+        site_file: Mapping[str, JsonValue],
+        schema_version: int,
+        note: str | None,
+        saved_by: UUID,
+    ) -> StoredSiteVersion:
+        """Store a version and return it."""
+        result = await self._connection.execute(
+            site_versions.insert()
+            .values(
+                site_id=site_id,
+                number=number,
+                site_file=dict(site_file),
+                schema_version=schema_version,
+                note=note,
+                saved_by=saved_by,
+            )
+            .returning(*site_versions.c)
+        )
+        return StoredSiteVersion.model_validate(dict(result.mappings().one()))
+
+    async def get(self, site_id: UUID, version_id: UUID) -> StoredSiteVersion | None:
+        """Return the site's version, or None, also when it belongs to another site."""
+        query = select(*site_versions.c).where(
+            site_versions.c.site_id == site_id, site_versions.c.id == version_id
+        )
+        row = (await self._connection.execute(query)).mappings().first()
+        return None if row is None else StoredSiteVersion.model_validate(dict(row))
+
+    async def latest_number(self, site_id: UUID) -> int:
+        """Return the highest version number the site has, or 0."""
+        query = select(func.coalesce(func.max(site_versions.c.number), 0)).where(
+            site_versions.c.site_id == site_id
+        )
+        return int((await self._connection.execute(query)).scalar_one())
+
+    async def list_for_site(
+        self, site_id: UUID, *, limit: int, before: int | None = None
+    ) -> ResultPage[SiteVersionSummary]:
+        """Return the site's versions, newest first, numbered below `before` if given."""
+        query = select(*_SUMMARY_COLUMNS).where(site_versions.c.site_id == site_id)
+        if before is not None:
+            query = query.where(site_versions.c.number < before)
+        query = query.order_by(site_versions.c.number.desc()).limit(limit + 1)
+        rows = list((await self._connection.execute(query)).mappings())
+        items = [SiteVersionSummary.model_validate(dict(row)) for row in rows[:limit]]
+        return ResultPage(items=items, has_more=len(rows) > limit)
+
+
+class PostgresAssets:
+    """Asset records, inside one transaction."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def add(self, asset: NewAsset, *, created_by: UUID) -> AssetRecord:
+        """Store an asset record and return it."""
+        result = await self._connection.execute(
+            assets.insert().values(**asset.model_dump(), created_by=created_by).returning(*assets.c)
+        )
+        return AssetRecord.model_validate(dict(result.mappings().one()))
+
+    async def list_for_client(self, client_id: UUID) -> list[AssetRecord]:
+        """Return the client's asset records, oldest first."""
+        query = (
+            select(*assets.c)
+            .where(assets.c.client_id == client_id)
+            .order_by(assets.c.created_at, assets.c.id)
+        )
+        rows = (await self._connection.execute(query)).mappings()
+        return [AssetRecord.model_validate(dict(row)) for row in rows]
+
+
+class PostgresActivity:
+    """The activity log, inside one transaction. Added to, never changed."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def record(self, entry: NewActivity) -> ActivityEntry:
+        """Store an entry and return it."""
+        result = await self._connection.execute(
+            activity.insert().values(**entry.model_dump()).returning(*activity.c)
+        )
+        return ActivityEntry.model_validate(dict(result.mappings().one()))
+
+    async def list_for_client(
+        self, client_id: UUID, *, limit: int, before: UUID | None = None
+    ) -> ResultPage[ActivityEntry]:
+        """Return the client's entries, newest first, older than `before` if given.
+
+        Raises:
+            CursorError: `before` names no entry of this client's, so another
+                client's entries can never be reached through it.
+        """
+        query = select(*activity.c).where(activity.c.client_id == client_id)
+        if before is not None:
+            anchor = (
+                await self._connection.execute(
+                    select(activity.c.occurred_at, activity.c.id).where(
+                        activity.c.id == before, activity.c.client_id == client_id
+                    )
+                )
+            ).first()
+            if anchor is None:
+                raise CursorError("before names no activity entry of this client")
+            query = query.where(
+                tuple_(activity.c.occurred_at, activity.c.id) < tuple_(anchor[0], anchor[1])
+            )
+        query = query.order_by(activity.c.occurred_at.desc(), activity.c.id.desc()).limit(limit + 1)
+        rows = list((await self._connection.execute(query)).mappings())
+        items = [ActivityEntry.model_validate(dict(row)) for row in rows[:limit]]
+        return ResultPage(items=items, has_more=len(rows) > limit)
+
+
+_ROLE: Final = select(team_members.c.role)
+
+
+async def _role_of(connection: AsyncConnection, user_id: UUID) -> TeamRole | None:
+    query = _ROLE.where(team_members.c.user_id == user_id, team_members.c.removed_at.is_(None))
+    role = (await connection.execute(query)).scalar_one_or_none()
+    if role not in (None, "admin", "member"):
+        raise StoreError("a team member's role is not one the API knows")
+    return role
+
+
+class PostgresTeam:
+    """The team list, inside one transaction."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def role_of(self, user_id: UUID) -> TeamRole | None:
+        """Return the user's role, or None if they are not on the team."""
+        return await _role_of(self._connection, user_id)
+
+    async def get(self, user_id: UUID) -> TeamMembership | None:
+        """Return the user's row, on the team or removed, or None."""
+        query = select(*team_members.c).where(team_members.c.user_id == user_id)
+        row = (await self._connection.execute(query)).mappings().first()
+        return None if row is None else TeamMembership.model_validate(dict(row))
+
+    async def add(self, user_id: UUID, email: str, role: TeamRole) -> TeamMembership:
+        """Put the user on the team with this email and role, and return their row."""
+        statement = insert(team_members).values(user_id=user_id, email=email, role=role)
+        statement = statement.on_conflict_do_update(
+            index_elements=[team_members.c.user_id],
+            set_={
+                "email": statement.excluded.email,
+                "role": statement.excluded.role,
+                # Coming back counts from now; staying on keeps the old date.
+                "added_at": case(
+                    (team_members.c.removed_at.is_(None), team_members.c.added_at),
+                    else_=func.now(),
+                ),
+                "removed_at": None,
+            },
+        )
+        result = await self._connection.execute(statement.returning(*team_members.c))
+        return TeamMembership.model_validate(dict(result.mappings().one()))
+
+    async def remove(self, user_id: UUID) -> TeamMembership | None:
+        """Take the user off the team; return their row, or None if they were not on it."""
+        result = await self._connection.execute(
+            team_members.update()
+            .where(team_members.c.user_id == user_id, team_members.c.removed_at.is_(None))
+            .values(removed_at=func.now())
+            .returning(*team_members.c)
+        )
+        row = result.mappings().first()
+        return None if row is None else TeamMembership.model_validate(dict(row))
+
+    async def members(self) -> list[TeamMembership]:
+        """Return everyone on the team now, oldest first."""
+        query = (
+            select(*team_members.c)
+            .where(team_members.c.removed_at.is_(None))
+            .order_by(team_members.c.added_at, team_members.c.user_id)
+        )
+        rows = (await self._connection.execute(query)).mappings()
+        return [TeamMembership.model_validate(dict(row)) for row in rows]
+
+
+class PostgresTransaction:
+    """The repositories, all acting on one connection inside one transaction."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._clients = PostgresClients(connection)
+        self._sites = PostgresSites(connection)
+        self._versions = PostgresSiteVersions(connection)
+        self._assets = PostgresAssets(connection)
+        self._activity = PostgresActivity(connection)
+        self._team = PostgresTeam(connection)
+
+    @property
+    def clients(self) -> PostgresClients:
+        """Clients."""
+        return self._clients
+
+    @property
+    def sites(self) -> PostgresSites:
+        """Sites."""
+        return self._sites
+
+    @property
+    def versions(self) -> PostgresSiteVersions:
+        """Saved site file versions."""
+        return self._versions
+
+    @property
+    def assets(self) -> PostgresAssets:
+        """Asset records."""
+        return self._assets
+
+    @property
+    def activity(self) -> PostgresActivity:
+        """The activity log."""
+        return self._activity
+
+    @property
+    def team(self) -> PostgresTeam:
+        """The team list."""
+        return self._team
+
+
+class PostgresStore:
+    """The store, in PostgreSQL.
+
+    Args:
+        engine: The engine to connect with, as the app role.
+    """
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[PostgresTransaction]:
+        """Open a transaction at READ COMMITTED.
+
+        It commits when the block ends and rolls back if the block raises.
+        Driver errors, from connecting to committing, are translated.
+        """
+        with translated():
+            async with self._engine.begin() as connection:
+                yield PostgresTransaction(connection)
+
+
+class PostgresTeamDirectory:
+    """Who is on the team, asked of the database on every call, never cached.
+
+    Args:
+        engine: The engine to connect with, as the app role.
+    """
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def role_of(self, user_id: UUID) -> TeamRole | None:
+        """Return the user's role, or None if they are not on the team now.
+
+        Raises:
+            StoreUnavailableError: The database can't be reached.
+        """
+        with translated():
+            async with self._engine.connect() as connection:
+                return await _role_of(connection, user_id)
