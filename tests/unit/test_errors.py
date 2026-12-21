@@ -21,7 +21,7 @@ from taban_studio.middleware import RequestContextMiddleware
 
 ISSUER = Issuer()
 Problem = dict[str, Any]
-LEAKY_DETAIL = "db password is hunter2 at /srv/solise/settings.py"
+LEAKY_DETAIL = "db password is hunter2 at /srv/taban/settings.py"
 
 
 class Business(BaseModel):

@@ -272,7 +272,7 @@ async function main(argv: readonly string[]): Promise<number> {
     Object.assign(env, {
       SUPABASE_URL: stack.supabase_url,
       SUPABASE_PUBLISHABLE_KEY: stack.publishable_key,
-      SOLISE_API_URL: stack.base_url,
+      TABAN_API_URL: stack.base_url,
       STUDIO_ORIGIN: origin,
     });
   }

@@ -58,7 +58,7 @@ missing or invalid.
 | --- | --- | --- | --- |
 | `SUPABASE_URL` | bare URL | `https://<ref>.supabase.co` | The Supabase project the team app signs in with. https, unless both it and `STUDIO_ORIGIN` are loopback addresses (plain http on loopback is the fake Supabase Auth); no path, query, user name or password. |
 | `SUPABASE_PUBLISHABLE_KEY` | str | `sb_publishable_…` | The project's publishable key, sent as `apikey` to Supabase Auth. |
-| `SOLISE_API_URL` | URL | `http://127.0.0.1:8000` | Where the team app's server calls the API. https unless loopback. |
+| `TABAN_API_URL` | URL | `http://127.0.0.1:8000` | Where the team app's server calls the API. https unless loopback. |
 | `STUDIO_ORIGIN` | bare URL | `http://127.0.0.1:3000` | The team app's own origin, as the browser sees it. Posts from any other origin are refused, and redirects are built on it. https unless loopback. |
 
 `NODE_ENV` is set by Next.js; `next dev` allows its own tools in the content

@@ -68,7 +68,7 @@ export async function launchChrome(
   } = {},
 ): Promise<ChromeProcess> {
   const profile = await mkdtemp(
-    join(tmpdir(), options.profilePrefix ?? "solise-chrome-"),
+    join(tmpdir(), options.profilePrefix ?? "taban-chrome-"),
   );
   return {
     process: spawn(

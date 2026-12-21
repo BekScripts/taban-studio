@@ -3,7 +3,7 @@
  * the server (ADR 0020).
  *
  * The browser never talks to Supabase. The session lives in `httpOnly`
- * cookies named `__Host-solise-session` (in chunks `.0`, `.1`, …), which no
+ * cookies named `__Host-taban-session` (in chunks `.0`, `.1`, …), which no
  * script can read. This module is the only place that builds a Supabase
  * client, and every client is built for one request and never shared.
  *

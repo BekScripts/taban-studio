@@ -37,7 +37,7 @@ const BUDGET = 120_000;
 let work: string;
 
 beforeAll(async () => {
-  work = await mkdtemp(join(tmpdir(), "solise-fonts-"));
+  work = await mkdtemp(join(tmpdir(), "taban-fonts-"));
 });
 
 afterAll(async () => {

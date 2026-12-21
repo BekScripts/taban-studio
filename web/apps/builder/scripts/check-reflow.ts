@@ -1124,7 +1124,7 @@ interface Browser extends ChromeProcess {
 
 async function launch(chrome: string, port: number): Promise<Browser> {
   const browser: Browser = await launchChrome(chrome, port, {
-    profilePrefix: "solise-reflow-",
+    profilePrefix: "taban-reflow-",
   });
   browser.tab = await ReflowTab.open(port);
   return browser;

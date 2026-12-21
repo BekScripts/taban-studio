@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve({ getAll: () => [], has: () => false }),
-  headers: () => Promise.resolve(new Headers({ "x-solise-path": "/clients" })),
+  headers: () => Promise.resolve(new Headers({ "x-taban-path": "/clients" })),
 }));
 vi.mock("@taban/services", () => ({
   createServices: () => {

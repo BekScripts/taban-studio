@@ -44,7 +44,7 @@ def app_state(request: Request) -> AppState:
     Raises:
         RuntimeError: The app was not built by `create_app`.
     """
-    state = getattr(request.app.state, "solise", None)
+    state = getattr(request.app.state, "taban", None)
     if not isinstance(state, AppState):
         raise RuntimeError("the app was not built by create_app")
     return state

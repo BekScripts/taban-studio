@@ -65,17 +65,13 @@ function Field({ id, name, label, required, input }: FieldProps): ReactNode {
 
 /**
  * The form's markup. It posts nowhere yet: task 4.5 finds it by
- * `data-solise-form="quote"` and wires the submission, reading the fields by
+ * `data-taban-form="quote"` and wires the submission, reading the fields by
  * name (`name`, `phone`, `email`, `message`). `referral_code` is a honeypot:
  * people never see or reach it, so a submission that fills it is a bot's.
  */
 function Form({ id }: { readonly id: string }): ReactNode {
   return (
-    <form
-      method="post"
-      data-solise-form="quote"
-      className="flex flex-col gap-4"
-    >
+    <form method="post" data-taban-form="quote" className="flex flex-col gap-4">
       <Field
         id={`${id}-name`}
         name="name"

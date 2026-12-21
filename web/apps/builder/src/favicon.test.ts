@@ -116,7 +116,7 @@ describe("a built site", () => {
   let out: string;
 
   beforeAll(async () => {
-    work = await mkdtemp(join(tmpdir(), "solise-favicon-"));
+    work = await mkdtemp(join(tmpdir(), "taban-favicon-"));
     const result = await buildSite({
       sitePath: MINIMAL,
       mediaDir: work,

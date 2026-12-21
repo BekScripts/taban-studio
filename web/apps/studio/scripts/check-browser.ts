@@ -227,7 +227,7 @@ async function main(argv: readonly string[]): Promise<number> {
     ),
     SUPABASE_URL: stack.supabase_url,
     SUPABASE_PUBLISHABLE_KEY: stack.publishable_key,
-    SOLISE_API_URL: stack.base_url,
+    TABAN_API_URL: stack.base_url,
     STUDIO_ORIGIN: origin,
     NEXT_TELEMETRY_DISABLED: "1",
   };
@@ -244,7 +244,7 @@ async function main(argv: readonly string[]): Promise<number> {
     });
     await waitUntilUp(`${origin}/robots.txt`);
     browser = await launchChrome(chrome, DEBUG_PORT, {
-      profilePrefix: "solise-studio-",
+      profilePrefix: "taban-studio-",
     });
     tab = await StudioTab.open(DEBUG_PORT);
     await tab.send("Log.enable");

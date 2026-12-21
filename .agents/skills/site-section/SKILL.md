@@ -659,7 +659,7 @@ sample with two cards hides it.
 Only the quote form so far (`src/sections/quote-form.tsx`). Markup only:
 task 4.5 wires the submission.
 
-- `<form method="post" data-solise-form="quote">` with no `action`. Task 4.5
+- `<form method="post" data-taban-form="quote">` with no `action`. Task 4.5
   finds the form by that attribute and reads the fields by `name`: `name`,
   `phone`, `email`, `message`. Do not rename them.
 - Every field has a visible `<label for>`, the right `type` and

@@ -30,7 +30,7 @@ const slugs = readdirSync(FIXTURES, { withFileTypes: true })
 let work: string;
 
 beforeAll(async () => {
-  work = await mkdtemp(join(tmpdir(), "solise-fixtures-"));
+  work = await mkdtemp(join(tmpdir(), "taban-fixtures-"));
 });
 
 afterAll(async () => {

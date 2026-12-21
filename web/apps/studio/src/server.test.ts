@@ -157,7 +157,7 @@ beforeAll(async () => {
     ...inherited,
     SUPABASE_URL: stack.supabase_url,
     SUPABASE_PUBLISHABLE_KEY: stack.publishable_key,
-    SOLISE_API_URL: stack.base_url,
+    TABAN_API_URL: stack.base_url,
     STUDIO_ORIGIN: origin,
     NEXT_TELEMETRY_DISABLED: "1",
   };
@@ -482,7 +482,7 @@ describe("signed out", () => {
       { rsc: "1" },
       { rsc: "1", "next-router-prefetch": "1" },
       { "next-action": "0123456789abcdef0123456789abcdef01234567" },
-      { "x-solise-path": "//evil.example" },
+      { "x-taban-path": "//evil.example" },
     ]) {
       const response = await call("/", { headers });
 
@@ -592,7 +592,7 @@ describe("signing in", () => {
 
     expect(cookies.length).toBeGreaterThan(0);
     for (const cookie of cookies) {
-      expect(cookie).toMatch(/^__Host-solise-session(\.\d+)?=/);
+      expect(cookie).toMatch(/^__Host-taban-session(\.\d+)?=/);
       expect(cookie).toMatch(/; HttpOnly/i);
       expect(cookie).toMatch(/; Secure/i);
       expect(cookie).toMatch(/; SameSite=lax/i);

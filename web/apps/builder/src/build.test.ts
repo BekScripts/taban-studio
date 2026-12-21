@@ -118,7 +118,7 @@ async function leftovers(): Promise<string[]> {
 }
 
 beforeAll(async () => {
-  work = await mkdtemp(join(tmpdir(), "solise-builder-"));
+  work = await mkdtemp(join(tmpdir(), "taban-builder-"));
   media = join(work, "media");
   const folder = join(media, "examples/fictional-falls");
   await flatImage(join(folder, "van.jpg"), 1600, 1067, "#7a8ca8");

@@ -108,7 +108,7 @@ def create_app(
         lifespan=lifespan,
         generate_unique_id_function=_operation_id,
     )
-    app.state.solise = AppState(
+    app.state.taban = AppState(
         verifier=verifier,
         team=team if team is not None else StaticTeamDirectory(settings.team_members),
     )

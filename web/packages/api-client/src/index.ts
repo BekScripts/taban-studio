@@ -42,7 +42,7 @@ export type AccessTokenSource = () =>
   string | undefined | Promise<string | undefined>;
 
 export interface ApiClientOptions {
-  /** Where the API is served, such as `https://api.solise.example`. */
+  /** Where the API is served, such as `https://api.taban.example`. */
   readonly baseUrl: string;
   /** Called before every request; its token is sent as `Authorization: Bearer …`. */
   readonly getAccessToken: AccessTokenSource;
