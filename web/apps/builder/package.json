@@ -1,5 +1,5 @@
 {
-  "name": "@solise/builder",
+  "name": "@taban/builder",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,14 +8,14 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "node --import @solise/sections/jsx-loader src/cli.ts",
-    "catalog": "node --import @solise/sections/jsx-loader src/catalog-cli.ts",
+    "build": "node --import @taban/sections/jsx-loader src/cli.ts",
+    "catalog": "node --import @taban/sections/jsx-loader src/catalog-cli.ts",
     "check-reflow": "node scripts/check-reflow.ts"
   },
   "dependencies": {
-    "@solise/headless-chrome": "workspace:*",
-    "@solise/sections": "workspace:*",
-    "@solise/site-types": "workspace:*",
+    "@taban/headless-chrome": "workspace:*",
+    "@taban/sections": "workspace:*",
+    "@taban/site-types": "workspace:*",
     "sharp": "0.35.6"
   }
 }

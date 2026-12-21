@@ -23,20 +23,20 @@ export const SESSION_PATHS: ReadonlySet<string> = new Set([
 ]);
 
 /** The session cookie's name. Supabase's client splits it into `.0`, `.1` chunks. */
-export const SESSION_COOKIE = "__Host-solise-session";
+export const SESSION_COOKIE = "__Host-taban-session";
 
 /** Set for 30 seconds after a refresh, so a second expiry signs in, not loops. */
-export const REFRESHED_COOKIE = "__Host-solise-refreshed";
+export const REFRESHED_COOKIE = "__Host-taban-refreshed";
 
 /** How long the session cookie lasts. Supabase's own refresh-token settings end it sooner. */
 export const SESSION_DAYS = 7;
 
 /** The request header the proxy uses to tell a page its own path. */
-export const PATH_HEADER = "x-solise-path";
+export const PATH_HEADER = "x-taban-path";
 
 /**
  * The request header the proxy uses to hand a page the access token it has
  * just verified, so the page doesn't ask Supabase again. Set only by the
  * proxy, which deletes any copy a caller sent; never sent to the browser.
  */
-export const TOKEN_HEADER = "x-solise-access-token";
+export const TOKEN_HEADER = "x-taban-access-token";

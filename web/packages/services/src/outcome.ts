@@ -2,7 +2,7 @@
  * What a service call comes back with, and the one place an API error becomes
  * one of a few failures a screen knows how to handle.
  */
-import type { ErrorCode, Problem } from "@solise/api-client";
+import type { ErrorCode, Problem } from "@taban/api-client";
 
 /**
  * Why a call failed, as far as a screen needs to know.

@@ -6,7 +6,7 @@
  * chooses its tone, just as it never chooses its heading level. A call to
  * action band keeps its own treatment and is left out of the count.
  */
-import type { Page } from "@solise/site-types";
+import type { Page } from "@taban/site-types";
 
 /** One of the two colours a section can sit on. */
 export type Tone = "background" | "surface";

@@ -1,7 +1,7 @@
 /**
  * Looks up media assets in the site file for the sections that show them.
  */
-import type { SiteFile, VideoAsset } from "@solise/site-types";
+import type { SiteFile, VideoAsset } from "@taban/site-types";
 
 /**
  * The image to show for a media id: the image itself, or a video's poster

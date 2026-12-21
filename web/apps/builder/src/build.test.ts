@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { SiteFile } from "@solise/site-types";
+import type { SiteFile } from "@taban/site-types";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -118,7 +118,7 @@ async function leftovers(): Promise<string[]> {
 }
 
 beforeAll(async () => {
-  work = await mkdtemp(join(tmpdir(), "solise-builder-"));
+  work = await mkdtemp(join(tmpdir(), "taban-builder-"));
   media = join(work, "media");
   const folder = join(media, "examples/fictional-falls");
   await flatImage(join(folder, "van.jpg"), 1600, 1067, "#7a8ca8");
@@ -827,7 +827,7 @@ describe("a version 1 site file", () => {
   // and no service areas, so the migration gives it one placeholder area.
   const V1_MINIMAL = join(
     root,
-    "packages/solise-domain/tests/data/v1/sample-minimal.json",
+    "packages/taban-domain/tests/data/v1/sample-minimal.json",
   );
 
   it("is migrated by Python and builds in preview, showing the placeholder area", async () => {

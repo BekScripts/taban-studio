@@ -53,7 +53,7 @@ function describe(failure: ShownFailure): {
       };
     case "api-unreachable":
       return {
-        title: "The Solise API isn't reachable",
+        title: "The Taban Studio API isn't reachable",
         body: "Try again in a moment. You're still signed in.",
       };
     case "problem":

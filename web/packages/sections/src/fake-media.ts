@@ -4,7 +4,7 @@
  * source that plays nothing. Not exported; task 1.4
  * supplies the real resolver.
  */
-import type { SiteFile } from "@solise/site-types";
+import type { SiteFile } from "@taban/site-types";
 
 import type { MediaResolver, VideoResolver } from "./context.tsx";
 

@@ -9,7 +9,7 @@ description: Write, structure, and debug tests. Covers unit vs integration bound
 
 | Code under test | Tests |
 | --- | --- |
-| `src/solise_digitals/` | `tests/unit/`, `tests/integration/` |
+| `src/taban_studio/` | `tests/unit/`, `tests/integration/` |
 | `packages/billing/` | `packages/billing/tests/` |
 
 A member's tests ship with the member. Never test a package from the root
@@ -82,7 +82,7 @@ in its internals — that pins your test to a library's private behaviour.
 
 ```python
 transport = httpx.MockTransport(handler)  # good — real client code still runs
-mock.patch("solise_services.billing.charge")  # bad — you're testing the mock
+mock.patch("taban_services.billing.charge")  # bad — you're testing the mock
 ```
 
 Prefer a small fake class over `MagicMock`. A fake fails when the interface

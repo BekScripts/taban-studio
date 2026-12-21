@@ -41,14 +41,14 @@ If `corepack --version` still fails with Node 24 installed, see
 ## 2. Get the code
 
 The repository is private. Ask Aziz for access to
-`BekScripts/solise-digitals` on GitHub first, then clone it:
+`BekScripts/taban-studio` on GitHub first, then clone it:
 
 ```bash
-git clone https://github.com/BekScripts/solise-digitals.git
-cd solise-digitals
+git clone https://github.com/BekScripts/taban-studio.git
+cd taban-studio
 ```
 
-Every command from here on runs in this `solise-digitals` folder.
+Every command from here on runs in this `taban-studio` folder.
 
 ## 3. Install everything
 
@@ -121,7 +121,7 @@ to stop the docs server. It uses port 8000, which the API needs next.
 ## 7. Start the API and call it
 
 ```bash
-uv run solise-digitals
+uv run taban-studio
 ```
 
 The server logs that it is running on `http://127.0.0.1:8000`. Leave it
@@ -162,7 +162,7 @@ Now that the repository runs, this is how a change gets into it.
    skip a hook with `--no-verify`.
 5. **Open a pull request** and fill in the template. Never commit to `main`.
    GitHub Actions does not run on its own; the
-   [`ci-cd` skill](https://github.com/BekScripts/solise-digitals/blob/main/.agents/skills/ci-cd/SKILL.md)
+   [`ci-cd` skill](https://github.com/BekScripts/taban-studio/blob/main/.agents/skills/ci-cd/SKILL.md)
    says when to start it by hand.
 6. **Sign off the final commit.** When everything is committed and pushed, run:
 
@@ -178,7 +178,7 @@ Now that the repository runs, this is how a change gets into it.
 7. **Tick the task** in the roadmap when it is done, and change nothing else in
    that file.
 8. **Send the report.** Every task ends with the report in the format at the
-   end of [AGENTS.md](https://github.com/BekScripts/solise-digitals/blob/main/AGENTS.md#reporting-back).
+   end of [AGENTS.md](https://github.com/BekScripts/taban-studio/blob/main/AGENTS.md#reporting-back).
 9. **Only Aziz merges.**
 
 Read `AGENTS.md` before your first task. It holds the rules every person and
@@ -223,7 +223,7 @@ for you.
 ### Port 8000 is already in use
 
 **You see** `address already in use` when you run `make docs` or
-`uv run solise-digitals`. Or the API starts cleanly, but `curl` gets something
+`uv run taban-studio`. Or the API starts cleanly, but `curl` gets something
 other than `{"status":"ok"}`, such as an HTML `Not Found` page. On macOS a
 program listening on `0.0.0.0:8000` does not stop the API from starting, so
 that program can answer your request instead.

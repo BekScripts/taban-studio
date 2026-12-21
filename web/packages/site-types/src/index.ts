@@ -1,14 +1,14 @@
 /**
- * TypeScript types for the Solise Digitals site file, and the theme catalogue.
+ * TypeScript types for the Taban Studio site file, and the theme catalogue.
  *
  * Generated from `contracts/site-file.schema.json`, `contracts/themes.json` and
  * `contracts/theme-tokens.schema.json`, which are exported from the Pydantic
- * models in `solise-domain`. Never edit `src/generated/` by hand:
+ * models in `taban-domain`. Never edit `src/generated/` by hand:
  * change the models and run `make contracts`. `make check` fails if the
  * generated files are stale.
  *
  * This file is the package's public entry point: consumers import from
- * `@solise/site-types` only. Value imports carry the `.ts` extension so that
+ * `@taban/site-types` only. Value imports carry the `.ts` extension so that
  * Node can run a script that imports this package without a build step.
  */
 import type { SiteFile } from "./generated/site-file";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
-import { themes } from "@solise/site-types";
-import type { SiteFile, ThemeColours, ThemeId } from "@solise/site-types";
+import { themes } from "@taban/site-types";
+import type { SiteFile, ThemeColours, ThemeId } from "@taban/site-types";
 import { describe, expect, it } from "vitest";
 
 import { resolveColours, themeCss, themeVariables } from "./index";

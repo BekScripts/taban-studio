@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Section as SiteSection } from "@solise/site-types";
+import type { Section as SiteSection } from "@taban/site-types";
 
 import { SectionPositionContext, useRenderState } from "./context.tsx";
 import { About } from "./sections/about.tsx";

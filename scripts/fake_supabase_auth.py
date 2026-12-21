@@ -72,22 +72,22 @@ class FakeUser:
 USERS = {
     "member": FakeUser(
         uuid.UUID("5b0e3c1d-7a2f-4e8b-9c6d-1f0a2b3c4d5e"),
-        "e2e-member@solise.example",
+        "e2e-member@taban.example",
         "member-password-1",
     ),
     "admin": FakeUser(
         uuid.UUID("7c1f4d2e-8b3a-4f9c-8d7e-2a1b3c4d5e6f"),
-        "e2e-admin@solise.example",
+        "e2e-admin@taban.example",
         "admin-password-1",
     ),
     "stranger": FakeUser(
         uuid.UUID("9d2a5e3f-1c4b-4a8d-9e8f-3b2c4d5e6f70"),
-        "e2e-stranger@solise.example",
+        "e2e-stranger@taban.example",
         "stranger-password-1",
     ),
     "limited": FakeUser(
         uuid.UUID("0e3b6f4a-2d5c-4b9e-8f90-4c3d5e6f7081"),
-        "e2e-limited@solise.example",
+        "e2e-limited@taban.example",
         "limited-password-1",
         rate_limited=True,
     ),

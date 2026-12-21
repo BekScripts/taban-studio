@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ServiceAreaHoursSection } from "@solise/site-types";
+import type { ServiceAreaHoursSection } from "@taban/site-types";
 
 import {
   Heading,

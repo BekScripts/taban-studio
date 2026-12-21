@@ -1,5 +1,5 @@
-site_name: solise-digitals
-site_description: "Internal Solise tool that generates, adjusts, and publishes websites for local service businesses."
+site_name: taban-studio
+site_description: "Internal Taban Digital tool that generates, adjusts, and publishes websites for local service businesses."
 
 theme:
   name: material
@@ -86,3 +86,4 @@ nav:
       - 0018 API sign-in: adr/0018-api-authentication.md
       - 0019 API errors and generated client: adr/0019-api-errors-and-generated-client.md
       - 0020 Team app sign-in and session: adr/0020-team-app-sign-in-and-session.md
+      - 0021 Rename to Taban: adr/0021-rename-to-taban.md

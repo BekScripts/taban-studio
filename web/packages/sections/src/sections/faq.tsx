@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { FaqSection } from "@solise/site-types";
+import type { FaqSection } from "@taban/site-types";
 
 import {
   Heading,

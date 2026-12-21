@@ -8,7 +8,7 @@ description: Create, structure, rename, split, or remove a shared package under 
 ## Decide first: does this need a package?
 
 Create one only when code has **two or more real consumers**, or must be
-deployable/testable on its own. One caller means it belongs in `src/solise_digitals/`.
+deployable/testable on its own. One caller means it belongs in `src/taban_studio/`.
 Extracting speculatively costs a pyproject, a test suite, and its own entries in
 the `make check` targets for no benefit. If unsure, leave it in `src/` and
 extract later — that refactor is cheap; an unnecessary package is not.
@@ -17,14 +17,14 @@ extract later — that refactor is cheap; an unnecessary package is not.
 
 | Form | Rule | Example |
 | --- | --- | --- |
-| directory | kebab-case | `packages/solise-api-clients/` |
-| distribution | identical to the directory | `name = "solise-api-clients"` |
-| import | directory with `-` → `_` | `from solise_api_clients import ...` |
+| directory | kebab-case | `packages/taban-api-clients/` |
+| distribution | identical to the directory | `name = "taban-api-clients"` |
+| import | directory with `-` → `_` | `from taban_api_clients import ...` |
 
 Names are lowercase, start with a letter, and use single hyphens. No suffixes
 like `-lib` or `-utils`, and no plural/singular drift between forms. A project
 prefix is the one permitted addition, and is required when the bare name is
-taken on PyPI — this repo uses `solise-` (ADR 0006).
+taken on PyPI — this repo uses `taban-` (ADRs 0006 and 0021).
 
 Name the package for the concern it owns, not the layer it sits in. `billing`
 and `api-clients` say something; `utils`, `common`, `helpers`, `core`, and
@@ -107,7 +107,7 @@ __all__ = ["BillingError", "Invoice", "issue_invoice"]
 - Adding to `__all__` is a feature. Removing or changing a signature in it is a
   breaking change — bump the minor version and note it in the package README.
 - Importing a submodule from outside the package (`from billing.invoices import
-  ...` in `src/solise_digitals/`) is a bug. Fix the export, don't reach in.
+  ...` in `src/taban_studio/`) is a bug. Fix the export, don't reach in.
 - Keep `__init__.py` free of logic. Re-exports and `__version__` only.
 
 ## Depending on another package
@@ -129,10 +129,10 @@ but declaring it in the consuming package keeps it self-describing.
 Dependency direction is one-way and must stay acyclic:
 
 ```
-src/solise_digitals  →  packages/*  →  packages/* (no cycles; layers in ADR 0004)
+src/taban_studio  →  packages/*  →  packages/* (no cycles; layers in ADR 0004)
 ```
 
-A package importing from `solise_digitals` is always wrong — invert the dependency or move
+A package importing from `taban_studio` is always wrong — invert the dependency or move
 the shared piece down into a package.
 
 ## Renaming or removing
@@ -158,6 +158,6 @@ Then `uv sync` and `make check`. To remove a package, confirm nothing imports it
 - [ ] Public API re-exported in `__init__.py` with `__all__`
 - [ ] Registered in `dependencies` **and** `[tool.uv.sources]` **and**
       `known-first-party`
-- [ ] No dependency on `src/solise_digitals`, no cycles
+- [ ] No dependency on `src/taban_studio`, no cycles
 - [ ] `README.md` and `AGENTS.md` `TODO`s flagged to the user, not invented
 - [ ] `uv sync --all-packages --all-groups && make check` passes

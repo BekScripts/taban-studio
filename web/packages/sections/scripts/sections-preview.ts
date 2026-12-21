@@ -16,8 +16,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
-import { themes } from "@solise/site-types";
-import type { SiteFile, ThemeId } from "@solise/site-types";
+import { themes } from "@taban/site-types";
+import type { SiteFile, ThemeId } from "@taban/site-types";
 
 import { fakeMediaResolver, fakeVideoResolver } from "../src/fake-media.ts";
 import { withOtherLayouts } from "../src/layouts.ts";
@@ -129,7 +129,7 @@ const preview = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Solise Digitals sections</title>
+<title>Taban Studio sections</title>
 <style>
   body { margin: 0; padding: 24px; font: 14px/1.4 system-ui, sans-serif; background: #eef0f3; color: #1d2433; }
   h1 { margin: 0 0 8px; font-size: 22px; }

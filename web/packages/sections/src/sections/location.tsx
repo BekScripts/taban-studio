@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { LocationSection } from "@solise/site-types";
+import type { LocationSection } from "@taban/site-types";
 
 import {
   AddressWithDirections,

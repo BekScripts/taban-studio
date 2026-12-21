@@ -1,15 +1,15 @@
 # ============================================================================
 # Root project + uv workspace.
 #
-# The root is a real package (src/solise_digitals) AND the workspace root. Shared libraries
+# The root is a real package (src/taban_studio) AND the workspace root. Shared libraries
 # live in packages/* and are registered below as workspace members, so they
 # resolve from source with a single shared uv.lock and one virtualenv.
 # ============================================================================
 
 [project]
-name = "solise-digitals"
+name = "taban-studio"
 version = "0.1.0"
-description = "Internal Solise tool that generates, adjusts, and publishes websites for local service businesses."
+description = "Internal Taban Digital tool that generates, adjusts, and publishes websites for local service businesses."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "LicenseRef-Proprietary"
@@ -19,10 +19,10 @@ authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
 dependencies = [
     # Workspace packages: add each shared package you depend on here, and give
     # it a matching entry under [tool.uv.sources] below.
-    "solise-domain",
-    "solise-data-access",
-    "solise-api-clients",
-    "solise-services",
+    "taban-domain",
+    "taban-data-access",
+    "taban-api-clients",
+    "taban-services",
     # Third-party runtime dependencies.
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
@@ -34,7 +34,7 @@ dependencies = [
 
 [project.scripts]
 # Console entry point.
-solise-digitals = "solise_digitals.__main__:main"
+taban-studio = "taban_studio.__main__:main"
 
 # ----------------------------------------------------------------------------
 # Workspace
@@ -46,10 +46,10 @@ members = ["packages/*"]
 [tool.uv.sources]
 # Every workspace package listed in [project.dependencies] needs an entry here,
 # otherwise uv resolves it from PyPI instead of from packages/.
-solise-domain = { workspace = true }
-solise-data-access = { workspace = true }
-solise-api-clients = { workspace = true }
-solise-services = { workspace = true }
+taban-domain = { workspace = true }
+taban-data-access = { workspace = true }
+taban-api-clients = { workspace = true }
+taban-services = { workspace = true }
 
 # ----------------------------------------------------------------------------
 # Dev dependencies (installed for the whole workspace by `uv sync`)
@@ -89,7 +89,7 @@ requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "solise_digitals"
+module-name = "taban_studio"
 module-root = "src"
 
 # ----------------------------------------------------------------------------
@@ -137,11 +137,11 @@ convention = "google"
 [tool.ruff.lint.isort]
 # Add each package's import name here.
 known-first-party = [
-    "solise_digitals",
-    "solise_domain",
-    "solise_data_access",
-    "solise_api_clients",
-    "solise_services",
+    "taban_studio",
+    "taban_domain",
+    "taban_data_access",
+    "taban_api_clients",
+    "taban_services",
 ]
 
 [tool.ruff.format]
@@ -150,51 +150,51 @@ docstring-code-format = true
 # ----------------------------------------------------------------------------
 # import-linter — package layering (ADR 0004). Run by `make imports`.
 #
-# Imports point down the layers only. The `|` makes solise_data_access and
-# solise_api_clients independent siblings: neither may import the other.
+# Imports point down the layers only. The `|` makes taban_data_access and
+# taban_api_clients independent siblings: neither may import the other.
 # ----------------------------------------------------------------------------
 
 [tool.importlinter]
 root_packages = [
-    "solise_digitals",
-    "solise_services",
-    "solise_data_access",
-    "solise_api_clients",
-    "solise_domain",
+    "taban_studio",
+    "taban_services",
+    "taban_data_access",
+    "taban_api_clients",
+    "taban_domain",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Packages follow the layers"
 type = "layers"
 layers = [
-    "solise_digitals",
-    "solise_services",
-    "solise_data_access | solise_api_clients",
-    "solise_domain",
+    "taban_studio",
+    "taban_services",
+    "taban_data_access | taban_api_clients",
+    "taban_domain",
 ]
 
 [[tool.importlinter.contracts]]
 name = "No package imports the app"
 type = "forbidden"
 source_modules = [
-    "solise_services",
-    "solise_data_access",
-    "solise_api_clients",
-    "solise_domain",
+    "taban_services",
+    "taban_data_access",
+    "taban_api_clients",
+    "taban_domain",
 ]
-forbidden_modules = ["solise_digitals"]
+forbidden_modules = ["taban_studio"]
 
 # Routes reach clients and repositories only through what app.py builds and
 # stores in AppState, so only the composition root may import the adapters.
-# Indirect imports are allowed: a route may use solise_services, which uses them.
+# Indirect imports are allowed: a route may use taban_services, which uses them.
 [[tool.importlinter.contracts]]
 name = "Only the composition root imports adapters"
 type = "forbidden"
-source_modules = ["solise_digitals"]
-forbidden_modules = ["solise_data_access", "solise_api_clients"]
+source_modules = ["taban_studio"]
+forbidden_modules = ["taban_data_access", "taban_api_clients"]
 ignore_imports = [
-    "solise_digitals.app -> solise_data_access",
-    "solise_digitals.app -> solise_api_clients",
+    "taban_studio.app -> taban_data_access",
+    "taban_studio.app -> taban_api_clients",
 ]
 allow_indirect_imports = true
 

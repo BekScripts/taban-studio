@@ -33,7 +33,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 export function readSettings(env: Env): StudioSettings {
   const problems: string[] = [];
   const supabaseUrl = bareUrl(env, "SUPABASE_URL", problems);
-  const apiUrl = httpUrl(env, "SOLISE_API_URL", problems);
+  const apiUrl = httpUrl(env, "TABAN_API_URL", problems);
   const origin = bareUrl(env, "STUDIO_ORIGIN", problems);
   const key = (env.SUPABASE_PUBLISHABLE_KEY ?? "").trim();
   if (key === "") problems.push("SUPABASE_PUBLISHABLE_KEY is not set");

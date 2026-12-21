@@ -18,7 +18,7 @@ const config: NextConfig = {
   reactStrictMode: true,
   agentRules: false,
   experimental: { agentUpgrade: false, agentFeedback: false },
-  transpilePackages: ["@solise/services", "@solise/api-client"],
+  transpilePackages: ["@taban/services", "@taban/api-client"],
   images: { unoptimized: true },
   headers() {
     return Promise.resolve([

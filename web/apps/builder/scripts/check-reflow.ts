@@ -49,8 +49,8 @@ import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import { Tab, findChrome, launchChrome } from "@solise/headless-chrome";
-import type { ChromeProcess } from "@solise/headless-chrome";
+import { Tab, findChrome, launchChrome } from "@taban/headless-chrome";
+import type { ChromeProcess } from "@taban/headless-chrome";
 
 const DEFAULT_WIDTHS = [320, 375, 414, 768, 1024];
 /** The widths at which the action bar shows and must not cover the footer. */
@@ -211,7 +211,7 @@ interface HeroVideoMeasure {
 
 /**
  * A tab that takes the reflow check's measurements. The DevTools session
- * itself is `Tab`, from `@solise/headless-chrome`.
+ * itself is `Tab`, from `@taban/headless-chrome`.
  */
 class ReflowTab extends Tab {
   /**
@@ -1124,7 +1124,7 @@ interface Browser extends ChromeProcess {
 
 async function launch(chrome: string, port: number): Promise<Browser> {
   const browser: Browser = await launchChrome(chrome, port, {
-    profilePrefix: "solise-reflow-",
+    profilePrefix: "taban-reflow-",
   });
   browser.tab = await ReflowTab.open(port);
   return browser;

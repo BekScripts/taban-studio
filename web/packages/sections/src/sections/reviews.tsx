@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Review, ReviewsSection } from "@solise/site-types";
+import type { Review, ReviewsSection } from "@taban/site-types";
 
 import {
   cardGrid,

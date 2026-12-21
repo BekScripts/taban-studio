@@ -15,7 +15,7 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "Solise Studio", template: "%s · Solise Studio" },
+  title: { default: "Taban Studio", template: "%s · Taban Studio" },
   robots: { index: false, follow: false },
 };
 

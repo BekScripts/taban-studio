@@ -12,8 +12,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
-import { themeContrast, themes } from "@solise/site-types";
-import type { ColourRole, ThemeId } from "@solise/site-types";
+import { themeContrast, themes } from "@taban/site-types";
+import type { ColourRole, ThemeId } from "@taban/site-types";
 
 import { fontCss } from "../src/fonts.ts";
 import { themeVariables } from "../src/theme.ts";
@@ -133,7 +133,7 @@ const page = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Solise Digitals themes</title>
+<title>Taban Studio themes</title>
 <style>${fontCss(Object.keys(themes) as ThemeId[], resolveFont)}</style>
 <style>
   * { box-sizing: border-box; }

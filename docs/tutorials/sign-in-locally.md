@@ -30,8 +30,8 @@ on 127.0.0.1 only. Nothing here talks to Supabase.
   Open http://127.0.0.1:3000 in Chrome.
 
   Sign in with a fictional account. They exist only while this runs:
-    member   e2e-member@solise.example   member-password-1
-    admin    e2e-admin@solise.example    admin-password-1
+    member   e2e-member@taban.example   member-password-1
+    admin    e2e-admin@taban.example    admin-password-1
 ```
 
 Leave the terminal open.
@@ -41,7 +41,7 @@ Leave the terminal open.
 Open exactly **http://127.0.0.1:3000** in Chrome. You land on the login page.
 
 Enter the admin's email and password, and press Enter. The home page shows
-`e2e-admin@solise.example` and the role: Admin.
+`e2e-admin@taban.example` and the role: Admin.
 
 Press **Sign out** at the top right. You are back on the login page, and the
 back button shows nothing from before. Sign in as the member, and the role
@@ -108,7 +108,7 @@ Open `web/apps/studio/.env.local` (`make setup` created it from
 ```
 SUPABASE_URL=https://<ref>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_…
-SOLISE_API_URL=http://127.0.0.1:8000
+TABAN_API_URL=http://127.0.0.1:8000
 STUDIO_ORIGIN=http://127.0.0.1:3000
 ```
 
@@ -135,10 +135,10 @@ Admin.
 | --- | --- |
 | A plain page saying the request's origin doesn't match | Open exactly the address in `STUDIO_ORIGIN`. |
 | "That email and password don't match an account." | Check the account in the Supabase dashboard. |
-| "This account isn't on the Solise team" | Put your user id in `TEAM_MEMBERS` in the root `.env`, then restart `make studio`. |
+| "This account isn't on the Taban Digital team" | Put your user id in `TEAM_MEMBERS` in the root `.env`, then restart `make studio`. |
 | "We can't check your sign-in right now" | Check `SUPABASE_URL` in both files, and that you're online. |
 | The team app stops at start-up, naming a setting | Fix that setting in `web/apps/studio/.env.local`. |
-| Port 8000 is already in use | Set `API_PORT` in the root `.env` and the same port in `SOLISE_API_URL`. |
+| Port 8000 is already in use | Set `API_PORT` in the root `.env` and the same port in `TABAN_API_URL`. |
 
 ## Next
 

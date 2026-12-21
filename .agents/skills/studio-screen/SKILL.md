@@ -1,6 +1,6 @@
 ---
 name: studio-screen
-description: Add or change a screen (a page or route handler) in the team app, web/apps/studio. Covers where it goes, protection by default with requireMember(), getting data through @solise/services, showing failures with <Problem>, client components only for small widgets, URLs from the request only through safeNext, the security headers and nonce, tests (unit and the built-server test), accessibility, and the real-browser check. Use whenever the task mentions the team app, the studio, a screen, a page, a form, a route handler under web/apps/studio, Next.js, or @solise/services.
+description: Add or change a screen (a page or route handler) in the team app, web/apps/studio. Covers where it goes, protection by default with requireMember(), getting data through @taban/services, showing failures with <Problem>, client components only for small widgets, URLs from the request only through safeNext, the security headers and nonce, tests (unit and the built-server test), accessibility, and the real-browser check. Use whenever the task mentions the team app, the studio, a screen, a page, a form, a route handler under web/apps/studio, Next.js, or @taban/services.
 ---
 
 # Team app screens
@@ -45,10 +45,10 @@ contain `await requireMember()`. It is a tripwire, not the gate.
 **Never add a `loading.tsx`** above or inside `(team)`. Nothing may stream
 before the membership check, or a redirect stops being a real redirect.
 
-## Data through `@solise/services`
+## Data through `@taban/services`
 
-Screens get data only from `@solise/services`; only it imports
-`@solise/api-client` (ESLint enforces it). Get data in the server component,
+Screens get data only from `@taban/services`; only it imports
+`@taban/api-client` (ESLint enforces it). Get data in the server component,
 after the gate:
 
 ```tsx
@@ -65,7 +65,7 @@ export default async function HomePage() {
 }
 ```
 
-A new API call is a function in `@solise/services` (`src/services.ts`),
+A new API call is a function in `@taban/services` (`src/services.ts`),
 returning an `Outcome`. Build the services per request, as `requireMember()`
 does; never keep a client in a module variable. Nothing user-specific may be
 shared between requests, and no API call is cached.
@@ -90,7 +90,7 @@ A route handler can refresh in place: give its `TokenSource` a `refresh`, and
 
 - **Server components by default.** A client component is a small widget
   that never holds a token or fetches data. `src/settings.ts`,
-  `src/lib/session.ts`, `src/lib/respond.ts` and `@solise/services` are marked
+  `src/lib/session.ts`, `src/lib/respond.ts` and `@taban/services` are marked
   `server-only`: importing one into a client component fails the build.
 - **URLs from the request only through `safeNext`.** Never put a query value,
   a header or a path into a `Link`, an `href`, a form `action`, a hidden field
@@ -148,7 +148,7 @@ A route handler can refresh in place: give its `TokenSource` a `refresh`, and
 
 - [ ] Page or handler under `src/app/(team)/`, linked from the navigation area
 - [ ] `await requireMember()` first; `<Problem>` for the failures it hands back
-- [ ] Data through `@solise/services`, built per request; nothing cached or shared
+- [ ] Data through `@taban/services`, built per request; nothing cached or shared
 - [ ] No `loading.tsx`; client components only for small widgets
 - [ ] Every URL value through `safeNext`; lookups by URL value via a `Map`
 - [ ] Inputs bounded before use; nothing logged that identifies anyone

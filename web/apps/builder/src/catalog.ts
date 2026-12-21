@@ -1,7 +1,7 @@
 /**
  * Builds the section catalog from the fixture sites: every section type in
  * every layout and theme, for judging design work on a phone. The pages are
- * drawn by `renderCatalog` in `@solise/sections`; this validates the
+ * drawn by `renderCatalog` in `@taban/sections`; this validates the
  * fixtures, prepares their media and writes the folder.
  */
 import { readdir } from "node:fs/promises";
@@ -11,8 +11,8 @@ import {
   FONT_FILES,
   renderCatalog,
   UnpublishablePlaceholderError,
-} from "@solise/sections";
-import type { CatalogSource } from "@solise/sections";
+} from "@taban/sections";
+import type { CatalogSource } from "@taban/sections";
 
 import { BuildError } from "./errors.ts";
 import { prepareFonts } from "./fonts.ts";

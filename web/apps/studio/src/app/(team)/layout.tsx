@@ -26,7 +26,7 @@ export default async function TeamLayout({
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <p className={styles.product}>Solise Studio</p>
+        <p className={styles.product}>Taban Studio</p>
         <div className={styles.account}>
           {gate.ok ? (
             <p className={styles.who}>

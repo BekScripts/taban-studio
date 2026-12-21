@@ -28,7 +28,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `site-section` | adding or changing a section, a layout, the header, footer or navigation, or a building block in `web/packages/sections` |
 | `site-effect` | adding or changing a visual effect: an entrance, a reveal, a scroll-linked or hover effect, or what `theme.motion` turns on |
 | `api-endpoint` | adding or changing a route in the API, an error code, or how the web side calls the API |
-| `studio-screen` | adding or changing a page, form or route handler in the team app (`web/apps/studio`), or a call in `@solise/services` |
+| `studio-screen` | adding or changing a page, form or route handler in the team app (`web/apps/studio`), or a call in `@taban/services` |
 | `python-app` | writing application code in `src/` |
 | `testing` | writing or changing any test, or asked why tests fail |
 | `dependency-management` | adding, upgrading, or removing a dependency |
@@ -56,7 +56,7 @@ next one. The skill is written from what the task learned, in the same PR.
 | `site-theme` | a theme | task 1.2 |
 | `site-section` | a section or a section layout | task 1.3 |
 | `site-effect` | a CSS-only visual effect | task 1.11a |
-| `api-endpoint` | a route in `solise_digitals` | task 2.1 |
+| `api-endpoint` | a route in `taban_studio` | task 2.1 |
 | `studio-screen` | a screen in the team app | task 2.2 |
 | `database-change` | a table, migration or repository | task 2.3 |
 | `generation-step` | a step in the AI pipeline, with its evaluation | task 3.1 |
@@ -64,11 +64,11 @@ next one. The skill is written from what the task learned, in the same PR.
 
 ## Project
 
-Solise Digitals is an internal tool for the Solise team, which builds websites
+Taban Studio is an internal tool for the Taban Digital team, which builds websites
 for local service businesses. When the team lands a client, they enter the
-client's details, photos, videos, and reference material; Solise Digitals
-generates a complete website, the team adjusts it, and Solise Digitals publishes
-it to the client's domain. Only the Solise team uses it — clients never log in.
+client's details, photos, videos, and reference material; Taban Studio
+generates a complete website, the team adjusts it, and Taban Studio publishes
+it to the client's domain. Only the Taban Digital team uses it — clients never log in.
 
 The plan of record is the [roadmap](docs/reference/site-system-roadmap.md).
 
@@ -83,20 +83,20 @@ seems to need per-client code, stop and raise it.
 ## Layout
 
 ```
-solise-digitals/
+taban-studio/
 ├── AGENTS.md  CLAUDE.md  README.md  Makefile  pyproject.toml  uv.lock
 ├── .agents/skills/  .claude/  .github/
 ├── docs/                         mkdocs site by Diátaxis type, plus adr/
 ├── contracts/                    GENERATED: site file and theme contracts, and the API's OpenAPI spec
 ├── fixtures/sites/               three complete fictional sites with generated media, for tests
 │
-├── src/solise_digitals/          the deployable: FastAPI app. Routes, auth, wiring. Thin.
+├── src/taban_studio/             the deployable: FastAPI app. Routes, auth, wiring. Thin.
 ├── tests/                        unit/ and integration/ for the app
 ├── packages/                     Python packages, one uv workspace
-│   ├── solise-domain/            the site file format and business rules. Pure: no I/O.
-│   ├── solise-data-access/       persistence: database repositories, migrations, file storage
-│   ├── solise-api-clients/       thin clients for outside services: Claude API, Netlify
-│   └── solise-services/          use cases that combine the others: generation, media, publishing
+│   ├── taban-domain/             the site file format and business rules. Pure: no I/O.
+│   ├── taban-data-access/        persistence: database repositories, migrations, file storage
+│   ├── taban-api-clients/        thin clients for outside services: Claude API, Netlify
+│   └── taban-services/           use cases that combine the others: generation, media, publishing
 │
 └── web/                          the front end. TypeScript, one pnpm workspace.
     ├── apps/
@@ -131,28 +131,28 @@ page declares `type:` in frontmatter and belongs to exactly one.
 
 | It is… | It goes in |
 | --- | --- |
-| A rule about clients, sites, versions or publishing that needs no I/O; the site file models | `packages/solise-domain` |
-| Reading or writing the database or file storage | `packages/solise-data-access` |
-| Calling an outside HTTP service | `packages/solise-api-clients` |
-| A workflow that combines the above (generate a site, process an upload, publish) | `packages/solise-services` |
-| An HTTP route, auth, or wiring things together | `src/solise_digitals` |
+| A rule about clients, sites, versions or publishing that needs no I/O; the site file models | `packages/taban-domain` |
+| Reading or writing the database or file storage | `packages/taban-data-access` |
+| Calling an outside HTTP service | `packages/taban-api-clients` |
+| A workflow that combines the above (generate a site, process an upload, publish) | `packages/taban-services` |
+| An HTTP route, auth, or wiring things together | `src/taban_studio` |
 | Anything that draws a page, or a front-end service that feeds one | `web/` |
 | A design mockup or throwaway prototype | `web/mockups/` |
 
 ### Dependency direction
 
 ```
-solise_digitals       →  any package
-solise_services       →  solise_data_access, solise_api_clients, solise_domain
-solise_data_access    →  solise_domain
-solise_api_clients    →  solise_domain
-solise_domain         →  nothing in this repo
+taban_studio          →  any package
+taban_services        →  taban_data_access, taban_api_clients, taban_domain
+taban_data_access     →  taban_domain
+taban_api_clients     →  taban_domain
+taban_domain          →  nothing in this repo
 ```
 
-One way only. `solise_data_access` and `solise_api_clients` never import each
-other or `solise_services`. No package imports `solise_digitals`.
-`solise_domain` declares the interfaces it needs (for example a repository
-protocol); `solise_data_access` implements them. These rules are enforced by
+One way only. `taban_data_access` and `taban_api_clients` never import each
+other or `taban_services`. No package imports `taban_studio`.
+`taban_domain` declares the interfaces it needs (for example a repository
+protocol); `taban_data_access` implements them. These rules are enforced by
 `import-linter` in `make check` ([ADR 0004](docs/adr/0004-package-layering.md)).
 
 ### The line between Python and `web/`
@@ -164,30 +164,31 @@ change to the site file or the API is made in Python, then regenerated.
 
 ## Naming
 
-Python packages carry the `solise-` prefix and have three linked names, derived
+Python packages carry the `taban-` prefix and have three linked names, derived
 mechanically:
 
 | Form | Example | Where |
 | --- | --- | --- |
-| directory | `solise-api-clients` | `packages/solise-api-clients/` |
-| distribution | `solise-api-clients` | `name` in its `pyproject.toml` |
-| import | `solise_api_clients` | `src/solise_api_clients/`, and in every import |
+| directory | `taban-api-clients` | `packages/taban-api-clients/` |
+| distribution | `taban-api-clients` | `name` in its `pyproject.toml` |
+| import | `taban_api_clients` | `src/taban_api_clients/`, and in every import |
 
 The bare names (`domain`, `data-access`, `api-clients`, `services`) are all
 taken on PyPI, and a workspace package silently shadows a PyPI package of the
-same name ([ADR 0006](docs/adr/0006-solise-package-prefix.md)). Run
+same name ([ADR 0006](docs/adr/0006-solise-package-prefix.md), with the
+prefix changed by [ADR 0021](docs/adr/0021-rename-to-taban.md)). Run
 `make check-name NAME=<name>` for every new package. kebab-case on disk and in
 metadata, snake_case in code. Never invent a fourth form, and never let the
 import name drift from the directory name.
 
 ```python
-from solise_api_clients import Client  # correct — solise-api-clients on disk
+from taban_api_clients import Client  # correct — taban-api-clients on disk
 from api_clients import Client  # wrong — the bare name is someone else's package
-import packages.solise_domain  # wrong — never do this
+import packages.taban_domain  # wrong — never do this
 ```
 
-Web packages and apps are named `@solise/<directory>`: `web/packages/sections/`
-is `@solise/sections`. See the `frontend-package` skill.
+Web packages and apps are named `@taban/<directory>`: `web/packages/sections/`
+is `@taban/sections`. See the `frontend-package` skill.
 
 ## Commands
 
@@ -206,7 +207,7 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |
 | `make imports` | import-linter layer contracts |
-| `make contracts` | Regenerate the site file and theme contracts, their reference pages and `@solise/site-types` |
+| `make contracts` | Regenerate the site file and theme contracts, their reference pages and `@taban/site-types` |
 | `make check-contracts` | Fail if a generated contract file is stale |
 | `make theme-preview` | Write `.preview/themes.html`: the themes side by side, for design review |
 | `make sections-preview` | Write `.preview/sections.html`: every sample page in every theme at 375px and 1280px |
@@ -216,14 +217,14 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make catalog` | Build the section catalog into `build/catalog/`: every section, layout and theme, from the fixtures |
 | `make check-reflow` | Build the fixtures and the catalog, and fail if any page scrolls sideways at any of five widths from 320 to 1024px (needs Chrome). Run after any sections change |
 | `make sync` | Reinstall both sides after dependency changes |
-| `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
+| `uv run taban-studio` | Start the API on `API_HOST`:`API_PORT` |
 
 ## Non-negotiables
 
 - **Type everything.** mypy runs in strict mode, and TypeScript runs strict.
   No bare `Any`, no untyped defs, no blanket `# type: ignore` — narrow it to a
   code and explain why.
-- **Never read `os.environ` directly.** Add a typed field to `src/solise_digitals/config.py`
+- **Never read `os.environ` directly.** Add a typed field to `src/taban_studio/config.py`
   and a matching line in `.env.example`.
 - **Never commit a secret.** Not in code, tests, fixtures, or docs. `.env` is
   gitignored; `.env.example` holds names with placeholder values only.

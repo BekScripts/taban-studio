@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ServiceItem, ServicesSection } from "@solise/site-types";
+import type { ServiceItem, ServicesSection } from "@taban/site-types";
 
 import {
   cardGrid,

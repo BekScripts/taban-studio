@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { SiteFile } from "@solise/site-types";
+import type { SiteFile } from "@taban/site-types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildSite } from "./build.ts";
@@ -30,7 +30,7 @@ const slugs = readdirSync(FIXTURES, { withFileTypes: true })
 let work: string;
 
 beforeAll(async () => {
-  work = await mkdtemp(join(tmpdir(), "solise-fixtures-"));
+  work = await mkdtemp(join(tmpdir(), "taban-fixtures-"));
 });
 
 afterAll(async () => {

@@ -2,8 +2,8 @@
  * The two files that tell search engines what a site holds: `sitemap.xml`
  * and `robots.txt`. Neither carries a date, so a rebuild changes nothing.
  */
-import { pageHref } from "@solise/sections";
-import type { RenderMode } from "@solise/sections";
+import { pageHref } from "@taban/sections";
+import type { RenderMode } from "@taban/sections";
 
 function escapeXml(text: string): string {
   return text

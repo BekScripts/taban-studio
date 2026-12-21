@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { PostalAddress } from "@solise/site-types";
+import type { PostalAddress } from "@taban/site-types";
 
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";

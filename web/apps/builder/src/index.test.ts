@@ -7,7 +7,7 @@ import {
   validateWithPython,
 } from "./index";
 
-describe("@solise/builder", () => {
+describe("@taban/builder", () => {
   it("exports the build, its error and the image widths", () => {
     expect(typeof buildSite).toBe("function");
     expect(typeof validateWithPython).toBe("function");

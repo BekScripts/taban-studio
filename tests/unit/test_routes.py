@@ -12,9 +12,9 @@ from fastapi.testclient import TestClient
 from starlette.routing import Host
 
 from auth_kit import FakeKeySource, Issuer, auth_app, auth_settings
-from solise_digitals.app import PUBLIC_PATHS, create_app
-from solise_digitals.auth import current_member
-from solise_digitals.config import Settings
+from taban_studio.app import PUBLIC_PATHS, create_app
+from taban_studio.auth import current_member
+from taban_studio.config import Settings
 
 ISSUER = Issuer()
 
@@ -214,7 +214,7 @@ def test_sends_no_cors_headers_to_another_origin(
     # do, so no origin is ever allowed to read an answer.
     with TestClient(app) as client:
         response = client.request(
-            method, path, headers={"Origin": "https://studio.solise.example", **headers}
+            method, path, headers={"Origin": "https://studio.taban.example", **headers}
         )
 
     assert not [name for name in response.headers if name.lower().startswith("access-control-")]

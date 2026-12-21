@@ -27,8 +27,8 @@ from auth_kit import (
     auth_app,
     bearer,
 )
-from solise_digitals.app import create_app
-from solise_digitals.config import Settings
+from taban_studio.app import create_app
+from taban_studio.config import Settings
 
 Headers = list[tuple[str, str]]
 

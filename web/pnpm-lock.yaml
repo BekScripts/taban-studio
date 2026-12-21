@@ -35,13 +35,13 @@ importers:
 
   apps/builder:
     dependencies:
-      '@solise/headless-chrome':
+      '@taban/headless-chrome':
         specifier: workspace:*
         version: link:../../packages/headless-chrome
-      '@solise/sections':
+      '@taban/sections':
         specifier: workspace:*
         version: link:../../packages/sections
-      '@solise/site-types':
+      '@taban/site-types':
         specifier: workspace:*
         version: link:../../packages/site-types
       sharp:
@@ -50,15 +50,15 @@ importers:
 
   apps/studio:
     dependencies:
-      '@solise/services':
-        specifier: workspace:*
-        version: link:../../packages/services
       '@supabase/ssr':
         specifier: 0.12.7
         version: 0.12.7(@supabase/supabase-js@2.120.1)
       '@supabase/supabase-js':
         specifier: 2.120.1
         version: 2.120.1
+      '@taban/services':
+        specifier: workspace:*
+        version: link:../../packages/services
       next:
         specifier: 16.5.3
         version: 16.5.3(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -72,7 +72,7 @@ importers:
         specifier: 0.0.1
         version: 0.0.1
     devDependencies:
-      '@solise/headless-chrome':
+      '@taban/headless-chrome':
         specifier: workspace:*
         version: link:../../packages/headless-chrome
       '@types/react':
@@ -132,7 +132,7 @@ importers:
       '@fontsource/anton':
         specifier: 5.3.1
         version: 5.3.1
-      '@solise/site-types':
+      '@taban/site-types':
         specifier: workspace:*
         version: link:../site-types
       '@tailwindcss/node':
@@ -166,7 +166,7 @@ importers:
 
   packages/services:
     dependencies:
-      '@solise/api-client':
+      '@taban/api-client':
         specifier: workspace:*
         version: link:../api-client
       server-only:

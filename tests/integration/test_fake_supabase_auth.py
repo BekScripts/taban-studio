@@ -77,7 +77,7 @@ def test_sign_in_returns_a_session_whose_token_verifies_against_the_published_ke
 @pytest.mark.integration
 @pytest.mark.parametrize(
     ("email", "password"),
-    [(MEMBER.email, "wrong-password"), ("nobody@solise.example", MEMBER.password)],
+    [(MEMBER.email, "wrong-password"), ("nobody@taban.example", MEMBER.password)],
 )
 def test_a_wrong_password_and_an_unknown_email_get_the_same_answer(
     client: httpx2.Client, email: str, password: str

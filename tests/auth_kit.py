@@ -16,9 +16,9 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
-from solise_digitals.app import create_app
-from solise_digitals.auth import KeySourceError
-from solise_digitals.config import Settings
+from taban_studio.app import create_app
+from taban_studio.auth import KeySourceError
+from taban_studio.config import Settings
 
 if TYPE_CHECKING:
     import asyncio
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
-    from solise_domain import TeamDirectory
+    from taban_domain import TeamDirectory
 
 PROJECT_URL = "https://test-ref.supabase.example"
 ISSUER = f"{PROJECT_URL}/auth/v1"
@@ -35,7 +35,7 @@ AUDIENCE = "authenticated"
 MEMBER_ID = UUID("6f1c2a4e-0b7d-4c1a-9e3f-2d5b8a7c9e10")
 ADMIN_ID = UUID("0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a")
 STRANGER_ID = UUID("11111111-2222-4333-8444-555555555555")
-MEMBER_EMAIL = "member@solise.example"
+MEMBER_EMAIL = "member@taban.example"
 
 DROP = object()
 """Pass as a claim or header value to leave it out of the token."""

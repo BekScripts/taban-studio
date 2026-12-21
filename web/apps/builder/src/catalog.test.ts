@@ -27,7 +27,7 @@ let out: string;
 let files: readonly string[];
 
 beforeAll(async () => {
-  work = await mkdtemp(join(tmpdir(), "solise-catalog-"));
+  work = await mkdtemp(join(tmpdir(), "taban-catalog-"));
   ({ outDir: out, files } = await buildCatalog({
     fixturesDir: FIXTURES,
     outDir: join(work, "catalog"),

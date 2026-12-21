@@ -2,8 +2,8 @@
 import { createRequire } from "node:module";
 import { statSync } from "node:fs";
 
-import { themes } from "@solise/site-types";
-import type { ThemeId } from "@solise/site-types";
+import { themes } from "@taban/site-types";
+import type { ThemeId } from "@taban/site-types";
 import { describe, expect, it } from "vitest";
 
 import { fakeMediaResolver, fakeVideoResolver } from "./fake-media.ts";

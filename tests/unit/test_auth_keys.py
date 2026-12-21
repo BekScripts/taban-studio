@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 from jwt.algorithms import RSAAlgorithm
 
 from auth_kit import DROP, FakeClock, FakeKeySource, Issuer, auth_app, auth_settings, bearer
-from solise_digitals.app import create_app
-from solise_digitals.auth import AuthError, KeyStore, TokenVerifier
-from solise_digitals.auth.keys import KeysUnavailableError, usable_keys
+from taban_studio.app import create_app
+from taban_studio.auth import AuthError, KeyStore, TokenVerifier
+from taban_studio.auth.keys import KeysUnavailableError, usable_keys
 
 ISSUER = Issuer()
 ED25519_X = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"

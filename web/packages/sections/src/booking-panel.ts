@@ -15,7 +15,7 @@
  * faces from `fontCss`; the frame shares the page's address, so the fonts
  * come from the site's own folder and the browser's cache.
  */
-import type { SiteFile } from "@solise/site-types";
+import type { SiteFile } from "@taban/site-types";
 
 import type { FontResolver } from "./fonts.ts";
 import { fontCss } from "./fonts.ts";

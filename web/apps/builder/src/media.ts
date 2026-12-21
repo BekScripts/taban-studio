@@ -7,15 +7,15 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 
-import { backgroundVideo } from "@solise/sections";
+import { backgroundVideo } from "@taban/sections";
 import type {
   MediaResolver,
   ResolvedCaptions,
   ResolvedImage,
   ResolvedVideo,
   VideoResolver,
-} from "@solise/sections";
-import type { MediaAsset, SiteFile } from "@solise/site-types";
+} from "@taban/sections";
+import type { MediaAsset, SiteFile } from "@taban/site-types";
 import sharp from "sharp";
 
 import { BuildError } from "./errors.ts";

@@ -45,7 +45,7 @@ export default async function LoginPage({
 
   return (
     <main className={styles.page}>
-      <h1>Sign in to Solise Studio</h1>
+      <h1>Sign in to Taban Studio</h1>
       {notice === undefined ? null : (
         <p role="alert" tabIndex={-1} autoFocus>
           {notice}

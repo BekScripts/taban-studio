@@ -7,8 +7,8 @@ import structlog
 from fastapi.testclient import TestClient
 
 from auth_kit import STRANGER_ID, FakeKeySource, Issuer, auth_app, bearer
-from solise_digitals.config import Settings
-from solise_digitals.logging import configure_logging, redact_tokens
+from taban_studio.config import Settings
+from taban_studio.logging import configure_logging, redact_tokens
 
 
 @pytest.mark.unit

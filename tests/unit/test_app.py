@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from solise_digitals.app import create_app
+from taban_studio.app import create_app
 
 
 @pytest.fixture

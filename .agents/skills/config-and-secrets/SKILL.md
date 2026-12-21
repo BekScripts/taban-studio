@@ -7,11 +7,11 @@ description: Read configuration, add an environment variable, or handle a creden
 
 ## One entry point
 
-`src/solise_digitals/config.py` is the **only** place in the codebase that reads the
+`src/taban_studio/config.py` is the **only** place in the codebase that reads the
 environment. Everywhere else calls `get_settings()`.
 
 ```python
-from solise_digitals.config import get_settings
+from taban_studio.config import get_settings
 
 settings = get_settings()
 if settings.is_production:

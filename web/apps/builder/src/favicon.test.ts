@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { themes } from "@solise/site-types";
-import type { SiteFile, ThemeId } from "@solise/site-types";
+import { themes } from "@taban/site-types";
+import type { SiteFile, ThemeId } from "@taban/site-types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildSite } from "./build.ts";
@@ -116,7 +116,7 @@ describe("a built site", () => {
   let out: string;
 
   beforeAll(async () => {
-    work = await mkdtemp(join(tmpdir(), "solise-favicon-"));
+    work = await mkdtemp(join(tmpdir(), "taban-favicon-"));
     const result = await buildSite({
       sitePath: MINIMAL,
       mediaDir: work,

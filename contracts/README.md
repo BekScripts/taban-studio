@@ -5,7 +5,7 @@ between them (ADR 0003).
 
 | Path | What it is | Edited by |
 | --- | --- | --- |
-| `site-file.schema.json` | The site file's JSON Schema, exported from the Pydantic models in `solise-domain` | **Generated** by `make contracts`. Never edit by hand. |
+| `site-file.schema.json` | The site file's JSON Schema, exported from the Pydantic models in `taban-domain` | **Generated** by `make contracts`. Never edit by hand. |
 | `themes.json` | Every theme's tokens and measured contrast ratios, keyed by id | **Generated** by `make contracts`. Never edit by hand. |
 | `theme-tokens.schema.json` | The JSON Schema of one theme's tokens | **Generated** by `make contracts`. Never edit by hand. |
 | `theme-override-cases.json` | Theme choices with overrides, and the colours Python resolves them to; the TypeScript side must match | **Generated** by `make contracts`. Never edit by hand. |

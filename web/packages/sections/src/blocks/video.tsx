@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { VideoAsset } from "@solise/site-types";
+import type { VideoAsset } from "@taban/site-types";
 
 import type { ResolvedCaptions, ResolvedImage } from "../context.tsx";
 import { useRenderState } from "../context.tsx";

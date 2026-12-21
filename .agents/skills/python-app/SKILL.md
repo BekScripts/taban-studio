@@ -5,7 +5,7 @@ description: Write and structure application code in src/. Covers module layout,
 
 # Application code
 
-`src/solise_digitals/` is the Python deployable, and there is exactly one
+`src/taban_studio/` is the Python deployable, and there is exactly one
 Python deployable per repository. It composes shared packages into something
 that runs. Logic that could serve a second consumer belongs in `packages/`
 instead — see the `python-package` skill.

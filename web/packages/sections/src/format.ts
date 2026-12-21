@@ -2,7 +2,7 @@
  * Turns stored site file values into what a visitor reads: phone numbers,
  * opening hours, and links between pages.
  */
-import type { OpeningPeriod, Page, SiteFile } from "@solise/site-types";
+import type { OpeningPeriod, Page, SiteFile } from "@taban/site-types";
 
 /**
  * A phone number for display. US and Canadian numbers (`+1` and ten digits)

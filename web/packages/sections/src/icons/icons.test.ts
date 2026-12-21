@@ -21,7 +21,7 @@ describe("the generated icons", () => {
 
     expect(
       squeeze(committed),
-      "run `pnpm --filter @solise/sections run icons`",
+      "run `pnpm --filter @taban/sections run icons`",
     ).toBe(squeeze(generateIconsModule()));
   });
 

@@ -7,7 +7,7 @@ from types import ModuleType
 
 import pytest
 
-from solise_domain import parse_site_file
+from taban_domain import parse_site_file
 
 pytestmark = pytest.mark.integration
 

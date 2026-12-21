@@ -1,5 +1,5 @@
 /**
- * A typed client for the Solise Digitals API.
+ * A typed client for the Taban Studio API.
  *
  * The types in `src/generated/` are generated from `contracts/openapi.json`,
  * which is exported from the FastAPI app. Never edit them by hand: change the
@@ -42,7 +42,7 @@ export type AccessTokenSource = () =>
   string | undefined | Promise<string | undefined>;
 
 export interface ApiClientOptions {
-  /** Where the API is served, such as `https://api.solise.example`. */
+  /** Where the API is served, such as `https://api.taban.example`. */
   readonly baseUrl: string;
   /** Called before every request; its token is sent as `Authorization: Bearer …`. */
   readonly getAccessToken: AccessTokenSource;

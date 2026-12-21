@@ -5,7 +5,7 @@ title: Architecture
 
 # Architecture
 
-Solise Digitals turns a client's intake material into a structured **site
+Taban Studio turns a client's intake material into a structured **site
 file**, lets the team shape it, and publishes it as a static website. Every part
 of the system reads or writes that one file. The AI never writes per-client
 website code, so a theme switch, a layout change and a regeneration are all
@@ -16,8 +16,8 @@ edits to data, and every client site is rendered by the same section library.
 ```
  Python: repo root, uv workspace           TypeScript: web/, pnpm workspace
 ┌──────────────────────────────────┐      ┌──────────────────────────────────┐
-│ src/solise_digitals  FastAPI app │      │ apps/studio     team app         │
-│ packages/solise-*    four layers │      │ apps/builder    static builder   │
+│ src/taban_studio     FastAPI app │      │ apps/studio     team app         │
+│ packages/taban-*     four layers │      │ apps/builder    static builder   │
 └────────────────┬─────────────────┘      │ packages/*      sections, types  │
                  │ exports                └────────────────▲─────────────────┘
                  ▼                                         │ generated from
@@ -41,19 +41,19 @@ need. Today the Python side has the app and four empty packages, and `web/` has
 ## Python: four layers
 
 ```
-                solise_digitals              routes, auth, wiring (thin)
+                taban_studio                 routes, auth, wiring (thin)
                        │
                        ▼
-                solise_services              use cases: generate, media, publish
+                taban_services               use cases: generate, media, publish
                  │           │
                  ▼           ▼
-   solise_data_access   solise_api_clients   database and storage / Claude API, Netlify
+   taban_data_access    taban_api_clients    database and storage / Claude API, Netlify
                  │           │               (siblings: never import each other)
                  ▼           ▼
-                 solise_domain               site file models, rules, interfaces; no I/O
+                 taban_domain                site file models, rules, interfaces; no I/O
 ```
 
-Imports point down only. The innermost package, `solise_domain`, depends on
+Imports point down only. The innermost package, `taban_domain`, depends on
 nothing in the repo; it declares the interfaces it needs (a repository protocol,
 for example) and the outer packages implement them. That keeps the rules
 testable without a database or network, and makes the storage and hosting
@@ -63,8 +63,9 @@ providers replaceable.
 `make check`. A wrong-direction import fails the build rather than waiting for a
 reviewer to notice it.
 
-Packages carry a `solise-` prefix because every bare name was already taken on
-PyPI ([ADR 0006](../adr/0006-solise-package-prefix.md)).
+Packages carry a `taban-` prefix because every bare name was already taken on
+PyPI ([ADR 0006](../adr/0006-solise-package-prefix.md), with the prefix
+changed by [ADR 0021](../adr/0021-rename-to-taban.md)).
 
 ## TypeScript: one workspace
 
@@ -85,7 +86,7 @@ A check that cannot run locally through `make` does not belong in CI.
 
 ## Boundaries that matter
 
-- **Configuration has one door.** `src/solise_digitals/config.py` is the only
+- **Configuration has one door.** `src/taban_studio/config.py` is the only
   reader of the environment; everything else receives a `Settings` object.
 - **A package's public API is its entry point.** That is `__init__.py` in
   Python and `src/index.ts` on the web. Reaching into a submodule from outside

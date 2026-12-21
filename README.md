@@ -1,9 +1,9 @@
-# solise-digitals
+# taban-studio
 
-> Internal Solise tool that generates, adjusts, and publishes websites for local service businesses.
+> Internal Taban Digital tool that generates, adjusts, and publishes websites for local service businesses.
 
-The Solise team enters a client's details and media, Solise Digitals generates a
-complete website, the team adjusts it, and Solise Digitals publishes it to the
+The Taban Digital team enters a client's details and media, Taban Studio generates a
+complete website, the team adjusts it, and Taban Studio publishes it to the
 client's domain. Clients never log in.
 
 A Python back end (FastAPI, at the repo root) and a TypeScript front end (a pnpm
@@ -28,8 +28,8 @@ New to the project? Follow
 through every step, how work flows here, and the most likely setup failures.
 
 ```bash
-git clone https://github.com/BekScripts/solise-digitals.git
-cd solise-digitals
+git clone https://github.com/BekScripts/taban-studio.git
+cd taban-studio
 make setup               # install dependencies and git hooks, link agent skills, create .env
 make check               # every check on both sides — what the push hook runs
 ```
@@ -37,17 +37,17 @@ make check               # every check on both sides — what the push hook runs
 Start the API and call it:
 
 ```bash
-uv run solise-digitals   # serves on http://127.0.0.1:8000 (API_HOST, API_PORT)
+uv run taban-studio   # serves on http://127.0.0.1:8000 (API_HOST, API_PORT)
 curl http://127.0.0.1:8000/health    # {"status":"ok"}
 ```
 
 ## Layout
 
 ```
-src/solise_digitals/  the FastAPI app — the deployable
+src/taban_studio/     the FastAPI app — the deployable
 tests/                tests for src/, split unit/ and integration/
-packages/             Python packages: solise-domain, solise-data-access,
-                      solise-api-clients, solise-services
+packages/             Python packages: taban-domain, taban-data-access,
+                      taban-api-clients, taban-services
 web/                  the front end: one pnpm workspace
   packages/sections/  section components, and themes as CSS custom properties
   packages/site-types/  site file types and the theme catalogue, generated from contracts/
@@ -58,11 +58,11 @@ docs/                 mkdocs site, organised by Diátaxis type, plus ADRs
 .agents/skills/       the skills every agent follows (single source of truth)
 ```
 
-Python packages have three linked names — directory `solise-api-clients`,
-distribution `solise-api-clients`, import `solise_api_clients`:
+Python packages have three linked names — directory `taban-api-clients`,
+distribution `taban-api-clients`, import `taban_api_clients`:
 
 ```python
-from solise_api_clients import Client
+from taban_api_clients import Client
 ```
 
 Their dependency direction is enforced by import-linter; see

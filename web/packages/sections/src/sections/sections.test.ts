@@ -29,8 +29,8 @@ import type {
   BeforeAfterSection,
   ThemeId,
   VideoSection,
-} from "@solise/site-types";
-import { themes } from "@solise/site-types";
+} from "@taban/site-types";
+import { themes } from "@taban/site-types";
 import { describe, expect, it } from "vitest";
 
 import { PANELS } from "../blocks/backdrop.tsx";
@@ -468,7 +468,7 @@ const CONTENT: Readonly<Record<string, (section: Element) => void>> = {
   quote_form(section) {
     expect(text(section)).toContain("We reply within one working day.");
     expect(
-      section.querySelector('form[data-solise-form="quote"]'),
+      section.querySelector('form[data-taban-form="quote"]'),
     ).not.toBeNull();
     expect(text(section.querySelector("button[type=submit]"))).toBe(
       "Send request",
@@ -1305,7 +1305,7 @@ describe("quote form", () => {
 
       expect(form?.getAttribute("method")).toBe("post");
       expect(form?.hasAttribute("action")).toBe(false);
-      expect(form?.getAttribute("data-solise-form")).toBe("quote");
+      expect(form?.getAttribute("data-taban-form")).toBe("quote");
       expect(form?.hasAttribute("novalidate")).toBe(false);
     });
 
@@ -1529,7 +1529,7 @@ describe("every section type in the schema", () => {
     gallery: "li video",
     service_area_hours: "dl",
     cta_band: "h2 ~ a",
-    quote_form: "form[data-solise-form]",
+    quote_form: "form[data-taban-form]",
     booking: "iframe",
     faq: "details",
   };

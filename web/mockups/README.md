@@ -1,6 +1,6 @@
 # mockups
 
-Design mockups and throwaway prototypes for Solise Digitals: static HTML,
+Design mockups and throwaway prototypes for Taban Studio: static HTML,
 screenshots, exported design files, quick experiments with a section layout.
 
 Nothing here ships. This directory is not a workspace member, and it is

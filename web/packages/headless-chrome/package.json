@@ -1,5 +1,5 @@
 {
-  "name": "@solise/headless-chrome",
+  "name": "@taban/headless-chrome",
   "version": "0.0.0",
   "private": true,
   "type": "module",

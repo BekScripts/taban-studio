@@ -1,0 +1,21 @@
+[project]
+name = "taban-domain"
+version = "0.1.0"
+description = "The Taban Studio site file format and business rules, with no I/O."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+classifiers = ["Private :: Do Not Upload"]
+authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
+
+dependencies = [
+    "pydantic>=2.9",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "taban_domain"
+module-root = "src"

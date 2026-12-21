@@ -3,8 +3,8 @@
  * own logo: a rounded square in the theme's primary colour holding the first
  * letter of the business name in the on-primary colour.
  */
-import { resolveColours } from "@solise/sections";
-import type { SiteFile } from "@solise/site-types";
+import { resolveColours } from "@taban/sections";
+import type { SiteFile } from "@taban/site-types";
 
 /** The icon's path inside the output folder, and its address on the site. */
 export const FAVICON_FILE = "favicon.svg";

@@ -1,13 +1,13 @@
-# @solise/studio
+# @taban/studio
 
-The team app: where the Solise team signs in, and later creates clients and
+The team app: where the Taban Digital team signs in, and later creates clients and
 shapes their sites. A Next.js 16 app (App Router), rendered on the server.
 
 ## How it works
 
 - **The browser talks only to the team app.** The Next.js server signs in
   with Supabase, keeps the session in `httpOnly` cookies, and calls the API
-  through `@solise/services`. The browser never holds a token and never
+  through `@taban/services`. The browser never holds a token and never
   calls Supabase or the API.
 - **Signing in** is a plain form posting to `/auth/sign-in`. There is no
   sign-up and no password reset: an admin creates accounts in Supabase.

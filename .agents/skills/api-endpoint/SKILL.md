@@ -1,20 +1,20 @@
 ---
 name: api-endpoint
-description: Add or change a route in the Solise Digitals API (src/solise_digitals). Covers where a route goes, the sign-in default and the one public route, request and response models, reaching services through AppState, errors as ApiError with an ErrorCode, unique operation ids, tests with tests/auth_kit.py, and regenerating contracts/openapi.json and @solise/api-client. Use whenever the task mentions an endpoint, a route, an API call, FastAPI, the OpenAPI spec, an error code, or @solise/api-client.
+description: Add or change a route in the Taban Studio API (src/taban_studio). Covers where a route goes, the sign-in default and the one public route, request and response models, reaching services through AppState, errors as ApiError with an ErrorCode, unique operation ids, tests with tests/auth_kit.py, and regenerating contracts/openapi.json and @taban/api-client. Use whenever the task mentions an endpoint, a route, an API call, FastAPI, the OpenAPI spec, an error code, or @taban/api-client.
 ---
 
 # API endpoints
 
 Every route is added the same way. `GET /v1/me` in
-`src/solise_digitals/me.py` is the template: read it first. ADR 0018 records
+`src/taban_studio/me.py` is the template: read it first. ADR 0018 records
 how sign-in works; ADR 0019 records the error shape and the generated client.
 
 ## Where a route goes
 
 | The feature has | Put it in |
 | --- | --- |
-| one or two routes | `src/solise_digitals/<feature>.py`, like `me.py` |
-| more than that | `src/solise_digitals/<feature>/routes.py` and `models.py` |
+| one or two routes | `src/taban_studio/<feature>.py`, like `me.py` |
+| more than that | `src/taban_studio/<feature>/routes.py` and `models.py` |
 
 The module holds an `APIRouter` with a `tags=` naming the feature. Mount it in
 `create_app` (`app.py`) **under the `v1` router**, never on the app itself:
@@ -54,7 +54,7 @@ handler. **No handler reads `Authorization` or any other header itself.**
   422 `request.invalid` problem listing each field at fault, by itself.
 - **The response** is an API model declared beside the route (`Me`) and built
   from the domain model (`Me.from_teammate`). Never return a domain model
-  directly: a change to `solise-domain` must not silently change the API.
+  directly: a change to `taban-domain` must not silently change the API.
 - Annotate the return type (`-> Me`). That is what the spec and the client use.
 - Give the decorator a `summary=` and a `description=`. Without them, FastAPI
   copies the docstring into the spec, `Args:` and all. The Google-style
@@ -68,8 +68,8 @@ handler. **No handler reads `Authorization` or any other header itself.**
 A route never constructs a client, repository or session. `create_app` is the
 composition root:
 
-1. It builds the concrete objects (repositories from `solise_data_access`,
-   clients from `solise_api_clients`) and the services from `solise_services`
+1. It builds the concrete objects (repositories from `taban_data_access`,
+   clients from `taban_api_clients`) and the services from `taban_services`
    that use them.
 2. It stores them in `AppState` (`state.py`).
 3. The route takes the service through a dependency that reads `app_state(request)`.
@@ -90,9 +90,9 @@ async def create_client(
     return ClientOut.from_domain(await clients.create(body.to_domain(), by=member.user_id))
 ```
 
-import-linter enforces the rule: within `solise_digitals`, only `app.py` may
-import `solise_data_access` or `solise_api_clients`. A route may import
-`solise_services` and `solise_domain`.
+import-linter enforces the rule: within `taban_studio`, only `app.py` may
+import `taban_data_access` or `taban_api_clients`. A route may import
+`taban_services` and `taban_domain`.
 
 ## Errors
 
@@ -162,12 +162,12 @@ make check          # fails until both are regenerated and committed
 ```
 
 Commit the regenerated files with the route. The web side calls the route
-through `createApiClient` from `@solise/api-client`, never `fetch` or
+through `createApiClient` from `@taban/api-client`, never `fetch` or
 `openapi-fetch` directly (ESLint refuses them).
 
 ## Checklist
 
-- [ ] Route module under `src/solise_digitals/`, mounted under `v1` in `app.py`
+- [ ] Route module under `src/taban_studio/`, mounted under `v1` in `app.py`
 - [ ] No new public route; no handler reads headers
 - [ ] Typed inputs; an API response model built from the domain model
 - [ ] `summary=` and `description=` on the decorator; a unique, verb-first handler name

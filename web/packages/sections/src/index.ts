@@ -1,12 +1,12 @@
 /**
- * The section library for Solise Digitals sites.
+ * The section library for Taban Studio sites.
  *
  * `renderPage` turns one page of a site file into a static HTML document,
  * with no client JavaScript, styled only through the theme's CSS custom
  * properties (ADR 0010). The theme's properties are exported too.
  *
  * This file is the package's public entry point: consumers import from
- * `@solise/sections` only. Value imports carry their `.ts` or `.tsx`
+ * `@taban/sections` only. Value imports carry their `.ts` or `.tsx`
  * extension so that Node scripts can run the package without a build step.
  */
 export { renderCatalog } from "./catalog.tsx";

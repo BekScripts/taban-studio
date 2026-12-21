@@ -1,5 +1,5 @@
 {
-  "name": "@solise/sections",
+  "name": "@taban/sections",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -24,7 +24,7 @@
     "@fontsource-variable/playfair-display": "5.3.1",
     "@fontsource-variable/source-sans-3": "5.3.2",
     "@fontsource/anton": "5.3.1",
-    "@solise/site-types": "workspace:*",
+    "@taban/site-types": "workspace:*",
     "@tailwindcss/node": "4.3.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

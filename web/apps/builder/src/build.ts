@@ -9,9 +9,9 @@ import {
   UnpublishablePlaceholderError,
   renderPage,
   themeFontFiles,
-} from "@solise/sections";
-import type { RenderMode } from "@solise/sections";
-import type { SiteFile } from "@solise/site-types";
+} from "@taban/sections";
+import type { RenderMode } from "@taban/sections";
+import type { SiteFile } from "@taban/site-types";
 
 import { BuildError } from "./errors.ts";
 import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";

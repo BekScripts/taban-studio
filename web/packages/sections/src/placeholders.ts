@@ -2,7 +2,7 @@
  * Placeholders: facts the intake did not supply, which a site shows as a
  * marked badge in preview and must never publish with.
  */
-import type { Placeholder, SiteFile } from "@solise/site-types";
+import type { Placeholder, SiteFile } from "@taban/site-types";
 
 /** A site file value that may still be a placeholder. */
 export type Fillable<T> = T | Placeholder;
@@ -41,7 +41,7 @@ function* walk(value: unknown, path: string): Generator<[Placeholder, string]> {
 
 /**
  * Every placeholder in a site file, in file order, with the same locations
- * as `find_placeholders` in solise-domain.
+ * as `find_placeholders` in taban-domain.
  */
 export function placeholderLocations(site: SiteFile): PlaceholderLocation[] {
   return [...walk(site, "")].map(([placeholder, location]) => ({

@@ -4,8 +4,8 @@ Read this when creating a package. Substitute throughout:
 
 | Placeholder | Means | Example |
 | --- | --- | --- |
-| `NAME` | kebab-case directory and distribution name | `solise-api-clients` |
-| `IMPORT` | `NAME` with hyphens → underscores | `solise_api_clients` |
+| `NAME` | kebab-case directory and distribution name | `taban-api-clients` |
+| `IMPORT` | `NAME` with hyphens → underscores | `taban_api_clients` |
 | `DESCRIPTION` | one line, ends with a period | `Outbound HTTP clients.` |
 | `AUTHOR` / `EMAIL` | copied from the root `pyproject.toml` | `Ada Lovelace` |
 
@@ -132,7 +132,7 @@ TODO: what belongs here, and what must not.
 ## Dependencies
 
 TODO: which other packages this may depend on. It must not import from the root
-app, `solise_digitals`.
+app, `taban_studio`.
 ```
 
 ---

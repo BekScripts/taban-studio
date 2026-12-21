@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { palettes, themes } from "@solise/site-types";
-import type { PaletteId, SiteFile } from "@solise/site-types";
+import { palettes, themes } from "@taban/site-types";
+import type { PaletteId, SiteFile } from "@taban/site-types";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { renderCatalog } from "./index.ts";

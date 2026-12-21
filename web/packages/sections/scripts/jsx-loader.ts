@@ -1,7 +1,7 @@
 /**
  * Lets Node run this package's `.tsx` files without a build step:
- * `node --import @solise/sections/jsx-loader <script>`. The preview script
- * and the static builder (`@solise/builder`) run under it. Node strips types
+ * `node --import @taban/sections/jsx-loader <script>`. The preview script
+ * and the static builder (`@taban/builder`) run under it. Node strips types
  * from `.ts` itself but cannot compile JSX; this compiles `.tsx` with the
  * TypeScript the workspace already has. Vitest compiles JSX itself and never
  * loads it (ADR 0010, ADR 0011).

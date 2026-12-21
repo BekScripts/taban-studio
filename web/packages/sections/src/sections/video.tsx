@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { VideoLink, VideoSection } from "@solise/site-types";
+import type { VideoLink, VideoSection } from "@taban/site-types";
 
 import {
   Heading,

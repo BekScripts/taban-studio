@@ -5,8 +5,8 @@ import { readSettings } from "./settings";
 const GOOD = {
   SUPABASE_URL: "https://abc.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
-  SOLISE_API_URL: "https://api.solise.example/",
-  STUDIO_ORIGIN: "https://studio.solise.example",
+  TABAN_API_URL: "https://api.taban.example/",
+  STUDIO_ORIGIN: "https://studio.taban.example",
 };
 
 describe("readSettings", () => {
@@ -14,8 +14,8 @@ describe("readSettings", () => {
     expect(readSettings(GOOD)).toEqual({
       supabaseUrl: "https://abc.supabase.co",
       supabasePublishableKey: "sb_publishable_example",
-      apiUrl: "https://api.solise.example",
-      origin: "https://studio.solise.example",
+      apiUrl: "https://api.taban.example",
+      origin: "https://studio.taban.example",
       development: false,
     });
   });
@@ -24,7 +24,7 @@ describe("readSettings", () => {
     const local = readSettings({
       ...GOOD,
       SUPABASE_URL: "http://127.0.0.1:54321",
-      SOLISE_API_URL: "http://127.0.0.1:8000",
+      TABAN_API_URL: "http://127.0.0.1:8000",
       STUDIO_ORIGIN: "http://127.0.0.1:3000",
     });
 
@@ -34,7 +34,7 @@ describe("readSettings", () => {
   it("allows a hosted team app to reach its API on loopback", () => {
     const hosted = readSettings({
       ...GOOD,
-      SOLISE_API_URL: "http://127.0.0.1:8000",
+      TABAN_API_URL: "http://127.0.0.1:8000",
     });
 
     expect(hosted.apiUrl).toBe("http://127.0.0.1:8000");
@@ -42,7 +42,7 @@ describe("readSettings", () => {
 
   it("names every missing setting at once, and no value", () => {
     expect(() => readSettings({})).toThrow(
-      "SUPABASE_URL is not set; SOLISE_API_URL is not set; STUDIO_ORIGIN is not set; " +
+      "SUPABASE_URL is not set; TABAN_API_URL is not set; STUDIO_ORIGIN is not set; " +
         "SUPABASE_PUBLISHABLE_KEY is not set",
     );
   });
@@ -66,7 +66,7 @@ describe("readSettings", () => {
     ],
     ["STUDIO_ORIGIN", "https://studio.example/app", "must be a bare URL"],
     ["STUDIO_ORIGIN", "ftp://studio.example", "must be an http or https URL"],
-    ["SOLISE_API_URL", "not a url", "is not a URL"],
+    ["TABAN_API_URL", "not a url", "is not a URL"],
   ])("refuses %s=%s", (name, value, complaint) => {
     let thrown = "";
     try {

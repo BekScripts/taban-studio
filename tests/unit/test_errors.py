@@ -15,13 +15,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Message, Receive, Scope, Send
 
 from auth_kit import FakeKeySource, Issuer, auth_app, bearer
-from solise_digitals.auth import current_member
-from solise_digitals.errors import ApiError, ErrorCode, field_location
-from solise_digitals.middleware import RequestContextMiddleware
+from taban_studio.auth import current_member
+from taban_studio.errors import ApiError, ErrorCode, field_location
+from taban_studio.middleware import RequestContextMiddleware
 
 ISSUER = Issuer()
 Problem = dict[str, Any]
-LEAKY_DETAIL = "db password is hunter2 at /srv/solise/settings.py"
+LEAKY_DETAIL = "db password is hunter2 at /srv/taban/settings.py"
 
 
 class Business(BaseModel):

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { HighlightsSection } from "@solise/site-types";
+import type { HighlightsSection } from "@taban/site-types";
 
 import {
   cardGrid,

@@ -16,7 +16,7 @@ pyproject of the thing that **imports** it:
 
 | The import appears in | Edit | Command |
 | --- | --- | --- |
-| `src/solise_digitals/` | root `pyproject.toml` | `uv add httpx` |
+| `src/taban_studio/` | root `pyproject.toml` | `uv add httpx` |
 | `packages/billing/src/` | `packages/billing/pyproject.toml` | `uv add --package billing httpx` |
 | tests or tooling only | root, `dev` group | `uv add --dev pytest-mock` |
 
@@ -66,7 +66,7 @@ dependencies = ["billing"]
 billing = { workspace = true }
 ```
 
-`uv add --package solise-services solise-domain` does not add the source entry — add it
+`uv add --package taban-services taban-domain` does not add the source entry — add it
 yourself, then `uv sync`.
 
 ## Constraints

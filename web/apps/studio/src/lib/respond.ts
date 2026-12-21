@@ -8,7 +8,7 @@
  */
 import "server-only";
 
-import type { Failure } from "@solise/services";
+import type { Failure } from "@taban/services";
 import { redirect } from "next/navigation";
 
 import { safeNext } from "./safe-next.ts";

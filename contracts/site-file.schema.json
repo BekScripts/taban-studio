@@ -442,7 +442,7 @@
             }
           ],
           "default": null,
-          "description": "An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Solise Digitals hosts. Required when the primary action is order."
+          "description": "An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Taban Studio hosts. Required when the primary action is order."
         },
         "phone": {
           "description": "The public phone number, international format, e.g. +15555550123.",
