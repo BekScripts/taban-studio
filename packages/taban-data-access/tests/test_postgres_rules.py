@@ -382,9 +382,13 @@ async def test_the_startup_check_refuses_the_owner(owner_engine: AsyncEngine) ->
         ("UPDATE ON taban.activity", "has UPDATE on taban.activity"),
         ("DELETE ON taban.activity", "has DELETE on taban.activity"),
         ("TRUNCATE ON taban.activity", "has TRUNCATE on taban.activity"),
+        ("DELETE ON taban.clients", "has DELETE on taban.clients"),
+        ("TRUNCATE ON taban.sites", "has TRUNCATE on taban.sites"),
+        ("DELETE ON taban.team_members", "has DELETE on taban.team_members"),
+        ("TRUNCATE ON taban.alembic_version", "has TRUNCATE on taban.alembic_version"),
     ],
 )
-async def test_the_startup_check_refuses_a_role_that_can_change_history(
+async def test_the_startup_check_refuses_a_role_that_can_delete_or_change_history(
     owner_engine: AsyncEngine,
     app_engine: AsyncEngine,
     database: Database,
@@ -397,3 +401,28 @@ async def test_the_startup_check_refuses_a_role_that_can_change_history(
     problems = await app_role_problems(app_engine)
 
     assert problems == [f"{database.app.user} {problem}"]
+
+
+async def test_the_startup_check_refuses_a_member_of_the_owner_even_without_inherit(
+    postgres: RunPostgres, database: Database
+) -> None:
+    config = _role_with(postgres, database, "")
+    with postgres.server.admin() as connection:
+        connection.execute(
+            sql.SQL("GRANT {} TO {} WITH INHERIT FALSE").format(
+                sql.Identifier(postgres.owner.name), sql.Identifier(config.user)
+            )
+        )
+    engine = create_database_engine(config)
+    try:
+        async with engine.connect() as connection:
+            # Without inheriting, the role can still become the owner.
+            await connection.execute(text(f'SET ROLE "{postgres.owner.name}"'))
+            await connection.execute(text("RESET ROLE"))
+        problems = await app_role_problems(engine)
+    finally:
+        await engine.dispose()
+
+    assert len(problems) == 1
+    assert problems[0].startswith(f"{config.user} owns, or is a member of the role that owns,")
+    assert problems[0].endswith("object(s) in the taban schema")

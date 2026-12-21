@@ -176,8 +176,10 @@ async def app_role_problems(engine: AsyncEngine) -> list[str]:
 
     The API refuses to start if this finds anything. The role must not be a
     superuser or have CREATEROLE, CREATEDB or BYPASSRLS; must own nothing in
-    the `taban` schema, the schema included; and must not be able to UPDATE,
-    DELETE or TRUNCATE the append-only tables.
+    the `taban` schema, the schema included, nor be a member of a role that
+    does (even without inheriting its privileges, a member can SET ROLE to
+    it); must not be able to DELETE or TRUNCATE any table in the schema; and
+    must not be able to UPDATE the append-only tables.
 
     Args:
         engine: The engine the API will use.
@@ -214,7 +216,7 @@ async def _role_problems(engine: AsyncEngine) -> list[str]:
                     " UNION ALL"
                     " SELECT p.proowner FROM pg_proc p"
                     "  JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = :schema"
-                    ") AS objects WHERE pg_has_role(current_user, owner, 'USAGE')"
+                    ") AS objects WHERE pg_has_role(current_user, owner, 'MEMBER')"
                 ),
                 {"schema": SCHEMA},
             )
@@ -225,20 +227,24 @@ async def _role_problems(engine: AsyncEngine) -> list[str]:
             if attributes._mapping[column]
         ]
         if owned:
-            problems.append(f"{role} owns {owned} object(s) in the {SCHEMA} schema")
-        for table in APPEND_ONLY:
-            for privilege in ("UPDATE", "DELETE", "TRUNCATE"):
-                allowed: bool = (
-                    await connection.execute(
-                        text(
-                            "SELECT to_regclass(:table) IS NOT NULL "
-                            "AND has_table_privilege(:table, :privilege)"
-                        ),
-                        {"table": f"{SCHEMA}.{table}", "privilege": privilege},
-                    )
-                ).scalar_one()
-                if allowed:
-                    problems.append(f"{role} has {privilege} on {SCHEMA}.{table}")
+            problems.append(
+                f"{role} owns, or is a member of the role that owns, {owned} object(s) "
+                f"in the {SCHEMA} schema"
+            )
+        # DELETE and TRUNCATE on any table; UPDATE on the append-only ones.
+        granted = await connection.execute(
+            text(
+                "SELECT c.relname, p.privilege FROM pg_class c"
+                " JOIN pg_namespace n ON n.oid = c.relnamespace"
+                " CROSS JOIN unnest(ARRAY['UPDATE', 'DELETE', 'TRUNCATE']) AS p(privilege)"
+                " WHERE n.nspname = :schema AND c.relkind IN ('r', 'p')"
+                " AND (p.privilege <> 'UPDATE' OR c.relname = ANY(:append_only))"
+                " AND has_table_privilege(c.oid, p.privilege)"
+                " ORDER BY c.relname, p.privilege"
+            ),
+            {"schema": SCHEMA, "append_only": list(APPEND_ONLY)},
+        )
+        problems += [f"{role} has {privilege} on {SCHEMA}.{table}" for table, privilege in granted]
     return problems
 
 
