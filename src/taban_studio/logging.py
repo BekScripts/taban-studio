@@ -16,7 +16,7 @@ import structlog
 if TYPE_CHECKING:
     from collections.abc import MutableMapping
 
-    from solise_digitals.config import Settings
+    from taban_studio.config import Settings
 
 JWT_PATTERN = re.compile(r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")
 """Anything shaped like a JSON Web Token: a base64url JSON header, a payload, a signature.

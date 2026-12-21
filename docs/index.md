@@ -3,7 +3,7 @@ type: explanation
 title: Overview
 ---
 
-# solise-digitals
+# taban-studio
 
 > Internal Solise tool that generates, adjusts, and publishes websites for local service businesses.
 
@@ -36,7 +36,7 @@ See the `documentation` skill before adding a page.
 
 | Path | Contains |
 | --- | --- |
-| `src/solise_digitals/` | the application |
+| `src/taban_studio/` | the application |
 | `packages/*/` | shared libraries |
 | `tests/` | tests for `src/` |
 | `.agents/skills/` | the procedures AI agents follow in this repo |

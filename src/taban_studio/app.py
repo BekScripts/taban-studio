@@ -24,22 +24,22 @@ import structlog
 from fastapi import APIRouter, FastAPI, Security
 from fastapi.openapi.utils import get_openapi
 
-from solise_digitals import __version__, health, me
-from solise_digitals.auth import KeySourceError, KeyStore, TokenVerifier, current_member
-from solise_digitals.config import Settings, get_settings
-from solise_digitals.errors import PROBLEM_MEDIA_TYPE, Problem, install_error_handlers
-from solise_digitals.middleware import RequestContextMiddleware
-from solise_digitals.state import AppState
 from taban_api_clients import AuthServiceUnavailableError, SupabaseAuthClient
 from taban_data_access import StaticTeamDirectory
+from taban_studio import __version__, health, me
+from taban_studio.auth import KeySourceError, KeyStore, TokenVerifier, current_member
+from taban_studio.config import Settings, get_settings
+from taban_studio.errors import PROBLEM_MEDIA_TYPE, Problem, install_error_handlers
+from taban_studio.middleware import RequestContextMiddleware
+from taban_studio.state import AppState
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping
 
     from fastapi.routing import APIRoute
 
-    from solise_digitals.auth import JwksSource
     from taban_domain import TeamDirectory
+    from taban_studio.auth import JwksSource
 
 API_TITLE: Final = "Solise Digitals API"
 

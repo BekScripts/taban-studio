@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from solise_digitals.request_context import current_request_id
+from taban_studio.request_context import current_request_id
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

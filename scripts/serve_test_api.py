@@ -1,7 +1,7 @@
 """Serve the API and a fake Supabase Auth, for the web side's tests and `make studio-local`.
 
 Runs in the project environment (no PEP 723 header) because it imports the
-`solise_digitals` app. It starts, on 127.0.0.1 only and on free ports:
+`taban_studio` app. It starts, on 127.0.0.1 only and on free ports:
 
 - a fake Supabase Auth (`fake_supabase_auth.py`): sign-in, refresh, sign-out
   and the published signing key, at the paths Supabase uses, with a throwaway
@@ -43,8 +43,8 @@ from fake_supabase_auth import PUBLISHABLE_KEY, USERS, start_fake_auth
 from pydantic import HttpUrl
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
-from solise_digitals.app import create_app
-from solise_digitals.config import Settings
+from taban_studio.app import create_app
+from taban_studio.config import Settings
 
 HOST = "127.0.0.1"
 

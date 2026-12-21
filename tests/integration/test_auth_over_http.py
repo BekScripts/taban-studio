@@ -14,9 +14,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from auth_kit import MEMBER_ID, Issuer, auth_settings, bearer
-from solise_digitals.app import create_app
-from solise_digitals.config import Settings
 from taban_api_clients import JWKS_PATH
+from taban_studio.app import create_app
+from taban_studio.config import Settings
 
 ISSUER = Issuer()
 

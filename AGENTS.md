@@ -56,7 +56,7 @@ next one. The skill is written from what the task learned, in the same PR.
 | `site-theme` | a theme | task 1.2 |
 | `site-section` | a section or a section layout | task 1.3 |
 | `site-effect` | a CSS-only visual effect | task 1.11a |
-| `api-endpoint` | a route in `solise_digitals` | task 2.1 |
+| `api-endpoint` | a route in `taban_studio` | task 2.1 |
 | `studio-screen` | a screen in the team app | task 2.2 |
 | `database-change` | a table, migration or repository | task 2.3 |
 | `generation-step` | a step in the AI pipeline, with its evaluation | task 3.1 |
@@ -83,20 +83,20 @@ seems to need per-client code, stop and raise it.
 ## Layout
 
 ```
-solise-digitals/
+taban-studio/
 ├── AGENTS.md  CLAUDE.md  README.md  Makefile  pyproject.toml  uv.lock
 ├── .agents/skills/  .claude/  .github/
 ├── docs/                         mkdocs site by Diátaxis type, plus adr/
 ├── contracts/                    GENERATED: site file and theme contracts, and the API's OpenAPI spec
 ├── fixtures/sites/               three complete fictional sites with generated media, for tests
 │
-├── src/solise_digitals/          the deployable: FastAPI app. Routes, auth, wiring. Thin.
+├── src/taban_studio/             the deployable: FastAPI app. Routes, auth, wiring. Thin.
 ├── tests/                        unit/ and integration/ for the app
 ├── packages/                     Python packages, one uv workspace
-│   ├── taban-domain/            the site file format and business rules. Pure: no I/O.
-│   ├── taban-data-access/       persistence: database repositories, migrations, file storage
-│   ├── taban-api-clients/       thin clients for outside services: Claude API, Netlify
-│   └── taban-services/          use cases that combine the others: generation, media, publishing
+│   ├── taban-domain/             the site file format and business rules. Pure: no I/O.
+│   ├── taban-data-access/        persistence: database repositories, migrations, file storage
+│   ├── taban-api-clients/        thin clients for outside services: Claude API, Netlify
+│   └── taban-services/           use cases that combine the others: generation, media, publishing
 │
 └── web/                          the front end. TypeScript, one pnpm workspace.
     ├── apps/
@@ -135,22 +135,22 @@ page declares `type:` in frontmatter and belongs to exactly one.
 | Reading or writing the database or file storage | `packages/taban-data-access` |
 | Calling an outside HTTP service | `packages/taban-api-clients` |
 | A workflow that combines the above (generate a site, process an upload, publish) | `packages/taban-services` |
-| An HTTP route, auth, or wiring things together | `src/solise_digitals` |
+| An HTTP route, auth, or wiring things together | `src/taban_studio` |
 | Anything that draws a page, or a front-end service that feeds one | `web/` |
 | A design mockup or throwaway prototype | `web/mockups/` |
 
 ### Dependency direction
 
 ```
-solise_digitals       →  any package
-taban_services       →  taban_data_access, taban_api_clients, taban_domain
-taban_data_access    →  taban_domain
-taban_api_clients    →  taban_domain
-taban_domain         →  nothing in this repo
+taban_studio          →  any package
+taban_services        →  taban_data_access, taban_api_clients, taban_domain
+taban_data_access     →  taban_domain
+taban_api_clients     →  taban_domain
+taban_domain          →  nothing in this repo
 ```
 
 One way only. `taban_data_access` and `taban_api_clients` never import each
-other or `taban_services`. No package imports `solise_digitals`.
+other or `taban_services`. No package imports `taban_studio`.
 `taban_domain` declares the interfaces it needs (for example a repository
 protocol); `taban_data_access` implements them. These rules are enforced by
 `import-linter` in `make check` ([ADR 0004](docs/adr/0004-package-layering.md)).
@@ -217,14 +217,14 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make catalog` | Build the section catalog into `build/catalog/`: every section, layout and theme, from the fixtures |
 | `make check-reflow` | Build the fixtures and the catalog, and fail if any page scrolls sideways at any of five widths from 320 to 1024px (needs Chrome). Run after any sections change |
 | `make sync` | Reinstall both sides after dependency changes |
-| `uv run solise-digitals` | Start the API on `API_HOST`:`API_PORT` |
+| `uv run taban-studio` | Start the API on `API_HOST`:`API_PORT` |
 
 ## Non-negotiables
 
 - **Type everything.** mypy runs in strict mode, and TypeScript runs strict.
   No bare `Any`, no untyped defs, no blanket `# type: ignore` — narrow it to a
   code and explain why.
-- **Never read `os.environ` directly.** Add a typed field to `src/solise_digitals/config.py`
+- **Never read `os.environ` directly.** Add a typed field to `src/taban_studio/config.py`
   and a matching line in `.env.example`.
 - **Never commit a secret.** Not in code, tests, fixtures, or docs. `.env` is
   gitignored; `.env.example` holds names with placeholder values only.

@@ -16,9 +16,9 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
-from solise_digitals.app import create_app
-from solise_digitals.auth import KeySourceError
-from solise_digitals.config import Settings
+from taban_studio.app import create_app
+from taban_studio.auth import KeySourceError
+from taban_studio.config import Settings
 
 if TYPE_CHECKING:
     import asyncio

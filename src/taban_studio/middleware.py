@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING
 import structlog
 from starlette.datastructures import MutableHeaders
 
-from solise_digitals.errors import internal_error_response
-from solise_digitals.request_context import REQUEST_ID_HEADER, request_id_var
+from taban_studio.errors import internal_error_response
+from taban_studio.request_context import REQUEST_ID_HEADER, request_id_var
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send

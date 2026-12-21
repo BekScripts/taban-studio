@@ -1,7 +1,7 @@
 """Export the site file, theme and API contracts, and their reference pages, from the models.
 
 Runs in the project environment (no PEP 723 header) because it imports the
-`taban_domain` workspace package and the `solise_digitals` app. Output is
+`taban_domain` workspace package and the `taban_studio` app. Output is
 deterministic: sorted keys, two-space indent, a trailing newline.
 `make contracts` calls it; `make check-contracts` calls it with a temporary
 folder to detect stale files.
@@ -21,8 +21,6 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-from solise_digitals.app import create_app
-from solise_digitals.config import Settings
 from taban_domain import (
     CONTRAST_PAIRS,
     PALETTES,
@@ -39,6 +37,8 @@ from taban_domain import (
     site_file_json_schema,
     theme_tokens_json_schema,
 )
+from taban_studio.app import create_app
+from taban_studio.config import Settings
 
 JsonObject = dict[str, object]
 

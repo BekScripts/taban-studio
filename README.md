@@ -1,4 +1,4 @@
-# solise-digitals
+# taban-studio
 
 > Internal Solise tool that generates, adjusts, and publishes websites for local service businesses.
 
@@ -28,8 +28,8 @@ New to the project? Follow
 through every step, how work flows here, and the most likely setup failures.
 
 ```bash
-git clone https://github.com/BekScripts/solise-digitals.git
-cd solise-digitals
+git clone https://github.com/BekScripts/taban-studio.git
+cd taban-studio
 make setup               # install dependencies and git hooks, link agent skills, create .env
 make check               # every check on both sides — what the push hook runs
 ```
@@ -37,14 +37,14 @@ make check               # every check on both sides — what the push hook runs
 Start the API and call it:
 
 ```bash
-uv run solise-digitals   # serves on http://127.0.0.1:8000 (API_HOST, API_PORT)
+uv run taban-studio   # serves on http://127.0.0.1:8000 (API_HOST, API_PORT)
 curl http://127.0.0.1:8000/health    # {"status":"ok"}
 ```
 
 ## Layout
 
 ```
-src/solise_digitals/  the FastAPI app — the deployable
+src/taban_studio/     the FastAPI app — the deployable
 tests/                tests for src/, split unit/ and integration/
 packages/             Python packages: taban-domain, taban-data-access,
                       taban-api-clients, taban-services

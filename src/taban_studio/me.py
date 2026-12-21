@@ -18,8 +18,8 @@ from uuid import UUID  # noqa: TC003 — pydantic resolves the annotation at run
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from solise_digitals.auth import CurrentMember  # noqa: TC001 — FastAPI reads it at runtime
 from taban_domain import Teammate, TeamRole  # noqa: TC001 — pydantic and FastAPI read them
+from taban_studio.auth import CurrentMember  # noqa: TC001 — FastAPI reads it at runtime
 
 router = APIRouter(tags=["team"])
 

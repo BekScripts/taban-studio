@@ -23,6 +23,6 @@ taban-services = { workspace = true }
 
 **Belongs here:** use cases that combine the other packages, such as generating a site, processing an upload, and publishing.
 
-**Does not belong here:** HTTP routes, authentication and wiring (those go in the `solise_digitals` app), raw database or HTTP code (push it down into `taban-data-access` or `taban-api-clients`), and rules that need no I/O (`taban-domain`).
+**Does not belong here:** HTTP routes, authentication and wiring (those go in the `taban_studio` app), raw database or HTTP code (push it down into `taban-data-access` or `taban-api-clients`), and rules that need no I/O (`taban-domain`).
 
-**May depend on:** `taban_data_access`, `taban_api_clients` and `taban_domain`. It must not import the `solise_digitals` app; only the app sits above it.
+**May depend on:** `taban_data_access`, `taban_api_clients` and `taban_domain`. It must not import the `taban_studio` app; only the app sits above it.

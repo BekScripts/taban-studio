@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from solise_digitals.auth.errors import token_invalid, token_missing
+from taban_studio.auth.errors import token_invalid, token_missing
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

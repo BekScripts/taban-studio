@@ -18,7 +18,7 @@ Must not be here: business rules (those go in `taban-domain`), calls to outside 
 
 ## Dependencies
 
-May depend on: `taban_domain` only. It must not import `taban_api_clients` (an independent sibling), `taban_services`, or the `solise_digitals` app.
+May depend on: `taban_domain` only. It must not import `taban_api_clients` (an independent sibling), `taban_services`, or the `taban_studio` app.
 
 `import-linter` enforces this in `make check`. A change to this rule is a
 change to ADR 0004, not a local exception.

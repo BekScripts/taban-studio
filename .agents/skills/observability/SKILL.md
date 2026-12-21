@@ -7,7 +7,7 @@ description: Add logging, error handling, or metrics. Covers structured logging 
 
 ## Structured logging
 
-`structlog` is configured once in `src/solise_digitals/logging.py`. Everywhere else:
+`structlog` is configured once in `src/taban_studio/logging.py`. Everywhere else:
 
 ```python
 import structlog

@@ -2,7 +2,7 @@ from uuid import UUID
 
 import pytest
 
-from solise_digitals.config import Settings, get_settings
+from taban_studio.config import Settings, get_settings
 
 
 @pytest.mark.unit

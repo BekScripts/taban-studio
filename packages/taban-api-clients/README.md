@@ -37,4 +37,4 @@ taban-api-clients = { workspace = true }
 
 **Does not belong here:** decisions about what to call and when (those are workflows in `taban-services`), persistence (`taban-data-access`), and business rules (`taban-domain`).
 
-**May depend on:** `taban_domain` only. It must not import `taban_data_access` (an independent sibling), `taban_services`, or the `solise_digitals` app.
+**May depend on:** `taban_domain` only. It must not import `taban_data_access` (an independent sibling), `taban_services`, or the `taban_studio` app.

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import pytest
 import structlog
 
-from solise_digitals.config import Settings
+from taban_studio.config import Settings
 
 if TYPE_CHECKING:
     from pathlib import Path

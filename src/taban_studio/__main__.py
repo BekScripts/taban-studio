@@ -1,6 +1,6 @@
 """Console entry point.
 
-Wired to the `solise-digitals` script in pyproject.toml. Keep this thin: parse input,
+Wired to the `taban-studio` script in pyproject.toml. Keep this thin: parse input,
 build dependencies, delegate. Business logic belongs in modules, not here.
 """
 
@@ -9,9 +9,9 @@ from __future__ import annotations
 import structlog
 import uvicorn
 
-from solise_digitals.app import create_app
-from solise_digitals.config import get_settings
-from solise_digitals.logging import configure_logging
+from taban_studio.app import create_app
+from taban_studio.config import get_settings
+from taban_studio.logging import configure_logging
 
 
 def main() -> int:

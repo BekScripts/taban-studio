@@ -14,10 +14,10 @@ import structlog
 from fastapi import Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from solise_digitals.auth.bearer import bearer_token
-from solise_digitals.auth.errors import not_team_member, unavailable
-from solise_digitals.state import app_state
 from taban_domain import Teammate
+from taban_studio.auth.bearer import bearer_token
+from taban_studio.auth.errors import not_team_member, unavailable
+from taban_studio.state import app_state
 
 bearer_scheme = HTTPBearer(
     auto_error=False,

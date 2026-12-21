@@ -9,7 +9,7 @@ description: Write, structure, and debug tests. Covers unit vs integration bound
 
 | Code under test | Tests |
 | --- | --- |
-| `src/solise_digitals/` | `tests/unit/`, `tests/integration/` |
+| `src/taban_studio/` | `tests/unit/`, `tests/integration/` |
 | `packages/billing/` | `packages/billing/tests/` |
 
 A member's tests ship with the member. Never test a package from the root

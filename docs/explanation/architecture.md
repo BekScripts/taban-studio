@@ -16,8 +16,8 @@ edits to data, and every client site is rendered by the same section library.
 ```
  Python: repo root, uv workspace           TypeScript: web/, pnpm workspace
 ┌──────────────────────────────────┐      ┌──────────────────────────────────┐
-│ src/solise_digitals  FastAPI app │      │ apps/studio     team app         │
-│ packages/taban-*    four layers │      │ apps/builder    static builder   │
+│ src/taban_studio     FastAPI app │      │ apps/studio     team app         │
+│ packages/taban-*     four layers │      │ apps/builder    static builder   │
 └────────────────┬─────────────────┘      │ packages/*      sections, types  │
                  │ exports                └────────────────▲─────────────────┘
                  ▼                                         │ generated from
@@ -41,16 +41,16 @@ need. Today the Python side has the app and four empty packages, and `web/` has
 ## Python: four layers
 
 ```
-                solise_digitals              routes, auth, wiring (thin)
+                taban_studio                 routes, auth, wiring (thin)
                        │
                        ▼
-                taban_services              use cases: generate, media, publish
+                taban_services               use cases: generate, media, publish
                  │           │
                  ▼           ▼
-   taban_data_access   taban_api_clients   database and storage / Claude API, Netlify
+   taban_data_access    taban_api_clients    database and storage / Claude API, Netlify
                  │           │               (siblings: never import each other)
                  ▼           ▼
-                 taban_domain               site file models, rules, interfaces; no I/O
+                 taban_domain                site file models, rules, interfaces; no I/O
 ```
 
 Imports point down only. The innermost package, `taban_domain`, depends on
@@ -86,7 +86,7 @@ A check that cannot run locally through `make` does not belong in CI.
 
 ## Boundaries that matter
 
-- **Configuration has one door.** `src/solise_digitals/config.py` is the only
+- **Configuration has one door.** `src/taban_studio/config.py` is the only
   reader of the environment; everything else receives a `Settings` object.
 - **A package's public API is its entry point.** That is `__init__.py` in
   Python and `src/index.ts` on the web. Reaching into a submodule from outside

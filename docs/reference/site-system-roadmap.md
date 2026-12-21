@@ -5,9 +5,9 @@ title: Roadmap
 
 # Solise Digitals — roadmap (v0.6)
 
-**Created:** 2026-12-03 · **Owner:** Aziz · **Status:** Phase 0 started. Repo `BekScripts/solise-digitals` initialised by Aziz from `python-template`. Task 0.1 brief (v0.5) issued, waiting on the coding agent's report.
+**Created:** 2026-12-03 · **Owner:** Aziz · **Status:** Phase 0 started. Repo `BekScripts/taban-studio` initialised by Aziz from `python-template`. Task 0.1 brief (v0.5) issued, waiting on the coding agent's report.
 
-The internal site-generation tool, previously called "Studio". Repo and app: `solise-digitals`. This is a separate project from the public Solise website, with its own repo and its own brief. The public site's brief (`claude/CLAUDE.md`) does not apply here.
+The internal site-generation tool, previously called "Studio". Repo and app: `taban-studio`. This is a separate project from the public Solise website, with its own repo and its own brief. The public site's brief (`claude/CLAUDE.md`) does not apply here.
 
 Related docs: `claude/studio-brief.md` (the coding agent's brief) · `claude/python-template-review.md` (review of the template this repo starts from).
 
@@ -41,19 +41,19 @@ An internal tool used only by the Solise team. When we land a client, we enter t
 One repo, built from Aziz's `python-template`. The Python back end sits at the root; the front end lives in `web/`. The two share no source code.
 
 ```
-solise-digitals/
+taban-studio/
 ├── AGENTS.md  CLAUDE.md  README.md  Makefile  pyproject.toml  uv.lock
 ├── .agents/skills/               every skill, one copy
 ├── docs/                         mkdocs site, plus adr/
 ├── contracts/                    GENERATED: site file JSON Schema, API OpenAPI spec
 │
-├── src/solise_digitals/          the back end deployable: FastAPI app. Thin.
+├── src/taban_studio/             the back end deployable: FastAPI app. Thin.
 ├── tests/
 ├── packages/
-│   ├── taban-domain/            site file format, business rules, interfaces. No I/O.
-│   ├── taban-data-access/       database repositories, migrations, file storage
-│   ├── taban-api-clients/       Claude API, Netlify
-│   └── taban-services/          generation, media, build and publish workflows
+│   ├── taban-domain/             site file format, business rules, interfaces. No I/O.
+│   ├── taban-data-access/        database repositories, migrations, file storage
+│   ├── taban-api-clients/        Claude API, Netlify
+│   └── taban-services/           generation, media, build and publish workflows
 │
 └── web/                          the front end. One pnpm workspace.
     ├── apps/
@@ -68,7 +68,7 @@ solise-digitals/
 ```
 
 **Principles**
-- **Four Python packages, fixed layers.** `solise_digitals` → `taban-services` → `taban-data-access` and `taban-api-clients` (independent siblings) → `taban-domain`. Enforced by `import-linter` from task 0.1.
+- **Four Python packages, fixed layers.** `taban_studio` → `taban-services` → `taban-data-access` and `taban-api-clients` (independent siblings) → `taban-domain`. Enforced by `import-linter` from task 0.1.
 - **Nothing is created ahead of need.** Web apps and packages are created by the task that first needs them. New Python packages only when a brief says so.
 - **One line between the sides.** Only generated files in `contracts/` cross from back end to front end. `make check` fails if they are stale, so the push hook refuses the push.
 - **Skills grow with the repo.** A task that introduces a new kind of thing ships the skill for adding the next one.

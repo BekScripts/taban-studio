@@ -13,13 +13,13 @@ from uuid import UUID  # noqa: TC003 — pydantic resolves the annotation at run
 import jwt
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
-from solise_digitals.auth.errors import token_expired, token_invalid, unavailable
-from solise_digitals.auth.keys import KeysUnavailableError
+from taban_studio.auth.errors import token_expired, token_invalid, unavailable
+from taban_studio.auth.keys import KeysUnavailableError
 
 if TYPE_CHECKING:
     from jwt.algorithms import AllowedPublicKeys
 
-    from solise_digitals.auth.keys import KeyStore
+    from taban_studio.auth.keys import KeyStore
 
 ALLOWED_ALGORITHMS = frozenset({"ES256", "RS256"})
 """The only signing algorithms accepted. Never `none`, never a shared-secret HMAC."""

@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from fastapi import Request
 
-    from solise_digitals.auth.tokens import TokenVerifier
     from taban_domain import TeamDirectory
+    from taban_studio.auth.tokens import TokenVerifier
 
 
 @dataclass(frozen=True)

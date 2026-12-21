@@ -2,7 +2,7 @@
  * Runs the team app with an API, on this computer only: `make studio` and
  * `make studio-local`.
  *
- * - `make studio`: the API (`uv run solise-digitals`, which reads the root
+ * - `make studio`: the API (`uv run taban-studio`, which reads the root
  *   `.env`) and `next dev` (which reads `web/apps/studio/.env.local`), for
  *   work against a real Supabase project.
  * - `make studio-local` (`--local`): `scripts/serve_test_api.py`, which runs
@@ -252,7 +252,7 @@ async function main(argv: readonly string[]): Promise<number> {
     stack = started.stack;
     api = started.child;
   } else {
-    api = spawn("uv", ["run", "--quiet", "solise-digitals"], {
+    api = spawn("uv", ["run", "--quiet", "taban-studio"], {
       cwd: ROOT,
       // Whatever the root .env says, the API binds to loopback.
       env: { ...process.env, API_HOST: HOST },

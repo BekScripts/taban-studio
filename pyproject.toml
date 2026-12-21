@@ -1,13 +1,13 @@
 # ============================================================================
 # Root project + uv workspace.
 #
-# The root is a real package (src/solise_digitals) AND the workspace root. Shared libraries
+# The root is a real package (src/taban_studio) AND the workspace root. Shared libraries
 # live in packages/* and are registered below as workspace members, so they
 # resolve from source with a single shared uv.lock and one virtualenv.
 # ============================================================================
 
 [project]
-name = "solise-digitals"
+name = "taban-studio"
 version = "0.1.0"
 description = "Internal Solise tool that generates, adjusts, and publishes websites for local service businesses."
 readme = "README.md"
@@ -34,7 +34,7 @@ dependencies = [
 
 [project.scripts]
 # Console entry point.
-solise-digitals = "solise_digitals.__main__:main"
+taban-studio = "taban_studio.__main__:main"
 
 # ----------------------------------------------------------------------------
 # Workspace
@@ -89,7 +89,7 @@ requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "solise_digitals"
+module-name = "taban_studio"
 module-root = "src"
 
 # ----------------------------------------------------------------------------
@@ -137,7 +137,7 @@ convention = "google"
 [tool.ruff.lint.isort]
 # Add each package's import name here.
 known-first-party = [
-    "solise_digitals",
+    "taban_studio",
     "taban_domain",
     "taban_data_access",
     "taban_api_clients",
@@ -156,7 +156,7 @@ docstring-code-format = true
 
 [tool.importlinter]
 root_packages = [
-    "solise_digitals",
+    "taban_studio",
     "taban_services",
     "taban_data_access",
     "taban_api_clients",
@@ -167,7 +167,7 @@ root_packages = [
 name = "Packages follow the layers"
 type = "layers"
 layers = [
-    "solise_digitals",
+    "taban_studio",
     "taban_services",
     "taban_data_access | taban_api_clients",
     "taban_domain",
@@ -182,7 +182,7 @@ source_modules = [
     "taban_api_clients",
     "taban_domain",
 ]
-forbidden_modules = ["solise_digitals"]
+forbidden_modules = ["taban_studio"]
 
 # Routes reach clients and repositories only through what app.py builds and
 # stores in AppState, so only the composition root may import the adapters.
@@ -190,11 +190,11 @@ forbidden_modules = ["solise_digitals"]
 [[tool.importlinter.contracts]]
 name = "Only the composition root imports adapters"
 type = "forbidden"
-source_modules = ["solise_digitals"]
+source_modules = ["taban_studio"]
 forbidden_modules = ["taban_data_access", "taban_api_clients"]
 ignore_imports = [
-    "solise_digitals.app -> taban_data_access",
-    "solise_digitals.app -> taban_api_clients",
+    "taban_studio.app -> taban_data_access",
+    "taban_studio.app -> taban_api_clients",
 ]
 allow_indirect_imports = true
 
