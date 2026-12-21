@@ -15,7 +15,8 @@
  * Every process listens on 127.0.0.1 only: `next dev` and the API are told
  * to, whatever the `.env` files say. Once the team app answers, and every
  * five seconds after, every socket of every process started here is checked
- * with `lsof`. One that listens beyond loopback stops everything.
+ * with `lsof`. One that listens beyond loopback stops everything, and so does
+ * a port this launcher started that `lsof` can't see: the check fails closed.
  *
  * Ctrl-C stops everything. With `--check` (`make check-studio-local`), it
  * starts as `--local` does, signs in over HTTP, checks that nothing listens
@@ -38,13 +39,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 import {
+  guard,
   isLoopback,
   listeners,
+  portOf,
   processTable,
   processTree,
   stillRunning,
 } from "./loopback.ts";
-import type { Listener, Process } from "./loopback.ts";
 import { APP_DIR, NEXT, ROOT, startTestStack } from "./test-stack.ts";
 import type { Stack } from "./test-stack.ts";
 
@@ -117,25 +119,6 @@ async function pageAnswers(
     await sleep(250);
   }
   return false;
-}
-
-function portOf(address: string): number {
-  return Number(address.slice(address.lastIndexOf(":") + 1));
-}
-
-function describe(
-  found: readonly Listener[],
-  tree: readonly Process[],
-): string {
-  const lines = found.map((listener) => {
-    const command =
-      tree.find((process) => process.pid === listener.pid)?.command ?? "?";
-    return `  pid ${String(listener.pid)} (${command}): ${listener.protocol} ${listener.address}`;
-  });
-  return [
-    "stopping: these listen beyond 127.0.0.1, where the local network could reach them:",
-    ...lines,
-  ].join("\n");
 }
 
 function welcome(local: Stack | undefined, origin: string): string {
@@ -303,25 +286,35 @@ async function main(argv: readonly string[]): Promise<number> {
     if (check) console.error(nextLog);
     return stop(1, "the team app didn't start; see above.");
   }
-  if (!local) {
+  // The ports this launcher started: `lsof` must show every one of them.
+  const expected = [port];
+  if (stack !== undefined) {
+    expected.push(
+      portOf(new URL(stack.base_url).host),
+      portOf(new URL(stack.supabase_url).host),
+    );
+  } else {
     // The API's port is in the root .env: wait until `uv`, or the Python it
-    // starts, listens on something.
-    const apiListens = async (): Promise<boolean> => {
+    // starts, listens on something, and expect those ports from then on.
+    const apiPorts = async (): Promise<number[]> => {
       const pids = new Set([
         api.pid,
         ...(await processTree(api.pid ?? -1)).map((started) => started.pid),
       ]);
-      return (await listeners(process.pid)).some((found) =>
-        pids.has(found.pid),
-      );
+      return (await listeners(process.pid))
+        .filter((found) => pids.has(found.pid))
+        .map((found) => portOf(found.address));
     };
     const deadline = Date.now() + 60_000;
-    while (!(await apiListens())) {
+    let seen = await apiPorts();
+    while (seen.length === 0) {
       if (stopped() || Date.now() > deadline) {
         return stop(1, "the API didn't start listening; see above.");
       }
       await sleep(250);
+      seen = await apiPorts();
     }
+    expected.push(...seen);
   }
 
   if (check && stack !== undefined) {
@@ -330,13 +323,12 @@ async function main(argv: readonly string[]): Promise<number> {
     });
   }
 
-  const beyond = async (): Promise<string | undefined> => {
-    const found = await listeners(process.pid);
-    const outside = found.filter((listener) => !isLoopback(listener.address));
-    return outside.length === 0
-      ? undefined
-      : describe(outside, await processTree(process.pid));
-  };
+  const beyond = async (): Promise<string | undefined> =>
+    guard(
+      await listeners(process.pid),
+      expected,
+      await processTree(process.pid),
+    );
   const first = await beyond().catch((error: unknown) => String(error));
   if (first !== undefined) return stop(1, first);
   console.log(welcome(stack, origin));
