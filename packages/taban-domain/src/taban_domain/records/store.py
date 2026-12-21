@@ -1,0 +1,236 @@
+"""How records are stored: the protocols `taban-data-access` implements, and their errors.
+
+Work happens in a transaction. `Store.transaction()` opens one and gives a
+`Transaction`, whose repositories all act inside it: everything done through
+them commits together when the block ends, or not at all if it raises. A
+change and its activity entry are always written in the same transaction.
+
+Every repository method is async. None of them caches anything.
+"""
+
+from collections.abc import Collection, Mapping
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from typing import Literal, Protocol
+from uuid import UUID
+
+from pydantic import JsonValue
+
+from taban_domain.records.activity import ActivityEntry, NewActivity
+from taban_domain.records.assets import AssetRecord, NewAsset
+from taban_domain.records.clients import Client, ClientStatus, NewClient
+from taban_domain.records.sites import Site, SiteVersionSummary, StoredSiteVersion
+from taban_domain.team import TeamRoster
+
+Lock = Literal["update", "share"]
+"""How to lock a row read inside a transaction: `update` to change it, `share`
+to stop others changing it until the transaction ends."""
+
+
+@dataclass(frozen=True)
+class ResultPage[T]:
+    """One page of a longer list, newest first.
+
+    Attributes:
+        items: The entries on this page.
+        has_more: Whether older entries follow the last one.
+    """
+
+    items: list[T]
+    has_more: bool
+
+
+class StoreError(Exception):
+    """Storing or reading records failed.
+
+    The message never carries a stored value: only ids, the kind of failure,
+    and database error codes.
+    """
+
+
+class StoreUnavailableError(StoreError):
+    """The database can't be reached, or is not configured. Retrying may help."""
+
+
+class ClientNotFoundError(StoreError):
+    """There is no client with that id."""
+
+
+class ClientArchivedError(StoreError):
+    """The client is archived, so nothing may be added to it."""
+
+
+class SiteNotFoundError(StoreError):
+    """There is no site with that id."""
+
+
+class SiteVersionNotFoundError(StoreError):
+    """The site has no version with that id."""
+
+
+class VersionConflictError(StoreError):
+    """The site has moved on since the version a save was based on."""
+
+
+class CursorError(StoreError):
+    """A paging cursor names nothing in this list."""
+
+
+class StorageKeyTakenError(StoreError):
+    """Another asset already uses that storage key."""
+
+
+class UnreadableSiteVersionError(StoreError):
+    """A stored site file could not be read: a migration bug, never the caller's fault."""
+
+
+class ClientRepository(Protocol):
+    """Clients."""
+
+    async def add(self, client: NewClient) -> Client:
+        """Store a new client and return it."""
+        ...
+
+    async def get(self, client_id: UUID, *, lock: Lock | None = None) -> Client | None:
+        """Return the client, or None. `lock` locks its row until the transaction ends."""
+        ...
+
+    async def list_by_status(self, statuses: Collection[ClientStatus]) -> list[Client]:
+        """Return every client with one of these statuses, newest first."""
+        ...
+
+    async def set_status(self, client_id: UUID, status: ClientStatus) -> Client:
+        """Change the client's status and return it. Raises `ClientNotFoundError`."""
+        ...
+
+
+class SiteRepository(Protocol):
+    """Sites."""
+
+    async def add(self, client_id: UUID, name: str) -> Site:
+        """Store a new site, with no version yet, and return it."""
+        ...
+
+    async def get(self, site_id: UUID, *, lock: Lock | None = None) -> Site | None:
+        """Return the site, or None. `lock` locks its row until the transaction ends."""
+        ...
+
+    async def list_for_client(self, client_id: UUID) -> list[Site]:
+        """Return the client's sites, oldest first."""
+        ...
+
+    async def set_current_version(self, site_id: UUID, version_id: UUID) -> Site:
+        """Point the site at one of its versions and return it."""
+        ...
+
+
+class SiteVersionRepository(Protocol):
+    """Saved versions of site files. They are added, never changed."""
+
+    async def add(
+        self,
+        site_id: UUID,
+        *,
+        number: int,
+        site_file: Mapping[str, JsonValue],
+        schema_version: int,
+        note: str | None,
+        saved_by: UUID,
+    ) -> StoredSiteVersion:
+        """Store a version and return it."""
+        ...
+
+    async def get(self, site_id: UUID, version_id: UUID) -> StoredSiteVersion | None:
+        """Return the site's version, or None, also when it belongs to another site."""
+        ...
+
+    async def latest_number(self, site_id: UUID) -> int:
+        """Return the highest version number the site has, or 0."""
+        ...
+
+    async def list_for_site(
+        self, site_id: UUID, *, limit: int, before: int | None = None
+    ) -> ResultPage[SiteVersionSummary]:
+        """Return the site's versions, newest first, numbered below `before` if given."""
+        ...
+
+
+class AssetRepository(Protocol):
+    """Asset records."""
+
+    async def add(self, asset: NewAsset, *, created_by: UUID) -> AssetRecord:
+        """Store an asset record and return it. Raises `StorageKeyTakenError`."""
+        ...
+
+    async def list_for_client(self, client_id: UUID) -> list[AssetRecord]:
+        """Return the client's asset records, oldest first."""
+        ...
+
+
+class ActivityLog(Protocol):
+    """The activity log. Entries are added, never changed."""
+
+    async def record(self, entry: NewActivity) -> ActivityEntry:
+        """Store an entry and return it."""
+        ...
+
+    async def list_for_client(
+        self, client_id: UUID, *, limit: int, before: UUID | None = None
+    ) -> ResultPage[ActivityEntry]:
+        """Return the client's entries, newest first.
+
+        Args:
+            client_id: The client.
+            limit: The most entries to return.
+            before: Return only entries older than this one.
+
+        Raises:
+            CursorError: `before` names no entry of this client's.
+        """
+        ...
+
+
+class Transaction(Protocol):
+    """The repositories, all acting inside one database transaction."""
+
+    @property
+    def clients(self) -> ClientRepository:
+        """Clients."""
+        ...
+
+    @property
+    def sites(self) -> SiteRepository:
+        """Sites."""
+        ...
+
+    @property
+    def versions(self) -> SiteVersionRepository:
+        """Saved site file versions."""
+        ...
+
+    @property
+    def assets(self) -> AssetRepository:
+        """Asset records."""
+        ...
+
+    @property
+    def activity(self) -> ActivityLog:
+        """The activity log."""
+        ...
+
+    @property
+    def team(self) -> TeamRoster:
+        """The team list."""
+        ...
+
+
+class Store(Protocol):
+    """Where records are kept."""
+
+    def transaction(self) -> AbstractAsyncContextManager[Transaction]:
+        """Open a transaction. It commits when the block ends and rolls back if it raises.
+
+        Raises:
+            StoreUnavailableError: The database can't be reached.
+        """
+        ...

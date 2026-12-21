@@ -1,0 +1,114 @@
+"""The activity log: one entry for every change, written with the change.
+
+Build an entry with one of the constructors below, never field by field: each
+kind carries exactly the ids it needs, and the model refuses anything else.
+"""
+
+from datetime import datetime
+from typing import Literal, Self
+from uuid import UUID
+
+from pydantic import model_validator
+
+from taban_domain.records._base import RecordModel
+
+ActivityKind = Literal[
+    "client.created",
+    "client.archived",
+    "site.created",
+    "site_version.saved",
+    "team.member_added",
+    "team.member_removed",
+]
+"""What changed. A new kind of change adds a member here and a constructor below."""
+
+_SUBJECTS: dict[ActivityKind, frozenset[str]] = {
+    "client.created": frozenset({"client_id"}),
+    "client.archived": frozenset({"client_id"}),
+    "site.created": frozenset({"client_id", "site_id"}),
+    "site_version.saved": frozenset({"client_id", "site_id", "version_id"}),
+    "team.member_added": frozenset({"member_id"}),
+    "team.member_removed": frozenset({"member_id"}),
+}
+_SUBJECT_FIELDS = ("client_id", "site_id", "version_id", "member_id")
+
+
+class NewActivity(RecordModel):
+    """A change to record.
+
+    Attributes:
+        kind: What changed.
+        actor_id: The team member who made the change. None only for a team
+            change made from the command line, where nobody is signed in.
+        client_id: The client changed, or the client of the site changed.
+        site_id: The site changed, or the site of the version saved.
+        version_id: The version saved.
+        member_id: The team member added or removed.
+    """
+
+    kind: ActivityKind
+    actor_id: UUID | None
+    client_id: UUID | None = None
+    site_id: UUID | None = None
+    version_id: UUID | None = None
+    member_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _subjects_match_kind(self) -> Self:
+        wanted = _SUBJECTS[self.kind]
+        given = {name for name in _SUBJECT_FIELDS if getattr(self, name) is not None}
+        if given != wanted:
+            raise ValueError(f"{self.kind} needs exactly {', '.join(sorted(wanted))}")
+        if self.actor_id is None and not self.kind.startswith("team."):
+            raise ValueError(f"{self.kind} needs the team member who made the change")
+        return self
+
+
+class ActivityEntry(NewActivity):
+    """A stored activity entry.
+
+    Attributes:
+        id: The entry's id.
+        occurred_at: When the change was made: the time of its transaction.
+    """
+
+    id: UUID
+    occurred_at: datetime
+
+
+def client_created(*, actor_id: UUID, client_id: UUID) -> NewActivity:
+    """Record that a client was added."""
+    return NewActivity(kind="client.created", actor_id=actor_id, client_id=client_id)
+
+
+def client_archived(*, actor_id: UUID, client_id: UUID) -> NewActivity:
+    """Record that a client was archived."""
+    return NewActivity(kind="client.archived", actor_id=actor_id, client_id=client_id)
+
+
+def site_created(*, actor_id: UUID, client_id: UUID, site_id: UUID) -> NewActivity:
+    """Record that a site was added to a client."""
+    return NewActivity(kind="site.created", actor_id=actor_id, client_id=client_id, site_id=site_id)
+
+
+def site_version_saved(
+    *, actor_id: UUID, client_id: UUID, site_id: UUID, version_id: UUID
+) -> NewActivity:
+    """Record that a version of a site file was saved."""
+    return NewActivity(
+        kind="site_version.saved",
+        actor_id=actor_id,
+        client_id=client_id,
+        site_id=site_id,
+        version_id=version_id,
+    )
+
+
+def member_added(*, actor_id: UUID | None, member_id: UUID) -> NewActivity:
+    """Record that someone was added to the team, or their role changed."""
+    return NewActivity(kind="team.member_added", actor_id=actor_id, member_id=member_id)
+
+
+def member_removed(*, actor_id: UUID | None, member_id: UUID) -> NewActivity:
+    """Record that someone was removed from the team."""
+    return NewActivity(kind="team.member_removed", actor_id=actor_id, member_id=member_id)
