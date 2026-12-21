@@ -592,10 +592,15 @@ def _serve(arguments: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             stopped = threading.Event()
+            # make studio stops its children with SIGTERM: shut down cleanly.
+            signal.signal(signal.SIGTERM, lambda *_: stopped.set())
             if not sys.stdin.isatty():
 
                 def stop_when_stdin_closes() -> None:
-                    sys.stdin.buffer.read()
+                    # The raw descriptor, not sys.stdin: a thread still blocked
+                    # in a buffered read when Python exits makes it abort.
+                    while os.read(0, 65536):
+                        pass
                     stopped.set()
 
                 threading.Thread(target=stop_when_stdin_closes, daemon=True).start()

@@ -2,9 +2,10 @@
  * Runs the team app with an API, on this computer only: `make studio` and
  * `make studio-local`.
  *
- * - `make studio`: the API (`uv run taban-studio`, which reads the root
- *   `.env`) and `next dev` (which reads `web/apps/studio/.env.local`), for
- *   work against a real Supabase project.
+ * - `make studio`: the development database (`scripts/local_postgres.py
+ *   serve`, data in `.local/postgres/`), then the API (`uv run taban-studio`,
+ *   which reads the root `.env`) and `next dev` (which reads
+ *   `web/apps/studio/.env.local`), for work against a real Supabase project.
  * - `make studio-local` (`--local`): `scripts/serve_test_api.py`, which runs
  *   the test API and the fake Supabase Auth, and `next dev` pointed at them,
  *   with fictional accounts. It needs no `.env` value and uses none: the test
@@ -47,6 +48,7 @@ import {
   processTree,
   stillRunning,
 } from "./loopback.ts";
+import { startDevDatabase } from "./dev-database.ts";
 import { APP_DIR, NEXT, ROOT, startTestStack } from "./test-stack.ts";
 import type { Stack } from "./test-stack.ts";
 
@@ -125,11 +127,12 @@ function welcome(local: Stack | undefined, origin: string): string {
   if (local === undefined) {
     return [
       "",
-      "studio: the API and the team app are running, on 127.0.0.1 only.",
+      "studio: the database, the API and the team app are running, on 127.0.0.1 only.",
       "",
       "  Open the address in STUDIO_ORIGIN (web/apps/studio/.env.local), exactly.",
       `  The team app is on ${origin}.`,
-      "  Ctrl-C stops both.",
+      "  Add yourself to the team with make team-add if you haven't yet.",
+      "  Ctrl-C stops all three; the database keeps its data in .local/postgres.",
       "",
     ].join("\n");
   }
@@ -229,12 +232,21 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   let stack: Stack | undefined;
+  let databasePort: number | undefined;
   let api: ChildProcess;
   if (local) {
     const started = await startTestStack(check ? "ignore" : "inherit");
     stack = started.stack;
     api = started.child;
   } else {
+    // The database first: the API checks it before it starts serving.
+    try {
+      const started = await startDevDatabase();
+      children.push(started.child);
+      databasePort = started.database.database_port;
+    } catch (error) {
+      return stop(1, error instanceof Error ? error.message : String(error));
+    }
     api = spawn("uv", ["run", "--quiet", "taban-studio"], {
       cwd: ROOT,
       // Whatever the root .env says, the API binds to loopback.
@@ -288,6 +300,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   // The ports this launcher started: `lsof` must show every one of them.
   const expected = [port];
+  if (databasePort !== undefined) expected.push(databasePort);
   if (stack !== undefined) {
     expected.push(
       portOf(new URL(stack.base_url).host),

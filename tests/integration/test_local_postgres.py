@@ -184,3 +184,20 @@ def test_the_development_server_keeps_its_data_between_runs(tmp_path: Path) -> N
 
     assert count == (1,)
     assert ((tmp_path / "pg" / "superuser-password").stat().st_mode & 0o777) == 0o600
+
+
+def test_the_development_server_stops_cleanly_on_sigterm(tmp_path: Path) -> None:
+    run = _serve(tmp_path / "pg", free_port(), "app-password-for-the-test")
+    assert run.stdout is not None
+    run.stdout.readline()
+    postmaster = int((tmp_path / "pg" / "data" / "postmaster.pid").read_text().split()[0])
+
+    run.send_signal(signal.SIGTERM)
+    code = run.wait(30)
+    run.stdout.close()
+    assert run.stdin is not None
+    run.stdin.close()
+
+    assert code == 0
+    assert _wait_until_gone(postmaster)
+    assert not (tmp_path / "pg" / "data" / "postmaster.pid").exists()
