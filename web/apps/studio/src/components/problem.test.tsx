@@ -35,7 +35,7 @@ describe("Problem", () => {
       <Problem failure={{ kind: "api-unreachable" }} retry="/" />,
     );
 
-    expect(html).toContain("The Solise API isn&#x27;t reachable");
+    expect(html).toContain("The Taban Studio API isn&#x27;t reachable");
   });
 
   it("never renders an outside address as the retry link", () => {

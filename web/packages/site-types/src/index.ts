@@ -1,5 +1,5 @@
 /**
- * TypeScript types for the Solise Digitals site file, and the theme catalogue.
+ * TypeScript types for the Taban Studio site file, and the theme catalogue.
  *
  * Generated from `contracts/site-file.schema.json`, `contracts/themes.json` and
  * `contracts/theme-tokens.schema.json`, which are exported from the Pydantic

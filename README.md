@@ -1,9 +1,9 @@
 # taban-studio
 
-> Internal Solise tool that generates, adjusts, and publishes websites for local service businesses.
+> Internal Taban Digital tool that generates, adjusts, and publishes websites for local service businesses.
 
-The Solise team enters a client's details and media, Solise Digitals generates a
-complete website, the team adjusts it, and Solise Digitals publishes it to the
+The Taban Digital team enters a client's details and media, Taban Studio generates a
+complete website, the team adjusts it, and Taban Studio publishes it to the
 client's domain. Clients never log in.
 
 A Python back end (FastAPI, at the repo root) and a TypeScript front end (a pnpm

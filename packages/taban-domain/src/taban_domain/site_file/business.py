@@ -131,7 +131,7 @@ class Business(SiteModel):
     order_url: Fillable[HttpsUrl] | None = Field(
         default=None,
         description="An absolute https:// URL for the business's own online ordering page "
-        "(an ordering or delivery provider). Never anything Solise Digitals hosts. Required "
+        "(an ordering or delivery provider). Never anything Taban Studio hosts. Required "
         "when the primary action is order.",
     )
     maps_url: HttpsUrl | None = Field(

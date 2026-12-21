@@ -67,7 +67,7 @@ def not_team_member() -> AuthError:
     return AuthError(
         ErrorCode.AUTH_NOT_TEAM_MEMBER,
         HTTPStatus.FORBIDDEN,
-        "This account is not on the Solise team.",
+        "This account is not on the Taban Digital team.",
         reason="not_on_team",
         log_level="warning",
     )

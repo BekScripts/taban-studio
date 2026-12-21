@@ -1,6 +1,6 @@
 ---
 name: api-endpoint
-description: Add or change a route in the Solise Digitals API (src/taban_studio). Covers where a route goes, the sign-in default and the one public route, request and response models, reaching services through AppState, errors as ApiError with an ErrorCode, unique operation ids, tests with tests/auth_kit.py, and regenerating contracts/openapi.json and @taban/api-client. Use whenever the task mentions an endpoint, a route, an API call, FastAPI, the OpenAPI spec, an error code, or @taban/api-client.
+description: Add or change a route in the Taban Studio API (src/taban_studio). Covers where a route goes, the sign-in default and the one public route, request and response models, reaching services through AppState, errors as ApiError with an ErrorCode, unique operation ids, tests with tests/auth_kit.py, and regenerating contracts/openapi.json and @taban/api-client. Use whenever the task mentions an endpoint, a route, an API call, FastAPI, the OpenAPI spec, an error code, or @taban/api-client.
 ---
 
 # API endpoints

@@ -1,6 +1,6 @@
 # taban-api-clients
 
-Thin clients for the outside HTTP services Solise Digitals calls.
+Thin clients for the outside HTTP services Taban Studio calls.
 
 ## Use
 

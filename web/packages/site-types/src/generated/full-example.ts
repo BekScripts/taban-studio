@@ -13,7 +13,7 @@ export const fullExample: SiteFile = {
     serves: "both",
     tagline: "Leaks fixed, drains cleared, no fuss.",
     about:
-      "A fictional plumbing business used to test the Solise Digitals site file. Every fact here is invented.",
+      "A fictional plumbing business used to test the Taban Studio site file. Every fact here is invented.",
     phone: "+15555550142",
     lead_email: "leads@example.com",
     address: {

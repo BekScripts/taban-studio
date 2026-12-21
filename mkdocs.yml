@@ -1,5 +1,5 @@
 site_name: taban-studio
-site_description: "Internal Solise tool that generates, adjusts, and publishes websites for local service businesses."
+site_description: "Internal Taban Digital tool that generates, adjusts, and publishes websites for local service businesses."
 
 theme:
   name: material

@@ -1,6 +1,6 @@
-"""Who is on the Solise team, and the interface that answers it.
+"""Who is on the Taban Digital team, and the interface that answers it.
 
-Only team members may use Solise Digitals. Signing in is Supabase's job; this
+Only team members may use Taban Studio. Signing in is Supabase's job; this
 module says what a team member is and declares `TeamDirectory`, the question
 the API asks after a sign-in token has been verified: is this user on the
 team, and in what role? Implementations live in `taban-data-access`.
@@ -16,7 +16,7 @@ TeamRole = Literal["admin", "member"]
 
 
 class Teammate(BaseModel):
-    """A signed-in member of the Solise team.
+    """A signed-in member of the Taban Digital team.
 
     Not to be confused with the site file's `TeamMember`, a person on a client's
     team page.

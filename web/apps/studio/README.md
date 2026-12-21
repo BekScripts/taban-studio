@@ -1,6 +1,6 @@
 # @taban/studio
 
-The team app: where the Solise team signs in, and later creates clients and
+The team app: where the Taban Digital team signs in, and later creates clients and
 shapes their sites. A Next.js 16 app (App Router), rendered on the server.
 
 ## How it works

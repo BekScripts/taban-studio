@@ -105,8 +105,8 @@ def _read_version(data: Mapping[str, object], current: int) -> int:
         raise _version_error(f"schema_version must be a whole number, not {version!r}.")
     if version > current:
         raise _version_error(
-            f"schema_version {version} is newer than this version of Solise Digitals "
-            f"understands (up to {current}). Update Solise Digitals before opening this file."
+            f"schema_version {version} is newer than this version of Taban Studio "
+            f"understands (up to {current}). Update Taban Studio before opening this file."
         )
     if version < OLDEST_SCHEMA_VERSION:
         raise _version_error(

@@ -64,11 +64,11 @@ next one. The skill is written from what the task learned, in the same PR.
 
 ## Project
 
-Solise Digitals is an internal tool for the Solise team, which builds websites
+Taban Studio is an internal tool for the Taban Digital team, which builds websites
 for local service businesses. When the team lands a client, they enter the
-client's details, photos, videos, and reference material; Solise Digitals
-generates a complete website, the team adjusts it, and Solise Digitals publishes
-it to the client's domain. Only the Solise team uses it — clients never log in.
+client's details, photos, videos, and reference material; Taban Studio
+generates a complete website, the team adjusts it, and Taban Studio publishes
+it to the client's domain. Only the Taban Digital team uses it — clients never log in.
 
 The plan of record is the [roadmap](docs/reference/site-system-roadmap.md).
 

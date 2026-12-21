@@ -22,7 +22,7 @@ from taban_studio.state import app_state
 bearer_scheme = HTTPBearer(
     auto_error=False,
     scheme_name="bearerAuth",
-    description="A Supabase access token for a member of the Solise team.",
+    description="A Supabase access token for a member of the Taban Digital team.",
 )
 """Declares the bearer scheme in the OpenAPI spec. The header is read by `bearer_token`."""
 

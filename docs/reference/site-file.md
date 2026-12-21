@@ -125,7 +125,7 @@ The business the site is for.
 | `service_areas` | list of text, 1 to 80 characters | no | each item | Places the business serves, by name. At least one when it serves on_site or both; optional, and not shown, when it serves at_location. |
 | `hours` | [OpeningHours](#openinghours) | yes | yes | Opening hours. |
 | `booking_url` | text, matching `^https://\S+$`, at most 2048 characters | no | yes | An absolute https:// URL for online booking. Required when the primary action is booking or any page has a booking section. |
-| `order_url` | text, matching `^https://\S+$`, at most 2048 characters | no | yes | An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Solise Digitals hosts. Required when the primary action is order. |
+| `order_url` | text, matching `^https://\S+$`, at most 2048 characters | no | yes | An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Taban Studio hosts. Required when the primary action is order. |
 | `maps_url` | text, matching `^https://\S+$`, at most 2048 characters | no | no | A link to the business on a map, used for 'Get directions' instead of a maps search built from the address. |
 | `social` | [SocialLinks](#sociallinks) | no | no | Links to the business's other profiles. |
 

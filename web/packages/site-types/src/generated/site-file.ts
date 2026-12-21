@@ -75,7 +75,7 @@ export interface Business {
    */
   name: string;
   /**
-   * An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Solise Digitals hosts. Required when the primary action is order.
+   * An absolute https:// URL for the business's own online ordering page (an ordering or delivery provider). Never anything Taban Studio hosts. Required when the primary action is order.
    */
   order_url?: (string | Placeholder) | null;
   /**

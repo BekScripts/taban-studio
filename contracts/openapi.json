@@ -146,15 +146,15 @@
     },
     "securitySchemes": {
       "bearerAuth": {
-        "description": "A Supabase access token for a member of the Solise team.",
+        "description": "A Supabase access token for a member of the Taban Digital team.",
         "scheme": "bearer",
         "type": "http"
       }
     }
   },
   "info": {
-    "description": "The back end of the Solise team app.",
-    "title": "Solise Digitals API",
+    "description": "The back end of the Taban Digital team app.",
+    "title": "Taban Studio API",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",

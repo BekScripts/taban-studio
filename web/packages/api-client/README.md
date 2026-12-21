@@ -1,6 +1,6 @@
 # @taban/api-client
 
-A typed client for the Solise Digitals API. **Generated: never edit
+A typed client for the Taban Studio API. **Generated: never edit
 `src/generated/` by hand.**
 
 ```ts

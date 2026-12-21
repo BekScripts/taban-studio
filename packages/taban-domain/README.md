@@ -1,6 +1,6 @@
 # taban-domain
 
-The Solise Digitals site file format and business rules, with no I/O.
+The Taban Studio site file format and business rules, with no I/O.
 
 ## Use
 

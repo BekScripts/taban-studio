@@ -1,5 +1,5 @@
 /**
- * A typed client for the Solise Digitals API.
+ * A typed client for the Taban Studio API.
  *
  * The types in `src/generated/` are generated from `contracts/openapi.json`,
  * which is exported from the FastAPI app. Never edit them by hand: change the

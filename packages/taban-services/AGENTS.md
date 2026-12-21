@@ -1,6 +1,6 @@
 # taban-services
 
-Solise Digitals use cases that combine the domain, persistence, and outside clients.
+Taban Studio use cases that combine the domain, persistence, and outside clients.
 
 Agents working in this directory follow the repository-wide AGENTS.md plus the
 `python-package` skill.

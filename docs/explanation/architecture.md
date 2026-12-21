@@ -5,7 +5,7 @@ title: Architecture
 
 # Architecture
 
-Solise Digitals turns a client's intake material into a structured **site
+Taban Studio turns a client's intake material into a structured **site
 file**, lets the team shape it, and publishes it as a static website. Every part
 of the system reads or writes that one file. The AI never writes per-client
 website code, so a theme switch, a layout change and a regeneration are all

@@ -50,7 +50,7 @@ const PROTECTED = [
   /You(&#x27;|')re signed in/,
   /home-title/,
   /e2e-(member|admin|stranger)@taban\.example/,
-  /isn(&#x27;|')t on the Solise team/,
+  /isn(&#x27;|')t on the Taban Digital team/,
 ];
 
 let stack: Stack;
@@ -854,7 +854,9 @@ describe("signing in", () => {
     const page = await call("/not-on-team", { jar });
 
     expect(landed).toEqual(["/ -> 307 /not-on-team"]);
-    expect(await page.text()).toMatch(/isn(&#x27;|')t on the Solise team/);
+    expect(await page.text()).toMatch(
+      /isn(&#x27;|')t on the Taban Digital team/,
+    );
   });
 });
 

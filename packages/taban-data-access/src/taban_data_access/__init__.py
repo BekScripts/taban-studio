@@ -1,4 +1,4 @@
-"""Persistence for Solise Digitals: database repositories, migrations, and file storage.
+"""Persistence for Taban Studio: database repositories, migrations, and file storage.
 
 This module is the package's public API. Consumers import from the package root
 only::

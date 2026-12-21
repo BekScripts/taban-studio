@@ -135,7 +135,7 @@ Admin.
 | --- | --- |
 | A plain page saying the request's origin doesn't match | Open exactly the address in `STUDIO_ORIGIN`. |
 | "That email and password don't match an account." | Check the account in the Supabase dashboard. |
-| "This account isn't on the Solise team" | Put your user id in `TEAM_MEMBERS` in the root `.env`, then restart `make studio`. |
+| "This account isn't on the Taban Digital team" | Put your user id in `TEAM_MEMBERS` in the root `.env`, then restart `make studio`. |
 | "We can't check your sign-in right now" | Check `SUPABASE_URL` in both files, and that you're online. |
 | The team app stops at start-up, naming a setting | Fix that setting in `web/apps/studio/.env.local`. |
 | Port 8000 is already in use | Set `API_PORT` in the root `.env` and the same port in `TABAN_API_URL`. |

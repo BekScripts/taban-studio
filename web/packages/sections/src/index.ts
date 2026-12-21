@@ -1,5 +1,5 @@
 /**
- * The section library for Solise Digitals sites.
+ * The section library for Taban Studio sites.
  *
  * `renderPage` turns one page of a site file into a static HTML document,
  * with no client JavaScript, styled only through the theme's CSS custom

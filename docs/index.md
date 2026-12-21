@@ -5,7 +5,7 @@ title: Overview
 
 # taban-studio
 
-> Internal Solise tool that generates, adjusts, and publishes websites for local service businesses.
+> Internal Taban Digital tool that generates, adjusts, and publishes websites for local service businesses.
 
 ## Getting started
 

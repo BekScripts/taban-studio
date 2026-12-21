@@ -57,7 +57,7 @@ export function unavailablePage(here: string, nonce: string): NextResponse {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Sign-in checks unavailable · Solise Studio</title>
+<title>Sign-in checks unavailable · Taban Studio</title>
 <style nonce="${nonce}">body{font-family:system-ui,sans-serif;margin:0;padding:2rem 1rem;color:#1f2328;background:#fafaf7;line-height:1.5}main{max-width:32rem;margin:0 auto}a{color:#1d4ed8}a:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}</style>
 </head>
 <body>

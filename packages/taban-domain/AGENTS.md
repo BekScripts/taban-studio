@@ -1,6 +1,6 @@
 # taban-domain
 
-The Solise Digitals site file format and business rules, with no I/O.
+The Taban Studio site file format and business rules, with no I/O.
 
 Agents working in this directory follow the repository-wide AGENTS.md plus the
 `python-package` skill.

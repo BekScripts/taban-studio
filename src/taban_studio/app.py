@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from taban_domain import TeamDirectory
     from taban_studio.auth import JwksSource
 
-API_TITLE: Final = "Solise Digitals API"
+API_TITLE: Final = "Taban Studio API"
 
 PUBLIC_PATHS: Final = frozenset({"/health"})
 """The only routes reachable without signing in."""
@@ -63,7 +63,7 @@ def create_app(
     jwks: JwksSource | None = None,
     team: TeamDirectory | None = None,
 ) -> FastAPI:
-    """Build the Solise Digitals API.
+    """Build the Taban Studio API.
 
     The key source and the team can be replaced only through these arguments,
     never through a setting, so no configuration can swap in a test key.
@@ -176,7 +176,7 @@ def _openapi(app: FastAPI) -> dict[str, object]:
             title=app.title,
             version=app.version,
             routes=app.routes,
-            description="The back end of the Solise team app.",
+            description="The back end of the Taban Digital team app.",
         )
         problem_ref = {"$ref": "#/components/schemas/Problem"}
         for path in _dict(spec.get("paths")).values():

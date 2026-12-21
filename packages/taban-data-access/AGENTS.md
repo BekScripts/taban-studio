@@ -1,6 +1,6 @@
 # taban-data-access
 
-Persistence for Solise Digitals: database repositories, migrations, and file storage.
+Persistence for Taban Studio: database repositories, migrations, and file storage.
 
 Agents working in this directory follow the repository-wide AGENTS.md plus the
 `python-package` skill.

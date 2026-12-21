@@ -1,4 +1,4 @@
-"""Solise Digitals use cases that combine the domain, persistence, and outside clients.
+"""Taban Studio use cases that combine the domain, persistence, and outside clients.
 
 This module is the package's public API. Consumers import from the package root
 only::

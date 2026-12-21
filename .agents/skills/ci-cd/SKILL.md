@@ -68,7 +68,7 @@ only the last commit.
 
 Both cancel an older run on the same ref when a newer one starts.
 
-There is no release workflow. Solise Digitals is a private app, not a published
+There is no release workflow. Taban Studio is a private app, not a published
 package, and every distribution carries `Private :: Do Not Upload`.
 
 ## The local/CI contract

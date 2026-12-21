@@ -1,6 +1,6 @@
 # @taban/site-types
 
-TypeScript types for the Solise Digitals site file. **Generated: never edit
+TypeScript types for the Taban Studio site file. **Generated: never edit
 `src/generated/` by hand.**
 
 ```ts

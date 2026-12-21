@@ -1,4 +1,4 @@
-"""Thin clients for the outside HTTP services Solise Digitals calls.
+"""Thin clients for the outside HTTP services Taban Studio calls.
 
 This module is the package's public API. Consumers import from the package root
 only::

@@ -1,6 +1,6 @@
 # taban-api-clients
 
-Thin clients for the outside HTTP services Solise Digitals calls.
+Thin clients for the outside HTTP services Taban Studio calls.
 
 Agents working in this directory follow the repository-wide AGENTS.md plus the
 `python-package` skill.
