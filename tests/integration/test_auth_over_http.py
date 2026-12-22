@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
-from auth_kit import MEMBER_ID, Issuer, auth_settings, bearer
+from auth_kit import MEMBER_ID, FakeTeam, Issuer, auth_settings, bearer
 from taban_api_clients import JWKS_PATH
 from taban_studio.app import create_app
 from taban_studio.config import Settings
@@ -68,7 +68,7 @@ def token_for(server: KeyServer) -> str:
 
 @pytest.mark.integration
 def test_a_team_member_is_let_in_with_keys_fetched_over_http(key_server: KeyServer) -> None:
-    with TestClient(create_app(settings_for(key_server))) as client:
+    with TestClient(create_app(settings_for(key_server), team=FakeTeam())) as client:
         first = client.get("/v1/me", headers=bearer(token_for(key_server)))
         second = client.get("/v1/me", headers=bearer(token_for(key_server)))
 
@@ -82,7 +82,7 @@ def test_a_key_server_that_answers_404_gives_503(key_server: KeyServer) -> None:
     settings = settings_for(key_server)
     broken = settings.model_copy(update={"supabase_url": f"{settings.supabase_url}missing"})
 
-    with TestClient(create_app(broken)) as client:
+    with TestClient(create_app(broken, team=FakeTeam())) as client:
         response = client.get("/v1/me", headers=bearer(token_for(key_server)))
 
     assert (response.status_code, response.json()["code"]) == (503, "auth.unavailable")
@@ -95,7 +95,7 @@ def test_a_key_server_that_is_down_gives_503(key_server: KeyServer) -> None:
     key_server.shutdown()
     key_server.server_close()
 
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings, team=FakeTeam())) as client:
         response = client.get("/v1/me", headers=bearer(token))
 
     assert (response.status_code, response.json()["code"]) == (503, "auth.unavailable")

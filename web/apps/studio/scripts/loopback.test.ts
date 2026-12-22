@@ -1,8 +1,15 @@
+import { spawn } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
   descendants,
+  guard,
   isLoopback,
+  listeners,
   parseListeners,
   stillRunning,
 } from "./loopback.ts";
@@ -117,5 +124,63 @@ describe("isLoopback", () => {
     "127.0.0.1.example:3000",
   ])("refuses %s", (address) => {
     expect(isLoopback(address)).toBe(false);
+  });
+});
+
+describe("guard", () => {
+  const tree = [
+    { pid: 301, command: "python scripts/serve_test_api.py" },
+    { pid: 401, command: "next-server (v16.5.3)" },
+  ];
+  const app = { pid: 401, protocol: "TCP", address: "127.0.0.1:3000" };
+  const api = { pid: 301, protocol: "TCP", address: "127.0.0.1:8000" };
+
+  it("passes when every expected port is seen, on loopback only", () => {
+    expect(guard([app, api], [3000, 8000], tree)).toBeUndefined();
+  });
+
+  it("stops when lsof shows no socket at all", () => {
+    expect(guard([], [3000, 8000], tree)).toMatch(
+      /^stopping: lsof shows no socket at all .*\n.*nothing can be proven/,
+    );
+  });
+
+  it("stops when lsof doesn't show a port the launcher started", () => {
+    expect(guard([app], [3000, 8000], tree)).toMatch(
+      /^stopping: lsof doesn't show port 8000, which this launcher started/,
+    );
+  });
+
+  it("stops when a socket listens beyond loopback, naming its process", () => {
+    const wide = { pid: 301, protocol: "TCP", address: "*:8000" };
+
+    expect(guard([app, wide], [3000, 8000], tree)).toBe(
+      [
+        "stopping: these listen beyond 127.0.0.1, where the local network could reach them:",
+        "  pid 301 (python scripts/serve_test_api.py): TCP *:8000",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("listeners", () => {
+  it("reaches the guard as nothing seen when lsof prints nothing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "taban-lsof-"));
+    const stub = join(dir, "lsof");
+    writeFileSync(stub, "#!/bin/sh\nexit 1\n");
+    chmodSync(stub, 0o755);
+    // listeners() looks only under the root, so give this process a child.
+    const child = spawn("sleep", ["30"], { stdio: "ignore" });
+    try {
+      await new Promise((resolve) => child.once("spawn", resolve));
+
+      const found = await listeners(process.pid, stub);
+
+      expect(found).toEqual([]);
+      expect(guard(found, [3000], [])).toMatch(/no socket at all/);
+    } finally {
+      child.kill("SIGKILL");
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

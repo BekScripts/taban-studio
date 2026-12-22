@@ -1,0 +1,189 @@
+---
+type: reference
+title: Database
+---
+
+# Database
+
+What Taban Studio stores, and the rules the database enforces. The tables are
+declared in `packages/taban-data-access/src/taban_data_access/schema.py` and
+created by the migrations beside it; a test fails if the two disagree. The
+decisions behind them are in [ADR 0022](../adr/0022-data-model-and-database.md);
+how to change them is in the `database-change` skill.
+
+## PostgreSQL 17
+
+PostgreSQL 17, the major version Supabase's self-hosted stack runs
+(`supabase/postgres:17.6.1.136`, December 2026). Nothing runs it in the
+background: every server is a child process of the command that needs it,
+listening on `127.0.0.1` only, with no Unix socket.
+
+| Machine | Install | Found at |
+| --- | --- | --- |
+| Mac | `brew install postgresql@17`. Do not start it as a service | `/opt/homebrew/opt/postgresql@17/bin`, `/usr/local/opt/postgresql@17/bin` |
+| Debian, Ubuntu | set `create_main_cluster = false` in `/etc/postgresql-common/createcluster.conf`, then `postgresql-17` from the PostgreSQL apt repository | `/usr/lib/postgresql/17/bin` |
+| Fedora, RHEL | `postgresql17-server` from the PostgreSQL yum repository | `/usr/pgsql-17/bin` |
+
+`scripts/local_postgres.py` looks in those folders, then on `PATH`, for a
+`postgres` whose `--version` is 17. Without one, the tests that need a
+database fail with the install line; they are never skipped.
+
+| Server | Started by | Data | Passwords |
+| --- | --- | --- | --- |
+| Development | `make db`, `make studio` | `.local/postgres/`, kept | `.env`, `.env.owner`; the superuser's in `.local/postgres/superuser-password` (mode 600) |
+| Throwaway | the tests (once per run), `make studio-local`, `make db-revision` | a new folder `taban-pg-*` in the system's temporary folder, deleted when it stops | random, held in memory only |
+
+Every server: `scram-sha-256` passwords, `pg_hba.conf` allowing only
+`host all all 127.0.0.1/32`, `log_error_verbosity=terse` and
+`log_min_error_statement=panic` (the server's own log never quotes a row or a
+statement). Throwaway servers also run with `fsync=off`.
+
+A test run killed with SIGKILL leaves its throwaway server running. The next
+throwaway server to start stops it and deletes its folder: only a folder named
+`taban-pg-*` whose owning process (pid and start time, in `owner.json`) is
+gone, and only the process its `postmaster.pid` names when that process runs
+from that very folder.
+
+## Roles
+
+| Role | Default name | Owns | May | Used by |
+| --- | --- | --- | --- | --- |
+| superuser | `postgres` | the server | everything | `scripts/local_postgres.py` only, to create the other two and the database |
+| owner | `taban_owner` | the database, schema `taban`, every table, index and function in it | run migrations | `make db-migrate`, `make db-revision`, `make db` |
+| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `activity`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
+
+`PUBLIC` has no privileges on the database, on `taban` or on `public`. The
+app role has no `DELETE` or `TRUNCATE` anywhere and cannot create anything.
+
+At startup the API refuses to run if its role is a superuser, has
+`CREATEROLE`, `CREATEDB` or `BYPASSRLS`, owns or is a member of a role that
+owns anything in `taban` (a member can `SET ROLE` even without inheriting),
+can `DELETE` or `TRUNCATE` any table in `taban`, or can `UPDATE` an
+append-only table; or if the schema is not at the newest migration.
+
+## Tables
+
+Every table is in schema `taban`. Ids are `uuid` with default
+`gen_random_uuid()`. Times are `timestamptz` with default `now()`: the
+transaction's time, so a change and its activity entry carry the same time.
+No foreign key cascades.
+
+### `team_members`
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `user_id` | uuid | primary key; the Supabase user id |
+| `email` | text | not null; lower case, 3–254 characters |
+| `role` | text | not null; `admin` or `member` |
+| `added_at` | timestamptz | not null |
+| `removed_at` | timestamptz | null while on the team; not before `added_at` |
+
+### `clients`
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key |
+| `name` | text | not null; 1–200 characters |
+| `business_kind` | text | not null; one of the site file's `BusinessKind` (checked by the domain) |
+| `contact_name` | text | 1–200 characters |
+| `email` | text | 3–254 characters; the site file's email format (checked by the domain) |
+| `phone` | text | 8–16 characters; international format (checked by the domain) |
+| `notes` | text | up to 10,000 characters |
+| `status` | text | not null, default `lead`; `lead`, `active` or `archived` |
+| `created_at`, `updated_at` | timestamptz | not null |
+
+Index `ix_clients_status_created_at` on (`status`, `created_at` descending).
+
+### `sites`
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key; unique with `client_id` |
+| `client_id` | uuid | not null; a client |
+| `name` | text | not null; 1–200 characters |
+| `current_version_id` | uuid | null until the first save; with `id`, a version of this site (`fk_sites_id_current_version_id`) |
+| `created_at`, `updated_at` | timestamptz | not null; `updated_at` moves on every save |
+
+### `site_versions` (append-only)
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key; unique with `site_id` |
+| `site_id` | uuid | not null; a site |
+| `number` | integer | not null, above 0; unique within the site |
+| `schema_version` | integer | not null, above 0; equals the stored file's `schema_version` |
+| `site_file` | jsonb | not null; a JSON object with a `schema_version` |
+| `note` | text | up to 500 characters |
+| `saved_by` | uuid | not null; a team member |
+| `saved_at` | timestamptz | not null |
+
+### `assets`
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key |
+| `client_id` | uuid | not null; a client |
+| `site_id` | uuid | with `client_id`, a site of that client |
+| `storage_key` | text | not null, unique; 1–300 characters; the site file's storage key format (checked by the domain) |
+| `kind` | text | not null; `image` or `video` |
+| `content_type` | text | not null; starts with `kind/` |
+| `size_bytes` | bigint | not null, above 0 |
+| `width`, `height` | integer | both null or both above 0 |
+| `created_by` | uuid | not null; a team member |
+| `created_at` | timestamptz | not null |
+
+Records only: the files themselves are in file storage (task 2.5).
+
+### `activity` (append-only)
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key |
+| `occurred_at` | timestamptz | not null |
+| `actor_id` | uuid | a team member; null only for a `team.` kind (a change from the command line) |
+| `kind` | text | not null; one of the kinds below (checked by the domain) |
+| `client_id` | uuid | a client; not null whenever `site_id` is set |
+| `site_id` | uuid | with `client_id`, a site of that client; not null whenever `version_id` is set |
+| `version_id` | uuid | with `site_id`, a version of that site |
+| `member_id` | uuid | a team member |
+
+At least one of `client_id`, `site_id`, `version_id`, `member_id` is set.
+Index `ix_activity_client_id_occurred_at` on (`client_id`, `occurred_at`
+descending, `id` descending).
+
+| `kind` | Ids |
+| --- | --- |
+| `client.created`, `client.archived` | `client_id` |
+| `site.created` | `client_id`, `site_id` |
+| `site_version.saved` | `client_id`, `site_id`, `version_id` |
+| `team.member_added`, `team.member_removed` | `member_id` |
+
+## Rules
+
+| Rule | Enforced by |
+| --- | --- |
+| A site's current version is one of its own versions | `fk_sites_id_current_version_id` |
+| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site | composite foreign keys, with `ck_activity_site_has_client` and `ck_activity_version_has_site` so a NULL never skips them (MATCH SIMPLE) |
+| `site_versions` and `activity` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
+| A save is based on the current version | the site's row is locked for the save; `uq_site_versions_site_id_number` as a backstop |
+| Every change writes one activity entry, in its transaction | the services in `taban-services` |
+| A site file is valid | `parse_site_file`, before anything is stored |
+| An archived client takes no new site or version | the services |
+| Clients are never deleted | no route deletes; no `DELETE` for the app role |
+
+## Migrations
+
+Alembic, with no `alembic.ini`: `taban_data_access.migrate` configures it in
+code and hands it a live connection as the owner role. The version table is
+`taban.alembic_version`. Revisions are numbered `0001`, `0002`, … and run
+forward only: every `downgrade()` raises.
+
+| Revision | Adds |
+| --- | --- |
+| `0001` | every table above, their triggers, and the app role's privileges |
+
+## Related
+
+- [Configuration](configuration.md): `DATABASE_*`, `DATABASE_OWNER_*`
+- [Commands](commands.md): `make db`, `make db-migrate`, `make db-revision`, `make team-*`
+- [API](api.md)

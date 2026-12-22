@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
-    from taban_domain import TeamDirectory
+    from taban_domain import TeamDirectory, TeamRole
 
 PROJECT_URL = "https://test-ref.supabase.example"
 ISSUER = f"{PROJECT_URL}/auth/v1"
@@ -183,14 +183,30 @@ class FakeClock:
         self.now += seconds
 
 
+class FakeTeam:
+    """A `TeamDirectory` held in memory, for tests that need no database.
+
+    The mapping is shared, not copied, so a test can change the team between
+    requests and see the next request answered from the change.
+    """
+
+    def __init__(self, members: dict[UUID, TeamRole] | None = None) -> None:
+        self.members: dict[UUID, TeamRole] = (
+            members if members is not None else {MEMBER_ID: "member", ADMIN_ID: "admin"}
+        )
+
+    async def role_of(self, user_id: UUID) -> TeamRole | None:
+        """Return the user's role, or None if they are not on the team."""
+        return self.members.get(user_id)
+
+
 def auth_settings(**overrides: object) -> Settings:
-    """Return settings with auth configured for the fake project and a two-person team."""
+    """Return settings with auth configured for the fake project, and no database."""
     values: dict[str, object] = {
         "environment": "test",
         "supabase_url": PROJECT_URL,
         "auth_issuer": ISSUER,
         "auth_audience": AUDIENCE,
-        "team_members": {str(MEMBER_ID): "member", str(ADMIN_ID): "admin"},
     }
     values.update(overrides)
     return Settings.model_validate(values)
@@ -199,8 +215,10 @@ def auth_settings(**overrides: object) -> Settings:
 def auth_app(
     source: FakeKeySource, *, team: TeamDirectory | None = None, **overrides: object
 ) -> FastAPI:
-    """Build the app against a fake key source."""
-    return create_app(auth_settings(**overrides), jwks=source, team=team)
+    """Build the app against a fake key source and, unless given one, a two-person team."""
+    return create_app(
+        auth_settings(**overrides), jwks=source, team=team if team is not None else FakeTeam()
+    )
 
 
 def bearer(token: str) -> dict[str, str]:

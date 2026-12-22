@@ -1,6 +1,6 @@
 /**
- * The test stack: `scripts/serve_test_api.py` starts the API and the fake
- * Supabase Auth on 127.0.0.1, on free ports. Used by
+ * The test stack: `scripts/serve_test_api.py` starts the API, the fake
+ * Supabase Auth and a throwaway PostgreSQL on 127.0.0.1, on free ports. Used by
  * `make check-studio-browser` and `make studio-local`.
  *
  * Its settings come from the script alone: it reads no `.env` file and no
@@ -34,6 +34,8 @@ export interface Stack {
   readonly supabase_url: string;
   /** The `apikey` the fake expects. */
   readonly publishable_key: string;
+  /** The throwaway PostgreSQL's port, on 127.0.0.1. */
+  readonly database_port: number;
   /** `member` and `admin` are on the team; `stranger` isn't; `limited` is always refused 429. */
   readonly users: Readonly<
     Record<"member" | "admin" | "stranger" | "limited", FakeAccount>

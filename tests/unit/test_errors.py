@@ -39,8 +39,8 @@ def build_app() -> FastAPI:
     app = auth_app(FakeKeySource(ISSUER.key_set()))
     router = APIRouter(prefix="/v1", dependencies=[Security(current_member)])
 
-    @router.post("/clients")
-    async def create_client(body: NewClient, limit: int = 10) -> dict[str, str]:
+    @router.post("/forms")
+    async def submit_form(body: NewClient, limit: int = 10) -> dict[str, str]:
         return {"name": body.business.name}
 
     @router.get("/boom")
@@ -84,7 +84,7 @@ def assert_problem(response: httpx2.Response, status: int, code: str) -> Problem
 
 @pytest.mark.unit
 def test_validation_errors_name_each_field_at_fault(client: TestClient) -> None:
-    response = client.post("/v1/clients", headers=AUTH, json={"business": {"phone": 5}})
+    response = client.post("/v1/forms", headers=AUTH, json={"business": {"phone": 5}})
 
     body = assert_problem(response, 422, "request.invalid")
     assert body["title"] == "Unprocessable Content"
@@ -102,7 +102,7 @@ def test_validation_errors_name_each_field_at_fault(client: TestClient) -> None:
 @pytest.mark.unit
 def test_validation_errors_never_repeat_the_value_sent(client: TestClient) -> None:
     response = client.post(
-        "/v1/clients",
+        "/v1/forms",
         headers=AUTH,
         json={"business": {"name": "Acme", "phone": "1"}, "tags": [LEAKY_DETAIL, {"x": 1}]},
     )
@@ -121,7 +121,7 @@ def test_validation_errors_never_repeat_the_value_sent(client: TestClient) -> No
 @pytest.mark.unit
 def test_a_query_parameter_is_located_in_the_query(client: TestClient) -> None:
     response = client.post(
-        "/v1/clients?limit=many",
+        "/v1/forms?limit=many",
         headers=AUTH,
         json={"business": {"name": "Acme", "phone": "1"}},
     )
@@ -133,7 +133,7 @@ def test_a_query_parameter_is_located_in_the_query(client: TestClient) -> None:
 @pytest.mark.unit
 def test_a_body_that_is_not_json_is_located_at_the_body(client: TestClient) -> None:
     response = client.post(
-        "/v1/clients",
+        "/v1/forms",
         headers={**AUTH, "Content-Type": "application/json"},
         content=b'{"business": ',
     )

@@ -1,6 +1,5 @@
 import logging
 import time
-from collections.abc import Iterator
 
 import pytest
 import structlog
@@ -92,15 +91,6 @@ class ExplodingTeam:
     async def role_of(self, user_id: object) -> None:
         held_token = self.token  # a local a rich traceback would print
         raise RuntimeError(f"lookup failed for {held_token}")
-
-
-@pytest.fixture
-def restore_root_logging() -> Iterator[None]:
-    root = logging.getLogger()
-    handlers, level = root.handlers[:], root.level
-    yield
-    root.handlers[:] = handlers
-    root.setLevel(level)
 
 
 @pytest.mark.unit

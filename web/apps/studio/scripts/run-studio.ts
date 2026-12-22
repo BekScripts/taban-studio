@@ -2,9 +2,10 @@
  * Runs the team app with an API, on this computer only: `make studio` and
  * `make studio-local`.
  *
- * - `make studio`: the API (`uv run taban-studio`, which reads the root
- *   `.env`) and `next dev` (which reads `web/apps/studio/.env.local`), for
- *   work against a real Supabase project.
+ * - `make studio`: the development database (`scripts/local_postgres.py
+ *   serve`, data in `.local/postgres/`), then the API (`uv run taban-studio`,
+ *   which reads the root `.env`) and `next dev` (which reads
+ *   `web/apps/studio/.env.local`), for work against a real Supabase project.
  * - `make studio-local` (`--local`): `scripts/serve_test_api.py`, which runs
  *   the test API and the fake Supabase Auth, and `next dev` pointed at them,
  *   with fictional accounts. It needs no `.env` value and uses none: the test
@@ -15,7 +16,8 @@
  * Every process listens on 127.0.0.1 only: `next dev` and the API are told
  * to, whatever the `.env` files say. Once the team app answers, and every
  * five seconds after, every socket of every process started here is checked
- * with `lsof`. One that listens beyond loopback stops everything.
+ * with `lsof`. One that listens beyond loopback stops everything, and so does
+ * a port this launcher started that `lsof` can't see: the check fails closed.
  *
  * Ctrl-C stops everything. With `--check` (`make check-studio-local`), it
  * starts as `--local` does, signs in over HTTP, checks that nothing listens
@@ -38,13 +40,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 import {
+  guard,
   isLoopback,
   listeners,
+  portOf,
   processTable,
   processTree,
   stillRunning,
 } from "./loopback.ts";
-import type { Listener, Process } from "./loopback.ts";
+import { startDevDatabase } from "./dev-database.ts";
 import { APP_DIR, NEXT, ROOT, startTestStack } from "./test-stack.ts";
 import type { Stack } from "./test-stack.ts";
 
@@ -119,34 +123,16 @@ async function pageAnswers(
   return false;
 }
 
-function portOf(address: string): number {
-  return Number(address.slice(address.lastIndexOf(":") + 1));
-}
-
-function describe(
-  found: readonly Listener[],
-  tree: readonly Process[],
-): string {
-  const lines = found.map((listener) => {
-    const command =
-      tree.find((process) => process.pid === listener.pid)?.command ?? "?";
-    return `  pid ${String(listener.pid)} (${command}): ${listener.protocol} ${listener.address}`;
-  });
-  return [
-    "stopping: these listen beyond 127.0.0.1, where the local network could reach them:",
-    ...lines,
-  ].join("\n");
-}
-
 function welcome(local: Stack | undefined, origin: string): string {
   if (local === undefined) {
     return [
       "",
-      "studio: the API and the team app are running, on 127.0.0.1 only.",
+      "studio: the database, the API and the team app are running, on 127.0.0.1 only.",
       "",
       "  Open the address in STUDIO_ORIGIN (web/apps/studio/.env.local), exactly.",
       `  The team app is on ${origin}.`,
-      "  Ctrl-C stops both.",
+      "  Add yourself to the team with make team-add if you haven't yet.",
+      "  Ctrl-C stops all three; the database keeps its data in .local/postgres.",
       "",
     ].join("\n");
   }
@@ -246,12 +232,21 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   let stack: Stack | undefined;
+  let databasePort: number | undefined;
   let api: ChildProcess;
   if (local) {
     const started = await startTestStack(check ? "ignore" : "inherit");
     stack = started.stack;
     api = started.child;
   } else {
+    // The database first: the API checks it before it starts serving.
+    try {
+      const started = await startDevDatabase();
+      children.push(started.child);
+      databasePort = started.database.database_port;
+    } catch (error) {
+      return stop(1, error instanceof Error ? error.message : String(error));
+    }
     api = spawn("uv", ["run", "--quiet", "taban-studio"], {
       cwd: ROOT,
       // Whatever the root .env says, the API binds to loopback.
@@ -303,25 +298,37 @@ async function main(argv: readonly string[]): Promise<number> {
     if (check) console.error(nextLog);
     return stop(1, "the team app didn't start; see above.");
   }
-  if (!local) {
+  // The ports this launcher started: `lsof` must show every one of them.
+  const expected = [port];
+  if (databasePort !== undefined) expected.push(databasePort);
+  if (stack !== undefined) {
+    expected.push(
+      portOf(new URL(stack.base_url).host),
+      portOf(new URL(stack.supabase_url).host),
+      stack.database_port,
+    );
+  } else {
     // The API's port is in the root .env: wait until `uv`, or the Python it
-    // starts, listens on something.
-    const apiListens = async (): Promise<boolean> => {
+    // starts, listens on something, and expect those ports from then on.
+    const apiPorts = async (): Promise<number[]> => {
       const pids = new Set([
         api.pid,
         ...(await processTree(api.pid ?? -1)).map((started) => started.pid),
       ]);
-      return (await listeners(process.pid)).some((found) =>
-        pids.has(found.pid),
-      );
+      return (await listeners(process.pid))
+        .filter((found) => pids.has(found.pid))
+        .map((found) => portOf(found.address));
     };
     const deadline = Date.now() + 60_000;
-    while (!(await apiListens())) {
+    let seen = await apiPorts();
+    while (seen.length === 0) {
       if (stopped() || Date.now() > deadline) {
         return stop(1, "the API didn't start listening; see above.");
       }
       await sleep(250);
+      seen = await apiPorts();
     }
+    expected.push(...seen);
   }
 
   if (check && stack !== undefined) {
@@ -330,13 +337,12 @@ async function main(argv: readonly string[]): Promise<number> {
     });
   }
 
-  const beyond = async (): Promise<string | undefined> => {
-    const found = await listeners(process.pid);
-    const outside = found.filter((listener) => !isLoopback(listener.address));
-    return outside.length === 0
-      ? undefined
-      : describe(outside, await processTree(process.pid));
-  };
+  const beyond = async (): Promise<string | undefined> =>
+    guard(
+      await listeners(process.pid),
+      expected,
+      await processTree(process.pid),
+    );
   const first = await beyond().catch((error: unknown) => String(error));
   if (first !== undefined) return stop(1, first);
   console.log(welcome(stack, origin));
@@ -371,6 +377,7 @@ async function runChecks(
     port,
     portOf(new URL(stack.base_url).host),
     portOf(new URL(stack.supabase_url).host),
+    stack.database_port,
   ];
 
   try {
@@ -381,7 +388,7 @@ async function runChecks(
     );
     report(
       expected.every((wanted) => listening.has(wanted)),
-      "the team app, the test API and the fake Supabase Auth are listening",
+      "the team app, the test API, the fake Supabase Auth and the database are listening",
     );
     report(
       outside.length === 0,

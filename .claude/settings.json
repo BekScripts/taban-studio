@@ -31,6 +31,7 @@
       "Read(./.env.staging)",
       "Read(./.env.production)",
       "Read(./.env.test)",
+      "Read(./.env.owner)",
       "Bash(git push --force:*)",
       "Bash(git reset --hard:*)",
       "Bash(rm -rf:*)"

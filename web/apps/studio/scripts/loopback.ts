@@ -154,14 +154,21 @@ export async function processTree(root: number): Promise<Process[]> {
 /**
  * Every socket the processes under `root` could be reached on.
  *
+ * An empty answer proves nothing by itself: `lsof` also prints nothing when
+ * it isn't allowed to see the sockets. `guard` decides what it means.
+ *
+ * @param lsof - The `lsof` command; tests pass a stub.
  * @throws Error if `lsof` isn't installed: nothing can be proven without it.
  */
-export async function listeners(root: number): Promise<Listener[]> {
+export async function listeners(
+  root: number,
+  lsof = "lsof",
+): Promise<Listener[]> {
   const tree = await processTree(root);
   if (tree.length === 0) return [];
   const pids = tree.map((process) => String(process.pid)).join(",");
   try {
-    const { stdout } = await exec("lsof", [
+    const { stdout } = await exec(lsof, [
       "-nP",
       "-w",
       "-a",
@@ -188,4 +195,50 @@ export async function listeners(root: number): Promise<Listener[]> {
     }
     throw error;
   }
+}
+
+/** The port of an `lsof` address: `3000` from `127.0.0.1:3000` or `*:3000`. */
+export function portOf(address: string): number {
+  return Number(address.slice(address.lastIndexOf(":") + 1));
+}
+
+/**
+ * Whether everything may keep running, failing closed.
+ *
+ * Everything must stop if `lsof` doesn't show every port the launcher itself
+ * started (`expected`): then it can't see the sockets, and an empty answer
+ * would prove nothing. It must also stop if any socket listens beyond
+ * loopback.
+ *
+ * @param found - What `listeners` returned for the launcher's process tree.
+ * @param expected - The ports the launcher started and knows are listening.
+ * @param tree - The launcher's processes, to name them in the message.
+ * @returns Why everything must stop, or undefined if nothing is wrong.
+ */
+export function guard(
+  found: readonly Listener[],
+  expected: readonly number[],
+  tree: readonly Process[],
+): string | undefined {
+  const seen = new Set(found.map((listener) => portOf(listener.address)));
+  const unseen = [...new Set(expected)].filter((port) => !seen.has(port));
+  if (unseen.length > 0) {
+    return [
+      found.length === 0
+        ? "stopping: lsof shows no socket at all for the processes started here,"
+        : `stopping: lsof doesn't show port ${unseen.map(String).join(", ")}, which this launcher started,`,
+      "so nothing can be proven about where they listen. Is lsof restricted here, as in a sandbox?",
+    ].join("\n");
+  }
+  const outside = found.filter((listener) => !isLoopback(listener.address));
+  if (outside.length === 0) return undefined;
+  const lines = outside.map((listener) => {
+    const command =
+      tree.find((process) => process.pid === listener.pid)?.command ?? "?";
+    return `  pid ${String(listener.pid)} (${command}): ${listener.protocol} ${listener.address}`;
+  });
+  return [
+    "stopping: these listen beyond 127.0.0.1, where the local network could reach them:",
+    ...lines,
+  ].join("\n");
 }

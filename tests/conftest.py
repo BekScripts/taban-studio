@@ -2,25 +2,30 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 import pytest
 import structlog
 
-from taban_studio.config import Settings
+from taban_studio.config import OWNER_PREFIX, RETIRED, OwnerSettings, Settings
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 
 def settings_env_vars() -> list[str]:
-    """Return the environment variable names `Settings` reads.
+    """Return the environment variable names the settings read or refuse.
 
-    Derived from the model rather than kept by hand, so a newly added setting
+    Derived from the models rather than kept by hand, so a newly added setting
     is isolated automatically and cannot leak in from the developer's shell.
+    The retired names are included: one left in a shell would stop every test.
     """
     prefix = str(Settings.model_config.get("env_prefix", ""))
-    return [f"{prefix}{name}".upper() for name in Settings.model_fields]
+    names = [f"{prefix}{name}".upper() for name in Settings.model_fields]
+    names += [f"{OWNER_PREFIX}{name}".upper() for name in OwnerSettings.model_fields]
+    return [*names, *RETIRED]
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +50,22 @@ def reset_structlog() -> None:
     defaults never cache, so `capture_logs` sees every module's log lines.
     """
     structlog.reset_defaults()
+
+
+@pytest.fixture
+def restore_root_logging() -> Iterator[None]:
+    """Put the root logger's handlers and level back after a test that configures logging.
+
+    A test that calls `configure_logging` should also call
+    `structlog.configure(cache_logger_on_first_use=False)` straight after: a
+    cached module logger stays pinned to that test's output for the rest of
+    the run, and later tests' captured logs come back empty.
+    """
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    yield
+    root.handlers[:] = handlers
+    root.setLevel(level)
 
 
 @pytest.fixture

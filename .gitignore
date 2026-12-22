@@ -16,6 +16,7 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.owner.example
 
 # Node
 node_modules/
@@ -47,6 +48,9 @@ CLAUDE.local.md
 
 # Design review output from `make theme-preview` — never committed
 .preview/
+
+# The local PostgreSQL server's data from `make db` — never committed
+.local/
 
 # Next.js build output and its generated type file (task 2.2).
 web/apps/*/.next/

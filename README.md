@@ -16,6 +16,7 @@ workspace in `web/`) live side by side and share no source code.
 | [uv](https://docs.astral.sh/uv/) | 0.11 or later | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | [Node.js](https://nodejs.org/) | 24 (pinned in `web/.node-version`) | any version manager that reads `.node-version`, e.g. `fnm` or `nvm` |
 | make, git | any recent | Xcode Command Line Tools on macOS |
+| [PostgreSQL](https://www.postgresql.org/) | 17 | `brew install postgresql@17` on macOS (don't start the service); see [Database](docs/reference/database.md#postgresql-17) for Linux |
 
 uv installs the Python version from `.python-version` for you. pnpm needs no
 separate install: corepack, which ships with Node 24, runs the version pinned in
@@ -30,14 +31,15 @@ through every step, how work flows here, and the most likely setup failures.
 ```bash
 git clone https://github.com/BekScripts/taban-studio.git
 cd taban-studio
-make setup               # install dependencies and git hooks, link agent skills, create .env
+make setup               # install dependencies and git hooks, link agent skills, create .env and .env.owner
 make check               # every check on both sides — what the push hook runs
 ```
 
-Start the API and call it:
+Start the database, then the API, and call it:
 
 ```bash
-uv run taban-studio   # serves on http://127.0.0.1:8000 (API_HOST, API_PORT)
+make db               # PostgreSQL 17 on 127.0.0.1:54317, data in .local/postgres; leave it running
+uv run taban-studio   # in a second terminal: serves on http://127.0.0.1:8000 (API_HOST, API_PORT)
 curl http://127.0.0.1:8000/health    # {"status":"ok"}
 ```
 

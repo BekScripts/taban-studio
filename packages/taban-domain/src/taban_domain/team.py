@@ -6,13 +6,36 @@ the API asks after a sign-in token has been verified: is this user on the
 team, and in what role? Implementations live in `taban-data-access`.
 """
 
-from typing import Literal, Protocol
+from datetime import datetime
+from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, TypeAdapter
+
+from taban_domain.site_file._types import Email
 
 TeamRole = Literal["admin", "member"]
-"""A team member's role. Nothing branches on it yet; task 2.2 adds admin-only actions."""
+"""A team member's role. Nothing branches on it yet."""
+
+MemberEmail = Annotated[Email, AfterValidator(str.lower)]
+"""A team member's email address, kept in lower case."""
+
+_MEMBER_EMAIL: TypeAdapter[str] = TypeAdapter(MemberEmail)
+
+
+def member_email(value: str) -> str:
+    """Check a team member's email address and put it in lower case.
+
+    Args:
+        value: The address as typed.
+
+    Returns:
+        The address in lower case.
+
+    Raises:
+        pydantic.ValidationError: It is not an email address.
+    """
+    return _MEMBER_EMAIL.validate_python(value)
 
 
 class Teammate(BaseModel):
@@ -50,4 +73,73 @@ class TeamDirectory(Protocol):
         Returns:
             The user's role, or None if the user is not on the team.
         """
+        ...
+
+
+class TeamMembership(BaseModel):
+    """A row of the team list: who is, or was, on the team.
+
+    Attributes:
+        user_id: The member's Supabase user id.
+        email: The address they sign in with, for showing to the team. Never
+            logged.
+        role: Their role.
+        added_at: When they were last added.
+        removed_at: When they were removed; None while they are on the team.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    user_id: UUID
+    email: str
+    role: TeamRole
+    added_at: datetime
+    removed_at: datetime | None
+
+    @property
+    def active(self) -> bool:
+        """Whether they are on the team now."""
+        return self.removed_at is None
+
+
+class TeamRoster(TeamDirectory, Protocol):
+    """The team list, read and changed inside one transaction.
+
+    Removing someone keeps their row, because saved versions and the activity
+    log still name them; `role_of` stops answering for them at once.
+    """
+
+    async def get(self, user_id: UUID) -> TeamMembership | None:
+        """Return the user's row, on the team or removed, or None if never added."""
+        ...
+
+    async def add(self, user_id: UUID, email: str, role: TeamRole) -> TeamMembership:
+        """Put the user on the team with this email and role.
+
+        Adding someone who was removed brings them back; adding someone on the
+        team sets their email and role.
+
+        Args:
+            user_id: The Supabase user id.
+            email: The address they sign in with, in lower case.
+            role: Their role.
+
+        Returns:
+            Their row.
+        """
+        ...
+
+    async def remove(self, user_id: UUID) -> TeamMembership | None:
+        """Take the user off the team.
+
+        Args:
+            user_id: The Supabase user id.
+
+        Returns:
+            Their row, or None if they were not on the team.
+        """
+        ...
+
+    async def members(self) -> list[TeamMembership]:
+        """Return everyone on the team now, oldest first."""
         ...

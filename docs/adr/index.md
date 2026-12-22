@@ -31,7 +31,8 @@ See the `adr` skill for when to write one and the format to use.
 | [0015](0015-hero-video-script.md) | A background video's pause button: the one script a site may carry | Accepted |
 | [0016](0016-nothing-loads-before-a-tap.md) | Client pages load nothing from another host until the visitor taps | Accepted |
 | [0017](0017-palettes.md) | Palettes: three colours, derived into each theme, curated per theme | Accepted |
-| [0018](0018-api-authentication.md) | API sign-in: Supabase tokens checked against published keys, and a team list | Accepted |
+| [0018](0018-api-authentication.md) | API sign-in: Supabase tokens checked against published keys, and a team list | Accepted; its team list (`TEAM_MEMBERS`) superseded by [0022](0022-data-model-and-database.md) |
 | [0019](0019-api-errors-and-generated-client.md) | API errors as problem details, and a client generated from the spec | Accepted |
 | [0020](0020-team-app-sign-in-and-session.md) | The team app's sign-in and session: on the server, in httpOnly cookies | Accepted |
 | [0021](0021-rename-to-taban.md) | Rename the project to Taban Studio, and the package prefix to taban- | Accepted |
+| [0022](0022-data-model-and-database.md) | The data model: PostgreSQL 17, two roles, append-only history, and saves that name their base | Accepted |

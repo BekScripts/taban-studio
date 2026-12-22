@@ -12,7 +12,7 @@ commands exactly as written.
 
 ## 1. Check your tools
 
-You need five tools. Open a terminal and check each one.
+You need six tools. Open a terminal and check each one.
 
 | Tool | Check with | You need |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ You need five tools. Open a terminal and check each one.
 | Node.js | `node --version` | `v24`, any minor version |
 | corepack | `corepack --version` | any version (it comes with Node 24) |
 | GitHub CLI | `gh --version` | any recent version |
+| PostgreSQL 17 | `ls /opt/homebrew/opt/postgresql@17/bin/postgres` (Mac) or `ls /usr/lib/postgresql/17/bin/postgres` (Linux) | version 17 |
 
 You do not install Python yourself: uv reads `.python-version` and installs
 the right Python (3.12 or newer) on its own. You do not install pnpm either:
@@ -34,6 +35,13 @@ If a check fails, install the missing tool:
 - **Node.js 24**: install it from [nodejs.org](https://nodejs.org/), choosing
   version 24. Node 25 and later no longer include corepack.
 - **GitHub CLI** on macOS: `brew install gh`.
+- **PostgreSQL 17** on macOS: `brew install postgresql@17`. Don't run
+  `brew services start`: nothing here runs in the background, and the
+  repository starts PostgreSQL itself whenever it needs it. On Debian or
+  Ubuntu, first add `create_main_cluster = false` to
+  `/etc/postgresql-common/createcluster.conf`, then install `postgresql-17`
+  from the PostgreSQL apt repository. Another PostgreSQL on your machine
+  doesn't matter: only version 17 is used.
 
 If `corepack --version` still fails with Node 24 installed, see
 [corepack is missing](#corepack-is-missing) below before you go on.
@@ -58,7 +66,7 @@ make setup
 
 This installs the Python packages and the web packages, installs the git
 hooks, links the agent skills into `.claude/skills/`, and creates your `.env`
-from `.env.example`. The first time, the hooks take up to a minute to install,
+and `.env.owner` from their examples, each with a random database password. The first time, the hooks take up to a minute to install,
 because pre-commit builds the secret scanner. It prints:
 
 ```
@@ -79,7 +87,8 @@ make check
 ```
 
 This is the gate every change passes: Ruff, mypy, import-linter and pytest on
-the Python side, then ESLint, Prettier, the TypeScript type check and Vitest on
+the Python side (the database tests start their own PostgreSQL 17 and delete
+it afterwards), then ESLint, Prettier, the TypeScript type check and Vitest on
 the web side, then a check that the generated contract files are up to date.
 It takes under a minute. The last line it prints is:
 
@@ -118,14 +127,27 @@ Open <http://127.0.0.1:8000> in your browser. You are reading this page there
 now. When you have looked around, go back to the terminal and press `Ctrl+C`
 to stop the docs server. It uses port 8000, which the API needs next.
 
-## 7. Start the API and call it
+## 7. Start the database and the API, and call it
+
+```bash
+make db
+```
+
+The first time, it creates the database in `.local/postgres/`, which takes a
+few seconds. It prints a line that ends:
+
+```
+PostgreSQL 17 is serving taban_studio on 127.0.0.1:54317. Ctrl-C stops it.
+```
+
+Leave it running and open a second terminal in the same folder:
 
 ```bash
 uv run taban-studio
 ```
 
 The server logs that it is running on `http://127.0.0.1:8000`. Leave it
-running, open a second terminal in the same folder, and call the health route:
+running, open a third terminal in the same folder, and call the health route:
 
 ```bash
 curl http://127.0.0.1:8000/health
@@ -137,7 +159,8 @@ It answers:
 {"status":"ok"}
 ```
 
-Go back to the first terminal and press `Ctrl+C` to stop the server.
+Press `Ctrl+C` in the second terminal to stop the API, then in the first to
+stop the database. Its data stays in `.local/postgres/` for next time.
 
 Your machine is set up.
 
