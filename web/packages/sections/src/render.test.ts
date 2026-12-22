@@ -27,6 +27,7 @@ function headings(doc: Document): string[] {
 
 const cases = renderCases();
 const rendered = new Map<string, string>();
+const documents = new Map<string, Document>();
 
 beforeAll(async () => {
   for (const testCase of cases) {
@@ -37,8 +38,17 @@ beforeAll(async () => {
   }
 });
 
+// jsdom never frees a parsed page whose elements have ids: they stay in the
+// window's named-property tracker. Parsing a page for every test held about
+// 2.7 GB, over the CI runner's 2 GB heap, so each page is parsed once and its
+// tests share the document. A test must not change it.
 function page(name: string): Document {
-  return parse(rendered.get(name) ?? "");
+  let doc = documents.get(name);
+  if (doc === undefined) {
+    doc = parse(rendered.get(name) ?? "");
+    documents.set(name, doc);
+  }
+  return doc;
 }
 
 describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
@@ -256,8 +266,8 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
 describe("the classes a page uses", () => {
   it("all produce CSS: none fall outside the theme tokens", async () => {
     const used = new Set<string>();
-    for (const html of rendered.values()) {
-      for (const element of parse(html).querySelectorAll("[class]")) {
+    for (const name of rendered.keys()) {
+      for (const element of page(name).querySelectorAll("[class]")) {
         for (const name of element.classList) used.add(name);
       }
     }
