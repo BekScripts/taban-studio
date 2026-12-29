@@ -168,22 +168,26 @@ Your machine is set up.
 
 Now that the repository runs, this is how a change gets into it.
 
-1. **The roadmap is the plan.**
-   [The roadmap](../reference/site-system-roadmap.md) lists every task in
-   order. The orchestrator plans the work and Aziz makes product decisions.
-2. **One brief per task.** Each task arrives as a written brief. Save it in
-   `.briefs/` at the repository root. That folder is gitignored, so a brief is
-   never committed.
-3. **One branch per task**, named `<type>/p<phase>-t<task>-short-name`, for
-   example `chore/p0-t2-setup-conventions`. Commits follow Conventional
-   Commits. The `git-workflow` skill has the details.
+1. **Every task is a GitHub issue**, and the issue's text is the brief. The
+   orchestrator plans the work and labels an issue `ready` when it can start;
+   Aziz makes product decisions.
+   [The roadmap](../reference/site-system-roadmap.md) holds the phases and the
+   decisions.
+2. **One worktree per issue.** `make worktree ISSUE=42` creates a second
+   folder, `../taban-studio-42`, with everything installed, so several issues
+   can be worked at once. [Work an issue](../how-to/work-an-issue.md) has every
+   step.
+3. **One branch per issue**, named `<type>/<issue>-short-name`, for example
+   `feat/42-intake-form`. Commits follow Conventional Commits. The
+   `git-workflow` skill has the details.
 4. **The git hooks are the gate.** Every `git commit` runs the fast checks on
    the files you staged: file hygiene, Ruff, the uv lockfile, a secret scan,
    and Prettier for files under `web/`. If a hook fixes a file, the commit
    stops; look at the change, `git add` it, and commit again. Every `git push`
    runs the whole `make check` first, and the push stops if it fails. Never
    skip a hook with `--no-verify`.
-5. **Open a pull request** and fill in the template. Never commit to `main`.
+5. **Open a pull request** that says `Closes #42`, and fill in the template.
+   Never commit to `main`.
    GitHub Actions does not run on its own; the
    [`ci-cd` skill](https://github.com/BekScripts/taban-studio/blob/main/.agents/skills/ci-cd/SKILL.md)
    says when to start it by hand.
@@ -198,11 +202,9 @@ Now that the repository runs, this is how a change gets into it.
    `local/make-check` check on that commit. The pull request shows it in its
    checks list. If `gh` is missing or not signed in, it tells you how to fix
    that and posts nothing.
-7. **Tick the task** in the roadmap when it is done, and change nothing else in
-   that file.
-8. **Send the report.** Every task ends with the report in the format at the
+7. **Add the report** to the pull request's description, in the format at the
    end of [AGENTS.md](https://github.com/BekScripts/taban-studio/blob/main/AGENTS.md#reporting-back).
-9. **Only Aziz merges.**
+8. **Only Aziz merges.** That closes the issue.
 
 Read `AGENTS.md` before your first task. It holds the rules every person and
 every AI agent in this repository follows.

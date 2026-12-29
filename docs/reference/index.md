@@ -21,4 +21,4 @@ reference page, that sentence belongs in
 - [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue
 - [Licences of shipped assets](licences.md) — the fonts and icons copied onto client sites, and what each licence allows
 - [Fixture sites](fixtures.md) — the three complete fictional sites in `fixtures/sites/`, what each covers, and how to build them
-- [Roadmap](site-system-roadmap.md) — phases, tasks, and decisions for the project
+- [Roadmap](site-system-roadmap.md) — phases and decisions for the project
