@@ -51,6 +51,7 @@ nav:
       - Add a configuration setting: how-to/add-a-setting.md
       - Build a static site: how-to/build-a-site.md
       - View the section catalog: how-to/view-the-section-catalog.md
+      - Run it on the home server: how-to/run-on-the-home-server.md
   - Reference:
       - reference/index.md
       - Configuration: reference/configuration.md
@@ -89,3 +90,4 @@ nav:
       - 0020 Team app sign-in and session: adr/0020-team-app-sign-in-and-session.md
       - 0021 Rename to Taban: adr/0021-rename-to-taban.md
       - 0022 Data model and database: adr/0022-data-model-and-database.md
+      - 0023 Home server hosting: adr/0023-home-server-hosting.md
