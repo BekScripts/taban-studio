@@ -45,6 +45,18 @@ def test_a_throwaway_server_listens_on_127_0_0_1_only_with_no_unix_socket() -> N
     assert sockets == ("",)
 
 
+def test_a_throwaway_server_starts_when_no_locale_is_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in [name for name in os.environ if name == "LANG" or name.startswith("LC_")]:
+        monkeypatch.delenv(name)
+
+    with throwaway_server() as server, server.admin() as connection:
+        answer = connection.execute("SELECT 1").fetchone()
+
+    assert answer == (1,)
+
+
 def test_a_throwaway_server_leaves_nothing_behind() -> None:
     with throwaway_server() as server:
         folder = server.data_dir.parent
