@@ -47,6 +47,7 @@ nav:
       - Sign in to the team app locally: tutorials/sign-in-locally.md
   - How-to:
       - how-to/index.md
+      - Work an issue: how-to/work-an-issue.md
       - Add a shared package: how-to/add-a-shared-package.md
       - Add a configuration setting: how-to/add-a-setting.md
       - Build a static site: how-to/build-a-site.md

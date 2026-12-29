@@ -1,0 +1,146 @@
+---
+type: how-to
+title: Work an issue
+---
+
+# Work an issue
+
+Take a task from a GitHub issue to a merged pull request. Every task is an
+issue, and the issue's text is the brief. Agents need `gh`, signed in
+(`gh auth login`), and a main checkout that `make setup` has run in.
+
+## Write the issue (the orchestrator, Aziz)
+
+1. On GitHub, choose **New issue**, then **Task**, and fill in the form. Start
+   the title with the type of change, as in `feat: intake form`: the branch is
+   named from it. Never put client data or a secret in an issue.
+2. Add the labels the form can't add for you: each `area:…`, the `size:…`, and
+   `needs-plan` if the plan must be reviewed first. Set the milestone to the
+   phase.
+3. When it can start, add `ready`.
+
+An agent takes it when Aziz gives it the issue's number, or tells it to take
+the next one.
+
+## Take an issue (the agent)
+
+1. Find one that is `ready` and that nobody has, or check the one you were
+   given:
+
+   ```bash
+   gh issue list --label ready --search "-label:in-progress -label:blocked"
+   ```
+
+2. Check that no issue in progress shares an area with it. If one does, stop
+   and say so.
+
+   ```bash
+   gh issue list --label in-progress --json number,title,labels \
+     --jq '.[] | "#\(.number) \(.title): \([.labels[].name] | join(", "))"'
+   ```
+
+3. Read all of it, comments included:
+
+   ```bash
+   gh issue view 42 --comments
+   ```
+
+4. Mark it as yours and say you have started:
+
+   ```bash
+   gh issue edit 42 --add-label in-progress
+   gh issue comment 42 --body "Started."
+   ```
+
+5. From any checkout, make its worktree. The last line printed is the folder:
+   work there, and nowhere else.
+
+   ```bash
+   make worktree ISSUE=42
+   ```
+
+   The branch is `<type>/42-short-name`, from the latest `main`. If the title
+   names no type, it is `feat`; `TYPE=fix` sets another.
+
+## Post a plan first, if it needs one
+
+If the issue is labelled `needs-plan`, or its text asks for a plan:
+
+1. Post the plan as a comment, from a file outside the repository, and stop:
+
+   ```bash
+   gh issue comment 42 --body-file <the plan>
+   ```
+
+2. The orchestrator answers in the comments, and adds `plan-approved` when it
+   can be built. `in-progress` stays on, so the area stays reserved.
+3. When Aziz sends an agent back to the issue, it checks for `plan-approved`,
+   reads the comments, and runs `make worktree ISSUE=42` again. That finds the
+   folder already there.
+
+## Build it
+
+1. Follow `AGENTS.md` and the skills it names. To see the team app, run
+   `make studio-local`: it picks a free port if another worktree has 3000.
+2. If you need an answer, ask in a comment, add `blocked`, and stop:
+
+   ```bash
+   gh issue comment 42 --body "Question: …"
+   gh issue edit 42 --add-label blocked
+   ```
+
+   Whoever answers removes `blocked`.
+3. If the work goes on in another session, leave what the next one needs to
+   know in a comment.
+
+## Open the pull request
+
+1. Push the branch, then open the pull request. Its description follows the
+   template, has `Closes #42` on a line of its own, and ends with the
+   end-of-session report from `AGENTS.md`.
+
+   ```bash
+   git push -u origin HEAD
+   gh pr create --title "feat: intake form" --body-file <the description>
+   ```
+
+2. Sign off the final commit, then put its full hash and the `make check`
+   summary in the report:
+
+   ```bash
+   make signoff
+   gh pr edit --body-file <the description>
+   ```
+
+3. Give Aziz the pull request's link, and stop. Aziz passes it to the
+   orchestrator.
+
+## Merge and clean up
+
+1. Aziz merges the pull request. GitHub closes the issue.
+2. Stop anything still running in the worktree, then remove it from another
+   checkout:
+
+   ```bash
+   make worktree-remove ISSUE=42
+   ```
+
+   It refuses while the pull request is not merged, or if anything in the
+   folder was not committed and merged. It also deletes that worktree's `.env`
+   files and its `make db` data. The local branch stays.
+
+## If it didn't work
+
+| You see | Do |
+| --- | --- |
+| `#42 is not labelled ready` | Leave it. The orchestrator adds `ready` when it can start. |
+| `#42 has several branches` | Pick the right one and add it by hand with the command it prints, then run `make setup` there. |
+| `set up the main checkout first` | Run `make setup` in the main checkout. Every worktree's git hooks run from there. |
+| `the git hooks run from …` | The same: run `make setup` in the main checkout, then remove the worktree. |
+| `make setup` failed in the new folder | Fix what it says, and run `make worktree ISSUE=42` again. |
+| The labels or milestones are missing | Run `make gh-setup`. |
+
+## Related
+
+- [Commands](../reference/commands.md) — what each `make` target does
+- [Roadmap](../reference/site-system-roadmap.md) — the phases and the decisions

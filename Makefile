@@ -2,6 +2,7 @@
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
+        gh-setup worktree worktree-remove \
         build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
         studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
 
@@ -53,7 +54,7 @@ help:  ## Show this help
 setup:  ## First-time setup: install everything, the git hooks, and the agent skills
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
-	$(UV) run pre-commit install --install-hooks
+	@$(UV) run scripts/worktree.py hooks
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && \
 	  $(UV) run --no-sync python -c "$$FILL_SECRET" .env DATABASE_PASSWORD && \
@@ -74,6 +75,17 @@ check: check-python check-web check-contracts  ## The whole gate, both sides; th
 
 signoff:  ## Run make check, then post a green local/make-check status on the pushed HEAD
 	$(UV) run scripts/signoff.py
+
+gh-setup:  ## Create the issue workflow's labels and milestones on GitHub; safe to run again
+	@$(UV) run scripts/gh_setup.py
+
+worktree:  ## Create and set up ../taban-studio-<n> for a ready issue: make worktree ISSUE=<n> [TYPE=fix]
+	@test -n "$(ISSUE)" || { echo "usage: make worktree ISSUE=<number> [TYPE=fix]"; exit 2; }
+	@$(UV) run scripts/worktree.py add "$(ISSUE)" $(if $(TYPE),--type "$(TYPE)")
+
+worktree-remove:  ## Delete ../taban-studio-<n> once its pull request is merged: make worktree-remove ISSUE=<n>
+	@test -n "$(ISSUE)" || { echo "usage: make worktree-remove ISSUE=<number>"; exit 2; }
+	@$(UV) run scripts/worktree.py remove "$(ISSUE)" --apply
 
 check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
 
@@ -223,8 +235,8 @@ cov:  ## Coverage report as HTML
 	$(UV) run pytest --cov --cov-report=html
 	@echo "open htmlcov/index.html"
 
-docs:  ## Serve the docs site locally
-	$(UV) run mkdocs serve
+docs:  ## Serve the docs site locally, on port 8000: make docs [DOCS_PORT=8001]
+	$(UV) run mkdocs serve --dev-addr "127.0.0.1:$(or $(DOCS_PORT),8000)"
 
 docs-build:  ## Build the docs site
 	$(UV) run mkdocs build --strict
