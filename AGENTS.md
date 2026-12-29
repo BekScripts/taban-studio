@@ -89,6 +89,7 @@ taban-studio/
 ├── .agents/skills/  .claude/  .github/
 ├── docs/                         mkdocs site by Diátaxis type, plus adr/
 ├── contracts/                    GENERATED: site file and theme contracts, and the API's OpenAPI spec
+├── deploy/                       the home server's containers: Compose file, images, and stack.py, which runs them
 ├── fixtures/sites/               three complete fictional sites with generated media, for tests
 │
 ├── src/taban_studio/             the deployable: FastAPI app. Routes, auth, wiring. Thin.
@@ -137,6 +138,7 @@ page declares `type:` in frontmatter and belongs to exactly one.
 | Calling an outside HTTP service | `packages/taban-api-clients` |
 | A workflow that combines the above (generate a site, process an upload, publish) | `packages/taban-services` |
 | An HTTP route, auth, or wiring things together | `src/taban_studio` |
+| How the containers on the home server are built, joined and run | `deploy/` |
 | Anything that draws a page, or a front-end service that feeds one | `web/` |
 | A design mockup or throwaway prototype | `web/mockups/` |
 
@@ -218,6 +220,8 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make catalog` | Build the section catalog into `build/catalog/`: every section, layout and theme, from the fixtures |
 | `make check-reflow` | Build the fixtures and the catalog, and fail if any page scrolls sideways at any of five widths from 320 to 1024px (needs Chrome). Run after any sections change |
 | `make sync` | Reinstall both sides after dependency changes |
+| `make stack-check` | Run the home server's containers on this computer with throwaway secrets, and prove them: sign-in, round trip, roles, ports, clean stop. Needs Docker. Run after any change under `deploy/` |
+| `make server-…` | On the home server only, as root, by Aziz. Never run one here |
 | `make db` | Run the local PostgreSQL 17 on 127.0.0.1, with its data in `.local/postgres/`; creates the roles and database and migrates. Needs PostgreSQL 17 installed |
 | `make db-migrate` | Run every migration not yet applied, as the owner role from `.env.owner` |
 | `make db-revision MESSAGE=…` | Draft the next migration from `schema.py`, against a throwaway server (the `database-change` skill) |

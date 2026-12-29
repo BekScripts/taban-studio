@@ -3,7 +3,8 @@
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
         build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
-        studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
+        stack-check server-secrets server-migrate server-up server-user-add server-status \
+        server-down studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
 
 UV := uv
 
@@ -22,7 +23,7 @@ WEB := cd web && $(PNPM)
 # package leaves its old folder behind holding only __pycache__, and mypy fails
 # on a src/ with no .py files in it.
 PACKAGE_SRC := $(wildcard $(patsubst %/pyproject.toml,%/src,$(wildcard packages/*/pyproject.toml)))
-EXTRA_SRC := $(PACKAGE_SRC) $(wildcard scripts/*.py)
+EXTRA_SRC := $(PACKAGE_SRC) $(wildcard scripts/*.py) $(wildcard deploy/*.py deploy/tools/*.py)
 
 # Files generated from the site file and theme models and the API. `make contracts` writes them under
 # CONTRACTS_OUT (the repo by default); `make check-contracts` writes them to a
@@ -189,6 +190,33 @@ team-remove:  ## Take someone off the team; their next request is refused: make 
 
 team-list:  ## Show everyone on the team
 	@$(UV) run taban-studio-admin team list
+
+stack-check:  ## Run the home server's stack here with throwaway secrets, and prove it: sign-in, round trip, roles, ports, clean stop (needs Docker; minutes)
+	@$(UV) run scripts/check_stack.py
+
+# The home server only, as root: `sudo make server-…`, following
+# docs/how-to/run-on-the-home-server.md. The server has no uv: deploy/stack.py
+# needs only the system's own Python.
+STACK := /usr/bin/python3 deploy/stack.py
+
+server-secrets:  ## Server: create every missing secret in /etc/taban-studio/secrets; never prints one
+	@$(STACK) secrets
+
+server-migrate:  ## Server: start the database and run every migration not yet applied
+	@$(STACK) migrate
+
+server-up:  ## Server: build the images from this checkout and start everything
+	@$(STACK) up
+
+server-user-add:  ## Server: create an account (asks for its password) and put it on the team: make server-user-add EMAIL=<address> [ROLE=admin]
+	@test -n "$(EMAIL)" || { echo "usage: sudo make server-user-add EMAIL=<address> [ROLE=admin]"; exit 2; }
+	@$(STACK) user-add "$(EMAIL)" --role "$(or $(ROLE),member)"
+
+server-status:  ## Server: show each service; fails unless all are healthy
+	@$(STACK) status
+
+server-down:  ## Server: stop everything; the data stays
+	@$(STACK) down
 
 fixtures-media:  ## Regenerate the fixture sites' media with ffmpeg (the files are committed)
 	$(UV) run scripts/generate_fixture_media.py

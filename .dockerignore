@@ -1,0 +1,23 @@
+# What the image builds in deploy/ may see: an allowlist, so a new file at the
+# root (a secret, a brief, a database folder) is left out until it is listed.
+*
+
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!packages/
+!deploy/tools/
+!web/
+
+# Never, wherever they are. Last, so nothing above can let them back in.
+**/.env*
+**/.local
+**/.briefs
+**/.git
+**/.DS_Store
+**/__pycache__
+**/node_modules
+**/.next
+packages/*/tests
+web/mockups

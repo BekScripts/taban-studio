@@ -73,6 +73,18 @@ read by `OwnerSettings`, from the environment or from `.env.owner`, and only by
 `make setup` creates `.env` and `.env.owner` from their examples when absent,
 filling `DATABASE_PASSWORD` and `DATABASE_OWNER_PASSWORD` with random values.
 
+## The home server
+
+`/etc/taban-studio/server.env` on the server, copied from
+`.env.server.example`, holds the stack's settings that aren't secret.
+`deploy/stack.py` reads it and passes it to Docker Compose; everything else the
+containers are given is in `deploy/compose.yaml`.
+
+| Variable | Type | Example | Description |
+| --- | --- | --- | --- |
+| `STUDIO_ORIGIN` | bare URL | `https://<machine>.<tailnet>.ts.net` | Required. The team app's address as the browser sees it. |
+| `STUDIO_PORT` | port | `3100` | Where the team app listens on `127.0.0.1`, for Tailscale Serve. |
+
 ## Behaviour
 
 `Settings` is frozen after construction and `extra="forbid"` rejects unknown
