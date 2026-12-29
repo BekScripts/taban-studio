@@ -1,0 +1,13 @@
+# Installed by `sudo make server-timers`. Thins out old backups, then has restic
+# check the repository and read back part of its data.
+[Unit]
+Description=Check Taban Studio's backups
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/taban-studio
+ExecStart=/usr/bin/python3 /opt/taban-studio/deploy/stack.py backup-check
+TimeoutStartSec=4h
+Nice=10

@@ -34,7 +34,9 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make studio-local` | `studio-local` in `@taban/studio`: the same, but with `scripts/serve_test_api.py` (the test API, a fake Supabase Auth and a throwaway PostgreSQL with the fictional member and admin on the team, on free ports) in place of the database and the API, and the team app given every setting itself. Needs no `.env` value and uses none: the test API reads no settings file or variable, and a setting given to `next dev` beats `web/apps/studio/.env.local`, which Next.js still loads if it exists. Prints the address, `http://127.0.0.1:3000`, and the fictional member's and admin's email and password. Ctrl-C stops everything. See [Sign in to the team app locally](../tutorials/sign-in-locally.md) |
 | `make check-studio-local` | `check-local` in `@taban/studio`: starts `studio-local` on a free port and checks that the team app, the test API, the fake and the database are listening; that every socket is on 127.0.0.1, before and after serving pages; that the fictional admin can sign in over HTTP; that nothing answers on any of the computer's network addresses; and that SIGINT to every process, as Ctrl-C sends it, stops them all and closes every port. Not part of `make check` |
 | `make check-studio-browser` | `check-browser` in `@taban/studio`: builds the team app, starts `scripts/serve_test_api.py` (the API and a fake Supabase Auth) and `next start`, then drives headless Chrome: a signed-out visit lands on login, a wrong password is announced, keyboard-only sign-in reaches home, axe (contrast included) on login and home, no sideways scroll from 320 to 1280px, back after sign-out shows nothing protected, a revoked session ends at login, every request goes to the app itself, no CSP violation. Needs Chrome; not part of `make check` |
-| `make stack-check` | `scripts/check_stack.py`: runs the home server's stack on this computer, as the Compose project `taban-studio-check`, with throwaway secrets in `.local/stack/` and fictional data. Checks that every service becomes healthy; that only the team app publishes a port, on `127.0.0.1`; a sign-in through the team app and the real Supabase Auth; the token keys and the auth gateway; the round trip through the API; that the API refuses to start as the owner role or a superuser; a clean stop and a start in the wrong order; and that no secret is in a log. Needs Docker. Not part of `make check`. Removes everything it made but the images |
+| `make stack-check` | `scripts/check_stack.py`: runs the home server's stack on this computer, twice, as the Compose projects `taban-studio-check-running` and `taban-studio-check-backups` (`--part` runs one of them), with throwaway secrets in `.local/stack/` and fictional data. Checks that every service becomes healthy; that only the team app publishes a port, on `127.0.0.1`; a sign-in through the team app and the real Supabase Auth; the token keys and the auth gateway; the round trip through the API; that the API refuses to start as the owner role or a superuser; a clean stop and a start in the wrong order; that a backup restores into a new stack and into the same one, and that one which can't be restored is never kept; and that no secret is in a log. Needs Docker. Not part of `make check`. Removes everything it made but the images |
+| `make stack-digests [CHECK=1]` | `scripts/update_digests.py`: looks up the newest build of each third-party image tag in `deploy/`, and writes its digest there. Changes no tag. With `CHECK=1`, writes nothing and fails if one is out of date. Run `make stack-check` afterwards |
+| `make stack-restore-from-s3` | `scripts/restore_from_s3.py`: asks for the four values in the password manager, restores the newest backup from the bucket into the Compose project `taban-studio-from-s3` with new secrets, signs in with the account you give, and lists the clients. Publishes no port. Deletes the copy and the keys at the end, also when it fails. Needs Docker. Run by Aziz: the copy is real client data |
 | `make db` | `scripts/local_postgres.py serve`: runs PostgreSQL 17 on `127.0.0.1:DATABASE_PORT`, with no Unix socket, with its data in `.local/postgres/` (gitignored). On first run creates the data folder (initdb's superuser has a random password, kept in `.local/postgres/superuser-password`), then on every run creates or updates the owner and app roles from `.env.owner` and `.env`, creates the database, and migrates. Refuses without `DATABASE_PASSWORD` and `DATABASE_OWNER_PASSWORD`. Ctrl-C, SIGTERM or closing its stdin stops it. Needs PostgreSQL 17 installed; see [Database](database.md#postgresql-17) |
 | `make db-migrate` | `taban-studio-admin migrate`: runs every migration not yet applied, as the owner role from `.env.owner` |
 | `make db-revision MESSAGE=…` | `scripts/local_postgres.py revision`: starts a throwaway server, migrates it to head, and writes the next migration, numbered after the head (`0002_…`), from the difference between `schema.py` and the database. Review it, and add by hand what autogenerate can't see. See the `database-change` skill |
@@ -60,7 +62,10 @@ Every check in the manual CI workflow is reachable through it.
 Run as root, with `sudo`, from the checkout on the server. They call
 `deploy/stack.py`, which needs only the system's own Python and Docker. Its
 settings are in `/etc/taban-studio/server.env` (copied from
-`.env.server.example`), and its secrets under `/etc/taban-studio/secrets/`.
+`.env.server.example`) and `backup.env` (from `.env.backup.example`), and its
+secrets under `/etc/taban-studio/secrets/`. Commands that change something
+run one at a time. The steps are in
+[Run Taban Studio on the home server](../how-to/run-on-the-home-server.md).
 
 | Target | Does |
 | --- | --- |
@@ -68,8 +73,18 @@ settings are in `/etc/taban-studio/server.env` (copied from
 | `make server-migrate` | Starts the database, and runs every migration not yet applied, as the owner role |
 | `make server-up` | Builds the images from the checkout and starts everything, waiting until every service is healthy |
 | `make server-user-add EMAIL=… [ROLE=admin]` | Creates an account in Supabase Auth, asking for its password, and puts it on the team. An account that exists keeps its password |
-| `make server-status` | Shows each service. Fails unless all of them are healthy |
+| `make server-user-password EMAIL=…` | Gives an account a new password, asking for it, and ends all its sessions. A token already handed out lasts up to an hour |
+| `make server-status` | Shows each service, and the last backup's age. Fails unless all services are healthy and, once backups are set up, the last is under 26 hours old |
 | `make server-down` | Stops everything. The data stays |
+| `make server-backup-init` | Creates the backup repository. Safe to run again |
+| `make server-backup` | Takes a backup, and tells healthchecks.io how it went. The nightly timer runs the same. Keeps nothing that can't be restored |
+| `make server-backup-check` | Thins out old backups (14 daily, 8 weekly, 12 monthly stay), checks the repository, and reads back 5% of its data. The weekly timer runs the same |
+| `make server-backups` | Lists the backups, oldest first |
+| `make server-restore [SNAPSHOT=…] [WITHOUT_BACKUP=1]` | Replaces the database and the uploaded files with a backup, the newest by default. Asks first, and backs up what is there, unless `WITHOUT_BACKUP=1`. Gives the database this server's passwords, migrates, and starts everything. Refuses a backup of another PostgreSQL major version |
+| `make server-restore-test` | Takes a backup, restores it into the Compose project `taban-studio-restore` with secrets of its own, signs in there, compares every client, site and version with the real ones, and deletes the copy |
+| `make server-update REF=…` | Backs up, checks out a tag, branch or commit, and starts it: missing secrets, images, migrations, services, and the timers if installed. Refuses if the checkout has changes of its own |
+| `make server-rollback` | Checks out the version before the last update, and starts it. The data stays. If the update migrated the database, says which backup to restore |
+| `make server-timers` | Installs and starts the systemd timers: a backup at 03:30 every night, a check at 05:00 on Sundays. Needs the checkout in `/opt/taban-studio` |
 
 ## Git hooks
 

@@ -11,9 +11,16 @@ standard library, so the server needs no packages.
   the owner role.
 - `up` builds the images from this checkout and starts everything, waiting
   until every service is healthy.
-- `user-add` creates an account and puts it on the team.
-- `status` shows each service, and fails unless all of them are healthy.
+- `user-add` creates an account and puts it on the team; `user-password` gives
+  one a new password.
+- `status` shows each service and the last backup's age, and fails unless all
+  is well.
 - `down` stops everything. The data stays.
+- `backup-init`, `backup`, `backup-check`, `backups`, `restore` and
+  `restore-test` are in `backups.py`; `update`, `rollback` and `timers` in
+  `releases.py`.
+
+One command that changes the stack runs at a time: the others wait.
 
 Usage:
     sudo python3 deploy/stack.py [--config /etc/taban-studio] <command>
@@ -23,15 +30,22 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
+import getpass
 import hashlib
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
+
+from backups import Backups, describe, healthcheck_url, ping
+from common import StackError, capture, exclusive, read_env
+from releases import Releases
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -48,6 +62,9 @@ MOUNTED: Final = (
     "auth-gateway/nginx.conf",
     "db/pg_hba.conf",
     "db/zz-taban-init.sh",
+    "db/passwords.sql",
+    "db/backup.sh",
+    "restic/run.sh",
 )
 """Files the containers read from this checkout. Compose doesn't notice when
 one changes, so their hash is a label: a change recreates the containers."""
@@ -60,10 +77,6 @@ CONSUMERS: Final[Mapping[str, int]] = {
     "admin": 10001,
 }
 """Each container that reads secrets, and the uid it runs as in compose.yaml."""
-
-
-class StackError(Exception):
-    """A command could not be carried out. The message is for the person at the terminal."""
 
 
 # --- secrets -------------------------------------------------------------------------
@@ -215,7 +228,7 @@ def config_hash(folder: Path = DEPLOY) -> str:
 
 
 def read_settings(path: Path) -> dict[str, str]:
-    """Read `server.env`: NAME=value lines and comments, nothing cleverer.
+    """Read `server.env`, and stop unless it is filled in.
 
     Args:
         path: The file.
@@ -223,15 +236,7 @@ def read_settings(path: Path) -> dict[str, str]:
     Returns:
         The settings.
     """
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        raise StackError(f"{path} doesn't exist; copy .env.server.example there") from None
-    settings = {}
-    for line in text.splitlines():
-        if line.strip() and not line.lstrip().startswith("#"):
-            name, _, value = line.partition("=")
-            settings[name.strip()] = value.strip()
+    settings = read_env(path, ".env.server.example")
     if not settings.get("STUDIO_ORIGIN"):
         raise StackError(f"set STUDIO_ORIGIN in {path}")
     if "machine-name.tailnet-name" in settings["STUDIO_ORIGIN"]:
@@ -239,17 +244,33 @@ def read_settings(path: Path) -> dict[str, str]:
     return settings
 
 
-def _capture(arguments: Sequence[str]) -> str:
-    return subprocess.run(  # noqa: S603 — fixed programs, no shell
-        list(arguments), check=True, capture_output=True, text=True, timeout=60
-    ).stdout.strip()
-
-
 def version() -> str:
     """Name the images after the commit they are built from, marking uncommitted changes."""
     git = ["git", "-C", str(ROOT)]
-    commit = _capture([*git, "rev-parse", "--short=12", "HEAD"])
-    return f"{commit}-dirty" if _capture([*git, "status", "--porcelain"]) else commit
+    commit = capture([*git, "rev-parse", "--short=12", "HEAD"])
+    return f"{commit}-dirty" if capture([*git, "status", "--porcelain"]) else commit
+
+
+@dataclass(frozen=True)
+class DatabaseImage:
+    """The database's image in compose.yaml.
+
+    Attributes:
+        major: PostgreSQL's major version, such as `17`: a physical backup
+            starts only in the same one.
+        digest: The start of the image's digest.
+    """
+
+    major: str
+    digest: str
+
+    @classmethod
+    def parse(cls, image: str) -> DatabaseImage:
+        """Read `name:17.6.1.136@sha256:…`."""
+        found = re.fullmatch(r"[^:]+:(\d+)\.[^@]+@sha256:([0-9a-f]{64})", image)
+        if found is None:
+            raise StackError(f"the database image is not pinned by digest: {image}")
+        return cls(found[1], found[2][:12])
 
 
 @dataclass
@@ -288,6 +309,7 @@ class Stack:
         return {
             **kept,
             **read_settings(self.config / "server.env"),
+            "TABAN_CONFIG": str(self.config),
             "TABAN_SECRETS": str(self.config / "secrets"),
             "TABAN_VERSION": self.tag,
             "TABAN_CONFIG_HASH": config_hash(),
@@ -340,15 +362,49 @@ class Stack:
         """Make the ES256 key inside the API's image, which has the cryptography for it."""
         command = ["docker", "run", "--rm", "--network", "none", "--read-only"]
         command += ["--cap-drop", "ALL", self.api_image]
-        key = json.loads(_capture([*command, "python", "/opt/taban/tools/new_jwk.py"]))
+        key = json.loads(capture([*command, "python", "/opt/taban/tools/new_jwk.py"]))
         if not isinstance(key, dict) or key.get("alg") != "ES256":
             raise StackError("the key maker's answer is not an ES256 key")
         return key
 
+    def sibling(self, config: Path, project: str) -> Stack:
+        """Return another stack of the same version, with its own name, settings and data."""
+        return Stack(config, project, self.overlays, self.tag)
+
+    def database_image(self) -> DatabaseImage:
+        """Read which database image this checkout runs."""
+        text = (DEPLOY / "compose.yaml").read_text(encoding="utf-8")
+        found = re.search(r"image: (supabase/postgres:\S+)", text)
+        if found is None:
+            raise StackError("compose.yaml names no database image")
+        return DatabaseImage.parse(found[1])
+
+    def healthy(self, service: str) -> bool:
+        """Whether one service is running and healthy."""
+        listed = self.compose("ps", "--format", "json", service, capture=True).stdout
+        rows = [json.loads(line) for line in listed.splitlines()]
+        return [(row["State"], row.get("Health")) for row in rows] == [("running", "healthy")]
+
+    def remove_volumes(self, *names: str) -> None:
+        """Delete some of this project's volumes, and what is in them."""
+        capture(["docker", "volume", "rm", "--force", *(f"{self.project}_{n}" for n in names)])
+
+    def discard(self) -> None:
+        """Delete everything a throwaway project made. Never the server's own."""
+        if self.project == PROJECT:
+            raise StackError("this deletes the data, so it is only for throwaway projects")
+        label = f"label=com.docker.compose.project={self.project}"
+        for kind in ("container", "volume", "network"):
+            everything = ["--all"] if kind == "container" else []
+            found = capture(["docker", kind, "ls", *everything, "--quiet", "--filter", label])
+            if found:
+                force = ["--force"] if kind == "container" else []
+                capture(["docker", kind, "rm", *force, *found.split()])
+
     def database_exists(self) -> bool:
         """Whether this project already has a database volume."""
         name = f"{self.project}_db-data"
-        listed = _capture(["docker", "volume", "ls", "--quiet", "--filter", f"name={name}"])
+        listed = capture(["docker", "volume", "ls", "--quiet", "--filter", f"name={name}"])
         return name in listed.splitlines()
 
     def create_secrets(self) -> None:
@@ -369,7 +425,8 @@ class Stack:
         if missing:
             raise StackError(f"run `sudo make server-secrets` first; missing: {', '.join(missing)}")
 
-    def _wait(self, *services: str) -> None:
+    def wait_for(self, *services: str) -> None:
+        """Start services, or everything, and wait until they are healthy."""
         self.compose(
             *("up", "--detach", "--no-build", "--wait"),
             *("--wait-timeout", str(HEALTHY_WITHIN_SECONDS), *services),
@@ -379,14 +436,14 @@ class Stack:
         """Start the database if it isn't running, and run the missing migrations."""
         self.require_secrets()
         self.build()
-        self._wait("db")
+        self.wait_for("db")
         self.compose("run", "--rm", "--no-TTY", "migrate")
 
     def up(self) -> None:
         """Build and start everything, and wait until it is healthy."""
         self.require_secrets()
         self.build()
-        self._wait()
+        self.wait_for()
 
     def add_user(self, email: str, role: str, *, password: str | None = None) -> None:
         """Create an account and put it on the team.
@@ -403,11 +460,25 @@ class Stack:
             stdin=None if password is None else password + "\n",
         )
 
+    def change_password(self, email: str, *, password: str | None = None) -> None:
+        """Give an account a new password, which signs it out everywhere.
+
+        Args:
+            email: The address it signs in with.
+            password: The password, for `make stack-check`. None asks for it.
+        """
+        self.require_secrets()
+        tty = [] if password is None and sys.stdin.isatty() else ["--no-TTY"]
+        self.compose(
+            *("run", "--rm", *tty, "admin", "password", email),
+            stdin=None if password is None else password + "\n",
+        )
+
     def status(self) -> bool:
-        """Print each service's state.
+        """Print each service's state, and the last backup's age.
 
         Returns:
-            Whether every one of them is running and healthy.
+            Whether every service is healthy and the last backup is recent.
         """
         listed = self.compose("ps", "--all", "--format", "json", capture=True).stdout
         found = {row["Service"]: row for row in map(json.loads, listed.splitlines())}
@@ -417,7 +488,9 @@ class Stack:
             state, health = row.get("State", "missing"), row.get("Health") or "-"
             healthy = healthy and (state, health) == ("running", "healthy")
             print(f"{service:<13} {state:<10} {health:<10} {row.get('Status', '')}".rstrip())
-        return healthy
+        backed_up, line = Backups(self).state()
+        print(f"last backup   {line}")
+        return healthy and backed_up
 
     def down(self) -> None:
         """Stop and remove the containers and networks. The volumes stay."""
@@ -425,6 +498,115 @@ class Stack:
 
 
 # --- command line --------------------------------------------------------------------
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=DEFAULT_CONFIG,
+        help="the folder holding server.env, backup.env and secrets/ (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--project", default=PROJECT, help="the Compose project's name (default: %(default)s)"
+    )
+    # For the stack.py that an update hands over to: its parent holds the lock.
+    parser.add_argument("--locked", action="store_true", help=argparse.SUPPRESS)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("secrets", help="create every missing secret")
+    commands.add_parser("migrate", help="start the database and run the missing migrations")
+    commands.add_parser("up", help="build and start everything")
+    adding = commands.add_parser("user-add", help="create an account and put it on the team")
+    adding.add_argument("email", help="the address to sign in with")
+    adding.add_argument("--role", choices=["admin", "member"], default="member")
+    changing = commands.add_parser("user-password", help="give an account a new password")
+    changing.add_argument("email", help="the address it signs in with")
+    commands.add_parser("status", help="show each service and the last backup's age")
+    commands.add_parser("down", help="stop everything; the data stays")
+    commands.add_parser("backup-init", help="create the backup repository, once")
+    commands.add_parser("backup", help="take a backup, and tell healthchecks.io")
+    commands.add_parser("backup-check", help="thin out old backups and check the rest")
+    commands.add_parser("backups", help="list the backups")
+    restoring = commands.add_parser("restore", help="replace the data with a backup")
+    restoring.add_argument("--snapshot", default="latest", help="its id (default: %(default)s)")
+    restoring.add_argument(
+        "--without-backup",
+        action="store_true",
+        help="don't back up the data being replaced: for a database that no longer runs",
+    )
+    commands.add_parser("restore-test", help="restore into a second stack and compare")
+    updating = commands.add_parser("update", help="back up, then switch to another version")
+    updating.add_argument("ref", help="a tag, a branch on GitHub, or a commit")
+    commands.add_parser("apply", help="bring the stack to this checkout; `update` runs it")
+    commands.add_parser("rollback", help="go back to the version before the last update")
+    commands.add_parser("timers", help="install and start the backup timers")
+    return parser
+
+
+def _confirm(question: str) -> bool:
+    print(question)
+    return input("Type 'replace' to go on: ").strip() == "replace"
+
+
+def _back_up(stack: Stack) -> None:
+    url = healthcheck_url(read_settings(stack.config / "server.env"))
+    try:
+        Backups(stack).backup()
+    except BaseException:
+        ping(url, ok=False)
+        raise
+    ping(url, ok=True)
+
+
+def _check_backups(stack: Stack) -> None:
+    url = healthcheck_url(read_settings(stack.config / "server.env"))
+    try:
+        Backups(stack).check()
+    except BaseException:
+        # No ping when it works: that would hide a nightly backup that failed.
+        ping(url, ok=False)
+        raise
+
+
+def _restore_test(stack: Stack) -> None:
+    print("Sign in as a team member: the test reads both copies as you.")
+    email = input("Email: ").strip()
+    password = getpass.getpass("Password (it won't show): ")
+    found = Backups(stack).restore_test(email, password)
+    print(f"The restore works: the copy holds the same {describe(found)}, and you could sign in.")
+
+
+def _run(stack: Stack, arguments: argparse.Namespace) -> int:
+    backups, releases = Backups(stack), Releases(stack, ROOT)
+    commands: dict[str, Callable[[], object]] = {
+        "secrets": stack.create_secrets,
+        "migrate": stack.migrate,
+        "up": stack.up,
+        "user-add": lambda: stack.add_user(arguments.email, arguments.role),
+        "user-password": lambda: stack.change_password(arguments.email),
+        "down": stack.down,
+        "backup-init": backups.init,
+        "backup": lambda: _back_up(stack),
+        "backup-check": lambda: _check_backups(stack),
+        "backups": lambda: print(*backups.snapshots(), sep="\n"),
+        "restore": lambda: backups.restore(
+            arguments.snapshot, confirm=_confirm, keep_current=not arguments.without_backup
+        ),
+        "restore-test": lambda: _restore_test(stack),
+        "update": lambda: releases.update(arguments.ref),
+        "apply": releases.apply,
+        "rollback": releases.rollback,
+        "timers": releases.install_timers,
+    }
+    if arguments.command == "status":
+        return 0 if stack.status() else 1
+    commands[arguments.command]()
+    return 0
+
+
+UNLOCKED: Final = frozenset({"status", "user-add", "user-password", "backups"})
+"""Commands that change nothing another one depends on."""
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -436,51 +618,26 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         The process exit code.
     """
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument(
-        "--config",
-        type=Path,
-        default=DEFAULT_CONFIG,
-        help="the folder holding server.env and secrets/ (default: %(default)s)",
-    )
-    parser.add_argument(
-        "--project", default=PROJECT, help="the Compose project's name (default: %(default)s)"
-    )
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("secrets", help="create every missing secret")
-    commands.add_parser("migrate", help="start the database and run the missing migrations")
-    commands.add_parser("up", help="build and start everything")
-    adding = commands.add_parser("user-add", help="create an account and put it on the team")
-    adding.add_argument("email", help="the address to sign in with")
-    adding.add_argument("--role", choices=["admin", "member"], default="member")
-    commands.add_parser("status", help="show each service; fails unless all are healthy")
-    commands.add_parser("down", help="stop everything; the data stays")
-    arguments = parser.parse_args(argv)
+    arguments = _parser().parse_args(argv)
     if arguments.config == DEFAULT_CONFIG and os.geteuid() != 0:
         print("stack: this needs root; run it with sudo, on the server.", file=sys.stderr)
         return 2
     try:
         stack = Stack(config=arguments.config.resolve(), project=arguments.project)
-        if arguments.command == "secrets":
-            stack.create_secrets()
-        elif arguments.command == "migrate":
-            stack.migrate()
-        elif arguments.command == "up":
-            stack.up()
-        elif arguments.command == "user-add":
-            stack.add_user(arguments.email, arguments.role)
-        elif arguments.command == "status":
-            return 0 if stack.status() else 1
-        else:
-            stack.down()
+        if not stack.config.is_dir():
+            raise StackError(f"{stack.config} doesn't exist")
+        free = arguments.locked or arguments.command in UNLOCKED
+        with contextlib.nullcontext() if free else exclusive(stack.config / "lock"):
+            return _run(stack, arguments)
     except StackError as error:
         print(f"stack: {error}.", file=sys.stderr)
-        return 1
     except subprocess.CalledProcessError as error:
-        # Never the captured output or the environment: only what was run.
-        print(f"stack: `{error.cmd[0]}` failed (exit {error.returncode}).", file=sys.stderr)
-        return 1
-    return 0
+        # What the program said, but never what it was given.
+        said = (error.stderr or "").strip()[-1500:]
+        print(f"stack: `{error.cmd[0]}` failed (exit {error.returncode}). {said}", file=sys.stderr)
+    except subprocess.TimeoutExpired as error:
+        print(f"stack: `{error.cmd[0]}` took too long.", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

@@ -1,15 +1,21 @@
-"""Create an account in the home server's Supabase Auth, and put it on the team.
+"""Manage accounts in the home server's Supabase Auth.
 
-Runs in the one-off `admin` container (`make server-user-add`), the only
-client of GoTrue's admin routes. It signs a token that lasts 60 seconds with
-the admin key, and asks GoTrue to create the user, already confirmed: no email
-is ever sent. Then it adds the user to the team, as the app role.
+Runs in the one-off `admin` container (`make server-user-add` and
+`make server-user-password`), the only client of GoTrue's admin routes. It
+signs a token that lasts 60 seconds with the admin key.
+
+- `add` asks GoTrue to create the user, already confirmed: no email is ever
+  sent. Then it adds the user to the team, as the app role.
+- `password` gives an account a new password. GoTrue then ends all its
+  sessions; an access token already handed out lasts until it expires, an hour
+  at most.
 
 The password is typed at a prompt, or read from stdin when that isn't a
 terminal. It is never an argument: any user on the server can read those.
 
 Usage:
     python auth_admin.py add <email> [--role admin]
+    python auth_admin.py password <email>
 """
 
 from __future__ import annotations
@@ -36,7 +42,7 @@ PAGE: Final = 200
 
 
 class AccountError(Exception):
-    """The account could not be created. The message is for the person at the terminal."""
+    """The account could not be made or changed. The message is for the person at the terminal."""
 
 
 def admin_token(key: dict[str, object], *, now: int) -> str:
@@ -81,7 +87,7 @@ def read_password() -> str:
         return check_password(sys.stdin.readline().rstrip("\n"))
     password = check_password(getpass.getpass("Password (it won't show): "))
     if getpass.getpass("The same password again: ") != password:
-        raise AccountError("the two passwords differ; nothing was created")
+        raise AccountError("the two passwords differ; nothing was changed")
     return password
 
 
@@ -124,12 +130,26 @@ def create_user(client: httpx2.Client, email: str, password: str) -> str:
     )
     if answer.is_success:
         return str(answer.json()["id"])
+    raise refused(answer)
+
+
+def refused(answer: httpx2.Response) -> AccountError:
+    """Turn GoTrue's refusal into a message."""
     # GoTrue's message says what is wrong and never repeats the password.
     try:
         reason = answer.json().get("msg", "no reason given")
     except ValueError:
         reason = "no reason given"
-    raise AccountError(f"Supabase Auth refused ({answer.status_code}): {reason}")
+    return AccountError(f"Supabase Auth refused ({answer.status_code}): {reason}")
+
+
+def connect() -> httpx2.Client:
+    """Open a client for GoTrue's admin routes. Its token lasts a minute: use it at once."""
+    key = json.loads(ADMIN_KEY.read_text(encoding="utf-8"))
+    token = admin_token(key, now=int(time.time()))
+    return httpx2.Client(
+        base_url=AUTH_URL, headers={"Authorization": f"Bearer {token}"}, timeout=10
+    )
 
 
 def add(email: str, role: str) -> int:
@@ -144,14 +164,6 @@ def add(email: str, role: str) -> int:
     Returns:
         The process exit code.
     """
-    key = json.loads(ADMIN_KEY.read_text(encoding="utf-8"))
-
-    def connect() -> httpx2.Client:
-        token = admin_token(key, now=int(time.time()))
-        return httpx2.Client(
-            base_url=AUTH_URL, headers={"Authorization": f"Bearer {token}"}, timeout=10
-        )
-
     with connect() as client:
         user_id = find_user(client, email)
     if user_id is None:
@@ -164,6 +176,28 @@ def add(email: str, role: str) -> int:
         sys.stdout.write(f"{email} already has an account, with its password unchanged.\n")
     sys.stdout.flush()
     return studio_admin(["team", "add", user_id, email, "--role", role])
+
+
+def change_password(email: str) -> int:
+    """Give an account a new password, which signs it out everywhere.
+
+    Args:
+        email: The address it signs in with.
+
+    Returns:
+        The process exit code.
+    """
+    with connect() as client:
+        user_id = find_user(client, email)
+    if user_id is None:
+        raise AccountError(f"no account uses {email}")
+    password = read_password()
+    with connect() as client:
+        answer = client.put(f"/admin/users/{user_id}", json={"password": password})
+    if not answer.is_success:
+        raise refused(answer)
+    sys.stdout.write(f"{email} has a new password, and is signed out everywhere.\n")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -180,8 +214,12 @@ def main(argv: list[str] | None = None) -> int:
     adding = commands.add_parser("add", help="create an account and put it on the team")
     adding.add_argument("email", help="the address to sign in with")
     adding.add_argument("--role", choices=["admin", "member"], default="member")
+    changing = commands.add_parser("password", help="give an account a new password")
+    changing.add_argument("email", help="the address it signs in with")
     arguments = parser.parse_args(argv)
     try:
+        if arguments.command == "password":
+            return change_password(arguments.email)
         return add(arguments.email, arguments.role)
     except AccountError as error:
         sys.stderr.write(f"auth_admin: {error}.\n")

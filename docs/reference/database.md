@@ -31,9 +31,10 @@ database fail with the install line; they are never skipped.
 | Server | Started by | Data | Passwords |
 | --- | --- | --- | --- |
 | Development | `make db`, `make studio` | `.local/postgres/`, kept | `.env`, `.env.owner`; the superuser's in `.local/postgres/superuser-password` (mode 600) |
+| Home server | `make server-up` | the Docker volume `taban-studio_db-data`, kept and [backed up](commands.md#on-the-home-server) | `/etc/taban-studio/secrets/` |
 | Throwaway | the tests (once per run), `make studio-local`, `make db-revision` | a new folder `taban-pg-*` in the system's temporary folder, deleted when it stops | random, held in memory only |
 
-Every server: `scram-sha-256` passwords, `pg_hba.conf` allowing only
+Every server on a development machine: `scram-sha-256` passwords, `pg_hba.conf` allowing only
 `host all all 127.0.0.1/32`, `log_error_verbosity=terse` and
 `log_min_error_statement=panic` (the server's own log never quotes a row or a
 statement). Throwaway servers also run with `fsync=off`.
@@ -48,7 +49,7 @@ from that very folder.
 
 | Role | Default name | Owns | May | Used by |
 | --- | --- | --- | --- | --- |
-| superuser | `postgres` | the server | everything | `scripts/local_postgres.py` only, to create the other two and the database |
+| superuser | `postgres`; on the home server `supabase_admin` | the server | everything | `scripts/local_postgres.py`, or on the home server the image's set-up, backups and restores, from inside the container only |
 | owner | `taban_owner` | the database, schema `taban`, every table, index and function in it | run migrations | `make db-migrate`, `make db-revision`, `make db` |
 | app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `activity`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
 

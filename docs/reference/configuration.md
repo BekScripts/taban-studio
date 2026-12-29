@@ -84,6 +84,21 @@ containers are given is in `deploy/compose.yaml`.
 | --- | --- | --- | --- |
 | `STUDIO_ORIGIN` | bare URL | `https://<machine>.<tailnet>.ts.net` | Required. The team app's address as the browser sees it. |
 | `STUDIO_PORT` | port | `3100` | Where the team app listens on `127.0.0.1`, for Tailscale Serve. |
+| `HEALTHCHECK_URL` | https URL, or empty | empty | The healthchecks.io check that is told how each backup went. Empty: nobody is told. |
+
+`/etc/taban-studio/backup.env`, copied from `.env.backup.example`, holds the
+keys to the backups. Only the two restic containers get it. Each line is
+`NAME=value`, taken as it is, with no quotes.
+
+| Variable | Type | Example | Description |
+| --- | --- | --- | --- |
+| `RESTIC_REPOSITORY` | restic address | `s3:s3.<region>.amazonaws.com/<bucket>` | Required. Where the backups are. |
+| `RESTIC_PASSWORD` | secret | | Required. Encrypts them. Without it they can't be read. |
+| `AWS_ACCESS_KEY_ID` | str | | Required for `s3:`. The IAM user limited to that bucket. |
+| `AWS_SECRET_ACCESS_KEY` | secret | | Required for `s3:`. |
+
+`stack.py` keeps three records of its own beside them: `lock` (one changing
+command at a time), `last-backup.json` and `previous-version.json`.
 
 ## Behaviour
 

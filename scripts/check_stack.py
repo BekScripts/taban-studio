@@ -1,9 +1,9 @@
 """Prove the home server's stack works, on this computer (`make stack-check`).
 
-Runs the real `deploy/stack.py`, with the real images and settings, as another
-Compose project (`taban-studio-check`) with throwaway secrets in
-`.local/stack/`, fictional data, and a free port on 127.0.0.1. Then it checks
-that:
+Runs the real `deploy/stack.py`, with the real images and settings, as two other
+Compose projects (`taban-studio-check-running` and `taban-studio-check-backups`)
+side by side, with throwaway secrets in `.local/stack/`, fictional data, and
+free ports on 127.0.0.1. Then it checks that:
 
 - every service becomes healthy, and only the team app publishes a port;
 - someone can sign in through the team app and the real Supabase Auth;
@@ -12,6 +12,9 @@ that:
 - the API won't start as the owner role or as a superuser;
 - stopping the stack shuts the database down cleanly, and everything comes
   back, also when the containers start in the wrong order, as after a reboot;
+- a backup restores into a second, new stack with other secrets, and into this
+  one, with the same clients, sites and site files, and the same accounts; and
+  a backup that can't be restored is never kept;
 - no secret is in any log or in what `docker inspect` shows.
 
 It isn't part of `make check`: it needs Docker, and takes a few minutes. It
@@ -20,7 +23,7 @@ killed run left behind when it starts; it keeps the images, tagged `check`, so
 the next run is quick. It never touches another Compose project.
 
 Usage:
-    uv run scripts/check_stack.py [--keep]
+    uv run scripts/check_stack.py [--part running|backups] [--keep]
 """
 
 from __future__ import annotations
@@ -37,9 +40,10 @@ import socket
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import httpx2
 
@@ -47,9 +51,14 @@ ROOT: Final = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deploy"))
 
 import stack as server  # noqa: E402 — deploy/ is not a package
+from backups import Backups, describe  # noqa: E402
+from common import StackError, read_env  # noqa: E402
 
-PROJECT: Final = "taban-studio-check"
-CONFIG: Final = ROOT / ".local" / "stack"
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+PREFIX: Final = "taban-studio-check"
+FOLDER: Final = ROOT / ".local" / "stack"
 EMAIL: Final = "stack-check@taban.example"
 SITE_FILE: Final = ROOT / "contracts" / "examples" / "valid" / "full.json"
 SESSION_COOKIE: Final = "__Host-taban-session"
@@ -100,6 +109,16 @@ class Checker:
     password: str = field(default_factory=lambda: secrets.token_urlsafe(18), repr=False)
     failed: list[str] = field(default_factory=list)
     count: int = 0
+
+    @property
+    def project(self) -> str:
+        """The Compose project's name."""
+        return self.stack.project
+
+    @property
+    def config(self) -> Path:
+        """The folder with this run's settings, secrets and backups."""
+        return self.stack.config
 
     @property
     def origin(self) -> str:
@@ -160,11 +179,13 @@ class Checker:
         """Run the checks that need the private network, in a container on it."""
         program = (ROOT / "scripts" / "check_stack_probe.py").read_text(encoding="utf-8")
         output = docker(
-            *("run", "--rm", "--interactive", "--network", f"{PROJECT}_app"),
+            *("run", "--rm", "--interactive", "--network", f"{self.project}_app"),
             *(self.stack.api_image, "python", "-c", program),
             stdin=json.dumps(asked),
             check=False,
         )
+        if asked.get("add_client"):
+            return {}
         ids: dict[str, str] = {}
         finished = False
         for line in output.splitlines():
@@ -205,15 +226,13 @@ class Checker:
         expected = {"studio": {("127.0.0.1", str(self.port))}}
         self.check("only the team app publishes a port, on 127.0.0.1", published == expected)
         self.check("no container is root, privileged, writable or unlimited", not loose, loose)
-        internal = [
-            docker("network", "inspect", f"{PROJECT}_{name}", "--format", "{{.Internal}}").strip()
-            for name in INTERNAL_NETWORKS
-        ]
+        networks = [f"{self.project}_{name}" for name in INTERNAL_NETWORKS]
+        internal = docker("network", "inspect", "--format", "{{.Internal}}", *networks).split()
         self.check("every network but edge is internal", internal == ["true"] * 4, internal)
 
     def refused_start(self, user: str, password: str) -> str:
         """Start a second API as another database role. Return its log, or "" if it stayed up."""
-        name = f"{PROJECT}-refused"
+        name = f"{self.project}-refused"
         self.stack.compose(
             *("run", "--detach", "--no-deps", "--name", name),
             *("--env", f"DATABASE_USER={user}", "--env", "DATABASE_PASSWORD", "api"),
@@ -221,7 +240,7 @@ class Checker:
             extra={"DATABASE_PASSWORD": password},
         )
         try:
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + SETTLE_SECONDS
             while time.monotonic() < deadline:
                 state = docker("inspect", name, "--format", "{{.State.Running}} {{.RestartCount}}")
                 if state.split() != ["true", "0"]:
@@ -245,17 +264,95 @@ class Checker:
         )
         self.check("PostgreSQL bars a superuser from the network", bool(log and barred))
 
-        hba = CONFIG / "open_pg_hba.conf"
+        hba = self.config / "open_pg_hba.conf"
         hba.write_text(OPEN_HBA, encoding="utf-8")
         hba.chmod(0o644)
-        overlay = CONFIG / "open-hba.yaml"
+        overlay = self.config / "open-hba.yaml"
         volume = {"type": "bind", "source": str(hba), "target": "/etc/taban/pg_hba.conf"}
         # JSON is YAML. Compose merges volumes by their target.
         overlay.write_text(json.dumps({"services": {"db": {"volumes": [volume]}}}))
-        opened = server.Stack(CONFIG, PROJECT, (overlay,), tag=self.stack.tag)
+        opened = server.Stack(
+            self.config, self.project, (*self.stack.overlays, overlay), tag=self.stack.tag
+        )
         opened.compose("up", "--detach", "--no-build", "--wait", "db", capture=True)
         log = self.refused_start("supabase_admin", superuser)
         self.check("the API won't start as a superuser, even let in", refused in log, log[-300:])
+        # Put the real file back: it is the one that lets a backup in.
+        self.stack.wait_for("db")
+
+    def check_password_change(self) -> None:
+        """Give the user a new password, and check that only it works."""
+        old, self.password = self.password, secrets.token_urlsafe(18)
+        self.stack.change_password(EMAIL, password=self.password)
+        backups = Backups(self.stack)
+        try:
+            backups.fingerprint(EMAIL, old)
+            refused = False
+        except subprocess.CalledProcessError as error:
+            refused = "the sign-in was refused (400)" in error.stderr
+        self.check("the old password stops working when it is changed", refused)
+
+    def check_bad_backups(self, backups: Backups) -> None:
+        """Check that a backup that can't be restored is never kept."""
+
+        def in_database(*command: str) -> subprocess.CompletedProcess[str]:
+            return self.stack.compose(
+                "exec", "--no-TTY", "db", *command, check=False, capture=True, stdin=""
+            )
+
+        script = "/etc/taban/backup.sh"
+        good = in_database(script, "stage").returncode == 0
+        in_database("sh", "-c", "printf x >> /home/postgres/global/pg_control")
+        changed = in_database(script, "verify").returncode != 0
+        in_database(script, "stage")
+        in_database("sh", "-c", "rm /home/postgres/pg_wal/0*")
+        cut_short = in_database(script, "verify").returncode != 0
+        in_database(script, "clear")
+        self.check("a damaged copy of the database is noticed", good and changed)
+        self.check("a copy without its write-ahead log is noticed", good and cut_short)
+
+        self.stack.compose("stop", "db", capture=True)
+        try:
+            backups.backup(wait=0)
+            refused = False
+        except StackError:
+            refused = True
+        kept = len(backups.snapshots())
+        self.stack.wait_for("db")
+        self.check(
+            "with the database down, the backup fails and keeps nothing", refused and not kept
+        )
+
+    def check_backups(self, token: str) -> None:
+        """Back up, restore into a second stack, then restore this one."""
+        backups = Backups(self.stack)
+        backups.init()
+        self.check_bad_backups(backups)
+
+        try:
+            held = backups.restore_test(EMAIL, self.password)
+            self.check(f"a second stack restores the same {describe(held)}", bool(held["versions"]))
+        except StackError as error:
+            self.check("a second stack restores the same data", False, error)
+        leftovers = docker("volume", "ls", "--quiet", "--filter", f"name={self.project}-restore")
+        self.check("the second stack is gone again", not leftovers.strip(), leftovers)
+        staging = self.stack.compose(
+            "exec", "--no-TTY", "db", "ls", "-A", "/home/postgres", capture=True, stdin=""
+        ).stdout
+        self.check("no copy of the database is left in the staging folder", not staging.strip())
+
+        first = backups.find("latest")
+        before = backups.fingerprint(EMAIL, self.password)
+        self.probe({"token": token, "add_client": True})
+        after = backups.fingerprint(EMAIL, self.password)
+        backups.restore(first.id, confirm=lambda _: True)
+        restored = backups.fingerprint(EMAIL, self.password)
+        undone = len(after["clients"]) == len(before["clients"]) + 1 and restored == before
+        self.check("restoring this stack goes back to the backup", undone)
+        kept = backups.snapshots()
+        self.check("what the restore replaced was backed up first", len(kept) == 2, kept)
+        backups.check()
+        self.check("the last backup counts as recent", backups.state()[0], backups.state()[1])
 
     def check_stop(self) -> None:
         """Check that stopping is clean, and that the next start says so."""
@@ -287,6 +384,9 @@ class Checker:
     def secret_values(self) -> dict[str, str]:
         """Every secret in this run, by name. The keys count by their secret members."""
         values = {"the user's password": self.password}
+        values["the backups' password"] = read_env(self.config / "backup.env", "")[
+            "RESTIC_PASSWORD"
+        ]
         for name in server.SECRET_FILES:
             content = self.stack.secrets.read(name) or ""
             if name in (server.JWT_KEYS, server.ADMIN_KEY):
@@ -311,52 +411,138 @@ class Checker:
         self.check(f"no secret is in a log or a container's settings, {when}", not leaks, leaks)
 
 
-def clean() -> None:
-    """Remove this check's own containers, networks, volumes and files."""
-    label = f"label=com.docker.compose.project={PROJECT}"
-    for kind, listing in (("container", ["ls", "--all"]), ("volume", ["ls"]), ("network", ["ls"])):
-        found = docker(kind, *listing, "--quiet", "--filter", label).split()
-        if found:
-            docker(kind, "rm", *(["--force"] if kind == "container" else []), *found)
-    if CONFIG.exists():
-        shutil.rmtree(CONFIG)
+def clean(part: str) -> None:
+    """Remove one part's own containers, networks, volumes and files."""
+    project, config = f"{PREFIX}-{part}", FOLDER / part
+    for name in (f"{project}-restore", project):
+        server.Stack(config, name, tag="check").discard()
+    if config.exists():
+        shutil.rmtree(config)
 
 
-def run(checker: Checker) -> None:
-    """Start the stack and run every check."""
+def local_backups(config: Path) -> Path:
+    """Send the backups to a folder instead of a bucket. Returns the Compose file that does."""
+    repository = config / "repository"
+    repository.mkdir()
+    settings = config / "backup.env"
+    settings.touch(mode=0o600)
+    settings.write_text(f"RESTIC_REPOSITORY=/repository\nRESTIC_PASSWORD={secrets.token_hex(32)}\n")
+    mount = {"type": "bind", "source": str(repository), "target": "/repository"}
+    overlay = config / "local-backups.yaml"
+    services = {name: {"volumes": [mount]} for name in ("restic", "restore")}
+    overlay.write_text(json.dumps({"services": services}))
+    return overlay
+
+
+def start(checker: Checker) -> tuple[str, dict[str, str]]:
+    """Start a new stack, sign in, and save some data. Returns a token and the data's ids."""
     stack = checker.stack
-    print("stack-check: building the images and creating the secrets", flush=True)
     stack.create_secrets()
-    before = {name: stack.secrets.read(name) for name in server.SECRET_FILES}
-    print("stack-check: a new database, its migrations, then everything", flush=True)
     stack.migrate()
     stack.up()
-    checker.check("every service is healthy", stack.status())
+    checker.check("every service is healthy", all(map(stack.healthy, server.SERVICES)))
     # The database's log now holds its whole set-up, passwords and all if logged.
     checker.check_leaks("after the set-up")
-
     stack.add_user(EMAIL, "admin", password=checker.password)
     token = checker.sign_in("signs in through the team app and the real Supabase Auth")
     site_file = json.loads(SITE_FILE.read_text(encoding="utf-8"))
-    admin_key = json.loads(before[server.ADMIN_KEY] or "")
+    admin_key = json.loads(stack.secrets.read(server.ADMIN_KEY) or "")
     ids = checker.probe({"token": token, "admin_key": admin_key, "site_file": site_file})
+    return token, ids
+
+
+def run_running(checker: Checker) -> None:
+    """Check the stack itself: who reaches what, who may do what, stopping and starting."""
+    stack = checker.stack
+    _, ids = start(checker)
+    before = {name: stack.secrets.read(name) for name in server.SECRET_FILES}
     checker.check_containers()
     checker.check_roles()
-
     checker.check_stop()
     token = checker.sign_in("signs in again after a full stop")
+    site_file = json.loads(SITE_FILE.read_text(encoding="utf-8"))
     checker.probe({"token": token, "ids": ids, "site_file": site_file})
     checker.check_reboot()
     checker.sign_in("signs in again after that")
-
     stack.create_secrets()
     after = {name: stack.secrets.read(name) for name in server.SECRET_FILES}
     checker.check("creating the secrets again changes none of them", before == after)
     checker.check_leaks("at the end")
 
 
+def run_backups(checker: Checker) -> None:
+    """Check the account commands, backups and restores."""
+    token, _ = start(checker)
+    checker.check_password_change()
+    checker.check_backups(token)
+    checker.sign_in("signs in after the restore")
+    checker.check_leaks("at the end")
+
+
+PARTS: Final[dict[str, Callable[[Checker], None]]] = {
+    "running": run_running,
+    "backups": run_backups,
+}
+
+
+def run_part(part: str, *, keep: bool) -> int:
+    """Run one part on its own stack, then remove everything it made.
+
+    Args:
+        part: Which: a key of `PARTS`.
+        keep: Leave the stack running.
+
+    Returns:
+        The process exit code.
+    """
+    clean(part)
+    port, config = free_port(), FOLDER / part
+    config.mkdir(mode=0o700, parents=True)
+    settings = config / "server.env"
+    settings.touch(mode=0o600)
+    settings.write_text(f"STUDIO_ORIGIN=http://127.0.0.1:{port}\nSTUDIO_PORT={port}\n")
+    overlays = (local_backups(config),)
+    checker = Checker(server.Stack(config, f"{PREFIX}-{part}", overlays, tag="check"), port)
+    started = time.monotonic()
+    try:
+        PARTS[part](checker)
+    except (StackError, subprocess.SubprocessError, httpx2.HTTPError) as error:
+        output = getattr(error, "output", None) or getattr(error, "stderr", None) or ""
+        checker.check(f"the run finished ({type(error).__name__})", False, str(output)[-1500:])
+        with contextlib.suppress(subprocess.CalledProcessError):
+            for service in server.SERVICES:
+                if checker.container(service):
+                    print(f"--- {service}\n{checker.logs(service)[-1500:]}")
+    finally:
+        if keep:
+            print(f"left running at {checker.origin}; run it again to clean up")
+        else:
+            clean(part)
+    passed = checker.count - len(checker.failed)
+    took = time.monotonic() - started
+    print(f"{passed} of {checker.count} checks passed, in {took:.0f} s.")
+    return 1 if checker.failed else 0
+
+
+def run_child(part: str, *, keep: bool) -> int:
+    """Run one part as its own process, with its name before each line it prints."""
+    command = [sys.executable, "-u", __file__, "--part", part, *(["--keep"] if keep else [])]
+    with subprocess.Popen(  # noqa: S603 — this script, no shell
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    ) as child:
+        for line in child.stdout or ():
+            # Compose's own progress says nothing about the checks.
+            if not re.match(r" (Container|Network|Volume|Image) ", line):
+                print(f"{part}: {line}", end="", flush=True)
+    return child.returncode
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Run the check, then remove everything it made.
+    """Run the check: both parts side by side, or one of them.
 
     Args:
         argv: Command-line arguments, without the program name.
@@ -365,36 +551,18 @@ def main(argv: list[str] | None = None) -> int:
         The process exit code.
     """
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--part", choices=sorted(PARTS), help="run only this part")
     parser.add_argument(
-        "--keep", action="store_true", help="leave the stack running, to look at it"
+        "--keep", action="store_true", help="leave the stacks running, to look at them"
     )
     arguments = parser.parse_args(argv)
-    clean()
-    port = free_port()
-    CONFIG.mkdir(mode=0o700, parents=True)
-    settings = CONFIG / "server.env"
-    settings.touch(mode=0o600)
-    settings.write_text(f"STUDIO_ORIGIN=http://127.0.0.1:{port}\nSTUDIO_PORT={port}\n")
-    checker = Checker(server.Stack(CONFIG, PROJECT, tag="check"), port)
-    started = time.monotonic()
-    try:
-        run(checker)
-    except (server.StackError, subprocess.CalledProcessError, httpx2.HTTPError) as error:
-        output = getattr(error, "output", None) or getattr(error, "stderr", None) or ""
-        checker.check(f"the run finished ({type(error).__name__})", False, str(output)[-1500:])
-        with contextlib.suppress(subprocess.CalledProcessError):
-            for service in server.SERVICES:
-                if checker.container(service):
-                    print(f"--- {service}\n{checker.logs(service)[-1500:]}")
-    finally:
-        if arguments.keep:
-            print(f"stack-check: left running at {checker.origin}; run it again to clean up")
-        else:
-            clean()
-    passed = checker.count - len(checker.failed)
-    took = time.monotonic() - started
-    print(f"stack-check: {passed} of {checker.count} checks passed, in {took:.0f} s.")
-    return 1 if checker.failed else 0
+    if arguments.part:
+        return run_part(arguments.part, keep=arguments.keep)
+    print("stack-check: building the images, then starting two stacks", flush=True)
+    with ThreadPoolExecutor() as both:
+        codes = list(both.map(lambda part: run_child(part, keep=arguments.keep), PARTS))
+    print(f"stack-check: {'everything passed' if not any(codes) else 'FAILED'}.")
+    return max(codes)
 
 
 if __name__ == "__main__":

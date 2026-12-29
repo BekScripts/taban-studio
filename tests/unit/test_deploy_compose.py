@@ -13,13 +13,18 @@ from typing import Any, Final
 import pytest
 import yaml
 
+import backups
+import releases
 import stack
 
 DEPLOY: Final = Path(stack.__file__).resolve().parent
 ROOT: Final = DEPLOY.parent
 COMPOSE: Final[dict[str, Any]] = yaml.safe_load((DEPLOY / "compose.yaml").read_text())
 SERVICES: Final[dict[str, dict[str, Any]]] = COMPOSE["services"]
-ONE_OFFS: Final = ("migrate", "admin")
+ONE_OFFS: Final = ("migrate", "admin", "fingerprint", "restic", "restore")
+RESTIC: Final = ("restic", "restore")
+"""The one-offs that run as root, to read or write every container's files."""
+
 DIGEST: Final = re.compile(r"^[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$")
 UNSAFE: Final = (
     "privileged",
@@ -27,7 +32,6 @@ UNSAFE: Final = (
     "pid",
     "ipc",
     "devices",
-    "cap_add",
     "userns_mode",
     "extra_hosts",
 )
@@ -59,9 +63,40 @@ def test_a_service_runs_with_the_least_it_can(name: str) -> None:
     assert service["cap_drop"] == ["ALL"]
     assert service["read_only"] is True
     assert service["security_opt"] == ["no-new-privileges:true"]
-    assert re.fullmatch(r"[1-9]\d*:[1-9]\d*", service["user"])
     assert [option for option in UNSAFE if option in service] == []
     assert "docker.sock" not in str(service)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", sorted(set(SERVICES) - set(RESTIC)))
+def test_a_service_is_not_root_and_has_no_capability(name: str) -> None:
+    assert re.fullmatch(r"[1-9]\d*:[1-9]\d*", SERVICES[name]["user"])
+    assert "cap_add" not in SERVICES[name]
+
+
+@pytest.mark.unit
+def test_a_backup_can_read_everything_and_change_nothing() -> None:
+    service = SERVICES["restic"]
+
+    assert service["cap_add"] == ["DAC_READ_SEARCH"]
+    assert [volume for volume in service["volumes"] if not volume.endswith(":ro")] == []
+
+
+@pytest.mark.unit
+def test_a_restore_writes_exactly_the_volumes_a_backup_holds() -> None:
+    def volumes(name: str) -> dict[str, str]:
+        mounts = [volume.split(":") for volume in SERVICES[name]["volumes"]]
+        return {mount[1]: mount[0] for mount in mounts if mount[1].startswith("/snapshot/")}
+
+    saved, restored = volumes("restic"), volumes("restore")
+
+    assert SERVICES["restore"]["cap_add"] == ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+    assert saved.keys() == restored.keys()
+    assert set(restored.values()) == set(backups.REPLACED)
+    # The copy a backup reads is the staged one, never the running database's files.
+    assert saved["/snapshot/db"] == "backup-staging"
+    assert restored["/snapshot/db"] == "db-data"
+    assert set(COMPOSE["volumes"]) == {*backups.REPLACED, "backup-staging"}
 
 
 @pytest.mark.unit
@@ -112,14 +147,15 @@ def test_only_the_team_app_publishes_a_port_and_only_on_loopback() -> None:
 
 
 @pytest.mark.unit
-def test_every_network_is_internal_but_the_one_the_port_needs() -> None:
+def test_every_network_is_internal_but_the_ports_and_the_backups() -> None:
     open_networks = {
         name
         for name, network in COMPOSE["networks"].items()
         if not (network or {}).get("internal", False)
     }
 
-    assert open_networks == {"edge"}
+    assert open_networks == {"edge", "backup"}
+    assert {name for name in SERVICES if "backup" in networks(name)} == set(RESTIC)
     assert {name for name in SERVICES if "edge" in networks(name)} == {"studio"}
 
 
@@ -133,6 +169,9 @@ def test_each_service_reaches_only_what_it_talks_to() -> None:
         "studio": {"app", "edge"},
         "migrate": {"db-api"},
         "admin": {"db-api", "auth-admin"},
+        "fingerprint": {"app"},
+        "restic": {"backup"},
+        "restore": {"backup"},
     }
 
 
@@ -164,12 +203,15 @@ def test_a_dockerfile_pins_its_bases_and_ends_without_root(name: str) -> None:
 def test_each_container_gets_only_its_own_secrets_and_stack_py_makes_them_all() -> None:
     prefix = "${TABAN_SECRETS:-/etc/taban-studio/secrets}/"
     files = {
-        name: secret["file"].removeprefix(prefix) for name, secret in COMPOSE["secrets"].items()
+        name: secret["file"].removeprefix(prefix)
+        for name, secret in COMPOSE["secrets"].items()
+        if name != "backup_env"
     }
     used = {
         files[secret["source"]]: (name, secret["target"])
         for name, service in SERVICES.items()
         for secret in service.get("secrets", [])
+        if name not in RESTIC
     }
 
     assert set(files.values()) == set(stack.SECRET_FILES) == set(used)
@@ -177,8 +219,24 @@ def test_each_container_gets_only_its_own_secrets_and_stack_py_makes_them_all() 
 
 
 @pytest.mark.unit
+def test_only_the_backup_containers_get_the_keys_to_the_backups() -> None:
+    holders = {
+        name
+        for name, service in SERVICES.items()
+        if "backup_env" in [secret["source"] for secret in service.get("secrets", [])]
+    }
+
+    assert holders == set(RESTIC)
+    assert [len(SERVICES[name]["secrets"]) for name in RESTIC] == [1, 1]
+
+
+@pytest.mark.unit
 def test_stack_py_gives_each_secret_to_the_uid_its_container_runs_as() -> None:
-    readers = {name: service["user"] for name, service in SERVICES.items() if "secrets" in service}
+    readers = {
+        name: service["user"]
+        for name, service in SERVICES.items()
+        if "secrets" in service and name not in RESTIC
+    }
 
     assert {name: int(user.split(":")[0]) for name, user in readers.items()} == dict(
         stack.CONSUMERS
@@ -217,6 +275,26 @@ def test_every_file_a_container_reads_from_here_is_mounted_read_only_and_hashed(
 
     assert [mount for mount in mounts if not mount.endswith(":ro")] == []
     assert {mount.split(":")[0].removeprefix("./") for mount in mounts} == set(stack.MOUNTED)
+
+
+@pytest.mark.unit
+def test_each_timer_runs_a_command_of_the_installed_checkout() -> None:
+    units = {path.name: path.read_text() for path in (DEPLOY / "systemd").iterdir()}
+    program = f"ExecStart=/usr/bin/python3 {releases.INSTALLED_AT}/deploy/stack.py "
+    commands = {
+        name: line.removeprefix(program)
+        for name, text in units.items()
+        for line in text.splitlines()
+        if line.startswith("ExecStart=")
+    }
+
+    assert commands == {
+        "taban-studio-backup.service": "backup",
+        "taban-studio-backup-check.service": "backup-check",
+    }
+    for command in commands.values():
+        assert stack._parser().parse_args([command]).command == command
+    assert {name.replace(".service", ".timer") for name in commands} | set(commands) == set(units)
 
 
 @pytest.mark.unit

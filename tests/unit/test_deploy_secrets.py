@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 import auth_admin
 import new_jwk
 import stack
+from common import StackError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -90,7 +91,7 @@ def test_refuses_a_new_password_for_a_database_that_exists(folder: stack.Secrets
     for name in stack.PASSWORDS[2]:
         (folder.root / name).unlink()
 
-    with pytest.raises(stack.StackError, match="database that uses it still exists"):
+    with pytest.raises(StackError, match="database that uses it still exists"):
         create(folder, database_exists=True)
 
     assert folder.missing() == list(stack.PASSWORDS[2])
@@ -101,7 +102,7 @@ def test_refuses_copies_that_disagree(folder: stack.SecretsFolder) -> None:
     create(folder)
     folder.write("api/database_password", "another")
 
-    with pytest.raises(stack.StackError, match="should hold the same secret") as raised:
+    with pytest.raises(StackError, match="should hold the same secret") as raised:
         create(folder)
 
     assert "another" not in str(raised.value)
@@ -112,7 +113,7 @@ def test_refuses_an_admin_key_gotrue_does_not_hold(folder: stack.SecretsFolder) 
     create(folder)
     folder.write(stack.ADMIN_KEY, json.dumps(stack.new_admin_key()))
 
-    with pytest.raises(stack.StackError, match="is not the admin key"):
+    with pytest.raises(StackError, match="is not the admin key"):
         create(folder)
 
 
@@ -216,7 +217,7 @@ def test_refuses_settings_that_are_not_filled_in(
     if content is not None:
         path.write_text(content)
 
-    with pytest.raises(stack.StackError, match=complaint):
+    with pytest.raises(StackError, match=complaint):
         stack.read_settings(path)
 
 

@@ -47,8 +47,8 @@ services:
       - config_file=/etc/postgresql/postgresql.conf
       - -c
       - hba_file=/etc/taban/pg_hba.conf
-      # A backup copies the write-ahead log it needs at its end: keep enough
-      # that none is recycled while it runs.
+      # Write-ahead log to keep, so none that a running backup needs is
+      # recycled. backup.sh also streams it, and checks that it is all there.
       - -c
       - wal_keep_size=1GB
       # The image logs every CREATE and ALTER ROLE, password included. Nor may
@@ -70,7 +70,10 @@ services:
       - db-data:/var/lib/postgresql/data
       - db-config:/etc/postgresql-custom
       - ./db/pg_hba.conf:/etc/taban/pg_hba.conf:ro
+      - backup-staging:/home/postgres # why this path: see backup.sh
       - ./db/zz-taban-init.sh:/docker-entrypoint-initdb.d/zz-taban-init.sh:ro
+      - ./db/passwords.sql:/etc/taban/passwords.sql:ro
+      - ./db/backup.sh:/etc/taban/backup.sh:ro
     tmpfs:
       - /tmp:size=64m,mode=1777
       - /run/postgresql:size=1m,uid=100,gid=101,mode=0755
@@ -275,17 +278,59 @@ services:
       - { source: admin_gotrue_admin_key, target: gotrue_admin_key }
     networks: [db-api, auth-admin]
 
+  # Signs in and reads everything the API holds, to compare a restored copy
+  # with the original (deploy/tools/fingerprint.py). It holds no secret.
+  fingerprint:
+    <<: *one-off
+    entrypoint: ["python", "/opt/taban/tools/fingerprint.py"]
+    user: "10001:10001"
+    networks: [app]
+
+  # Backups. It runs as root, because the files belong to several containers'
+  # users, but the one power root keeps here is to read any file, and every
+  # volume is read-only.
+  restic: &restic
+    <<: *one-off
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+    pull_policy: missing
+    entrypoint: ["/bin/sh", "/etc/taban/run.sh"]
+    user: "0:0"
+    cap_add: [DAC_READ_SEARCH]
+    secrets:
+      - { source: backup_env, target: backup_env }
+    volumes:
+      - ./restic/run.sh:/etc/taban/run.sh:ro
+      - backup-staging:/snapshot/db:ro
+      - db-config:/snapshot/db-config:ro
+      - media:/snapshot/media:ro
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    mem_limit: 1g
+    networks: [backup]
+
+  # Fills new, empty volumes from a snapshot, giving each file its owner back.
+  restore:
+    <<: *restic
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    volumes:
+      - ./restic/run.sh:/etc/taban/run.sh:ro
+      - db-data:/snapshot/db
+      - db-config:/snapshot/db-config
+      - media:/snapshot/media
+    tmpfs: ["/tmp:size=512m,mode=1777", "/snapshot:size=1m,mode=0755"]
+
 networks:
   db-auth: { internal: true }
   db-api: { internal: true }
   auth-admin: { internal: true }
   app: { internal: true }
   edge: {} # Docker publishes a port only from a network that isn't internal
+  backup: {} # restic's way to the storage; nothing else is on it
 
 volumes:
   db-data: {}
   db-config: {} # the image's own encryption key for pgsodium and Vault
   media: {}
+  backup-staging: {} # holds a copy of the database only while a backup runs
 
 # One folder for each container, holding only what it needs. Written by
 # `make server-secrets`; deploy/stack.py lists them.
@@ -300,3 +345,5 @@ secrets:
   migrate_database_owner_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/migrate/database_owner_password" }
   admin_database_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/admin/database_password" }
   admin_gotrue_admin_key: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/admin/gotrue_admin_key" }
+  # Typed in by hand, from the password manager: see .env.backup.example.
+  backup_env: { file: "${TABAN_CONFIG:-/etc/taban-studio}/backup.env" }

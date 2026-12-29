@@ -177,6 +177,11 @@ def main() -> int:
     """
     asked = json.load(sys.stdin)
     with httpx2.Client(timeout=10) as client:
+        if asked.get("add_client"):
+            client.headers["Authorization"] = f"Bearer {asked['token']}"
+            body = {"name": "Added After The Backup Ltd", "business_kind": "trade"}
+            client.post(f"{API}/v1/clients", json=body).raise_for_status()
+            return 0
         if "ids" in asked:
             name = "the site file is still there after a restart"
             check_saved(client, asked["token"], asked["site_file"], asked["ids"], name)

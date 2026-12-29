@@ -3,8 +3,11 @@
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
         build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
-        stack-check server-secrets server-migrate server-up server-user-add server-status \
-        server-down studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
+        stack-check stack-digests stack-restore-from-s3 \
+        server-secrets server-migrate server-up server-user-add server-user-password \
+        server-status server-down server-backup-init server-backup server-backup-check \
+        server-backups server-restore server-restore-test server-update server-rollback \
+        server-timers studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
 
 UV := uv
 
@@ -191,8 +194,14 @@ team-remove:  ## Take someone off the team; their next request is refused: make 
 team-list:  ## Show everyone on the team
 	@$(UV) run taban-studio-admin team list
 
-stack-check:  ## Run the home server's stack here with throwaway secrets, and prove it: sign-in, round trip, roles, ports, clean stop (needs Docker; minutes)
+stack-check:  ## Run the home server's stack here with throwaway secrets, and prove it: sign-in, round trip, roles, ports, backup and restore, clean stop (needs Docker; minutes)
 	@$(UV) run scripts/check_stack.py
+
+stack-digests:  ## Pin the newest build of each third-party image tag in deploy/ (or CHECK=1 to only say which changed)
+	@$(UV) run scripts/update_digests.py $(if $(CHECK),--check)
+
+stack-restore-from-s3:  ## On the Mac, by Aziz: restore the newest server backup from the password manager's keys alone, then delete the copy (needs Docker)
+	@$(UV) run scripts/restore_from_s3.py
 
 # The home server only, as root: `sudo make server-…`, following
 # docs/how-to/run-on-the-home-server.md. The server has no uv: deploy/stack.py
@@ -212,11 +221,43 @@ server-user-add:  ## Server: create an account (asks for its password) and put i
 	@test -n "$(EMAIL)" || { echo "usage: sudo make server-user-add EMAIL=<address> [ROLE=admin]"; exit 2; }
 	@$(STACK) user-add "$(EMAIL)" --role "$(or $(ROLE),member)"
 
-server-status:  ## Server: show each service; fails unless all are healthy
+server-user-password:  ## Server: give an account a new password and sign it out everywhere: make server-user-password EMAIL=<address>
+	@test -n "$(EMAIL)" || { echo "usage: sudo make server-user-password EMAIL=<address>"; exit 2; }
+	@$(STACK) user-password "$(EMAIL)"
+
+server-status:  ## Server: show each service and the last backup's age; fails unless all is well
 	@$(STACK) status
 
 server-down:  ## Server: stop everything; the data stays
 	@$(STACK) down
+
+server-backup-init:  ## Server: create the backup repository in the bucket, once
+	@$(STACK) backup-init
+
+server-backup:  ## Server: take a backup now, and tell healthchecks.io (the timer runs the same)
+	@$(STACK) backup
+
+server-backup-check:  ## Server: thin out old backups and check the rest (the weekly timer runs the same)
+	@$(STACK) backup-check
+
+server-backups:  ## Server: list the backups, oldest first
+	@$(STACK) backups
+
+server-restore:  ## Server: replace the data with a backup, after asking: make server-restore [SNAPSHOT=<id>] [WITHOUT_BACKUP=1]
+	@$(STACK) restore --snapshot "$(or $(SNAPSHOT),latest)" $(if $(WITHOUT_BACKUP),--without-backup)
+
+server-restore-test:  ## Server: back up, restore into a second stack, sign in there, compare, and delete it
+	@$(STACK) restore-test
+
+server-update:  ## Server: back up, then switch to another version: make server-update REF=<tag, branch or commit>
+	@test -n "$(REF)" || { echo "usage: sudo make server-update REF=<tag, branch or commit>"; exit 2; }
+	@$(STACK) update "$(REF)"
+
+server-rollback:  ## Server: go back to the version before the last update; the data stays
+	@$(STACK) rollback
+
+server-timers:  ## Server: install and start the nightly backup and the weekly check
+	@$(STACK) timers
 
 fixtures-media:  ## Regenerate the fixture sites' media with ffmpeg (the files are committed)
 	$(UV) run scripts/generate_fixture_media.py
