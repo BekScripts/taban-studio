@@ -82,7 +82,19 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
 
 1. Follow `AGENTS.md` and the skills it names. To see the team app, run
    `make studio-local`: it picks a free port if another worktree has 3000.
-2. If you need an answer, ask in a comment, add `blocked`, and stop:
+2. Run the checks as usual. Agents work in parallel, but heavy checks run one
+   at a time on this Mac, because two at once can use up its memory. If another
+   worktree is running one, yours says so, and starts when that one ends:
+
+   ```
+   queue: make check is waiting for make check in /…/taban-studio-41, running since 14:38:02
+   ```
+
+   `make check`, `make signoff`, `make check-studio-local`,
+   `make check-studio-browser` and `make check-reflow` all queue. Give them time,
+   and never stop another worktree's check. For quick feedback while you
+   work, run a single test file; that doesn't queue.
+3. If you need an answer, ask in a comment, add `blocked`, and stop:
 
    ```bash
    gh issue comment 42 --body "Question: …"
@@ -90,12 +102,14 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
    ```
 
    Whoever answers removes `blocked`.
-3. If the work goes on in another session, leave what the next one needs to
+4. If the work goes on in another session, leave what the next one needs to
    know in a comment.
 
 ## Open the pull request
 
-1. Push the branch, then open the pull request. Its description follows the
+1. Push the branch, then open the pull request. The push runs `make check`, so
+   it waits its turn too. Git shows the waiting line only in a terminal; an
+   agent sees nothing until the push ends. The description follows the
    template, has `Closes #42` on a line of its own, and ends with the
    end-of-session report from `AGENTS.md`.
 
@@ -138,6 +152,7 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
 | `set up the main checkout first` | Run `make setup` in the main checkout. Every worktree's git hooks run from there. |
 | `the git hooks run from …` | The same: run `make setup` in the main checkout, then remove the worktree. |
 | `make setup` failed in the new folder | Fix what it says, and run `make worktree ISSUE=42` again. |
+| A push or a check seems stuck | It is probably waiting its turn. `cat ~/.cache/taban-studio/heavy-check.lock` names the last check that started, and where. |
 | The labels or milestones are missing | Run `make gh-setup`. |
 
 ## Related

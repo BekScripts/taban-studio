@@ -264,6 +264,13 @@ it with `Ctrl+C` in that terminal. If it is a different program, run the API
 on another port: change `API_PORT=8000` to `API_PORT=8001` in your `.env`,
 start the API again, and call `curl http://127.0.0.1:8001/health`.
 
+### A check says it is waiting
+
+**You see** `queue: make check is waiting for …`.
+
+**Fix:** nothing. Another worktree is running a heavy check, and they run one at
+a time so the Mac doesn't run out of memory. Yours starts when that one ends.
+
 ### A push or `make signoff` takes minutes
 
 **You see** `git push` or `make signoff` sit for several minutes, though

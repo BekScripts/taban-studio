@@ -202,7 +202,7 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | Command | Purpose |
 | --- | --- |
 | `make setup` | First-time install of both sides, the git hooks, skill links, `.env` and `.env.owner` (with random database passwords) |
-| `make check` | The whole gate, both sides, plus `check-contracts`. The push hook runs it. |
+| `make check` | The whole gate, both sides, plus `check-contracts`. The push hook runs it. Waits while another worktree runs a heavy check |
 | `make signoff` | Run `make check` on the pushed, clean `HEAD` and post a green `local/make-check` status to GitHub |
 | `make worktree ISSUE=…` / `make worktree-remove ISSUE=…` | Create and set up `../taban-studio-<n>` for a `ready` issue, on its own branch and ports / delete it once its PR is merged |
 | `make gh-setup` | Create the issue workflow's labels and milestones on GitHub. Safe to run again |
@@ -275,6 +275,13 @@ Every task is a GitHub issue. The commands for each step are in
   when Aziz sends you back to it.
 - **Work in its own git worktree**, made with `make worktree ISSUE=<n>`. Touch
   no other checkout: another agent may be working there.
+- **Work in parallel, but heavy checks run one at a time** on this Mac: two at
+  once can use up its memory. `make check`, `make signoff`,
+  `make check-studio-local`, `make check-studio-browser` and `make check-reflow`
+  wait their turn, whichever worktree starts them, and so does the push hook.
+  Waiting is normal: never stop another worktree's check, and never call a
+  `…-now` target to get around the queue. A new heavy target goes through the
+  queue too (`QUEUE` in the `Makefile`).
 - **If the issue says it needs a plan** (`needs-plan`), post the plan as a
   comment on the issue and stop. Build only after the orchestrator adds
   `plan-approved`.
