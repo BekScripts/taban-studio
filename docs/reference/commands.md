@@ -57,6 +57,18 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 `make check` is the gate: the push hook runs it, and so does `make signoff`.
 Every check in the manual CI workflow is reachable through it.
 
+## Git hooks
+
+`make setup` installs both, from `.pre-commit-config.yaml`.
+
+| Hook | Runs |
+| --- | --- |
+| commit | On staged files only: large files, merge conflicts, TOML and YAML syntax, end of file, trailing whitespace, line endings, private keys; `ruff check --fix` and `ruff format`; `uv lock` check; `gitleaks` on the staged changes; Prettier `--write` on staged files under `web/` (outside `web/mockups/`), with the repo's pinned Prettier |
+| push | `make check`, on the working tree, on every push, once no other heavy check is running |
+
+`web/mockups/` is outside the pnpm workspace and is excluded from every web
+check.
+
 ## Heavy checks run one at a time
 
 `make check`, `make signoff`, `make check-reflow`, `make check-studio-local` and
@@ -72,18 +84,6 @@ frees it. The check it left running is stopped first, within about ten seconds.
 The file itself stays, and names the last check that started. `make signoff`
 holds the lock for the `make check` it runs. Parts of the gate run alone, such as
 `make test` or `make check-web`, don't queue, and neither does CI.
-
-## Git hooks
-
-`make setup` installs both, from `.pre-commit-config.yaml`.
-
-| Hook | Runs |
-| --- | --- |
-| commit | On staged files only: large files, merge conflicts, TOML and YAML syntax, end of file, trailing whitespace, line endings, private keys; `ruff check --fix` and `ruff format`; `uv lock` check; `gitleaks` on the staged changes; Prettier `--write` on staged files under `web/` (outside `web/mockups/`), with the repo's pinned Prettier |
-| push | `make check`, on the working tree, on every push, once no other heavy check is running |
-
-`web/mockups/` is outside the pnpm workspace and is excluded from every web
-check.
 
 ## Test markers
 
