@@ -40,6 +40,62 @@ describe("readSettings", () => {
     expect(hosted.apiUrl).toBe("http://127.0.0.1:8000");
   });
 
+  describe("on the home server", () => {
+    const SERVER = {
+      ...GOOD,
+      NODE_ENV: "production",
+      SUPABASE_URL: "http://auth-gateway.taban.internal:8080",
+      TABAN_API_URL: "http://api.taban.internal:8000",
+    };
+
+    it("reaches Supabase Auth and the API by internal names over http", () => {
+      const server = readSettings(SERVER);
+
+      expect(server.supabaseUrl).toBe(
+        "http://auth-gateway.taban.internal:8080",
+      );
+      expect(server.apiUrl).toBe("http://api.taban.internal:8000");
+    });
+
+    it.each(["SUPABASE_URL", "TABAN_API_URL"])(
+      "refuses an internal %s outside production",
+      (name) => {
+        const env = { ...GOOD, [name]: "http://service.taban.internal:8000" };
+
+        expect(() => readSettings(env)).toThrow(
+          `${name} must use https unless it is a loopback address`,
+        );
+      },
+    );
+
+    it.each([
+      "http://api",
+      "http://api.taban",
+      "http://internal",
+      "http://api.internal.example",
+      "http://10.0.0.5:8000",
+      "http://172.18.0.2:8000",
+    ])("refuses plain http to %s", (value) => {
+      expect(() => readSettings({ ...SERVER, TABAN_API_URL: value })).toThrow(
+        "TABAN_API_URL must use https unless it is a loopback address or a name under .internal",
+      );
+    });
+
+    it("never lets the browser's own origin be an internal name", () => {
+      const env = { ...SERVER, STUDIO_ORIGIN: "http://studio.taban.internal" };
+
+      expect(() => readSettings(env)).toThrow("STUDIO_ORIGIN must use https");
+    });
+
+    it("still refuses the fake Supabase Auth behind a real origin", () => {
+      const env = { ...SERVER, SUPABASE_URL: "http://127.0.0.1:54321" };
+
+      expect(() => readSettings(env)).toThrow(
+        "SUPABASE_URL may use plain http only when STUDIO_ORIGIN is a loopback address",
+      );
+    });
+  });
+
   it("names every missing setting at once, and no value", () => {
     expect(() => readSettings({})).toThrow(
       "SUPABASE_URL is not set; TABAN_API_URL is not set; STUDIO_ORIGIN is not set; " +

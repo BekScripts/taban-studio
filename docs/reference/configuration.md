@@ -20,10 +20,10 @@ working directory. Field names map to upper-case variables: `log_level` reads
 | `LOG_JSON` | bool | `false` | Emit JSON logs instead of console-formatted. |
 | `API_HOST` | str | `127.0.0.1` | Interface the API server binds to. `make studio` sets it to `127.0.0.1` whatever `.env` says. |
 | `API_PORT` | int, 1–65535 | `8000` | TCP port the API server listens on. |
-| `SUPABASE_URL` | URL, or empty | empty | The Supabase project URL. Sign-in tokens are checked against the keys published at `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Must use `https`; plain http is accepted only on a loopback address, and only in the `local` and `test` environments, where the fake Supabase Auth runs. |
+| `SUPABASE_URL` | URL, or empty | empty | The Supabase project URL. Sign-in tokens are checked against the keys published at `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Must use `https`, with two exceptions: plain http on a loopback address in the `local` and `test` environments, where the fake Supabase Auth runs; and plain http to a name under `.internal` in `production`, on the home server's private network. |
 | `AUTH_ISSUER` | str | empty | The `iss` every sign-in token must carry, such as `https://<ref>.supabase.co/auth/v1`. |
 | `AUTH_AUDIENCE` | str | empty | The `aud` every sign-in token must carry: `authenticated` for Supabase users. |
-| `DATABASE_HOST` | str | `127.0.0.1` | The PostgreSQL server. Must be a loopback address (`127.0.0.1`, `localhost`, `::1`) until TLS settings exist. |
+| `DATABASE_HOST` | str | `127.0.0.1` | The PostgreSQL server. A loopback address (`127.0.0.1`, `localhost`, `::1`), or in `production` only, a name under `.internal`, such as `db.taban.internal`, on the home server's private network. Anything else is refused: the connection has no TLS, so it may not cross a real network. |
 | `DATABASE_PORT` | int, 1–65535 | `5432` | The PostgreSQL server's port. `.env.example` sets `54317`, where `make db` runs the local server. |
 | `DATABASE_NAME` | lowercase SQL name | `taban_studio` | The database. |
 | `DATABASE_USER` | lowercase SQL name | `taban_app` | The app role the API connects as. It may read and add rows and update the mutable tables, and never delete; the API refuses to start as anything more powerful (see [Database](database.md#roles)). |
@@ -43,6 +43,14 @@ At startup, with a database configured, the API also checks it: the schema
 must be at the newest migration, and `DATABASE_USER` must be the limited app
 role. Either failure stops the API with a message that names the role, never
 its password.
+
+### Secret files
+
+Where `/run/secrets` exists, as in a container, a file there named after a
+setting in lowercase sets it: `database_password`, and for the migration
+command `database_owner_password`. An environment variable or a `.env` line
+wins over the file. The home server's stack passes every password this way, so
+none appears in `docker inspect`.
 
 ### Retired
 
@@ -86,9 +94,9 @@ missing or invalid.
 
 | Variable | Type | Example | Description |
 | --- | --- | --- | --- |
-| `SUPABASE_URL` | bare URL | `https://<ref>.supabase.co` | The Supabase project the team app signs in with. https, unless both it and `STUDIO_ORIGIN` are loopback addresses (plain http on loopback is the fake Supabase Auth); no path, query, user name or password. |
+| `SUPABASE_URL` | bare URL | `https://<ref>.supabase.co` | The Supabase project the team app signs in with. https, unless both it and `STUDIO_ORIGIN` are loopback addresses (plain http on loopback is the fake Supabase Auth), or in a production build it is a name under `.internal`, on the home server; no path, query, user name or password. |
 | `SUPABASE_PUBLISHABLE_KEY` | str | `sb_publishable_…` | The project's publishable key, sent as `apikey` to Supabase Auth. |
-| `TABAN_API_URL` | URL | `http://127.0.0.1:8000` | Where the team app's server calls the API. https unless loopback. |
+| `TABAN_API_URL` | URL | `http://127.0.0.1:8000` | Where the team app's server calls the API. https unless loopback or, in a production build, a name under `.internal`. |
 | `STUDIO_ORIGIN` | bare URL | `http://127.0.0.1:3000` | The team app's own origin, as the browser sees it. Posts from any other origin are refused, and redirects are built on it. https unless loopback. |
 
 `NODE_ENV` is set by Next.js; `next dev` allows its own tools in the content

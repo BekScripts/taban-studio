@@ -8,11 +8,18 @@ startup, and documented in `.env.example`.
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Final, Literal
 
 from pydantic import Field, HttpUrl, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SecretsSettingsSource,
+    SettingsConfigDict,
+)
 
 Environment = Literal["local", "test", "staging", "production"]
 
@@ -21,6 +28,21 @@ LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
 
 PLAIN_HTTP_ENVIRONMENTS: frozenset[Environment] = frozenset({"local", "test"})
 """Environments where `SUPABASE_URL` may use plain http on loopback: where the fake runs."""
+
+INTERNAL_HOST_PATTERN: Final = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+internal$")
+"""A service on the home server's private Docker networks, such as `db.taban.internal`.
+
+`.internal` is reserved for private use and never delegated in public DNS, so
+the name can't resolve to a host on the internet. The networks are marked
+internal and the traffic never leaves the server, so it is plain: no TLS
+(ADR 0023)."""
+
+INTERNAL_ENVIRONMENTS: frozenset[Environment] = frozenset({"production"})
+"""Environments where the database and Supabase Auth may be `.internal` names."""
+
+SECRETS_DIR: Final = Path("/run/secrets")
+"""Where Docker puts a container's secret files. A file named after a setting,
+such as `database_password`, sets it. Read only when the folder exists."""
 
 SQL_NAME_PATTERN: Final = r"^[a-z_][a-z0-9_]{0,62}$"
 """A database or role name: a plain lowercase SQL identifier."""
@@ -51,6 +73,18 @@ class _RetiredSource(PydanticBaseSettingsSource):
     def __call__(self) -> dict[str, object]:
         present = {name.upper() for name in os.environ}
         return {name.lower(): "set" for name in RETIRED if name in present}
+
+
+def _secret_files(settings_cls: type[BaseSettings]) -> tuple[PydanticBaseSettingsSource, ...]:
+    # Checked when the settings are read, not at import; and only an existing
+    # folder is given, because pydantic-settings warns about a missing one.
+    if SECRETS_DIR.is_dir():
+        return (SecretsSettingsSource(settings_cls, secrets_dir=SECRETS_DIR),)
+    return ()
+
+
+def _is_internal(host: str | None) -> bool:
+    return host is not None and INTERNAL_HOST_PATTERN.fullmatch(host) is not None
 
 
 class Settings(BaseSettings):
@@ -103,7 +137,10 @@ class Settings(BaseSettings):
     )
     database_host: str = Field(
         default="127.0.0.1",
-        description="The PostgreSQL server's address: loopback until TLS is configurable.",
+        description=(
+            "The PostgreSQL server's address: loopback, or in production a name under "
+            ".internal on the home server's private network."
+        ),
     )
     database_port: int = Field(
         default=5432, ge=1, le=65535, description="The PostgreSQL server's port."
@@ -130,12 +167,13 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Read the usual sources, and report any retired setting still in the environment."""
+        """Read the usual sources and any secret files, and report any retired setting."""
+        del file_secret_settings  # Replaced: see `_secret_files`.
         return (
             init_settings,
             env_settings,
             dotenv_settings,
-            file_secret_settings,
+            *_secret_files(settings_cls),
             _RetiredSource(settings_cls),
         )
 
@@ -154,11 +192,14 @@ class Settings(BaseSettings):
 
     @field_validator("database_host")
     @classmethod
-    def _database_on_loopback(cls, host: str) -> str:
-        # Until the database settings include TLS (task 2.3b), nothing may
-        # cross a network to reach it.
-        if host not in LOOPBACK_HOSTS:
-            raise ValueError("DATABASE_HOST must be a loopback address, such as 127.0.0.1")
+    def _database_on_loopback_or_internal(cls, host: str) -> str:
+        # Nothing may cross a real network to reach the database: it is on
+        # this computer, or on the home server's internal Docker network.
+        if host not in LOOPBACK_HOSTS and not _is_internal(host):
+            raise ValueError(
+                "DATABASE_HOST must be a loopback address, such as 127.0.0.1, or on the "
+                "home server a name under .internal, such as db.taban.internal"
+            )
         return host
 
     @field_validator("supabase_url", mode="before")
@@ -196,15 +237,28 @@ class Settings(BaseSettings):
             raise ValueError(f"auth is partly configured; also set {missing}")
         url = self.supabase_url
         if url is not None and url.scheme != "https":
-            if url.host not in LOOPBACK_HOSTS:
-                raise ValueError("SUPABASE_URL must use https unless it is a loopback address")
+            if _is_internal(url.host):
+                if self.environment not in INTERNAL_ENVIRONMENTS:
+                    raise ValueError(
+                        "SUPABASE_URL may use plain http to a name under .internal only in "
+                        "production, on the home server"
+                    )
+            elif url.host not in LOOPBACK_HOSTS:
+                raise ValueError(
+                    "SUPABASE_URL must use https unless it is a loopback address, or on the "
+                    "home server a name under .internal"
+                )
             # Plain http on loopback is the fake Supabase Auth, whose accounts
             # have published passwords: a deployed API must never trust it.
-            if self.environment not in PLAIN_HTTP_ENVIRONMENTS:
+            elif self.environment not in PLAIN_HTTP_ENVIRONMENTS:
                 raise ValueError(
                     "SUPABASE_URL may use plain http on a loopback address only in the "
                     "local and test environments"
                 )
+        if _is_internal(self.database_host) and self.environment not in INTERNAL_ENVIRONMENTS:
+            raise ValueError(
+                "DATABASE_HOST may be a name under .internal only in production, on the home server"
+            )
         return self
 
     @property
@@ -247,6 +301,19 @@ class OwnerSettings(BaseSettings):
         description="The owner role: owns the taban schema and runs migrations.",
     )
     password: SecretStr = Field(description="The owner role's password.")
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Read the usual sources and any secret file, such as `database_owner_password`."""
+        del file_secret_settings  # Replaced: see `_secret_files`.
+        return (init_settings, env_settings, dotenv_settings, *_secret_files(settings_cls))
 
 
 @lru_cache(maxsize=1)
