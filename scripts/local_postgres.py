@@ -414,10 +414,16 @@ def migrate(server: Server, database: str, *, owner: Role, app: str) -> None:
 
 
 def _start_time(pid: int) -> str | None:
-    """Return when a process started, as `ps` prints it, or None if it isn't running."""
+    """Return when a process started, as `ps` prints it, or None if it isn't running.
+
+    Always in the C locale: `ps` writes the date in the shell's language, and a
+    run in another terminal must read the same text, or it takes this run's
+    server for a leftover and stops it.
+    """
     try:
         output = subprocess.run(  # noqa: S603 — fixed program and arguments, no shell
             ["ps", "-o", "lstart=", "-p", str(pid)],  # noqa: S607 — ps from PATH
+            env={**os.environ, "LC_ALL": "C"},
             capture_output=True,
             text=True,
             check=False,
