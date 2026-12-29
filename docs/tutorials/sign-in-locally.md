@@ -34,7 +34,8 @@ on 127.0.0.1 only. Nothing here talks to Supabase.
     admin    e2e-admin@taban.example    admin-password-1
 ```
 
-Leave the terminal open.
+Leave the terminal open. If something else already uses port 3000, it picks
+another one and says so: use the address it prints.
 
 ### 2. Sign in
 
@@ -57,8 +58,7 @@ signed in lands on the login page, with a note that the session ended.
 
 | You see | Do |
 | --- | --- |
-| `something already answers on 127.0.0.1:3000` | Stop the other `make studio` or `make studio-local`, or whatever else uses port 3000. |
-| A plain page saying the request's origin doesn't match | Open exactly `http://127.0.0.1:3000`; `localhost` is a different address. |
+| A plain page saying the request's origin doesn't match | Open exactly the address it printed; `localhost` is a different address. |
 | Signing in fails in Safari | Use Chrome. Safari refuses the team app's secure cookies over plain `http`. |
 | `stopping: these listen beyond 127.0.0.1` | Don't work around it: something would be reachable from your network. Report the lines it printed. |
 
@@ -173,6 +173,7 @@ Admin.
 | `the database can't be reached` | Start `make db` (or `make studio`) first. |
 | "We can't check your sign-in right now" | Check `SUPABASE_URL` in both files, and that you're online. |
 | The team app stops at start-up, naming a setting | Fix that setting in `web/apps/studio/.env.local`. |
+| `something already answers on 127.0.0.1:…` | Stop the other `make studio`, or give `STUDIO_ORIGIN` another port in `web/apps/studio/.env.local`. |
 | Port 8000 is already in use | Set `API_PORT` in the root `.env` and the same port in `TABAN_API_URL`. |
 
 ## Next

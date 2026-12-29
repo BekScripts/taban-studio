@@ -93,8 +93,9 @@ missing or invalid.
 
 `NODE_ENV` is set by Next.js; `next dev` allows its own tools in the content
 security policy (`'unsafe-eval'`, a websocket, and inline styles). `make studio`
-and `make studio-local` set `STUDIO_ORIGIN`'s port, 3000, and bind `next dev`
-to 127.0.0.1. See [ADR 0020](../adr/0020-team-app-sign-in-and-session.md).
+runs `next dev` on `STUDIO_ORIGIN`'s port, 3000 if it names none;
+`make studio-local` uses 3000, or a free port if that is taken, and sets
+`STUDIO_ORIGIN` to match. Both bind to 127.0.0.1. See [ADR 0020](../adr/0020-team-app-sign-in-and-session.md).
 
 ## Related
 
