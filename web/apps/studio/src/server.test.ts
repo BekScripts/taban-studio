@@ -542,6 +542,51 @@ async function addSite(jar: Jar): Promise<string> {
   return added;
 }
 
+/** An access token for the API, as another device signed in as `user` has. */
+async function apiToken(user: User): Promise<string> {
+  const response = await fetch(
+    `${stack.supabase_url}/auth/v1/token?grant_type=password`,
+    {
+      method: "POST",
+      headers: {
+        apikey: stack.publishable_key,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ email: user.email, password: user.password }),
+    },
+  );
+  const body = (await response.json()) as { access_token?: string };
+  if (body.access_token === undefined) throw new Error("no access token");
+  return body.access_token;
+}
+
+/** Saves a site file as a site's next version straight through the API. */
+async function saveThroughApi(
+  siteId: string,
+  path: string,
+  base: string | null,
+): Promise<{ readonly id: string; readonly number: number }> {
+  const response = await fetch(
+    `${stack.base_url}/v1/sites/${siteId}/versions`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await apiToken(stack.users.admin)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        base_version_id: base,
+        site_file: JSON.parse(
+          await readFile(join(ROOT, path), "utf8"),
+        ) as unknown,
+      }),
+    },
+  );
+  if (response.status !== 201)
+    throw new Error(`the API saved nothing: ${String(response.status)}`);
+  return (await response.json()) as { id: string; number: number };
+}
+
 /** The preview frame's address on a site's page, or undefined without one. */
 function frameOf(html: string): string | undefined {
   const frame = new JSDOM(html).window.document.querySelector("main iframe");
@@ -613,6 +658,7 @@ describe("signed out", () => {
       "/clients/[clientId]/intake",
       "/clients/[clientId]/intake/edit",
       "/sites/[siteId]",
+      "/sites/[siteId]/current",
     ]);
 
     expect(new Set(await routes())).toEqual(known);
@@ -1665,6 +1711,41 @@ describe("sites", () => {
     const { jar } = await signIn(stack.users.member);
 
     for (const path of [`/sites/${UNKNOWN}`, "/sites/not-an-id"]) {
+      const response = await call(path, { jar });
+      expect([path, response.status]).toEqual([path, 404]);
+    }
+  });
+});
+
+describe("the current version", () => {
+  it("is none before the first save, then the newest, whoever saved it", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const id = site.slice("/sites/".length);
+    const ask = async (): Promise<unknown> => {
+      const response = await call(`${site}/current`, { jar });
+      expect(response.headers.get("content-type")).toMatch(
+        /^application\/json/,
+      );
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      return response.json();
+    };
+
+    expect(await ask()).toEqual({ versionId: null, number: null });
+    const first = await saveThroughApi(id, FIXTURE, null);
+    expect(await ask()).toEqual({ versionId: first.id, number: 1 });
+    const second = await saveThroughApi(id, SAMPLE, first.id);
+    expect(await ask()).toEqual({ versionId: second.id, number: 2 });
+    // The site's page now shows the newer version too.
+    expect(frameOf(await (await call(site, { jar })).text())).toContain(
+      `/frame/${second.id}?`,
+    );
+  });
+
+  it("answers not found for an unknown or malformed site", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    for (const path of [`/sites/${UNKNOWN}/current`, "/sites/x/current"]) {
       const response = await call(path, { jar });
       expect([path, response.status]).toEqual([path, 404]);
     }

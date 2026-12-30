@@ -67,3 +67,10 @@
 .note {
   color: var(--muted);
 }
+
+/* The live-update widget's line: empty until it has something to say. */
+.live {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--muted);
+}

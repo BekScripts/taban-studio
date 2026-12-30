@@ -6,11 +6,13 @@
  * sandboxed `<iframe>`: the rendered site is untrusted content in the team
  * app. It never gets `allow-same-origin`, so nothing in a site file can reach
  * the app's cookies, pages or API. The page and the width are plain links in
- * the URL, so they work with JavaScript off.
+ * the URL, so they work with JavaScript off. With JavaScript, `LiveVersion`
+ * draws the page again when a newer version is saved.
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { LiveVersion } from "../../../../components/live-version.tsx";
 import { Problem } from "../../../../components/problem.tsx";
 import { SiteVersionForm } from "../../../../components/site-version-form.tsx";
 import { PREVIEW_SANDBOX } from "../../../../lib/headers.ts";
@@ -89,6 +91,18 @@ export default async function SitePage({
         <Link href={`/clients/${client.id}`}>{client.name}</Link>
       </p>
       <h1 id="site-title">{site.name}</h1>
+      <LiveVersion
+        siteId={siteId}
+        versionId={version?.id ?? null}
+        number={version?.number ?? null}
+        className={styles.live}
+      />
+      <noscript>
+        <p className={styles.note}>
+          Without JavaScript the preview doesn&apos;t update itself: reload the
+          page to see a newer version.
+        </p>
+      </noscript>
 
       {version === null || page === undefined ? (
         <p>
