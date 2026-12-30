@@ -83,6 +83,7 @@ clients = Table(
     Column("phone", Text),
     Column("notes", Text),
     Column("status", Text, nullable=False, server_default=text("'lead'")),
+    Column("current_intake_version_id", UUID(as_uuid=True)),
     _time("created_at"),
     _time("updated_at"),
     _length("name", 1, 200),
@@ -91,6 +92,14 @@ clients = Table(
     _length("phone", 8, 16),
     _length("notes", 0, 10_000),
     CheckConstraint("status IN ('lead', 'active', 'archived')", name="status"),
+    # The current intake belongs to this client. MATCH SIMPLE skips the check
+    # while current_intake_version_id is NULL, which is what a new client needs.
+    # use_alter: the two tables point at each other.
+    ForeignKeyConstraint(
+        ["id", "current_intake_version_id"],
+        ["intake_versions.client_id", "intake_versions.id"],
+        use_alter=True,
+    ),
 )
 Index("ix_clients_status_created_at", clients.c.status, clients.c.created_at.desc())
 
@@ -138,6 +147,27 @@ site_versions = Table(
     _length("note", 0, 500),
 )
 
+intake_versions = Table(
+    "intake_versions",
+    metadata,
+    _id(),
+    Column("client_id", ForeignKey("clients.id"), nullable=False),
+    Column("number", Integer, nullable=False),
+    Column("format_version", Integer, nullable=False),
+    Column("intake", JSONB, nullable=False),
+    Column("saved_by", ForeignKey("team_members.user_id"), nullable=False),
+    _time("saved_at"),
+    UniqueConstraint("client_id", "number"),
+    UniqueConstraint("client_id", "id"),
+    CheckConstraint("number > 0", name="number_positive"),
+    CheckConstraint("format_version > 0", name="format_version_positive"),
+    CheckConstraint(
+        "jsonb_typeof(intake) = 'object' "
+        "AND coalesce((intake ->> 'format_version') = format_version::text, false)",
+        name="intake_matches_format_version",
+    ),
+)
+
 assets = Table(
     "assets",
     metadata,
@@ -175,16 +205,25 @@ activity = Table(
     Column("client_id", ForeignKey("clients.id")),
     Column("site_id", UUID(as_uuid=True)),
     Column("version_id", UUID(as_uuid=True)),
+    Column("intake_version_id", UUID(as_uuid=True)),
     Column("member_id", ForeignKey("team_members.user_id")),
     ForeignKeyConstraint(["site_id", "client_id"], ["sites.id", "sites.client_id"]),
     ForeignKeyConstraint(["site_id", "version_id"], ["site_versions.site_id", "site_versions.id"]),
-    CheckConstraint("num_nonnulls(client_id, site_id, version_id, member_id) >= 1", name="subject"),
+    ForeignKeyConstraint(
+        ["client_id", "intake_version_id"], ["intake_versions.client_id", "intake_versions.id"]
+    ),
+    CheckConstraint(
+        "num_nonnulls(client_id, site_id, version_id, intake_version_id, member_id) >= 1",
+        name="subject",
+    ),
     CheckConstraint("actor_id IS NOT NULL OR kind LIKE 'team.%'", name="actor"),
     # The composite keys above are MATCH SIMPLE: one NULL column skips the
     # whole check. These make sure a site always comes with its client, and a
-    # version with its site, so both keys are always checked.
+    # version with its site, and an intake version with its client, so every
+    # key is always checked.
     CheckConstraint("site_id IS NULL OR client_id IS NOT NULL", name="site_has_client"),
     CheckConstraint("version_id IS NULL OR site_id IS NOT NULL", name="version_has_site"),
+    CheckConstraint("intake_version_id IS NULL OR client_id IS NOT NULL", name="intake_has_client"),
 )
 Index(
     "ix_activity_client_id_occurred_at",
@@ -193,7 +232,7 @@ Index(
     activity.c.id.desc(),
 )
 
-APPEND_ONLY: Final = ("site_versions", "activity")
+APPEND_ONLY: Final = ("site_versions", "intake_versions", "activity")
 """Tables whose rows are never changed or deleted: the app role may only read
 and add to them, and triggers refuse anyone else."""
 
@@ -202,6 +241,7 @@ APP_PRIVILEGES: Final = {
     "clients": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "sites": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "site_versions": frozenset({"SELECT", "INSERT"}),
+    "intake_versions": frozenset({"SELECT", "INSERT"}),
     "assets": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "activity": frozenset({"SELECT", "INSERT"}),
     "alembic_version": frozenset({"SELECT"}),

@@ -66,6 +66,7 @@ class ErrorCode(StrEnum):
     SITE_VERSION_NOT_FOUND = "site_version.not_found"
     SITE_VERSION_CONFLICT = "site_version.conflict"
     SITE_FILE_INVALID = "site_file.invalid"
+    INTAKE_CONFLICT = "intake.conflict"
     INTERNAL = "internal"
 
 

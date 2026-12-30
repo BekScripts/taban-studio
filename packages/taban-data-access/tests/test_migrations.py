@@ -121,8 +121,16 @@ def test_composite_keys_with_a_nullable_column_are_guarded() -> None:
     # MATCH SIMPLE skips a composite key when any of its columns is NULL. Every
     # such key must be either intended to be skipped (the column that is NULL
     # is the optional reference itself) or backed by a CHECK.
-    intended = {"fk_sites_id_current_version_id", "fk_assets_site_id_client_id"}
-    guarded = {"fk_activity_site_id_client_id", "fk_activity_site_id_version_id"}
+    intended = {
+        "fk_sites_id_current_version_id",
+        "fk_clients_id_current_intake_version_id",
+        "fk_assets_site_id_client_id",
+    }
+    guarded = {
+        "fk_activity_site_id_client_id",
+        "fk_activity_site_id_version_id",
+        "fk_activity_client_id_intake_version_id",
+    }
     composite = {
         str(constraint.name)
         for table in metadata.tables.values()
@@ -149,6 +157,8 @@ async def test_the_append_only_tables_have_their_triggers(owner_engine: AsyncEng
     assert found == {
         ("site_versions", "site_versions_append_only"),
         ("site_versions", "site_versions_no_truncate"),
+        ("intake_versions", "intake_versions_append_only"),
+        ("intake_versions", "intake_versions_no_truncate"),
         ("activity", "activity_append_only"),
         ("activity", "activity_no_truncate"),
     }

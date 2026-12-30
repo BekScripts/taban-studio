@@ -16,6 +16,9 @@ server's. Then it checks that:
 - the team app is on internal networks only, and the tailnet machine runs as
   its own user and keeps its state in its own folder;
 - a write from another site's page is refused;
+- a form posted to a server action through the front door works with the
+  team app's own origin, and is refused from another app's page; a forged
+  `X-Forwarded-Host` changes nothing;
 - someone can sign in through the team app and the real Supabase Auth;
 - tokens, the key set and the auth gateway behave as ADR 0023 says;
 - a client, a site and a site file survive a round trip through the API;
@@ -52,6 +55,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
@@ -347,6 +351,63 @@ class Checker:
         waiting = (joined, line) == (False, "not signed in (NeedsLogin)")
         self.check("server-status asks the machine, and sees it isn't signed in", waiting, line)
 
+    def _signed_in_cookies(self, browser: httpx2.Client) -> str:
+        """Sign in through the front door and return the session's cookie header."""
+        answer = browser.post(
+            "/auth/sign-in",
+            data={"email": EMAIL, "password": self.password},
+            headers={"Origin": ORIGIN},
+        )
+        lines = answer.headers.get_list("set-cookie")
+        pairs = [line.split(";", 1)[0].split("=", 1) for line in lines]
+        return "; ".join(f"{key}={value}" for key, value in pairs if value)
+
+    def check_form_action(self) -> None:
+        """Check a server action through the front door, from the app and from elsewhere.
+
+        Next.js refuses an action whose `Origin` isn't the host it is told it
+        is; behind the front door the team app is reached under another name,
+        so the proxy tells it `STUDIO_ORIGIN`'s host. Posted as a browser with
+        JavaScript off posts the new-client form.
+        """
+        with httpx2.Client(base_url=self.address, timeout=20) as browser:
+            cookie = self._signed_in_cookies(browser)
+            page = browser.get("/clients/new", headers={"Cookie": cookie})
+            hidden = _HiddenFields()
+            hidden.feed(page.text)
+            typed = {"name": "Stack Check Gutters", "business_kind": "trade", "status": "lead"}
+            fields = {name: (None, value) for name, value in {**hidden.fields, **typed}.items()}
+
+            def post(headers: dict[str, str]) -> httpx2.Response:
+                return browser.post(
+                    "/clients/new", files=fields, headers={"Cookie": cookie, **headers}
+                )
+
+            own = post({"Origin": ORIGIN})
+            other = post({"Origin": OTHER_SITE})
+            forged = post({"Origin": ORIGIN, "X-Forwarded-Host": "server.check.invalid"})
+        added = re.fullmatch(
+            r"/clients/[0-9a-f-]{36}", httpx2.URL(own.headers.get("location", "")).path
+        )
+        self.check(
+            "a form's server action works through the front door",
+            page.status_code == 200
+            and bool(hidden.fields)
+            and own.status_code == 303
+            and bool(added),
+            f"page {page.status_code}, post {own.status_code}",
+        )
+        self.check(
+            "a server action from another app's page is refused",
+            other.status_code == 403,
+            other.status_code,
+        )
+        self.check(
+            "a forged X-Forwarded-Host changes nothing",
+            forged.status_code == 303,
+            forged.status_code,
+        )
+
     def check_other_site(self) -> None:
         """Check that a page of another app under the same site can't write here."""
         with httpx2.Client(base_url=self.address, timeout=20) as browser:
@@ -545,6 +606,33 @@ class Checker:
         self.check(f"no secret is in a log or a container's settings, {when}", not leaks, leaks)
 
 
+class _HiddenFields(HTMLParser):
+    """The hidden fields of the form inside `<main>`: the ones React adds for its action."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fields: dict[str, str] = {}
+        self._in_main = False
+        self._in_form = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Note where the form starts, and keep each hidden input in it."""
+        found = dict(attrs)
+        if tag == "main":
+            self._in_main = True
+        elif tag == "form" and self._in_main:
+            self._in_form = True
+        elif tag == "input" and self._in_form and found.get("type") == "hidden":
+            name = found.get("name")
+            if name:
+                self.fields[name] = found.get("value") or ""
+
+    def handle_endtag(self, tag: str) -> None:
+        """Stop at the end of the form."""
+        if tag == "form":
+            self._in_form = False
+
+
 def clean(part: str) -> None:
     """Remove one part's own containers, networks, volumes and files."""
     project, config = f"{PREFIX}-{part}", FOLDER / part
@@ -610,6 +698,7 @@ def run_running(checker: Checker) -> None:
     checker.check_containers()
     checker.check_tailnet_machine()
     checker.check_other_site()
+    checker.check_form_action()
     checker.check_roles()
     checker.check_stop()
     token = checker.sign_in("signs in again after a full stop")

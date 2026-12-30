@@ -13,6 +13,10 @@
  *   setting, so it isn't in `src/settings.ts`.
  * - Static files get the same fixed security headers the proxy sets on
  *   everything else, with a policy that allows nothing to run from them.
+ * - Server actions (the forms) take at most 256 KB, and answer no origin but
+ *   the app's own: `allowedOrigins` is empty, so Next.js compares an action's
+ *   `Origin` with the host the proxy sets from `STUDIO_ORIGIN` (`proxy.ts`,
+ *   ADR 0026).
  */
 import { join } from "node:path";
 
@@ -31,7 +35,11 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   agentRules: false,
-  experimental: { agentUpgrade: false, agentFeedback: false },
+  experimental: {
+    agentUpgrade: false,
+    agentFeedback: false,
+    serverActions: { bodySizeLimit: "256kb", allowedOrigins: [] },
+  },
   transpilePackages: ["@taban/services", "@taban/api-client"],
   images: { unoptimized: true },
   headers() {

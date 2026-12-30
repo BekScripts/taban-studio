@@ -25,6 +25,7 @@ from taban_data_access.schema import (
     activity,
     assets,
     clients,
+    intake_versions,
     site_versions,
     sites,
     team_members,
@@ -45,6 +46,7 @@ from taban_domain import (
     SiteNotFoundError,
     SiteVersionSummary,
     StorageKeyTakenError,
+    StoredIntakeVersion,
     StoredSiteVersion,
     StoreError,
     StoreUnavailableError,
@@ -212,6 +214,19 @@ class PostgresClients:
             raise ClientNotFoundError(f"no client {client_id}")
         return _client(row)
 
+    async def set_current_intake(self, client_id: UUID, version_id: UUID) -> Client:
+        """Point the client at one of its intake versions and return it."""
+        result = await self._connection.execute(
+            clients.update()
+            .where(clients.c.id == client_id)
+            .values(current_intake_version_id=version_id, updated_at=func.now())
+            .returning(*clients.c)
+        )
+        row = result.mappings().first()
+        if row is None:
+            raise ClientNotFoundError(f"no client {client_id}")
+        return _client(row)
+
 
 class PostgresSites:
     """Sites, inside one transaction."""
@@ -315,6 +330,51 @@ class PostgresSiteVersions:
         rows = list((await self._connection.execute(query)).mappings())
         items = [SiteVersionSummary.model_validate(dict(row)) for row in rows[:limit]]
         return ResultPage(items=items, has_more=len(rows) > limit)
+
+
+class PostgresIntakeVersions:
+    """Saved intake versions, inside one transaction. Added, never changed."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def add(
+        self,
+        client_id: UUID,
+        *,
+        number: int,
+        intake: Mapping[str, JsonValue],
+        format_version: int,
+        saved_by: UUID,
+    ) -> StoredIntakeVersion:
+        """Store a version and return it."""
+        result = await self._connection.execute(
+            intake_versions.insert()
+            .values(
+                client_id=client_id,
+                number=number,
+                intake=dict(intake),
+                format_version=format_version,
+                saved_by=saved_by,
+            )
+            .returning(*intake_versions.c)
+        )
+        return StoredIntakeVersion.model_validate(dict(result.mappings().one()))
+
+    async def get(self, client_id: UUID, version_id: UUID) -> StoredIntakeVersion | None:
+        """Return the client's version, or None, also when it belongs to another client."""
+        query = select(*intake_versions.c).where(
+            intake_versions.c.client_id == client_id, intake_versions.c.id == version_id
+        )
+        row = (await self._connection.execute(query)).mappings().first()
+        return None if row is None else StoredIntakeVersion.model_validate(dict(row))
+
+    async def latest_number(self, client_id: UUID) -> int:
+        """Return the highest intake version number the client has, or 0."""
+        query = select(func.coalesce(func.max(intake_versions.c.number), 0)).where(
+            intake_versions.c.client_id == client_id
+        )
+        return int((await self._connection.execute(query)).scalar_one())
 
 
 class PostgresAssets:
@@ -458,6 +518,7 @@ class PostgresTransaction:
         self._clients = PostgresClients(connection)
         self._sites = PostgresSites(connection)
         self._versions = PostgresSiteVersions(connection)
+        self._intakes = PostgresIntakeVersions(connection)
         self._assets = PostgresAssets(connection)
         self._activity = PostgresActivity(connection)
         self._team = PostgresTeam(connection)
@@ -476,6 +537,11 @@ class PostgresTransaction:
     def versions(self) -> PostgresSiteVersions:
         """Saved site file versions."""
         return self._versions
+
+    @property
+    def intakes(self) -> PostgresIntakeVersions:
+        """Saved intake versions."""
+        return self._intakes
 
     @property
     def assets(self) -> PostgresAssets:

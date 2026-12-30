@@ -32,6 +32,39 @@ PRIVATE = {
     "phone": "+15555550123",
     "notes": "Gate code fictional-4321",
 }
+INTAKE_PRIVATE = {
+    "trade": "moss whisperer",
+    "lead_email": "leads-fictional@fernbrook.example",
+    "phone": "+15555550188",
+    "service": "Fictional moss lifting",
+    "price": "from $177",
+    "area": "Fictionalville",
+    "website": "http://fernbrook-old.example",
+    "notes": "Owner prefers fictional texts",
+}
+
+
+def _intake() -> dict[str, object]:
+    """An intake carrying every private value above."""
+
+    def known(value: object) -> dict[str, object]:
+        return {"state": "known", "value": value}
+
+    return {
+        "business": {
+            "name": known(PRIVATE["name"]),
+            "trade": known(INTAKE_PRIVATE["trade"]),
+            "serves": known("on_site"),
+            "service_areas": [INTAKE_PRIVATE["area"]],
+        },
+        "contact": {
+            "phone": known(INTAKE_PRIVATE["phone"]),
+            "lead_email": known(INTAKE_PRIVATE["lead_email"]),
+        },
+        "services": [{"name": INTAKE_PRIVATE["service"], "price": known(INTAKE_PRIVATE["price"])}],
+        "presence": {"website": known(INTAKE_PRIVATE["website"])},
+        "notes": INTAKE_PRIVATE["notes"],
+    }
 
 
 def _store_unreadable_version(database: Database, site_id: str) -> str:
@@ -104,6 +137,29 @@ def test_nothing_private_reaches_the_logs(
         )
         statuses.append(api.get(f"/v1/clients/{client_id}", headers=AUTH).status_code)
         statuses.append(api.get(f"/v1/sites/{site_id}", headers=AUTH).status_code)
+        intake = api.post(
+            f"/v1/clients/{client_id}/intake/versions",
+            headers=AUTH,
+            json={"base_version_id": None, "intake": _intake()},
+        )
+        statuses.append(intake.status_code)
+        statuses.append(
+            api.post(
+                f"/v1/clients/{client_id}/intake/versions",
+                headers=AUTH,
+                json={"base_version_id": None, "intake": _intake()},
+            ).status_code
+        )
+        malformed = _intake()
+        malformed["contact"] = {"lead_email": {"state": "known", "value": INTAKE_PRIVATE["trade"]}}
+        statuses.append(
+            api.post(
+                f"/v1/clients/{client_id}/intake/versions",
+                headers=AUTH,
+                json={"base_version_id": intake.json()["current"]["id"], "intake": malformed},
+            ).status_code
+        )
+        statuses.append(api.get(f"/v1/clients/{client_id}/intake", headers=AUTH).status_code)
         unreadable = _store_unreadable_version(database, site_id)
         statuses.append(
             api.get(f"/v1/sites/{site_id}/versions/{unreadable}", headers=AUTH).status_code
@@ -111,11 +167,12 @@ def test_nothing_private_reaches_the_logs(
 
     captured = capsys.readouterr()
     logged = captured.out + captured.err
-    assert statuses == [201, 201, 201, 422, 200, 200, 500]
+    assert statuses == [201, 201, 201, 422, 200, 200, 201, 409, 422, 200, 500]
     assert client_id in logged
-    for value in PRIVATE.values():
+    for value in [*PRIVATE.values(), *INTAKE_PRIVATE.values()]:
         assert value not in logged
     assert site_file["business"]["name"] not in logged  # type: ignore[index]  # raw JSON
     assert database.app.password not in logged
     assert "INSERT INTO taban.clients" in logged
+    assert "INSERT INTO taban.intake_versions" in logged
     assert "SQL parameters hidden due to hide_parameters=True" in logged

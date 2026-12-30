@@ -12,15 +12,19 @@ bump.
 """
 
 from taban_services.clients import ClientService, ClientWithSites
+from taban_services.intake import ClientIntake, IntakeService, read_intake_version
 from taban_services.sites import SiteService, SiteWithVersion, read_version
 from taban_services.team import TeamService
 
 __all__ = [
+    "ClientIntake",
     "ClientService",
     "ClientWithSites",
+    "IntakeService",
     "SiteService",
     "SiteWithVersion",
     "TeamService",
+    "read_intake_version",
     "read_version",
 ]
 

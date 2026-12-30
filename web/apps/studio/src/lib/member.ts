@@ -12,19 +12,16 @@
  */
 import "server-only";
 
-import { createServices } from "@taban/services";
 import type { Me } from "@taban/services";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import { settings } from "../settings.ts";
-
-import { settle } from "./respond.ts";
 import type { ShownFailure } from "./respond.ts";
-import { PATH_HEADER, REFRESHED_COOKIE, TOKEN_HEADER } from "./routes.ts";
+import { PATH_HEADER } from "./routes.ts";
 import { safeNext } from "./safe-next.ts";
-import { accessToken, hasSession } from "./session.ts";
+import { shown, teamServices } from "./services.ts";
+import { hasSession } from "./session.ts";
 
 /** What a protected page gets: the member, or a failure to show. */
 export type Gate =
@@ -43,25 +40,11 @@ export type Gate =
  * redirect too. An outage or an API error comes back for the page to show.
  */
 export const requireMember = cache(async (): Promise<Gate> => {
-  const jar = await cookies();
-  const request = await headers();
-  const path = safeNext(request.get(PATH_HEADER));
-  // The token the proxy just verified; the cookies only if the proxy was skipped.
-  const verified = request.get(TOKEN_HEADER) ?? "";
-  const list = jar.getAll();
-  if (!hasSession(list)) redirect(`/login?next=${encodeURIComponent(path)}`);
-  const current = settings();
-  const services = createServices({
-    apiUrl: current.apiUrl,
-    tokens: {
-      token: () =>
-        verified === ""
-          ? accessToken(list, current)
-          : Promise.resolve(verified),
-    },
-  });
-  const outcome = await services.getMe();
+  const path = safeNext((await headers()).get(PATH_HEADER));
+  if (!hasSession((await cookies()).getAll())) {
+    redirect(`/login?next=${encodeURIComponent(path)}`);
+  }
+  const outcome = await (await teamServices()).getMe();
   if (outcome.ok) return { ok: true, member: outcome.data, path };
-  const failure = settle(outcome.failure, path, jar.has(REFRESHED_COOKIE));
-  return { ok: false, failure, path };
+  return { ok: false, failure: await shown(outcome.failure, path), path };
 });

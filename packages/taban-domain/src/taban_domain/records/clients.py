@@ -64,6 +64,8 @@ class Client(RecordModel):
         phone: The contact's phone number.
         notes: Anything else the team keeps.
         status: Where the client stands.
+        current_intake_version_id: The intake version the client has now;
+            None until the intake is first saved.
         created_at: When the client was added.
         updated_at: When the client last changed.
     """
@@ -76,6 +78,7 @@ class Client(RecordModel):
     phone: str | None
     notes: str | None
     status: ClientStatus
+    current_intake_version_id: UUID | None
     created_at: datetime
     updated_at: datetime
 

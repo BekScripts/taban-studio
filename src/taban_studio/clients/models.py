@@ -71,6 +71,9 @@ class ClientOut(BaseModel):
     status: ClientStatus = Field(
         description="lead, active or archived. An archived client is read-only."
     )
+    current_intake_version_id: UUID | None = Field(
+        description="The client's current intake version; null until the intake is first saved."
+    )
     created_at: datetime = Field(description="When the client was added.")
     updated_at: datetime = Field(description="When the client last changed.")
 
@@ -117,7 +120,8 @@ class ActivityOut(BaseModel):
     kind: ActivityKind = Field(description="What changed.")
     client_id: UUID | None = Field(description="The client changed, or the site's client.")
     site_id: UUID | None = Field(description="The site changed, or the version's site.")
-    version_id: UUID | None = Field(description="The version saved.")
+    version_id: UUID | None = Field(description="The site version saved.")
+    intake_version_id: UUID | None = Field(description="The intake version saved.")
     member_id: UUID | None = Field(description="The team member added or removed.")
 
     @classmethod

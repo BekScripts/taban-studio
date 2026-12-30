@@ -259,3 +259,93 @@ describe("call, when the token has expired", () => {
     });
   });
 });
+
+describe("the client and intake calls", () => {
+  const CLIENT_ID = "2fd9de60-b76c-4bfd-8952-f25bebdc7d05";
+  const CLIENT = {
+    id: CLIENT_ID,
+    name: "Fernbrook Gutters",
+    business_kind: "trade",
+    contact_name: null,
+    email: null,
+    phone: null,
+    notes: null,
+    status: "lead",
+    current_intake_version_id: null,
+    created_at: "2026-12-29T09:00:00Z",
+    updated_at: "2026-12-29T09:00:00Z",
+  };
+
+  it("lists the clients as a plain list", async () => {
+    const { fetch, seen } = api(() => reply({ items: [CLIENT] }, 200));
+
+    const outcome = await createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    }).listClients();
+
+    expect(outcome).toEqual({ ok: true, data: [CLIENT] });
+    expect(seen[0]?.url).toBe("http://api.test/v1/clients");
+  });
+
+  it("sends a new client as JSON, and reads a client by its id", async () => {
+    const { fetch, seen } = api(
+      () => reply(CLIENT, 201),
+      () => reply({ ...CLIENT, sites: [] }, 200),
+    );
+    const services = createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    });
+
+    await services.createClient({
+      name: "Fernbrook Gutters",
+      business_kind: "trade",
+      status: "lead",
+    });
+    const found = await services.getClient(CLIENT_ID);
+
+    expect(seen[0]?.method).toBe("POST");
+    expect(await seen[0]?.json()).toEqual({
+      name: "Fernbrook Gutters",
+      business_kind: "trade",
+      status: "lead",
+    });
+    expect(seen[1]?.url).toBe(`http://api.test/v1/clients/${CLIENT_ID}`);
+    expect(found.ok).toBe(true);
+  });
+
+  it("reads and saves a client's intake at the client's own address", async () => {
+    const detail = {
+      client_id: CLIENT_ID,
+      current: null,
+      complete: false,
+      missing: [],
+      still_to_ask: [],
+    };
+    const { fetch, seen } = api(
+      () => reply(detail, 200),
+      () => reply(problem("intake.conflict", 409), 409),
+    );
+    const services = createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    });
+
+    const read = await services.getIntake(CLIENT_ID);
+    const saved = await services.saveIntake(CLIENT_ID, {
+      base_version_id: null,
+      intake: { format_version: 1 },
+    });
+
+    expect(read).toEqual({ ok: true, data: detail });
+    expect(seen.map((r) => `${r.method} ${r.url}`)).toEqual([
+      `GET http://api.test/v1/clients/${CLIENT_ID}/intake`,
+      `POST http://api.test/v1/clients/${CLIENT_ID}/intake/versions`,
+    ]);
+    expect(saved.ok ? undefined : saved.failure.kind).toBe("problem");
+  });
+});

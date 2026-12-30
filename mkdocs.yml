@@ -59,6 +59,7 @@ nav:
       - API: reference/api.md
       - Commands: reference/commands.md
       - Database: reference/database.md
+      - Intake: reference/intake.md
       - Site file: reference/site-file.md
       - Themes: reference/themes.md
       - Fixture sites: reference/fixtures.md
@@ -93,3 +94,5 @@ nav:
       - 0022 Data model and database: adr/0022-data-model-and-database.md
       - 0023 Home server hosting: adr/0023-home-server-hosting.md
       - 0024 Own tailnet machine: adr/0024-own-tailnet-machine.md
+      - 0025 Intake model: adr/0025-intake-model.md
+      - 0026 Server action forms: adr/0026-server-action-forms.md
