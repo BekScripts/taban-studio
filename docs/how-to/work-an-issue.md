@@ -19,10 +19,16 @@ issue, and the issue's text is the brief. Agents need `gh`, signed in
    phase.
 3. When it can start, add `ready`.
 
-An agent takes it when Aziz gives it the issue's number, or tells it to take
-the next one.
+An agent takes it when Aziz gives it the issue's number (`/work-issue 42`), or
+tells it to take the next one (`/work-issue`).
 
 ## Take an issue (the agent)
+
+The usual way to start is the `work-issue` skill: `/work-issue` in Claude Code,
+`$work-issue` in Codex. With no number it takes the lowest-numbered issue that
+is free; with one, it takes that issue or says why it can't. It continues an
+issue Aziz sent the agent back to. `--dry-run` only says which issue it would
+take. It runs the steps below, which hold the rules.
 
 1. Find one that is `ready` and that nobody has, or check the one you were
    given:
