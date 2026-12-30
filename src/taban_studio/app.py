@@ -205,6 +205,7 @@ def create_app(
     store = store if store is not None else _NoDatabase()
     team = team if team is not None else _NoDatabase()
 
+    intakes = IntakeService(store)
     builds: BuildService | None = None
     if settings.builds_configured and settings.build_dir is not None:
         builder = builder if builder is not None else node_site_builder(settings)
@@ -215,6 +216,7 @@ def create_app(
                 media=LocalMediaFiles(settings.media_dir),
                 outputs=LocalBuildOutputs(settings.build_dir),
                 lock=FileBuildLock(settings.build_lock_path),
+                intakes=intakes,
             )
 
     @asynccontextmanager
@@ -263,7 +265,7 @@ def create_app(
         team=team,
         clients=ClientService(store),
         sites=SiteService(store),
-        intakes=IntakeService(store),
+        intakes=intakes,
         builds=builds,
     )
     install_error_handlers(app)
