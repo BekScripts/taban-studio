@@ -15,8 +15,10 @@ async with store.transaction() as tx:
 
 | Implementation | Of | Does |
 | --- | --- | --- |
-| `PostgresStore` | `Store` | Opens a transaction whose repositories (clients, sites, versions, assets, activity, team) all act inside it. Driver errors become domain errors that quote no stored value. |
+| `PostgresStore` | `Store` | Opens a transaction whose repositories (clients, sites, versions, intakes, assets, builds, activity, team) all act inside it. Driver errors become domain errors that quote no stored value. |
 | `PostgresTeamDirectory` | `TeamDirectory` | Asks the database who is on the team, on every call, with no cache. |
+| `LocalMediaFiles` | `MediaFiles` | Copies the files storage keys name out of a folder on this machine, as hard links where it can. Only regular files inside the folder: a key through a link, to a folder, or leading out is refused. |
+| `LocalBuildOutputs` | `BuildOutputs` | Builds' work folders (`<root>/work/<id>/`, removed after each build) and kept outputs (`<root>/outputs/<id>/`), with each output's hash. |
 
 | Function | Does |
 | --- | --- |

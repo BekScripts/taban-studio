@@ -24,6 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_en
 from taban_data_access.schema import (
     activity,
     assets,
+    build_results,
+    builds,
     clients,
     intake_versions,
     site_versions,
@@ -33,6 +35,11 @@ from taban_data_access.schema import (
 from taban_domain import (
     ActivityEntry,
     AssetRecord,
+    Build,
+    BuildAlreadyFinishedError,
+    BuildNotFoundError,
+    BuildRecord,
+    BuildResult,
     Client,
     ClientNotFoundError,
     ClientStatus,
@@ -40,6 +47,8 @@ from taban_domain import (
     Lock,
     NewActivity,
     NewAsset,
+    NewBuild,
+    NewBuildResult,
     NewClient,
     ResultPage,
     Site,
@@ -125,6 +134,8 @@ def create_database_engine(config: DatabaseConfig) -> AsyncEngine:
 
 _KNOWN_CONSTRAINTS: Final[dict[str, Callable[[], StoreError]]] = {
     "uq_assets_storage_key": lambda: StorageKeyTakenError("that storage key is taken"),
+    "fk_build_results_build_id": lambda: BuildNotFoundError("there is no such build"),
+    "pk_build_results": lambda: BuildAlreadyFinishedError("the build already has a result"),
 }
 
 
@@ -443,6 +454,92 @@ class PostgresActivity:
         return ResultPage(items=items, has_more=len(rows) > limit)
 
 
+def _build_result(row: RowMapping) -> BuildResult:
+    data = dict(row)
+    output_hash = data.pop("output_hash")
+    file_count = data.pop("file_count")
+    output_bytes = data.pop("output_bytes")
+    data["output"] = (
+        None
+        if output_hash is None
+        else {"hash": output_hash, "file_count": file_count, "bytes": output_bytes}
+    )
+    return BuildResult.model_validate(data)
+
+
+class PostgresBuilds:
+    """Builds and their results, inside one transaction. Added to, never changed."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def add(self, build: NewBuild) -> Build:
+        """Store a build request and return it."""
+        result = await self._connection.execute(
+            builds.insert().values(**build.model_dump()).returning(*builds.c)
+        )
+        return Build.model_validate(dict(result.mappings().one()))
+
+    async def finish(self, result: NewBuildResult) -> BuildResult:
+        """Store how a build ended and return it.
+
+        Raises:
+            BuildNotFoundError: There is no such build (once the transaction
+                is translated).
+            BuildAlreadyFinishedError: The build already has a result.
+        """
+        output = result.output
+        row = await self._connection.execute(
+            build_results.insert()
+            .values(
+                build_id=result.build_id,
+                outcome=result.outcome,
+                failure=result.failure,
+                reasons=[reason.model_dump(exclude_none=True) for reason in result.reasons],
+                log=result.log,
+                exit_code=result.exit_code,
+                started_at=result.started_at,
+                output_hash=None if output is None else output.hash,
+                file_count=None if output is None else output.file_count,
+                output_bytes=None if output is None else output.bytes,
+            )
+            .returning(*build_results.c)
+        )
+        return _build_result(row.mappings().one())
+
+    async def get(self, build_id: UUID) -> BuildRecord | None:
+        """Return the build with its result, if it has one yet, or None."""
+        build = (
+            (await self._connection.execute(select(*builds.c).where(builds.c.id == build_id)))
+            .mappings()
+            .first()
+        )
+        if build is None:
+            return None
+        result = (
+            (
+                await self._connection.execute(
+                    select(*build_results.c).where(build_results.c.build_id == build_id)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        return BuildRecord(
+            build=Build.model_validate(dict(build)),
+            result=None if result is None else _build_result(result),
+        )
+
+    async def unfinished(self) -> list[Build]:
+        """Return every build with no result yet, oldest first."""
+        finished = select(build_results.c.build_id).where(build_results.c.build_id == builds.c.id)
+        query = (
+            select(*builds.c).where(~finished.exists()).order_by(builds.c.requested_at, builds.c.id)
+        )
+        rows = (await self._connection.execute(query)).mappings()
+        return [Build.model_validate(dict(row)) for row in rows]
+
+
 _ROLE: Final = select(team_members.c.role)
 
 
@@ -520,6 +617,7 @@ class PostgresTransaction:
         self._versions = PostgresSiteVersions(connection)
         self._intakes = PostgresIntakeVersions(connection)
         self._assets = PostgresAssets(connection)
+        self._builds = PostgresBuilds(connection)
         self._activity = PostgresActivity(connection)
         self._team = PostgresTeam(connection)
 
@@ -547,6 +645,11 @@ class PostgresTransaction:
     def assets(self) -> PostgresAssets:
         """Asset records."""
         return self._assets
+
+    @property
+    def builds(self) -> PostgresBuilds:
+        """Builds and their results."""
+        return self._builds
 
     @property
     def activity(self) -> PostgresActivity:

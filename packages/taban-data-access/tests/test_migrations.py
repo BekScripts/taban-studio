@@ -130,12 +130,15 @@ def test_composite_keys_with_a_nullable_column_are_guarded() -> None:
         "fk_activity_site_id_client_id",
         "fk_activity_site_id_version_id",
         "fk_activity_client_id_intake_version_id",
+        "fk_activity_version_id_build_id",
     }
     composite = {
         str(constraint.name)
         for table in metadata.tables.values()
         for constraint in table.constraints
-        if isinstance(constraint, ForeignKeyConstraint) and len(constraint.columns) > 1
+        if isinstance(constraint, ForeignKeyConstraint)
+        and len(constraint.columns) > 1
+        and any(column.nullable for column in constraint.columns)
     }
 
     assert composite == intended | guarded
@@ -161,6 +164,10 @@ async def test_the_append_only_tables_have_their_triggers(owner_engine: AsyncEng
         ("intake_versions", "intake_versions_no_truncate"),
         ("activity", "activity_append_only"),
         ("activity", "activity_no_truncate"),
+        ("builds", "builds_append_only"),
+        ("builds", "builds_no_truncate"),
+        ("build_results", "build_results_append_only"),
+        ("build_results", "build_results_no_truncate"),
     }
 
 
