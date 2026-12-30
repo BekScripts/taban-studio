@@ -42,4 +42,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0026](0026-server-action-forms.md) | Team app forms post to server actions, and answer only the app's own origin | Accepted |
 | [0027](0027-builds-run-in-the-api-process.md) | Builds run in the API process, one at a time, through the builder's command line | Accepted |
 | [0028](0028-site-preview-frame.md) | The site preview: a sandboxed frame with its own policy | Accepted |
-| [0029](0029-generated-content-forms.md) | Content forms are generated from the site file's schema | Proposed |
+| [0029](0029-generated-content-forms.md) | Content forms are generated from the site file's schema | Accepted |

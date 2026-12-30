@@ -1,6 +1,6 @@
 # 0029. Content forms are generated from the site file's schema
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-30
 - Decided in the task 2.8 plan review (issue #37)
 
@@ -103,8 +103,10 @@ A test holds the last of these to every fixture and sample.
   check that no structure path is offered and that every other value is.
 - Labels read from property names are plainer than hand-written ones, and a
   description written for developers shows as a field's hint as it is.
-- The team app's image is built from `web/` alone, so the running app needs
-  the schema from a package in `web/`, not from `contracts/`.
+- The team app's image is built from `web/` alone, so the running app can't
+  read `contracts/`. `make contracts` also writes the schema into
+  `@taban/site-types` as `siteFileSchema`, and `make check-contracts` keeps
+  it fresh; the editor compiles it once when the server starts.
 - Changing a union's variant (a video from a link to a file) and changing a
   media item's file aren't possible here: they belong to #34 and #36.
 - The media picker lists the site's items by kind and alt text; #34 adds
