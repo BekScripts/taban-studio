@@ -33,6 +33,7 @@ class FakeStack(stack.Stack):
         self.kept: list[dict[str, Any]] = []
         self.exists = False
         self.running = True
+        self.tailnet_key = True
 
     def compose(self, *arguments: str, **options: Any) -> subprocess.CompletedProcess[str]:
         words = tuple(word for word in arguments if word not in ("run", "--rm", "--no-TTY"))
@@ -64,6 +65,10 @@ class FakeStack(stack.Stack):
 
     def require_secrets(self) -> None:
         """The secrets are there."""
+
+    def require_tailnet_key(self) -> None:
+        if not self.tailnet_key:
+            raise StackError("there is no Tailscale auth key")
 
     def remove_volumes(self, *names: str) -> None:
         self.calls.append(("remove", *names))
@@ -196,7 +201,7 @@ def pings(monkeypatch: pytest.MonkeyPatch) -> Pings:
 @pytest.fixture
 def told(server: FakeStack) -> FakeStack:
     (server.config / "server.env").write_text(
-        "STUDIO_ORIGIN=https://studio.example\nHEALTHCHECK_URL=https://ping.example/x\n"
+        "STUDIO_ORIGIN=https://taban.tailnet.example\nHEALTHCHECK_URL=https://ping.example/x\n"
     )
     return server
 
@@ -291,6 +296,30 @@ def test_a_restore_backs_up_what_it_replaces_first(filled: FakeStack) -> None:
     assert filled.did("remove", *backups.REPLACED) < filled.did("restore", "restore")
     assert filled.calls[filled.did("restore", "restore")[0]][2] == "aaaa1111:/snapshot"
     assert len(filled.kept) == 2
+
+
+@pytest.mark.integration  # reads files
+def test_a_restore_that_starts_everything_needs_the_tailnet_key_before_it_changes_anything(
+    filled: FakeStack,
+) -> None:
+    filled.tailnet_key = False
+
+    with pytest.raises(StackError, match="Tailscale auth key"):
+        backups.Backups(filled).restore("latest", confirm=lambda _: True)
+
+    assert filled.calls == []
+
+
+@pytest.mark.integration  # writes files
+def test_a_restored_copy_that_never_joins_the_tailnet_needs_no_tailnet_key(
+    filled: FakeStack,
+) -> None:
+    filled.tailnet_key = False
+
+    backups.Backups(filled).restore("latest", confirm=lambda _: True, services=backups.COPIED)
+
+    assert filled.did("restore", "restore")
+    assert "tailscale" not in backups.COPIED
 
 
 @pytest.mark.integration  # reads files

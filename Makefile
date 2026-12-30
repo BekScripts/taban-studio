@@ -6,7 +6,7 @@
         check-studio-local-now check-studio-browser-now \
         build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
         stack-check stack-check-now stack-digests stack-restore-from-s3 \
-        server-secrets server-migrate server-up server-user-add server-user-password \
+        server-secrets server-tailnet-key server-migrate server-up server-user-add server-user-password \
         server-status server-down server-backup-init server-backup server-backup-check \
         server-backups server-restore server-restore-test server-update server-rollback \
         server-timers studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
@@ -244,6 +244,9 @@ STACK := /usr/bin/python3 deploy/stack.py
 
 server-secrets:  ## Server: create every missing secret in /etc/taban-studio/secrets; never prints one
 	@$(STACK) secrets
+
+server-tailnet-key:  ## Server: paste in a new Tailscale auth key for the team app's machine (it won't show)
+	@$(STACK) tailnet-key
 
 server-migrate:  ## Server: start the database and run every migration not yet applied
 	@$(STACK) migrate

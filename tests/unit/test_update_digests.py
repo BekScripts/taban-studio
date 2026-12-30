@@ -53,4 +53,4 @@ def test_finds_every_image_deploy_pins() -> None:
 
     images = update_digests.pinned_images(texts)
 
-    assert len(images) == len({image.split(":")[0] for image in images}) == 7
+    assert len(images) == len({image.split(":")[0] for image in images}) == 8

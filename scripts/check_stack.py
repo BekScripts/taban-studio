@@ -2,10 +2,20 @@
 
 Runs the real `deploy/stack.py`, with the real images and settings, as two other
 Compose projects (`taban-studio-check-running` and `taban-studio-check-backups`)
-side by side, with throwaway secrets in `.local/stack/`, fictional data, and
-free ports on 127.0.0.1. Then it checks that:
+side by side, with throwaway secrets in `.local/stack/`, and fictional data.
 
-- every service becomes healthy, and only the team app publishes a port;
+This computer has no tailnet. The real `tailscale` container runs, with its own
+user, limits and state, but on no network that leaves the stack and with no
+auth key, so it waits to sign in. In place of its Tailscale Serve, a front door
+made only here (`front-door`, nginx) passes a free port on 127.0.0.1 to the team
+app. The team app is told it is `https://taban.check.invalid`, a name like the
+server's. Then it checks that:
+
+- every service becomes healthy, no service publishes a port, and the server's
+  commands refuse a stack that does, as this one does with its front door;
+- the team app is on internal networks only, and the tailnet machine runs as
+  its own user and keeps its state in its own folder;
+- a write from another site's page is refused;
 - someone can sign in through the team app and the real Supabase Auth;
 - tokens, the key set and the auth gateway behave as ADR 0023 says;
 - a client, a site and a site file survive a round trip through the API;
@@ -62,7 +72,11 @@ FOLDER: Final = ROOT / ".local" / "stack"
 EMAIL: Final = "stack-check@taban.example"
 SITE_FILE: Final = ROOT / "contracts" / "examples" / "valid" / "full.json"
 SESSION_COOKIE: Final = "__Host-taban-session"
-INTERNAL_NETWORKS: Final = ("db-auth", "db-api", "auth-admin", "app")
+INTERNAL_NETWORKS: Final = ("db-auth", "db-api", "auth-admin", "app", "front")
+ORIGIN: Final = "https://taban.check.invalid"
+"""The team app's address as its browser sees it: https, and its own name."""
+OTHER_SITE: Final = "https://server.check.invalid"
+"""Another app's page, under the same site as the team app, as on the server."""
 SETTLE_SECONDS: Final = 120
 
 OPEN_HBA: Final = """\
@@ -70,6 +84,79 @@ local all all trust
 host  all all samenet scram-sha-256
 """
 """A pg_hba.conf that lets a superuser in, to prove the API refuses it itself."""
+
+FRONT_DOOR: Final = """\
+# Made by scripts/check_stack.py, and never deployed: it stands in for
+# Tailscale Serve, which passes every request to the team app.
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 64;
+}
+
+http {
+    client_body_temp_path /tmp/client;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    access_log off;
+    # Asked again, so the team app is found after it restarts with a new address.
+    resolver 127.0.0.11 valid=5s ipv6=off;
+
+    server {
+        listen 8080;
+        set $studio http://studio.taban.internal:3000;
+
+        location / {
+            proxy_pass $studio;
+            proxy_set_header Host HOST;
+        }
+    }
+}
+"""
+
+STAND_INS: Final = """\
+# Made by scripts/check_stack.py, and never deployed.
+services:
+  tailscale:
+    environment:
+      TS_AUTHKEY: ""
+    # No way out of the stack: it never reaches Tailscale from here.
+    networks: !override
+      front: {}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - tailscale --socket=/tmp/tailscaled.sock status --json | grep -q '"NeedsLogin"'
+  front-door:
+    image: IMAGE
+    user: "10006:10006"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["nginx", "-c", "/etc/taban/front-door.conf", "-g", "daemon off;"]
+    volumes: ["CONF:/etc/taban/front-door.conf:ro"]
+    tmpfs: ["/tmp:size=8m,mode=1777"]
+    networks: { front: {}, check-door: {} }
+    ports: ["127.0.0.1:PORT:8080"]
+    depends_on: { studio: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/robots.txt"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+      start_interval: 1s
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+networks:
+  check-door: {}
+"""
+"""What stands in for the tailnet. YAML, not JSON: only YAML can say !override."""
 
 
 def docker(*arguments: str, stdin: str | None = None, check: bool = True) -> str:
@@ -98,7 +185,7 @@ class Checker:
 
     Attributes:
         stack: The stack under test.
-        port: The team app's port on 127.0.0.1.
+        port: The front door's port on 127.0.0.1.
         password: The fictional user's password.
         failed: The names of the checks that failed.
         count: How many checks ran.
@@ -121,8 +208,8 @@ class Checker:
         return self.stack.config
 
     @property
-    def origin(self) -> str:
-        """The team app's address."""
+    def address(self) -> str:
+        """Where this computer reaches the team app: the front door."""
         return f"http://127.0.0.1:{self.port}"
 
     def check(self, name: str, passed: bool, detail: object = "") -> None:
@@ -145,11 +232,11 @@ class Checker:
 
     def sign_in(self, name: str) -> str:
         """Sign in as a browser does, load the home page, and return the access token."""
-        with httpx2.Client(base_url=self.origin, timeout=20) as browser:
+        with httpx2.Client(base_url=self.address, timeout=20) as browser:
             answer = browser.post(
                 "/auth/sign-in",
                 data={"email": EMAIL, "password": self.password},
-                headers={"Origin": self.origin},
+                headers={"Origin": ORIGIN},
             )
             lines = answer.headers.get_list("set-cookie")
             pairs = [line.split(";", 1)[0].split("=", 1) for line in lines]
@@ -202,6 +289,15 @@ class Checker:
             self.check("the network probe ran", False, output[-1500:])
         return ids
 
+    def bindings(self, service: str) -> set[tuple[str, str]]:
+        """Every address and port a service's container is published on."""
+        found = json.loads(docker("inspect", self.container(service)))[0]
+        return {
+            (binding["HostIp"], binding["HostPort"])
+            for ports in (found["NetworkSettings"]["Ports"] or {}).values()
+            for binding in ports or []
+        }
+
     def check_containers(self) -> None:
         """Check ports, networks, privileges and limits as Docker runs them, not as written."""
         published = {}
@@ -209,11 +305,7 @@ class Checker:
         for service in server.SERVICES:
             found = json.loads(docker("inspect", self.container(service)))[0]
             host = found["HostConfig"]
-            bindings = {
-                (binding["HostIp"], binding["HostPort"])
-                for ports in (found["NetworkSettings"]["Ports"] or {}).values()
-                for binding in ports or []
-            }
+            bindings = self.bindings(service)
             if bindings:
                 published[service] = bindings
             sockets = [m for m in found["Mounts"] if "docker.sock" in m["Source"]]
@@ -223,12 +315,48 @@ class Checker:
             writable = not host["ReadonlyRootfs"]
             if host["Privileged"] or sockets or root or capabilities or unlimited or writable:
                 loose.append(service)
-        expected = {"studio": {("127.0.0.1", str(self.port))}}
-        self.check("only the team app publishes a port, on 127.0.0.1", published == expected)
+        self.check("no service publishes a port", not published, published)
+        door = self.bindings("front-door")
+        expected = {("127.0.0.1", str(self.port))}
+        self.check("only this check's front door is published, on 127.0.0.1", door == expected)
+        try:
+            self.stack.require_nothing_published()
+            refused = False
+        except StackError:
+            refused = True
+        self.check("the server's commands refuse a stack that publishes a port", refused)
         self.check("no container is root, privileged, writable or unlimited", not loose, loose)
         networks = [f"{self.project}_{name}" for name in INTERNAL_NETWORKS]
         internal = docker("network", "inspect", "--format", "{{.Internal}}", *networks).split()
-        self.check("every network but edge is internal", internal == ["true"] * 4, internal)
+        expected_internal = ["true"] * len(networks)
+        self.check("every network but edge and backup is internal", internal == expected_internal)
+        names = "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}"
+        joined = docker("inspect", "--format", names, self.container("studio")).split()
+        on = sorted(name.removeprefix(f"{self.project}_") for name in joined)
+        self.check("the team app is on internal networks only", on == ["app", "front"], on)
+
+    def check_tailnet_machine(self) -> None:
+        """Check the tailnet machine as far as this computer can: it has no tailnet."""
+        user = self.stack.compose(
+            "exec", "--no-TTY", "tailscale", "id", "-u", capture=True, stdin=""
+        ).stdout.strip()
+        kept = (self.stack.state / "tailscale" / "tailscaled.state").is_file()
+        self.check("the tailnet machine runs as its own user", user == "10005", user)
+        self.check("it keeps its state in its own folder", kept)
+        joined, line = self.stack.tailnet()
+        waiting = (joined, line) == (False, "not signed in (NeedsLogin)")
+        self.check("server-status asks the machine, and sees it isn't signed in", waiting, line)
+
+    def check_other_site(self) -> None:
+        """Check that a page of another app under the same site can't write here."""
+        with httpx2.Client(base_url=self.address, timeout=20) as browser:
+            answer = browser.post(
+                "/auth/sign-in",
+                data={"email": EMAIL, "password": self.password},
+                headers={"Origin": OTHER_SITE},
+            )
+        refused = answer.status_code == 403 and not answer.headers.get_list("set-cookie")
+        self.check("a write from another app's page is refused", refused, answer.status_code)
 
     def refused_start(self, user: str, password: str) -> str:
         """Start a second API as another database role. Return its log, or "" if it stayed up."""
@@ -285,12 +413,14 @@ class Checker:
         old, self.password = self.password, secrets.token_urlsafe(18)
         self.stack.change_password(EMAIL, password=self.password)
         backups = Backups(self.stack)
+        said = ""
         try:
             backups.fingerprint(EMAIL, old)
             refused = False
         except subprocess.CalledProcessError as error:
-            refused = "the sign-in was refused (400)" in error.stderr
-        self.check("the old password stops working when it is changed", refused)
+            said = error.stderr
+            refused = "the sign-in was refused (400)" in said
+        self.check("the old password stops working when it is changed", refused, said)
 
     def check_bad_backups(self, backups: Backups) -> None:
         """Check that a backup that can't be restored is never kept."""
@@ -365,7 +495,10 @@ class Checker:
 
     def check_reboot(self) -> None:
         """Start the containers in the worst order, as Docker may after a reboot."""
-        containers = [self.container(service) for service in reversed(server.SERVICES)]
+        # A reboot restarts this check's front door too. Started first, it is
+        # healthy only once it has reached the team app again.
+        started = ("front-door", *reversed(server.SERVICES))
+        containers = [self.container(service) for service in started]
         docker("stop", *containers)
         for container in containers:
             docker("start", container)
@@ -384,6 +517,7 @@ class Checker:
     def secret_values(self) -> dict[str, str]:
         """Every secret in this run, by name. The keys count by their secret members."""
         values = {"the user's password": self.password}
+        values["the tailnet key"] = self.stack.secrets.read(server.TAILNET_KEY) or ""
         values["the backups' password"] = read_env(self.config / "backup.env", "")[
             "RESTIC_PASSWORD"
         ]
@@ -420,6 +554,21 @@ def clean(part: str) -> None:
         shutil.rmtree(config)
 
 
+def stand_ins(config: Path, port: int) -> Path:
+    """Stand in for the tailnet. Returns the Compose file that does."""
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
+    found = re.search(r"image: (nginxinc/nginx-unprivileged:\S+)", compose)
+    if found is None:
+        raise StackError("compose.yaml names no nginx image for the front door")
+    door = config / "front-door.conf"
+    door.write_text(FRONT_DOOR.replace("HOST", ORIGIN.removeprefix("https://")), encoding="utf-8")
+    door.chmod(0o644)
+    overlay = config / "stand-ins.yaml"
+    replaced = {"IMAGE": found[1], "CONF": str(door), "PORT": str(port)}
+    overlay.write_text(re.sub("IMAGE|CONF|PORT", lambda m: replaced[m[0]], STAND_INS))
+    return overlay
+
+
 def local_backups(config: Path) -> Path:
     """Send the backups to a folder instead of a bucket. Returns the Compose file that does."""
     repository = config / "repository"
@@ -438,6 +587,8 @@ def start(checker: Checker) -> tuple[str, dict[str, str]]:
     """Start a new stack, sign in, and save some data. Returns a token and the data's ids."""
     stack = checker.stack
     stack.create_secrets()
+    # Never used here: the tailnet machine is told no key. It only has to exist.
+    stack.set_tailnet_key(f"tskey-auth-kcheck-{secrets.token_hex(16)}")
     stack.migrate()
     stack.up()
     checker.check("every service is healthy", all(map(stack.healthy, server.SERVICES)))
@@ -457,6 +608,8 @@ def run_running(checker: Checker) -> None:
     _, ids = start(checker)
     before = {name: stack.secrets.read(name) for name in server.SECRET_FILES}
     checker.check_containers()
+    checker.check_tailnet_machine()
+    checker.check_other_site()
     checker.check_roles()
     checker.check_stop()
     token = checker.sign_in("signs in again after a full stop")
@@ -500,8 +653,8 @@ def run_part(part: str, *, keep: bool) -> int:
     config.mkdir(mode=0o700, parents=True)
     settings = config / "server.env"
     settings.touch(mode=0o600)
-    settings.write_text(f"STUDIO_ORIGIN=http://127.0.0.1:{port}\nSTUDIO_PORT={port}\n")
-    overlays = (local_backups(config),)
+    settings.write_text(f"STUDIO_ORIGIN={ORIGIN}\n")
+    overlays = (local_backups(config), stand_ins(config, port))
     checker = Checker(server.Stack(config, f"{PREFIX}-{part}", overlays, tag="check"), port)
     started = time.monotonic()
     try:
@@ -515,7 +668,7 @@ def run_part(part: str, *, keep: bool) -> int:
                     print(f"--- {service}\n{checker.logs(service)[-1500:]}")
     finally:
         if keep:
-            print(f"left running at {checker.origin}; run it again to clean up")
+            print(f"left running at {checker.address}; run it again to clean up")
         else:
             clean(part)
     passed = checker.count - len(checker.failed)
