@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import errno
+import fcntl
 import hashlib
 import os
 import shutil
@@ -220,3 +221,37 @@ class LocalBuildOutputs:
     async def clear_workspaces(self) -> None:
         """Remove every work folder: those a stopped process left behind."""
         await asyncio.to_thread(shutil.rmtree, self._work, ignore_errors=True)
+
+
+class FileBuildLock:
+    """One build at a time on this machine: an exclusive `flock` on a file.
+
+    Every process that builds, in any worktree, uses the same file, so two
+    APIs on one Mac still build one after the other. The lock is the file's
+    open description: it is released when the block ends, or when the
+    process dies, so a crash never leaves it held.
+
+    Args:
+        path: The lock file. Created, with its folder, when first needed.
+        poll_seconds: How often a waiting build tries again.
+    """
+
+    def __init__(self, path: Path, *, poll_seconds: float = 0.5) -> None:
+        self._path = path
+        self._poll = poll_seconds
+
+    @asynccontextmanager
+    async def hold(self) -> AsyncIterator[None]:
+        """Wait until no other build holds the lock, and hold it until the block ends."""
+        await asyncio.to_thread(self._path.parent.mkdir, parents=True, exist_ok=True)
+        descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            while True:
+                try:
+                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    await asyncio.sleep(self._poll)
+            yield
+        finally:
+            os.close(descriptor)

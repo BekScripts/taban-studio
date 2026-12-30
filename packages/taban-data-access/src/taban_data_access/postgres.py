@@ -65,6 +65,7 @@ from taban_domain import (
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping
+    from datetime import datetime
     from uuid import UUID
 
     from pydantic import JsonValue
@@ -538,6 +539,32 @@ class PostgresBuilds:
         )
         rows = (await self._connection.execute(query)).mappings()
         return [Build.model_validate(dict(row)) for row in rows]
+
+    async def latest_succeeded(self, *, per_site_and_mode: int) -> frozenset[UUID]:
+        """Return the ids of each site's newest succeeded builds, up to this many per mode."""
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=(builds.c.site_id, builds.c.mode),
+                order_by=(build_results.c.finished_at.desc(), builds.c.id.desc()),
+            )
+            .label("rank")
+        )
+        ranked = (
+            select(builds.c.id, rank)
+            .join(build_results, build_results.c.build_id == builds.c.id)
+            .where(build_results.c.outcome == "succeeded")
+            .subquery()
+        )
+        query = select(ranked.c.id).where(ranked.c.rank <= per_site_and_mode)
+        return frozenset((await self._connection.execute(query)).scalars())
+
+    async def succeeded_since(self, since: datetime) -> frozenset[UUID]:
+        """Return the ids of the builds that succeeded at or after `since`."""
+        query = select(build_results.c.build_id).where(
+            build_results.c.outcome == "succeeded", build_results.c.finished_at >= since
+        )
+        return frozenset((await self._connection.execute(query)).scalars())
 
 
 _ROLE: Final = select(team_members.c.role)

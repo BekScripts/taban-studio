@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import errno
 import hashlib
 import os
@@ -11,7 +12,7 @@ from uuid import uuid4
 
 import pytest
 
-from taban_data_access import LocalBuildOutputs, LocalMediaFiles
+from taban_data_access import FileBuildLock, LocalBuildOutputs, LocalMediaFiles
 from taban_domain import OutputExistsError, output_hash
 
 if TYPE_CHECKING:
@@ -286,3 +287,40 @@ async def test_clearing_workspaces_removes_what_a_stopped_process_left(
 
 async def test_nothing_is_kept_before_the_first_build(outputs: LocalBuildOutputs) -> None:
     assert await outputs.kept() == frozenset()
+
+
+# The machine-wide build lock
+
+
+async def test_a_second_holder_waits_until_the_first_lets_go(tmp_path: Path) -> None:
+    path = tmp_path / "locks/build.lock"
+    first, second = FileBuildLock(path, poll_seconds=0.01), FileBuildLock(path, poll_seconds=0.01)
+    order: list[str] = []
+
+    async def hold(lock: FileBuildLock, name: str, seconds: float) -> None:
+        async with lock.hold():
+            order.append(f"{name} in")
+            await asyncio.sleep(seconds)
+            order.append(f"{name} out")
+
+    holder = asyncio.create_task(hold(first, "first", 0.2))
+    await asyncio.sleep(0.05)
+    await hold(second, "second", 0)
+    await holder
+
+    assert order == ["first in", "first out", "second in", "second out"]
+
+
+async def test_a_cancelled_wait_never_holds_the_lock(tmp_path: Path) -> None:
+    path = tmp_path / "build.lock"
+    lock = FileBuildLock(path, poll_seconds=0.01)
+
+    async with lock.hold():
+        waiter = asyncio.create_task(FileBuildLock(path, poll_seconds=0.01).hold().__aenter__())
+        await asyncio.sleep(0.05)
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+
+    async with asyncio.timeout(1), FileBuildLock(path, poll_seconds=0.01).hold():
+        pass

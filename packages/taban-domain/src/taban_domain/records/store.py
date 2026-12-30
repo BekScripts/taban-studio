@@ -11,6 +11,7 @@ Every repository method is async. None of them caches anything.
 from collections.abc import Collection, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -235,6 +236,14 @@ class BuildRepository(Protocol):
 
     async def unfinished(self) -> list[Build]:
         """Return every build with no result yet, oldest first."""
+        ...
+
+    async def latest_succeeded(self, *, per_site_and_mode: int) -> frozenset[UUID]:
+        """Return the ids of each site's newest succeeded builds, up to this many per mode."""
+        ...
+
+    async def succeeded_since(self, since: datetime) -> frozenset[UUID]:
+        """Return the ids of the builds that succeeded at or after `since`."""
         ...
 
 

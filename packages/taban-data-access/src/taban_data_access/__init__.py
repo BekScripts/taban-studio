@@ -9,7 +9,7 @@ Everything re-exported here is a supported contract. Anything not listed in
 `__all__` is internal and may change without a version bump.
 """
 
-from taban_data_access.files import LocalBuildOutputs, LocalMediaFiles
+from taban_data_access.files import FileBuildLock, LocalBuildOutputs, LocalMediaFiles
 from taban_data_access.migrate import (
     app_role_problems,
     head_revision,
@@ -31,6 +31,7 @@ __all__ = [
     "APP_PRIVILEGES",
     "SCHEMA",
     "DatabaseConfig",
+    "FileBuildLock",
     "LocalBuildOutputs",
     "LocalMediaFiles",
     "PostgresStore",

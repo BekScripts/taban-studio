@@ -207,6 +207,17 @@ class BuildOutputs(Protocol):
         ...
 
 
+class BuildLock(Protocol):
+    """Lets one build at a time run on this machine, whichever process asks."""
+
+    def hold(self) -> AbstractAsyncContextManager[None]:
+        """Wait until no other build runs, and hold the lock until the block ends.
+
+        Waiting can be cancelled; a cancelled wait never holds the lock.
+        """
+        ...
+
+
 class OutputExistsError(Exception):
     """A build's output is already kept: a build's output is written once."""
 

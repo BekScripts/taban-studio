@@ -16,6 +16,7 @@ from taban_domain import (
     NewBuildResult,
     base_url_problem,
     output_hash,
+    outputs_to_remove,
     site_version_build_started,
 )
 
@@ -203,3 +204,17 @@ def test_build_started_activity_names_the_build_and_its_version() -> None:
         version,
         build,
     )
+
+
+@pytest.mark.unit
+def test_an_output_is_removed_only_when_not_latest_recent_or_published() -> None:
+    latest, recent, published, old, orphan = (uuid4() for _ in range(5))
+
+    removed = outputs_to_remove(
+        frozenset({latest, recent, published, old, orphan}),
+        latest=frozenset({latest}),
+        recent=frozenset({recent}),
+        published=frozenset({published}),
+    )
+
+    assert removed == {old, orphan}

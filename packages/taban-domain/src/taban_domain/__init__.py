@@ -15,6 +15,7 @@ from taban_domain.building import (
     BuilderResult,
     BuilderRun,
     BuilderStatus,
+    BuildLock,
     BuildOutputs,
     MediaCopy,
     MediaFiles,
@@ -38,6 +39,8 @@ from taban_domain.records.activity import (
 )
 from taban_domain.records.assets import AssetKind, AssetRecord, NewAsset
 from taban_domain.records.builds import (
+    KEEP_LATEST_OUTPUTS,
+    KEEP_OUTPUTS_DAYS,
     LOG_LIMIT,
     MESSAGE_LIMIT,
     REASON_LIMIT,
@@ -49,10 +52,12 @@ from taban_domain.records.builds import (
     BuildReason,
     BuildRecord,
     BuildResult,
+    BuildStatus,
     BuildYear,
     NewBuild,
     NewBuildResult,
     base_url_problem,
+    outputs_to_remove,
 )
 from taban_domain.records.clients import (
     Client,
@@ -254,6 +259,8 @@ __all__ = [
     "CURRENT_SCHEMA_VERSION",
     "ICON_NAMES",
     "INTAKE_FORMAT_VERSION",
+    "KEEP_LATEST_OUTPUTS",
+    "KEEP_OUTPUTS_DAYS",
     "LOG_LIMIT",
     "MESSAGE_LIMIT",
     "PALETTES",
@@ -275,6 +282,7 @@ __all__ = [
     "Build",
     "BuildAlreadyFinishedError",
     "BuildFailure",
+    "BuildLock",
     "BuildMode",
     "BuildNotFoundError",
     "BuildOutcome",
@@ -284,6 +292,7 @@ __all__ = [
     "BuildRecord",
     "BuildRepository",
     "BuildResult",
+    "BuildStatus",
     "BuildYear",
     "BuilderResult",
     "BuilderRun",
@@ -459,6 +468,7 @@ __all__ = [
     "member_email",
     "member_removed",
     "output_hash",
+    "outputs_to_remove",
     "palette_allowed",
     "palette_failures",
     "palette_tokens",

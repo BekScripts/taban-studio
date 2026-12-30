@@ -10,7 +10,9 @@ import pytest
 
 from taban_domain import (
     BuildAlreadyFinishedError,
+    BuildMode,
     BuildNotFoundError,
+    BuildOutcome,
     BuildOutput,
     BuildReason,
     NewBuild,
@@ -202,3 +204,67 @@ async def test_a_build_of_another_sites_version_is_refused(
                     requested_by=member,
                 )
             )
+
+
+async def _finished(
+    store: PostgresStore,
+    site: Site,
+    version: UUID,
+    member: UUID,
+    *,
+    mode: BuildMode,
+    outcome: BuildOutcome,
+) -> UUID:
+    async with store.transaction() as tx:
+        build = await tx.builds.add(
+            NewBuild(
+                site_id=site.id,
+                version_id=version,
+                mode=mode,
+                base_url="https://fictional-falls.example",
+                year=2026,
+                requested_by=member,
+            )
+        )
+        output = (
+            BuildOutput(hash="cd" * 32, file_count=1, bytes=1) if outcome == "succeeded" else None
+        )
+        await tx.builds.finish(
+            NewBuildResult(
+                build_id=build.id,
+                outcome=outcome,
+                failure="timed_out" if outcome == "failed" else None,
+                output=output,
+            )
+        )
+    return build.id
+
+
+async def test_latest_succeeded_keeps_the_newest_of_each_site_and_mode(
+    store: PostgresStore, site: Site, version: UUID, member: UUID
+) -> None:
+    publish = [
+        await _finished(store, site, version, member, mode="publish", outcome="succeeded")
+        for _ in range(3)
+    ]
+    preview = await _finished(store, site, version, member, mode="preview", outcome="succeeded")
+    refused = await _finished(store, site, version, member, mode="publish", outcome="refused")
+
+    async with store.transaction() as tx:
+        latest = await tx.builds.latest_succeeded(per_site_and_mode=2)
+
+    assert latest == {publish[1], publish[2], preview}
+    assert refused not in latest
+
+
+async def test_succeeded_since_names_only_builds_that_succeeded_from_then(
+    store: PostgresStore, site: Site, version: UUID, member: UUID
+) -> None:
+    succeeded = await _finished(store, site, version, member, mode="preview", outcome="succeeded")
+    await _finished(store, site, version, member, mode="preview", outcome="failed")
+
+    async with store.transaction() as tx:
+        since_long_ago = await tx.builds.succeeded_since(datetime(2000, 1, 1, tzinfo=UTC))
+        since_far_ahead = await tx.builds.succeeded_since(datetime(9999, 1, 1, tzinfo=UTC))
+
+    assert (since_long_ago, since_far_ahead) == ({succeeded}, frozenset())

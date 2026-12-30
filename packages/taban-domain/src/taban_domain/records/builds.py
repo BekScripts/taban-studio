@@ -27,7 +27,7 @@ BuildOutcome = Literal["succeeded", "refused", "failed"]
 ready (a placeholder, a missing media file); or failed for any other reason."""
 
 BuildFailure = Literal[
-    "builder_error", "builder_crashed", "timed_out", "interrupted", "output_error"
+    "builder_error", "builder_crashed", "timed_out", "interrupted", "output_error", "internal"
 ]
 """Why a build failed, when it did.
 
@@ -38,7 +38,17 @@ BuildFailure = Literal[
 - `timed_out`: the build ran past its time limit and was stopped.
 - `interrupted`: the API stopped while the build was waiting or running.
 - `output_error`: the build finished but its output could not be kept.
+- `internal`: the build service itself failed: a bug.
 """
+
+BuildStatus = Literal["queued", "running", "succeeded", "refused", "failed"]
+"""Where a build is: waiting its turn, running, or ended with its outcome."""
+
+KEEP_LATEST_OUTPUTS = 3
+"""How many of each site's newest succeeded outputs are kept, per mode."""
+
+KEEP_OUTPUTS_DAYS = 14
+"""How long any other succeeded output is kept, in days after it finished."""
 
 BuildYear = Annotated[int, Field(ge=2000, le=9999)]
 """The footer's copyright year, passed to the builder so a rebuild is identical."""
@@ -232,3 +242,30 @@ class BuildRecord(RecordModel):
 
     build: Build
     result: BuildResult | None
+
+
+def outputs_to_remove(
+    kept: frozenset[UUID],
+    *,
+    latest: frozenset[UUID],
+    recent: frozenset[UUID],
+    published: frozenset[UUID],
+) -> frozenset[UUID]:
+    """Choose which kept build outputs to delete.
+
+    An output stays while it is one of its site's `KEEP_LATEST_OUTPUTS` newest
+    succeeded outputs in its mode, or published, or finished within
+    `KEEP_OUTPUTS_DAYS`. Everything else, including a folder with no build
+    record, is deleted. The build records themselves are never deleted: the
+    output can be built again from one.
+
+    Args:
+        kept: Every build whose output is kept now.
+        latest: The newest succeeded builds of each site and mode.
+        recent: The builds that succeeded within the keeping period.
+        published: The builds whose output is, or was, published.
+
+    Returns:
+        The builds whose output may be deleted.
+    """
+    return kept - latest - recent - published
