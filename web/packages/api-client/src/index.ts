@@ -33,6 +33,20 @@ export type ErrorCode = components["schemas"]["ErrorCode"];
 export type FieldError = components["schemas"]["FieldError"];
 /** The signed-in team member, from `GET /v1/me`. */
 export type Me = components["schemas"]["Me"];
+/** A client, as the API returns it. */
+export type ClientOut = components["schemas"]["ClientOut"];
+/** A client with its sites, from `GET /v1/clients/{client_id}`. */
+export type ClientDetail = components["schemas"]["ClientDetail"];
+/** A client as the team enters it, for `POST /v1/clients`. */
+export type NewClientIn = components["schemas"]["NewClientIn"];
+/** What kind of business a client is, from the site file's list. */
+export type BusinessKind = NewClientIn["business_kind"];
+/** A client's current intake and what it lacks, from `GET /v1/clients/{client_id}/intake`. */
+export type IntakeDetail = components["schemas"]["IntakeDetail"];
+/** An intake, every fact in one of three states. */
+export type Intake = components["schemas"]["Intake"];
+/** An intake to save, for `POST /v1/clients/{client_id}/intake/versions`. */
+export type SaveIntakeIn = components["schemas"]["SaveIntakeIn"];
 
 /** A client for every route in the API. */
 export type ApiClient = Client<paths>;
