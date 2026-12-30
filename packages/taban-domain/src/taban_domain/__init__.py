@@ -11,6 +11,13 @@ Everything re-exported here is a supported contract. Anything not listed in
 `__all__` is internal and may change without a version bump.
 """
 
+from taban_domain.intake_facts import (
+    FactPlaceholder,
+    IntakeFacts,
+    MissingFactsError,
+    ServiceFact,
+    intake_facts,
+)
 from taban_domain.records.activity import (
     ActivityEntry,
     ActivityKind,
@@ -255,6 +262,7 @@ __all__ = [
     "CtaBandSection",
     "CursorError",
     "EmailFact",
+    "FactPlaceholder",
     "FaqItem",
     "FaqSection",
     "Fillable",
@@ -271,6 +279,7 @@ __all__ = [
     "Intake",
     "IntakeBusiness",
     "IntakeContact",
+    "IntakeFacts",
     "IntakeGap",
     "IntakeGaps",
     "IntakeHours",
@@ -298,6 +307,7 @@ __all__ = [
     "MediaAsset",
     "MediaKind",
     "MemberEmail",
+    "MissingFactsError",
     "Motion",
     "NewActivity",
     "NewAsset",
@@ -332,6 +342,7 @@ __all__ = [
     "Serves",
     "ServesFact",
     "ServiceAreaHoursSection",
+    "ServiceFact",
     "ServiceItem",
     "ServicesSection",
     "Site",
@@ -393,6 +404,7 @@ __all__ = [
     "contrast_ratio",
     "find_placeholders",
     "floor_ratio",
+    "intake_facts",
     "intake_gaps",
     "intake_saved",
     "member_added",

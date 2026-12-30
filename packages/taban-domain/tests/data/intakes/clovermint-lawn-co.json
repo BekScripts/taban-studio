@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "business": {
+    "name": {
+      "state": "known",
+      "value": "Clovermint Lawn Co."
+    },
+    "trade": {
+      "state": "known",
+      "value": "lawn care"
+    },
+    "kind": {
+      "state": "known",
+      "value": "home_services"
+    },
+    "serves": {
+      "state": "known",
+      "value": "on_site"
+    },
+    "address": {
+      "state": "not_applicable"
+    },
+    "service_areas": [
+      "Dapplewood",
+      "Lower Sorrel Bank",
+      "Hobnail Green",
+      "Farther out by arrangement"
+    ]
+  },
+  "contact": {
+    "phone": {
+      "state": "known",
+      "value": "+15555550133"
+    },
+    "lead_email": {
+      "state": "known",
+      "value": "quotes@clovermint-lawn.example"
+    },
+    "booking_url": {
+      "state": "not_applicable"
+    },
+    "order_url": {
+      "state": "not_applicable"
+    }
+  },
+  "services": [
+    {
+      "name": "Mowing",
+      "description": "Cut to the height that suits the season, with the clippings taken away or left as mulch, as you prefer.",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Edging",
+      "description": "Edges cut along paths, beds and fences on every visit, so the lawn keeps its shape.",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Lawn repair",
+      "description": "Bare and thin patches raked, seeded and fed. You will see new grass in two to three weeks.",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Seasonal tidy",
+      "description": "Leaves cleared in autumn and a first cut in spring, booked once a year.",
+      "price": {
+        "state": "not_applicable"
+      }
+    }
+  ],
+  "hours": {
+    "state": "known",
+    "value": {
+      "periods": [
+        {
+          "day": "mon",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "tue",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "wed",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "thu",
+          "opens": "08:00",
+          "closes": "17:00"
+        },
+        {
+          "day": "fri",
+          "opens": "08:00",
+          "closes": "17:00"
+        }
+      ],
+      "note": "We mow in light rain. In heavy rain your visit moves to the next dry day."
+    }
+  },
+  "presence": {
+    "website": {
+      "state": "not_applicable"
+    },
+    "facebook": {
+      "state": "not_applicable"
+    },
+    "google_business_profile": {
+      "state": "not_applicable"
+    },
+    "instagram": {
+      "state": "not_applicable"
+    },
+    "other_links": []
+  },
+  "package": {
+    "state": "known",
+    "value": "business_site"
+  },
+  "notes": "Fictional business for tests. Prefers quotes by email."
+}

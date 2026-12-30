@@ -1,0 +1,155 @@
+{
+  "format_version": 1,
+  "business": {
+    "name": {
+      "state": "known",
+      "value": "Ironquill Barbers"
+    },
+    "trade": {
+      "state": "known",
+      "value": "barber"
+    },
+    "kind": {
+      "state": "known",
+      "value": "beauty"
+    },
+    "serves": {
+      "state": "known",
+      "value": "at_location"
+    },
+    "address": {
+      "state": "known",
+      "value": {
+        "street": "8 Tinderbox Yard",
+        "city": "Corvel Heath",
+        "region": "Example State",
+        "postal_code": "00000",
+        "country": "US"
+      }
+    },
+    "service_areas": []
+  },
+  "contact": {
+    "phone": {
+      "state": "known",
+      "value": "+15555550166"
+    },
+    "lead_email": {
+      "state": "known",
+      "value": "chair@ironquill-barbers.example"
+    },
+    "booking_url": {
+      "state": "known",
+      "value": "https://booking.example/ironquill-barbers"
+    },
+    "order_url": {
+      "state": "not_applicable"
+    }
+  },
+  "services": [
+    {
+      "name": "Haircut",
+      "price": {
+        "state": "known",
+        "value": "$28"
+      }
+    },
+    {
+      "name": "Skin fade",
+      "price": {
+        "state": "known",
+        "value": "$32"
+      }
+    },
+    {
+      "name": "Kids' cut (under 12)",
+      "price": {
+        "state": "known",
+        "value": "$18"
+      }
+    },
+    {
+      "name": "Buzz cut",
+      "price": {
+        "state": "known",
+        "value": "$18"
+      }
+    },
+    {
+      "name": "Beard trim",
+      "price": {
+        "state": "known",
+        "value": "$16"
+      }
+    },
+    {
+      "name": "Hot-towel shave",
+      "price": {
+        "state": "known",
+        "value": "$30"
+      }
+    },
+    {
+      "name": "Hair and beard",
+      "price": {
+        "state": "known",
+        "value": "$40"
+      }
+    }
+  ],
+  "hours": {
+    "state": "known",
+    "value": {
+      "periods": [
+        {
+          "day": "tue",
+          "opens": "09:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "wed",
+          "opens": "09:00",
+          "closes": "18:00"
+        },
+        {
+          "day": "thu",
+          "opens": "09:00",
+          "closes": "20:00"
+        },
+        {
+          "day": "fri",
+          "opens": "09:00",
+          "closes": "20:00"
+        },
+        {
+          "day": "sat",
+          "opens": "08:00",
+          "closes": "16:00"
+        }
+      ],
+      "note": "Walk-ins are taken when a chair is free."
+    }
+  },
+  "presence": {
+    "website": {
+      "state": "known",
+      "value": "https://ironquill-barbers.example"
+    },
+    "facebook": {
+      "state": "not_applicable"
+    },
+    "google_business_profile": {
+      "state": "not_applicable"
+    },
+    "instagram": {
+      "state": "known",
+      "value": "https://social.example/ironquillbarbers"
+    },
+    "other_links": []
+  },
+  "package": {
+    "state": "known",
+    "value": "site_booking"
+  },
+  "notes": "Fictional business for tests."
+}
