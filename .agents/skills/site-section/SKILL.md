@@ -14,6 +14,7 @@ const html = await renderPage(site, "", {
   resolveMedia, // image id → { src, width, height, alt, srcSet? }
   resolveVideo, // video id → { src, width, height }
   resolveFont, // optional: font file → its address; without it, device fonts
+  structuredData, // optional: true writes the head's structured data
 });
 ```
 
@@ -30,6 +31,7 @@ const html = await renderPage(site, "", {
 | `src/format.ts` | phone numbers, opening hours, page links |
 | `src/media.ts` | the still image for a media id (a video shows its poster), and the page's background video |
 | `src/hero-video-script.ts` | the one script a site may carry: the background video's pause and play button (ADR 0015) |
+| `src/structured-data.ts` | the page head's structured data: the kind-to-type table, `structuredData` and `jsonForScript` |
 | `src/layouts.ts` | each type's two layouts, and `withOtherLayouts` for tests and the preview |
 | `src/fonts.ts` | which font files a theme needs, and the `@font-face` rules (ADR 0012) |
 | `src/icons/generated.ts` | GENERATED: the icons' drawing data |
@@ -85,7 +87,8 @@ These are fixed. If a design cannot meet one, stop and ask.
   carousel. Never a `<script>`, an event handler or a hook that needs a
   browser. The one exception is the hero video script (ADR 0015), on a page
   whose first section is a `cover` hero with a background video; it has
-  rules of its own (below), and no section may add another.
+  rules of its own (below), and no section may add another. The head's
+  structured data block is data, not a script that runs (below).
 - **Theme tokens only.** Style with the utilities in `styles.css`, which
   point at `themeVariables()`'s properties: `bg-surface`, `text-muted-text`,
   `p-3` to `p-7` (`--space-1` to `--space-7`), `py-section` for a section's
@@ -205,6 +208,33 @@ not count.
 - A carousel's cards fill the row when they all fit; when they do not, their
   widths make the row end part-way through a card (`carouselWidth` in
   `reviews.tsx`), which shows there is more.
+
+### The page head
+
+`Document` (`src/shell/document.tsx`) writes the head; no section adds to
+it. What it holds, field by field, is in `docs/reference/page-head.md`.
+
+- **Link-preview tags on every page:** `og:title`, `og:description`,
+  `og:type`, `og:site_name` and `twitter:card`, from the page's `seo` and
+  `business.name`, none of which can be a placeholder. Never add words.
+- **Structured data only when the caller asks** (`structuredData: true` in
+  the render context; off by default). One `<script
+  type="application/ld+json" data-structured-data="">` in the head: a data
+  block, which never runs and loads nothing. `renderPage` fills its slot
+  with `structuredDataScript`, whose `jsonForScript` escapes every `<`, `>`,
+  `&`, U+2028 and U+2029, so no text can leave the element. Never put the
+  JSON in through React or by hand.
+- **It says only what the page shows.** The type comes from `kind`, never
+  from `trade`. The address only for a business customers visit, never for
+  `on_site`; the service areas only for one that travels. A placeholder is
+  left out, never written as data or as its note. Never a rating, a review,
+  a price or anything the site file doesn't hold.
+- **Scripts are checked by kind.** `scriptProblems` in `src/testing.tsx`
+  allows the hero video script where the page has a background video, and
+  the data block where asked for, each once; any other script fails,
+  whatever its `type`.
+- `canonical`, `og:url`, `og:image` and the structured data's `url` and
+  `image` wait for the site's absolute address (#52).
 
 ### The header and the action bar
 
@@ -874,7 +904,7 @@ compile JSX. The builder runs under the same loader.
 - [ ] Icons named in the site file: all or none, and pictures win
 - [ ] Button words from `actionLabel`; no label implies an unstated service
 - [ ] Any address through `AddressWithDirections`; never shown for `on_site`
-- [ ] No script: the hero video script is the only one (ADR 0015)
+- [ ] No script: the hero video script is the only one that runs (ADR 0015); the head's structured data is a data block, written only when asked for
 - [ ] Videos through `VideoPlayer`: `preload="none"`, never `autoplay`; captions as a track
 - [ ] Nothing loads from another host: a provider video is a plain link
 - [ ] Card lists marked `data-cards`; text never fades; motion checked with `make check-reflow`

@@ -18,6 +18,7 @@ reference page, that sentence belongs in
 - [Commands](commands.md) — every `make` target
 - [Database](database.md) — PostgreSQL 17, the roles, every table and the rules the database enforces
 - [Site file](site-file.md) — every field of the site file, generated from the models
+- [Page head](page-head.md) — the link-preview tags and structured data every page's head carries
 - [Site preview](site-preview.md) — the team app's preview of a site: its routes, frame, headers and live updates
 - [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue
 - [Licences of shipped assets](licences.md) — the fonts and icons copied onto client sites, and what each licence allows

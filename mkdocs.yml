@@ -61,6 +61,7 @@ nav:
       - Database: reference/database.md
       - Intake: reference/intake.md
       - Site file: reference/site-file.md
+      - Page head: reference/page-head.md
       - Site preview: reference/site-preview.md
       - Themes: reference/themes.md
       - Fixture sites: reference/fixtures.md
