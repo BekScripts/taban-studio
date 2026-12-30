@@ -21,7 +21,7 @@
  *    front door that forwards to another name, the `Host` Next.js sees isn't
  *    the browser's, so it can't be compared with; `STUDIO_ORIGIN` is a
  *    setting read when the server starts, and `serverActions.allowedOrigins`
- *    is fixed when the app is built.
+ *    is fixed when the app is built (ADR 0026).
  */
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";

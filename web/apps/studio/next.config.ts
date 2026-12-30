@@ -15,7 +15,8 @@
  *   everything else, with a policy that allows nothing to run from them.
  * - Server actions (the forms) take at most 256 KB, and answer no origin but
  *   the app's own: `allowedOrigins` is empty, so Next.js compares an action's
- *   `Origin` with the host the proxy sets from `STUDIO_ORIGIN` (`proxy.ts`).
+ *   `Origin` with the host the proxy sets from `STUDIO_ORIGIN` (`proxy.ts`,
+ *   ADR 0026).
  */
 import { join } from "node:path";
 

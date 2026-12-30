@@ -92,15 +92,18 @@ A route handler can refresh in place: give its `TokenSource` a `refresh`, and
 A form posts to a **server action** through `useActionState`, so it works
 with JavaScript off: React posts the form and renders the page again with
 what the action returns. A refused post therefore comes back with everything
-typed, without putting it in a URL or a cookie. `/clients/new` is the worked
-example: `actions.ts`, `lib/client-form.ts` and `components/client-form.tsx`.
+typed, without putting it in a URL or a cookie (ADR 0026). `/clients/new` is
+the small worked example (`actions.ts`, `lib/client-form.ts`,
+`components/client-form.tsx`); the intake form is the large one.
 
 - **The action** lives in an `actions.ts` beside its page, starting with
   `"use server";`, and exports only async functions. Each calls
   `await requireMember()` before anything else, reads every field with
   `readText` (`lib/forms.ts`), which bounds it, and logs nothing.
   `routes.test.ts` fails on any of these, and on `"use server"` anywhere else.
-  Success redirects through `safeNext`; anything else returns the form's state.
+  Success may redirect through `safeNext` to another page. A form that stays
+  on its page after saving (the intake) returns its new state instead: never
+  remount a form under a new `key`, or React drops a refused post's answer.
 - **The state** is `{ values, errors, failure? }`: what was typed, a message
   per field in the team's words, and a failure that isn't about a field. Keep
   the reading and checking pure, in `lib/<form>.ts`, and test it there.
@@ -116,6 +119,8 @@ example: `actions.ts`, `lib/client-form.ts` and `components/client-form.tsx`.
   compares against the app's real host even behind a front door.
   `serverActions.allowedOrigins` stays empty: the home server's image is
   built before `STUDIO_ORIGIN` is known. Actions take at most 256 KB.
+- **Enter** presses a form's first submit button. A form with more than one
+  (save, add rows, save over someone else's) starts with a hidden plain Save.
 - **Phone numbers** go through `normalisePhone`: ten digits get `+1`; anything
   else must start with `+`. The page shows the saved value.
 - **Phones.** One column, 16px inputs (no zoom on focus), every control and
@@ -123,8 +128,10 @@ example: `actions.ts`, `lib/client-form.ts` and `components/client-form.tsx`.
   the team member's own details, and `type`/`inputMode` set for email, phone
   and links.
 - **Test it** in `server.test.ts` with `submit()`, which posts the rendered
-  form as a browser with JavaScript off does, and in `check-browser.ts` with
-  JavaScript on and off.
+  form as a browser with JavaScript off does (pass an earlier page's HTML to
+  post from a stale tab), and in `check-browser.ts` with JavaScript on and
+  off. Text and a value side by side render with `<!-- -->` between them:
+  build a sentence a test looks for as one string.
 
 ## Rules every screen keeps
 
