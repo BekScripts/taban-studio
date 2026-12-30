@@ -98,3 +98,4 @@ nav:
       - 0025 Intake model: adr/0025-intake-model.md
       - 0026 Server action forms: adr/0026-server-action-forms.md
       - 0028 Site preview frame: adr/0028-site-preview-frame.md
+      - 0029 Generated content forms: adr/0029-generated-content-forms.md
