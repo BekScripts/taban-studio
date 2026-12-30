@@ -40,3 +40,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0024](0024-own-tailnet-machine.md) | The team app's own machine on the tailnet | Accepted |
 | [0025](0025-intake-model.md) | The intake: a versioned document of facts, each known, not known or not applicable | Accepted |
 | [0026](0026-server-action-forms.md) | Team app forms post to server actions, and answer only the app's own origin | Accepted |
+| [0028](0028-site-preview-frame.md) | The site preview: a sandboxed frame with its own policy | Accepted |

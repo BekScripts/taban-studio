@@ -22,6 +22,10 @@ ADR 0020 records how sign-in and the session work, and why.
 `(team)` is a route group: it adds nothing to the URL, and its layout draws
 the header and the navigation area. Add the screen's link to that area.
 
+**`src/pages/` holds one file and no more**: the site preview's frame
+(`src/pages/api/sites/[siteId]/frame/[versionId].ts`). See "The site
+preview's frame" below. Everything else is the App Router.
+
 Only `/login`, the three `/auth/*` handlers, `/robots.txt`, `/icon.svg` and
 `/not-on-team` live outside `(team)`. They are the public and session lists
 in `src/lib/routes.ts`. A new public page needs an ADR, because it changes
@@ -153,6 +157,39 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
 - **No third-party host.** The content security policy allows only the app
   itself; no font, script, image or analytics from anywhere else.
 - **Never log** a token, a password or an email address.
+
+## The site preview's frame
+
+A rendered site file is untrusted content in the team app (ADR 0028).
+
+- **It lives in a sandboxed `<iframe>`**, `sandbox={PREVIEW_SANDBOX}`
+  (`allow-scripts allow-top-navigation-by-user-activation`). **Never add
+  `allow-same-origin`**, `allow-popups` or `allow-forms`: the frame's unique
+  origin is what keeps the session out of its requests.
+- **Its route is in the Pages Router** because App Router route handlers get
+  React's server build, which can't run `@taban/sections`. It answers GET and
+  HEAD only, and calls `requireMemberApi(req.headers)` first: the proxy's
+  token only, never the cookie, checked by the API. `routes.test.ts` fails on
+  any other file under `src/pages/`. Move it back once the sections render in
+  the App Router.
+- **Its headers are its own**: `applyPreviewHeaders()` in `lib/headers.ts`,
+  called by the proxy for the frame's path (`isPreviewFrame`) and by the route
+  on every answer. The policy allows the hero video script by its hash
+  (`HERO_VIDEO_SCRIPT_HASH`, held to the script by a test), inline styles,
+  and `data:` images, fonts and media; nothing may be fetched.
+- **It renders through `lib/render-preview.ts`**: preview mode, the frame's
+  links (`frame` in the render context), stand-in media and inlined fonts.
+  Only the frame route imports it, and only it imports `@taban/sections`.
+- Media from task 2.5 come through URLs that carry their own authorisation
+  (the frame sends no session), and the frame policy then names the app's
+  origin for `img-src` and `media-src`.
+- **The page around it keeps itself current** with `LiveVersion`, a small
+  client widget that polls `/sites/[siteId]/current` (`lib/live-version.ts`
+  holds the timing) and calls `router.refresh()`. Without JavaScript, the page
+  offers a reload link.
+- Test it in `server.test.ts` (exact headers on every status) and in
+  `check-browser.ts`, whose `check-preview.ts` reaches into the frame through
+  DevTools: every link clicked, and script run inside it.
 
 ## Accessibility
 

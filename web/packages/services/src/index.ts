@@ -12,7 +12,17 @@
 import "server-only";
 
 export { API_DEADLINE_MS, call, createServices } from "./services.ts";
-export type { Services, ServicesOptions, TokenSource } from "./services.ts";
+export type {
+  NewSiteIn,
+  NewVersionIn,
+  Services,
+  ServicesOptions,
+  SiteDetail,
+  SiteOut,
+  SiteVersionOut,
+  SiteVersionSummaryOut,
+  TokenSource,
+} from "./services.ts";
 export { failureOf } from "./outcome.ts";
 export type { Failure, Outcome } from "./outcome.ts";
 export type {

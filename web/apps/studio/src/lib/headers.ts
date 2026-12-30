@@ -3,7 +3,8 @@
  *
  * The proxy sets them, with a fresh content security policy nonce per
  * request; `next.config.ts` sets the same fixed headers on static files,
- * which the proxy does not see.
+ * which the proxy does not see. The site preview's frame has a policy of its
+ * own (`previewPolicy`), set by the proxy and by its route.
  */
 
 export interface PolicyOptions {
@@ -46,6 +47,8 @@ export function contentSecurityPolicy(
     "img-src 'self'",
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
+    // The site preview's frame, which is this app's own route.
+    "frame-src 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
@@ -53,6 +56,56 @@ export function contentSecurityPolicy(
   ];
   if (options.https) directives.push("upgrade-insecure-requests");
   return directives.join("; ");
+}
+
+/**
+ * The hash of the hero video script, `HERO_VIDEO_SCRIPT` in
+ * `@taban/sections`: the one script a client page may carry (ADR 0015), and
+ * the only one the preview frame may run. The script is a constant, so its
+ * hash is too; a test holds this to it. Not imported from the package here,
+ * because the proxy and `next.config.ts` read this file.
+ */
+export const HERO_VIDEO_SCRIPT_HASH =
+  "sha256-VVDdnidSZepmkpS8AkL9+fnrTcyaSXHqhSBkgTHg7Pc=";
+
+/**
+ * The sandbox the preview frame runs in: scripts, for the hero video script
+ * alone, and following one of the site's own page links in the top window,
+ * only on a click. Never `allow-same-origin`, so the frame is a unique
+ * origin: nothing in it can read the app's cookies, storage or pages, and its
+ * requests carry no session. No popups, forms or downloads.
+ */
+export const PREVIEW_SANDBOX =
+  "allow-scripts allow-top-navigation-by-user-activation";
+
+/**
+ * The content security policy of the preview frame's own responses: a site
+ * page rendered from a site file, which is untrusted content here.
+ *
+ * - Only the hero video script runs, by its hash.
+ * - Inline styles are allowed: the page's `<style>` slots and the booking
+ *   panel's `srcdoc`, which inherits this policy. CSS can send nothing
+ *   anywhere, because nothing may be fetched.
+ * - Images, fonts and video are `data:` only: the stand-ins and the inlined
+ *   fonts. Every other request (a frame, a fetch, a form) is refused, so the
+ *   preview asks no host for anything.
+ * - Only the app may frame it, and the `sandbox` directive sandboxes it even
+ *   when it is opened on its own.
+ */
+export function previewPolicy(): string {
+  return [
+    "default-src 'none'",
+    `script-src '${HERO_VIDEO_SCRIPT_HASH}'`,
+    "style-src 'unsafe-inline'",
+    "img-src data:",
+    "font-src data:",
+    "media-src data:",
+    "form-action 'none'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "frame-ancestors 'self'",
+    `sandbox ${PREVIEW_SANDBOX}`,
+  ].join("; ");
 }
 
 /** The headers every response carries, apart from the content security policy. */
@@ -74,6 +127,19 @@ export function applySecurityHeaders(
   options: PolicyOptions,
 ): void {
   headers.set("Content-Security-Policy", contentSecurityPolicy(nonce, options));
+  for (const [name, value] of Object.entries(FIXED_HEADERS))
+    headers.set(name, value);
+  headers.set("Cache-Control", "no-store");
+}
+
+/**
+ * Sets the preview frame's headers: its own policy, and the fixed headers
+ * every response carries. The proxy and the frame's route both call it.
+ */
+export function applyPreviewHeaders(headers: {
+  set(name: string, value: string): unknown;
+}): void {
+  headers.set("Content-Security-Policy", previewPolicy());
   for (const [name, value] of Object.entries(FIXED_HEADERS))
     headers.set(name, value);
   headers.set("Cache-Control", "no-store");

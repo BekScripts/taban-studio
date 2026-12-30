@@ -61,6 +61,7 @@ nav:
       - Database: reference/database.md
       - Intake: reference/intake.md
       - Site file: reference/site-file.md
+      - Site preview: reference/site-preview.md
       - Themes: reference/themes.md
       - Fixture sites: reference/fixtures.md
       - Licences of shipped assets: reference/licences.md
@@ -96,3 +97,4 @@ nav:
       - 0024 Own tailnet machine: adr/0024-own-tailnet-machine.md
       - 0025 Intake model: adr/0025-intake-model.md
       - 0026 Server action forms: adr/0026-server-action-forms.md
+      - 0028 Site preview frame: adr/0028-site-preview-frame.md

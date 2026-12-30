@@ -1,0 +1,76 @@
+/* A site's page: its preview and the stopgap form. */
+.crumb {
+  margin: 0 0 0.5rem;
+}
+
+.section {
+  margin-top: 2rem;
+}
+
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.choice[aria-current] {
+  border: 2px solid var(--accent);
+  font-weight: 600;
+}
+
+.label {
+  margin: 0.75rem 0 0.35rem;
+  font-weight: 600;
+}
+
+/*
+ * The frame at its width: the page never scrolls sideways; a frame wider
+ * than the screen scrolls inside this box instead.
+ */
+.box {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.frame {
+  display: block;
+  height: 75vh;
+  height: 75dvh;
+  min-height: 480px;
+  border: 0;
+}
+
+/* The phone view takes the box's width when the screen is narrower. */
+.phone {
+  width: min(375px, 100%);
+}
+
+.note {
+  color: var(--muted);
+}
+
+/* The live-update widget's line: empty until it has something to say. */
+.live {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--muted);
+}

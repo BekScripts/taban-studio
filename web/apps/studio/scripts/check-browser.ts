@@ -19,11 +19,16 @@
  *   on, and its view tells known, not known and not applicable apart; with
  *   JavaScript off, a save made stale by someone else's is refused, keeps
  *   what was typed, and is saved as the newest version only when asked;
- * - no page scrolls sideways at 320, 375, 768, 1024 or 1280px;
+ * - the site preview, with every fixture site (`check-preview.ts`): each
+ *   width, JavaScript on and off; every link in the frame; live updates;
+ *   and the sandbox, with script run inside the frame;
+ * - no page scrolls sideways at 320, 375, 768, 1024 or 1280px, the site
+ *   page at each preview width included;
  * - a session Supabase has revoked ends at the login page with its note;
  * - after signing out, the back button shows nothing protected;
  * - every request the browser made went to the app itself, and the console
- *   reported no content security policy violation.
+ *   reported no content security policy violation on the app's own pages
+ *   (the preview frame's refusals are what the sandbox check provokes).
  *
  * It needs Chrome and the Python environment, so it is a command, not part
  * of `make check`, like `make check-reflow`. It prints one line per check
@@ -48,6 +53,7 @@ import {
   launchChrome,
 } from "@taban/headless-chrome";
 
+import { checkPreview } from "./check-preview.ts";
 import { APP_DIR, NEXT, startTestStack } from "./test-stack.ts";
 import type { FakeAccount, Stack } from "./test-stack.ts";
 
@@ -184,10 +190,12 @@ class StudioTab extends Tab {
 async function axeViolations(
   tab: StudioTab,
   source: string,
+  /** Leave frames out: the preview's is a client site, not the app. */
+  frames = true,
 ): Promise<string[]> {
   await tab.evaluate(source);
   const found = await tab.evaluate(
-    `axe.run(document).then((r) => r.violations.map((v) => v.id + ": " + v.help))`,
+    `axe.run(document, { iframes: ${String(frames)} }).then((r) => r.violations.map((v) => v.id + ": " + v.help))`,
   );
   return Array.isArray(found) ? found.map(String) : ["axe did not run"];
 }
@@ -388,10 +396,15 @@ async function main(argv: readonly string[]): Promise<number> {
     await tab.send("Page.bringToFront");
     try {
       const consoleErrors: string[] = [];
-      tab.on("Log.entryAdded", (params) => {
+      tab.on("Log.entryAdded", (params, sessionId) => {
         const entry = params?.entry as
-          { level?: string; text?: string } | undefined;
-        if (entry?.level === "error") consoleErrors.push(entry.text ?? "");
+          { level?: string; text?: string; url?: string } | undefined;
+        // The preview frame's own refusals (blocked popups, its policy) are
+        // the sandbox doing its job, and checked in check-preview.ts.
+        const framed =
+          sessionId !== undefined || (entry?.url ?? "").includes("/api/sites/");
+        if (entry?.level === "error" && !framed)
+          consoleErrors.push(entry.text ?? "");
       });
       tab.on("Runtime.consoleAPICalled", (params) => {
         if (params?.type === "error")
@@ -563,8 +576,25 @@ async function main(argv: readonly string[]): Promise<number> {
         "with JavaScript off, the refused intake is saved as the newest version when asked",
       );
 
+      const { sitePath } = await checkPreview({
+        tab,
+        stack,
+        origin,
+        token,
+        report,
+      });
+      await tab.navigate(`${origin}${sitePath}`);
+      const siteAxe = await axeViolations(tab, axeSource, false);
+      report(
+        siteAxe.length === 0,
+        `axe on a site's page with its preview: ${siteAxe.length === 0 ? "nothing wrong" : siteAxe.join("; ")}`,
+      );
+
       const wide: string[] = [];
       for (const path of [
+        ...[375, 768, 1280].map(
+          (width) => `${sitePath}?width=${String(width)}`,
+        ),
         "/",
         "/login",
         "/not-on-team",

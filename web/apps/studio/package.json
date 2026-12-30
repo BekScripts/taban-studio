@@ -14,9 +14,11 @@
     "check-browser": "NEXT_TELEMETRY_DISABLED=1 node scripts/check-browser.ts"
   },
   "dependencies": {
-    "@taban/services": "workspace:*",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.1",
+    "@taban/sections": "workspace:*",
+    "@taban/services": "workspace:*",
+    "@taban/site-types": "workspace:*",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -349,3 +349,112 @@ describe("the client and intake calls", () => {
     expect(saved.ok ? undefined : saved.failure.kind).toBe("problem");
   });
 });
+
+describe("the site calls", () => {
+  const CLIENT_ID = "2fd9de60-b76c-4bfd-8952-f25bebdc7d05";
+  const SITE_ID = "8d1c5a7e-3b2f-4c69-a0d4-5e6f7a8b9c0d";
+  const VERSION_ID = "c4b3a291-8f7e-4d6c-b5a4-93827160f5e4";
+  const SITE = {
+    id: SITE_ID,
+    client_id: CLIENT_ID,
+    name: "Main site",
+    current_version_id: VERSION_ID,
+    created_at: "2026-12-29T09:00:00Z",
+    updated_at: "2026-12-29T09:00:00Z",
+  };
+  const VERSION = {
+    id: VERSION_ID,
+    site_id: SITE_ID,
+    number: 2,
+    schema_version: 2,
+    note: null,
+    saved_by: ME.user_id,
+    saved_at: "2026-12-29T09:00:00Z",
+    site_file: { schema_version: 2 },
+  };
+
+  it("creates a site for a client, and reads it with its current version", async () => {
+    const { fetch, seen } = api(
+      () => reply(SITE, 201),
+      () => reply({ ...SITE, current_version: VERSION }, 200),
+    );
+    const services = createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    });
+
+    const created = await services.createSite(CLIENT_ID, { name: "Main site" });
+    const found = await services.getSite(SITE_ID);
+
+    expect(created).toEqual({ ok: true, data: SITE });
+    expect(await seen[0]?.json()).toEqual({ name: "Main site" });
+    expect(seen.map((r) => `${r.method} ${r.url}`)).toEqual([
+      `POST http://api.test/v1/clients/${CLIENT_ID}/sites`,
+      `GET http://api.test/v1/sites/${SITE_ID}`,
+    ]);
+    expect(found.ok ? found.data.current_version?.number : undefined).toBe(2);
+  });
+
+  it("reads one version, and saves a file on its base", async () => {
+    const { fetch, seen } = api(
+      () => reply(VERSION, 200),
+      () => reply(problem("site_version.conflict", 409), 409),
+    );
+    const services = createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    });
+
+    const read = await services.getSiteVersion(SITE_ID, VERSION_ID);
+    const saved = await services.saveSiteVersion(SITE_ID, {
+      base_version_id: VERSION_ID,
+      site_file: { schema_version: 2 },
+    });
+
+    expect(read).toEqual({ ok: true, data: VERSION });
+    expect(seen.map((r) => `${r.method} ${r.url}`)).toEqual([
+      `GET http://api.test/v1/sites/${SITE_ID}/versions/${VERSION_ID}`,
+      `POST http://api.test/v1/sites/${SITE_ID}/versions`,
+    ]);
+    expect(await seen[1]?.json()).toEqual({
+      base_version_id: VERSION_ID,
+      site_file: { schema_version: 2 },
+    });
+    expect(saved.ok ? undefined : saved.failure).toMatchObject({
+      kind: "problem",
+      problem: { code: "site_version.conflict" },
+    });
+  });
+
+  it("asks for the newest version alone, without its file", async () => {
+    const summary = {
+      id: VERSION.id,
+      site_id: SITE_ID,
+      number: 2,
+      schema_version: 2,
+      note: null,
+      saved_by: ME.user_id,
+      saved_at: VERSION.saved_at,
+    };
+    const { fetch, seen } = api(
+      () => reply({ items: [summary], has_more: true }, 200),
+      () => reply({ items: [], has_more: false }, 200),
+    );
+    const services = createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    });
+
+    const latest = await services.latestSiteVersion(SITE_ID);
+    const none = await services.latestSiteVersion(SITE_ID);
+
+    expect(seen[0]?.url).toBe(
+      `http://api.test/v1/sites/${SITE_ID}/versions?limit=1`,
+    );
+    expect(latest).toEqual({ ok: true, data: summary });
+    expect(none).toEqual({ ok: true, data: null });
+  });
+});

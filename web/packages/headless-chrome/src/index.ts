@@ -40,6 +40,8 @@ export function findChrome(
 export interface Reply {
   readonly id?: number;
   readonly method?: string;
+  /** Set on an event from an attached target, such as a frame in its own process. */
+  readonly sessionId?: string;
   readonly params?: {
     readonly request?: { readonly url?: string };
     readonly type?: string;
@@ -104,7 +106,7 @@ export class Tab {
   #requests: string[] = [];
   readonly #listeners = new Map<
     string,
-    Set<(params: Reply["params"]) => void>
+    Set<(params: Reply["params"], sessionId?: string) => void>
   >();
 
   /** Use `Tab.open(port)`; this wraps an already open socket. */
@@ -125,7 +127,7 @@ export class Tab {
       }
       if (reply.method !== undefined) {
         for (const listener of this.#listeners.get(reply.method) ?? []) {
-          listener(reply.params);
+          listener(reply.params, reply.sessionId);
         }
       }
     });
@@ -162,11 +164,25 @@ export class Tab {
     throw new Error("Chrome did not start.");
   }
 
-  /** Sends one DevTools command and waits for its answer. */
-  send(method: string, params: object = {}): Promise<Reply> {
+  /**
+   * Sends one DevTools command and waits for its answer: to the tab, or to a
+   * target attached to it (with `Target.setAutoAttach` and `flatten`), such
+   * as a frame Chrome runs in a process of its own.
+   */
+  send(
+    method: string,
+    params: object = {},
+    sessionId?: string,
+  ): Promise<Reply> {
     this.#next += 1;
     const id = this.#next;
-    this.#socket.send(JSON.stringify({ id, method, params }));
+    this.#socket.send(
+      JSON.stringify(
+        sessionId === undefined
+          ? { id, method, params }
+          : { id, method, params, sessionId },
+      ),
+    );
     return new Promise((done, fail) => {
       this.#waiting.set(id, (reply) => {
         if (reply.error) fail(new Error(reply.error.message));
@@ -175,8 +191,15 @@ export class Tab {
     });
   }
 
-  /** Calls `listener` for every event `method` (such as `Log.entryAdded`); returns a way to stop. */
-  on(method: string, listener: (params: Reply["params"]) => void): () => void {
+  /**
+   * Calls `listener` for every event `method` (such as `Log.entryAdded`),
+   * with the session of the attached target it came from, if any; returns a
+   * way to stop.
+   */
+  on(
+    method: string,
+    listener: (params: Reply["params"], sessionId?: string) => void,
+  ): () => void {
     const listeners = this.#listeners.get(method) ?? new Set();
     listeners.add(listener);
     this.#listeners.set(method, listeners);
@@ -194,13 +217,32 @@ export class Tab {
     await loaded;
   }
 
-  /** Evaluates `expression` in the page, awaiting a promise, and returns its value. */
-  async evaluate(expression: string): Promise<unknown> {
-    const reply = await this.send("Runtime.evaluate", {
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
+  /**
+   * Evaluates `expression` in the page, awaiting a promise, and returns its
+   * value. `where` picks another execution context (a frame's), the session
+   * of an attached target, and whether it runs as if the user had clicked.
+   */
+  async evaluate(
+    expression: string,
+    where: {
+      readonly contextId?: number;
+      readonly sessionId?: string;
+      readonly userGesture?: boolean;
+    } = {},
+  ): Promise<unknown> {
+    const reply = await this.send(
+      "Runtime.evaluate",
+      {
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+        ...(where.contextId === undefined
+          ? {}
+          : { contextId: where.contextId }),
+        ...(where.userGesture === true ? { userGesture: true } : {}),
+      },
+      where.sessionId,
+    );
     return reply.result?.result?.value;
   }
 

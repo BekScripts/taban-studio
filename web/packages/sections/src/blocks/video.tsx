@@ -70,7 +70,9 @@ export function VideoPlayer({
       src={video.src}
       width={video.width}
       height={video.height}
-      poster={poster === undefined ? undefined : posterSrc(poster, posterWidth)}
+      poster={
+        poster === undefined ? video.poster : posterSrc(poster, posterWidth)
+      }
       aria-label={asset.alt ?? undefined}
       controls={true}
       preload="none"

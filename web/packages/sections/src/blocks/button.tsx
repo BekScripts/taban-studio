@@ -30,6 +30,11 @@ export interface ButtonProps {
   readonly label?: string;
   /** Less padding at the sides, for a button in a narrow card. */
   readonly compact?: boolean;
+  /**
+   * Where a link that stays on the site opens, when it must say: in the
+   * team app's preview frame (`usePageLink`, `useQuoteLink`).
+   */
+  readonly target?: "_top" | "_self" | undefined;
 }
 
 export type ButtonVariant = "primary" | "secondary" | "inverse" | "scrim";
@@ -57,6 +62,7 @@ export function Button({
   external = false,
   label,
   compact = false,
+  target,
 }: ButtonProps): ReactNode {
   const padded = `${VARIANTS[variant]} ${compact ? "px-3" : "px-5"}`;
   const classes = full ? `${padded} w-full` : padded;
@@ -71,7 +77,7 @@ export function Button({
     <a
       href={href}
       className={classes}
-      target={external ? "_blank" : undefined}
+      target={external ? "_blank" : target}
       rel={external ? "noopener noreferrer" : undefined}
       aria-label={label}
     >
