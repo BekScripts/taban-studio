@@ -290,6 +290,7 @@ export type components = {
         | "client.archived"
         | "site.created"
         | "site_version.saved"
+        | "site_version.build_started"
         | "intake.saved"
         | "team.member_added"
         | "team.member_removed";
