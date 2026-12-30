@@ -7,16 +7,24 @@ didn't give.
 
 import copy
 import json
-import random
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any
 
 import pytest
+from intake_samples import (
+    MARKER,
+    NA,
+    SEEDS,
+    UNKNOWN,
+    known,
+    mappable_intake,
+    random_intake,
+    seeded,
+)
 from pydantic import BaseModel
 
 from taban_domain import (
-    BusinessKind,
     FactPlaceholder,
     Intake,
     IntakeFacts,
@@ -29,7 +37,6 @@ from taban_domain import (
     OpeningHours,
     Placeholder,
     PostalAddress,
-    Serves,
     SiteFile,
     Unknown,
     find_placeholders,
@@ -58,13 +65,6 @@ NOTES = {
 def _price_note(name: str) -> str:
     return f"Ask the client for the price of {name}"
 
-
-def known(value: object) -> dict[str, object]:
-    return {"state": "known", "value": value}
-
-
-NA: dict[str, object] = {"state": "not_applicable"}
-UNKNOWN: dict[str, object] = {"state": "unknown"}
 
 ADDRESS = {
     "street": "12 Example Lane",
@@ -519,108 +519,6 @@ def test_maps_an_incomplete_intake_whose_gaps_can_be_placeholders(
 # Property tests: many generated intakes, each from a fixed seed
 
 
-SEEDS = range(500)
-MARKER = "MATERIAL-NEVER-COPIED"
-"""Put in every piece of material, so a copy of any of it is easy to find."""
-
-KINDS: list[BusinessKind] = list(get_args(BusinessKind))
-SERVES: list[Serves] = list(get_args(Serves))
-NAMES = ["Fictional Falls Plumbing Co.", "Café Ñandú", "TBD", "Q", "N" * 100, "Ann's & Co"]
-TRADES = ["plumber", "nail salon", "lawn care", "x", "T" * 60, "taquería"]
-PLACES = ["Springfield", "Chatham", "Lower Sorrel Bank", "Ñandú Flats", "P" * 80, "Q"]
-SERVICE_NAMES = ["Gutter cleaning", "Gutter cleaning", "Haircut", "S" * 120, "Ice cream"]
-PRICES = ["$14", "from $45", "Market price", "9" * 24, "0"]
-DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-TIMES = ["00:00", "07:30", "12:00", "17:45", "22:00", "23:59"]
-
-
-def _state(rng: random.Random, value: object, *, na: bool = False) -> dict[str, object]:
-    roll = rng.random()
-    if roll < 0.5:
-        return known(value)
-    if na and roll < 0.75:
-        return NA
-    return UNKNOWN
-
-
-def _random_intake(rng: random.Random, *, mappable: bool) -> Intake:
-    """An intake with each fact in a random state. `mappable` keeps the refused facts given."""
-    serves = rng.choice(SERVES)
-    address = {
-        "street": rng.choice(PLACES),
-        "city": rng.choice(PLACES),
-        "region": "Example State",
-        "postal_code": rng.choice(["00000", "62701-1234"]),
-        "country": rng.choice(["US", "CA"]),
-    }
-    areas = rng.choices(PLACES, k=rng.choice([0, 0, 1, 3, 30]))
-    if mappable and serves != "on_site":
-        address_fact = known(address)
-    else:
-        address_fact = _state(rng, address, na=True)
-    if mappable and serves != "at_location" and not areas:
-        areas = [rng.choice(PLACES)]
-    required = {
-        "name": known(rng.choice(NAMES)),
-        "trade": known(rng.choice(TRADES)),
-        "kind": known(rng.choice(KINDS)),
-        "serves": known(serves),
-    }
-    if not mappable:
-        required = {key: fact if rng.random() < 0.8 else UNKNOWN for key, fact in required.items()}
-    periods = [
-        {"day": rng.choice(DAYS), "opens": rng.choice(TIMES), "closes": rng.choice(TIMES)}
-        for _ in range(rng.randint(1, 14))
-    ]
-    hours: dict[str, object] = {"periods": periods}
-    if rng.random() < 0.5:
-        hours["note"] = rng.choice(["Call first.", "N" * 200, "24/7 call-outs"])
-    services = []
-    for _ in range(rng.choice([0, 1, 2, 5, 40])):
-        service = {
-            "name": rng.choice(SERVICE_NAMES),
-            "price": _state(rng, rng.choice(PRICES), na=True),
-        }
-        if rng.random() < 0.5:
-            service["description"] = rng.choice(["Done by hand.", "D" * 300])
-        services.append(service)
-    return Intake.model_validate(
-        {
-            "business": {**required, "address": address_fact, "service_areas": areas},
-            "contact": {
-                "phone": _state(rng, f"+1555555{rng.randint(1000, 9999)}"),
-                "lead_email": _state(rng, f"leads{rng.randint(1, 99)}@example.com"),
-                "booking_url": _state(rng, "https://booking.example/b", na=True),
-                "order_url": _state(rng, "https://order.example/o", na=True),
-            },
-            "services": services,
-            "hours": _state(rng, hours),
-            "presence": {
-                "website": _state(
-                    rng, f"{rng.choice(['http', 'https'])}://{MARKER}.example", na=True
-                ),
-                "facebook": _state(rng, "https://social.example/f", na=True),
-                "google_business_profile": _state(rng, "https://maps.example/g", na=True),
-                "instagram": _state(rng, "https://social.example/i", na=True),
-                "other_links": [
-                    {"label": "Yelp", "url": f"https://yelp.example/{MARKER}/{index}"}
-                    for index in range(rng.choice([0, 1, 10]))
-                ],
-            },
-            "package": _state(rng, rng.choice(["launch_page", "business_site", "site_booking"])),
-            "notes": rng.choice([None, f"{MARKER}: the owner prefers texts."]),
-        }
-    )
-
-
-def _rng(seed: int) -> random.Random:
-    return random.Random(seed)  # noqa: S311  # reproducible test data, not a secret
-
-
-def _mappable(seed: int) -> Intake:
-    return _random_intake(_rng(seed), mappable=True)
-
-
 def _value(fact: object) -> object:
     """A known fact's value; fails the test if the fact isn't known."""
     assert isinstance(fact, Known), fact
@@ -675,7 +573,7 @@ def _expected_refusal(intake: Intake) -> list[str]:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_property_refuses_exactly_when_a_required_fact_is_missing(seed: int) -> None:
-    intake = _random_intake(_rng(seed), mappable=False)
+    intake = random_intake(seeded(seed), mappable=False)
     expected = _expected_refusal(intake)
 
     if expected:
@@ -688,7 +586,7 @@ def test_property_refuses_exactly_when_a_required_fact_is_missing(seed: int) -> 
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_property_known_values_pass_unchanged(seed: int) -> None:
-    intake = _mappable(seed)
+    intake = mappable_intake(seed)
 
     facts = intake_facts(intake)
 
@@ -717,7 +615,7 @@ def test_property_known_values_pass_unchanged(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_property_unknowns_become_placeholders_never_values(seed: int) -> None:
-    intake = _mappable(seed)
+    intake = mappable_intake(seed)
 
     facts = intake_facts(intake)
 
@@ -742,7 +640,7 @@ def test_property_unknowns_become_placeholders_never_values(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_property_not_applicable_is_left_out(seed: int) -> None:
-    intake = _mappable(seed)
+    intake = mappable_intake(seed)
 
     facts = intake_facts(intake)
 
@@ -759,7 +657,7 @@ def test_property_not_applicable_is_left_out(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_property_nothing_is_invented(seed: int) -> None:
-    intake = _mappable(seed)
+    intake = mappable_intake(seed)
     given = {
         *_strings(intake.business),
         *_strings(intake.contact),
@@ -785,7 +683,7 @@ def test_property_nothing_is_invented(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_property_material_and_package_change_nothing(seed: int) -> None:
-    intake = _mappable(seed)
+    intake = mappable_intake(seed)
     before = intake.model_copy(deep=True)
     changed = intake.model_copy(
         update={
@@ -806,7 +704,7 @@ def test_property_material_and_package_change_nothing(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_property_the_facts_pass_the_site_files_own_validation(seed: int) -> None:
-    intake = _mappable(seed)
+    intake = mappable_intake(seed)
     facts = intake_facts(intake)
 
     site = _site_around(facts)
