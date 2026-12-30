@@ -51,7 +51,7 @@ from that very folder.
 | --- | --- | --- | --- | --- |
 | superuser | `postgres`; on the home server `supabase_admin` | the server | everything | `scripts/local_postgres.py`, or on the home server the image's set-up, backups and restores, from inside the container only |
 | owner | `taban_owner` | the database, schema `taban`, every table, index and function in it | run migrations | `make db-migrate`, `make db-revision`, `make db` |
-| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `activity`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
+| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `intake_versions`, `activity`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
 
 `PUBLIC` has no privileges on the database, on `taban` or on `public`. The
 app role has no `DELETE` or `TRUNCATE` anywhere and cannot create anything.
@@ -91,7 +91,8 @@ No foreign key cascades.
 | `phone` | text | 8–16 characters; international format (checked by the domain) |
 | `notes` | text | up to 10,000 characters |
 | `status` | text | not null, default `lead`; `lead`, `active` or `archived` |
-| `created_at`, `updated_at` | timestamptz | not null |
+| `current_intake_version_id` | uuid | null until the intake's first save; with `id`, an intake version of this client (`fk_clients_id_current_intake_version_id`) |
+| `created_at`, `updated_at` | timestamptz | not null; `updated_at` moves on every intake save |
 
 Index `ix_clients_status_created_at` on (`status`, `created_at` descending).
 
@@ -115,6 +116,18 @@ Index `ix_clients_status_created_at` on (`status`, `created_at` descending).
 | `schema_version` | integer | not null, above 0; equals the stored file's `schema_version` |
 | `site_file` | jsonb | not null; a JSON object with a `schema_version` |
 | `note` | text | up to 500 characters |
+| `saved_by` | uuid | not null; a team member |
+| `saved_at` | timestamptz | not null |
+
+### `intake_versions` (append-only)
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key; unique with `client_id` |
+| `client_id` | uuid | not null; a client |
+| `number` | integer | not null, above 0; unique within the client |
+| `format_version` | integer | not null, above 0; equals the stored intake's `format_version` |
+| `intake` | jsonb | not null; a JSON object with a `format_version`, every fact's state written out (checked by the domain) |
 | `saved_by` | uuid | not null; a team member |
 | `saved_at` | timestamptz | not null |
 
@@ -146,9 +159,11 @@ Records only: the files themselves are in file storage (task 2.5).
 | `client_id` | uuid | a client; not null whenever `site_id` is set |
 | `site_id` | uuid | with `client_id`, a site of that client; not null whenever `version_id` is set |
 | `version_id` | uuid | with `site_id`, a version of that site |
+| `intake_version_id` | uuid | with `client_id`, an intake version of that client |
 | `member_id` | uuid | a team member |
 
-At least one of `client_id`, `site_id`, `version_id`, `member_id` is set.
+At least one of `client_id`, `site_id`, `version_id`, `intake_version_id`,
+`member_id` is set.
 Index `ix_activity_client_id_occurred_at` on (`client_id`, `occurred_at`
 descending, `id` descending).
 
@@ -157,6 +172,7 @@ descending, `id` descending).
 | `client.created`, `client.archived` | `client_id` |
 | `site.created` | `client_id`, `site_id` |
 | `site_version.saved` | `client_id`, `site_id`, `version_id` |
+| `intake.saved` | `client_id`, `intake_version_id` |
 | `team.member_added`, `team.member_removed` | `member_id` |
 
 ## Rules
@@ -164,12 +180,14 @@ descending, `id` descending).
 | Rule | Enforced by |
 | --- | --- |
 | A site's current version is one of its own versions | `fk_sites_id_current_version_id` |
-| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site | composite foreign keys, with `ck_activity_site_has_client` and `ck_activity_version_has_site` so a NULL never skips them (MATCH SIMPLE) |
-| `site_versions` and `activity` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
-| A save is based on the current version | the site's row is locked for the save; `uq_site_versions_site_id_number` as a backstop |
+| A client's current intake is one of its own intake versions | `fk_clients_id_current_intake_version_id` |
+| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site, and its intake version to its client | composite foreign keys, with `ck_activity_site_has_client`, `ck_activity_version_has_site` and `ck_activity_intake_has_client` so a NULL never skips them (MATCH SIMPLE) |
+| `site_versions`, `intake_versions` and `activity` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
+| A save is based on the current version | the site's, or for an intake the client's, row is locked for the save; `uq_site_versions_site_id_number` and `uq_intake_versions_client_id_number` as backstops |
 | Every change writes one activity entry, in its transaction | the services in `taban-services` |
 | A site file is valid | `parse_site_file`, before anything is stored |
-| An archived client takes no new site or version | the services |
+| An intake is well formed | the domain's `Intake` model, before anything is stored; an incomplete one is saved like any other |
+| An archived client takes no new site, version or intake | the services |
 | Clients are never deleted | no route deletes; no `DELETE` for the app role |
 
 ## Migrations
@@ -181,7 +199,8 @@ forward only: every `downgrade()` raises.
 
 | Revision | Adds |
 | --- | --- |
-| `0001` | every table above, their triggers, and the app role's privileges |
+| `0001` | the first tables, their triggers, and the app role's privileges |
+| `0002` | `intake_versions` and its triggers and privileges; `clients.current_intake_version_id`; `activity.intake_version_id` |
 
 ## Related
 
