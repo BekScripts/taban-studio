@@ -28,6 +28,8 @@ export type SiteOut = Schemas["SiteOut"];
 export type SiteDetail = Schemas["SiteDetail"];
 /** One saved version of a site, with its site file. */
 export type SiteVersionOut = Schemas["SiteVersionOut"];
+/** One saved version of a site, without its site file. */
+export type SiteVersionSummaryOut = Schemas["SiteVersionSummaryOut"];
 /** A new site, for `POST /v1/clients/{client_id}/sites`. */
 export type NewSiteIn = Schemas["NewSiteIn"];
 /** A site file to save as a site's new current version. */
@@ -88,6 +90,15 @@ export interface Services {
     siteId: string,
     versionId: string,
   ) => Promise<Outcome<SiteVersionOut>>;
+  /**
+   * The site's newest version, without its file, or null before the first
+   * save. Every save, a restore included, makes a new version the current
+   * one, so the newest is the current: the preview asks this to see whether
+   * it is up to date.
+   */
+  readonly latestSiteVersion: (
+    siteId: string,
+  ) => Promise<Outcome<SiteVersionSummaryOut | null>>;
   /**
    * Saves a site file as the site's new current version. The API checks the
    * file; a stale base is refused with `site_version.conflict`.
@@ -158,6 +169,16 @@ export function createServices(options: ServicesOptions): Services {
           params: { path: { site_id: siteId, version_id: versionId } },
         }),
       ),
+    latestSiteVersion: async (siteId) => {
+      const outcome = await call(tokens, () =>
+        client.GET("/v1/sites/{site_id}/versions", {
+          params: { path: { site_id: siteId }, query: { limit: 1 } },
+        }),
+      );
+      return outcome.ok
+        ? { ok: true, data: outcome.data.items[0] ?? null }
+        : outcome;
+    },
     saveSiteVersion: (siteId, body) =>
       call(tokens, () =>
         client.POST("/v1/sites/{site_id}/versions", {

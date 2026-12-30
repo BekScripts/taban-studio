@@ -427,4 +427,34 @@ describe("the site calls", () => {
       problem: { code: "site_version.conflict" },
     });
   });
+
+  it("asks for the newest version alone, without its file", async () => {
+    const summary = {
+      id: VERSION.id,
+      site_id: SITE_ID,
+      number: 2,
+      schema_version: 2,
+      note: null,
+      saved_by: ME.user_id,
+      saved_at: VERSION.saved_at,
+    };
+    const { fetch, seen } = api(
+      () => reply({ items: [summary], has_more: true }, 200),
+      () => reply({ items: [], has_more: false }, 200),
+    );
+    const services = createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    });
+
+    const latest = await services.latestSiteVersion(SITE_ID);
+    const none = await services.latestSiteVersion(SITE_ID);
+
+    expect(seen[0]?.url).toBe(
+      `http://api.test/v1/sites/${SITE_ID}/versions?limit=1`,
+    );
+    expect(latest).toEqual({ ok: true, data: summary });
+    expect(none).toEqual({ ok: true, data: null });
+  });
 });

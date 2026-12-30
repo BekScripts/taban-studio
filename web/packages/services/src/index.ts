@@ -20,6 +20,7 @@ export type {
   SiteDetail,
   SiteOut,
   SiteVersionOut,
+  SiteVersionSummaryOut,
   TokenSource,
 } from "./services.ts";
 export { failureOf } from "./outcome.ts";
