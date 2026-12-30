@@ -17,6 +17,7 @@ reference page, that sentence belongs in
 - [API](api.md) — the routes, how a request signs in, and every error code
 - [Commands](commands.md) — every `make` target
 - [Database](database.md) — PostgreSQL 17, the roles, every table and the rules the database enforces
+- [Builds](builds.md) — how a saved version becomes a static site: modes, statuses, reasons, limits, and how long outputs are kept
 - [Site file](site-file.md) — every field of the site file, generated from the models
 - [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue
 - [Licences of shipped assets](licences.md) — the fonts and icons copied onto client sites, and what each licence allows

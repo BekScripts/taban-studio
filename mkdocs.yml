@@ -59,6 +59,7 @@ nav:
       - API: reference/api.md
       - Commands: reference/commands.md
       - Database: reference/database.md
+      - Builds: reference/builds.md
       - Intake: reference/intake.md
       - Site file: reference/site-file.md
       - Themes: reference/themes.md
@@ -96,3 +97,4 @@ nav:
       - 0024 Own tailnet machine: adr/0024-own-tailnet-machine.md
       - 0025 Intake model: adr/0025-intake-model.md
       - 0026 Server action forms: adr/0026-server-action-forms.md
+      - 0027 Builds run in the API process: adr/0027-builds-run-in-the-api-process.md

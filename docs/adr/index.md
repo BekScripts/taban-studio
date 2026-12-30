@@ -40,3 +40,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0024](0024-own-tailnet-machine.md) | The team app's own machine on the tailnet | Accepted |
 | [0025](0025-intake-model.md) | The intake: a versioned document of facts, each known, not known or not applicable | Accepted |
 | [0026](0026-server-action-forms.md) | Team app forms post to server actions, and answer only the app's own origin | Accepted |
+| [0027](0027-builds-run-in-the-api-process.md) | Builds run in the API process, one at a time, through the builder's command line | Accepted |
