@@ -17,6 +17,7 @@ ActivityKind = Literal[
     "client.archived",
     "site.created",
     "site_version.saved",
+    "site_version.build_started",
     "intake.saved",
     "team.member_added",
     "team.member_removed",
@@ -28,11 +29,19 @@ _SUBJECTS: dict[ActivityKind, frozenset[str]] = {
     "client.archived": frozenset({"client_id"}),
     "site.created": frozenset({"client_id", "site_id"}),
     "site_version.saved": frozenset({"client_id", "site_id", "version_id"}),
+    "site_version.build_started": frozenset({"client_id", "site_id", "version_id", "build_id"}),
     "intake.saved": frozenset({"client_id", "intake_version_id"}),
     "team.member_added": frozenset({"member_id"}),
     "team.member_removed": frozenset({"member_id"}),
 }
-_SUBJECT_FIELDS = ("client_id", "site_id", "version_id", "intake_version_id", "member_id")
+_SUBJECT_FIELDS = (
+    "client_id",
+    "site_id",
+    "version_id",
+    "build_id",
+    "intake_version_id",
+    "member_id",
+)
 
 
 class NewActivity(RecordModel):
@@ -44,7 +53,8 @@ class NewActivity(RecordModel):
             change made from the command line, where nobody is signed in.
         client_id: The client changed, or the client of the site changed.
         site_id: The site changed, or the site of the version saved.
-        version_id: The site version saved.
+        version_id: The site version saved, or the version built.
+        build_id: The build started.
         intake_version_id: The intake version saved.
         member_id: The team member added or removed.
     """
@@ -54,6 +64,7 @@ class NewActivity(RecordModel):
     client_id: UUID | None = None
     site_id: UUID | None = None
     version_id: UUID | None = None
+    build_id: UUID | None = None
     intake_version_id: UUID | None = None
     member_id: UUID | None = None
 
@@ -105,6 +116,24 @@ def site_version_saved(
         client_id=client_id,
         site_id=site_id,
         version_id=version_id,
+    )
+
+
+def site_version_build_started(
+    *, actor_id: UUID, client_id: UUID, site_id: UUID, version_id: UUID, build_id: UUID
+) -> NewActivity:
+    """Record that a team member asked for a build of a site version.
+
+    The build's result is the system finishing that request, so it gets no
+    entry of its own: the build's record says how it ended.
+    """
+    return NewActivity(
+        kind="site_version.build_started",
+        actor_id=actor_id,
+        client_id=client_id,
+        site_id=site_id,
+        version_id=version_id,
+        build_id=build_id,
     )
 
 
