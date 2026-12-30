@@ -1,13 +1,13 @@
 # taban-api-clients
 
-Thin clients for the outside HTTP services Taban Studio calls.
+Thin clients for the outside services and programs Taban Studio calls.
 
 Agents working in this directory follow the repository-wide AGENTS.md plus the
 `python-package` skill.
 
 ## Boundaries
 
-Belongs here: thin, typed clients for outside HTTP services such as the Claude API and Netlify: request building, authentication, response parsing, and error mapping.
+Belongs here: thin, typed clients for outside HTTP services such as the Claude API and Netlify (request building, authentication, response parsing, and error mapping), and for outside programs such as the static site builder (starting it, limiting it, and reading what it reports).
 
 Must not be here: decisions about what to call and when (those are workflows in `taban-services`), persistence (`taban-data-access`), and business rules (`taban-domain`).
 
