@@ -37,7 +37,9 @@ export function PageBody(): ReactNode {
 /**
  * A whole page: the head, with `<meta charset>` first so it sits inside the
  * first 1024 bytes where browsers look for it, then the theme's custom
- * properties, the page's SEO fields and the caller's icon, if it has one, then the skip link, header, sections and footer.
+ * properties, the page's SEO fields and link-preview tags, the structured
+ * data's slot when the caller asks for it, and the caller's icon, if it has
+ * one, then the skip link, header, sections and footer.
  */
 export function Document(): ReactNode {
   const { site, page, context } = useRenderState();
@@ -75,6 +77,16 @@ export function Document(): ReactNode {
         ))}
         <title>{page.seo.title}</title>
         <meta name="description" content={page.seo.description} />
+        {/* Link previews. None of these can be a placeholder. */}
+        <meta property="og:title" content={page.seo.title} />
+        <meta property="og:description" content={page.seo.description} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content={site.business.name} />
+        <meta name="twitter:card" content="summary" />
+        {/* The structured data's slot, filled by renderPage. */}
+        {context.structuredData === true ? (
+          <script type="application/ld+json" data-structured-data="" />
+        ) : null}
         {context.faviconHref === undefined ? null : (
           <link rel="icon" type="image/svg+xml" href={context.faviconHref} />
         )}

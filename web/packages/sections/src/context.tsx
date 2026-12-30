@@ -84,6 +84,12 @@ export interface RenderContext {
    */
   readonly faviconHref?: string;
   /**
+   * When `true`, every page's head carries the business's structured data:
+   * one `<script type="application/ld+json">` data block, which a browser
+   * never runs (`structuredData`). Off unless asked for.
+   */
+  readonly structuredData?: boolean;
+  /**
    * Set when the page is shown inside the team app's preview frame, a
    * sandbox without popups. Links to the site's own pages then go
    * to the preview's page for them, in the top window; links within the page

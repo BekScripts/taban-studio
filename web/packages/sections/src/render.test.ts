@@ -2,7 +2,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildCss } from "./css/build.ts";
-import { HERO_VIDEO_SCRIPT } from "./hero-video-script.ts";
 import { backgroundVideo } from "./media.ts";
 import { themeCss, UnpublishablePlaceholderError } from "./index.ts";
 import {
@@ -11,6 +10,8 @@ import {
   loadSample,
   render,
   renderCases,
+  scriptProblems,
+  socialTags,
 } from "./testing.tsx";
 
 const HEX = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i;
@@ -245,20 +246,35 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
     });
 
     it("sends no script, but the hero video script where the hero has a background video", () => {
-      const scripts = [...page(name).querySelectorAll("script")];
+      const doc = page(name);
       const current = testCase.site.pages.find(
         ({ slug }) => slug === testCase.slug,
       );
-      if (
-        current === undefined ||
-        backgroundVideo(testCase.site, current) === null
-      ) {
-        expect(scripts).toHaveLength(0);
-      } else {
-        expect(scripts).toHaveLength(1);
-        expect(scripts[0]?.hasAttribute("src")).toBe(false);
-        expect(scripts[0]?.textContent).toBe(HERO_VIDEO_SCRIPT);
-      }
+      const heroVideo =
+        current !== undefined &&
+        backgroundVideo(testCase.site, current) !== null;
+
+      expect(scriptProblems(doc, { heroVideo, structuredData: false })).toEqual(
+        [],
+      );
+      expect(rendered.get(name)?.match(/<script/gi) ?? []).toHaveLength(
+        heroVideo ? 1 : 0,
+      );
+    });
+
+    it("has the link-preview tags, from the page's SEO fields and the business's name", () => {
+      const doc = page(name);
+      const current = testCase.site.pages.find(
+        ({ slug }) => slug === testCase.slug,
+      );
+
+      expect(socialTags(doc)).toEqual([
+        ["og:title", current?.seo.title],
+        ["og:description", current?.seo.description],
+        ["og:type", "website"],
+        ["og:site_name", testCase.site.business.name],
+        ["twitter:card", "summary"],
+      ]);
     });
   },
 );
@@ -344,7 +360,9 @@ describe("renderPage", () => {
     const html = await render(site);
 
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
-    expect(parse(html).querySelectorAll("script")).toHaveLength(0);
+    expect(
+      scriptProblems(parse(html), { heroVideo: false, structuredData: false }),
+    ).toEqual([]);
   });
 
   it("builds the navigation from the pages, in order", async () => {
