@@ -331,16 +331,8 @@ for.
 Do not tick or edit the roadmap when a task is done: the merged pull request
 closes the issue, and that is the record.
 
-End every session with this report. It goes at the end of the pull request's
-description, and Aziz relays the link to the orchestrator. If the session ends
-without a pull request, post it as a comment on the issue:
-
-```
-Task: <issue number and title>
-Done:
-Decisions I made:
-Versions installed:
-Questions / blockers:
-How to verify:
-Next:
-```
+End every session with the report: the **Report** section of
+[the pull request template](.github/PULL_REQUEST_TEMPLATE.md), every heading
+filled in. It goes at the end of the pull request's description, and Aziz relays
+the link to the orchestrator. If the session ends without a pull request, post
+that section as a comment on the issue.

@@ -202,8 +202,7 @@ Now that the repository runs, this is how a change gets into it.
    `local/make-check` check on that commit. The pull request shows it in its
    checks list. If `gh` is missing or not signed in, it tells you how to fix
    that and posts nothing.
-7. **Add the report** to the pull request's description, in the format at the
-   end of [AGENTS.md](https://github.com/BekScripts/taban-studio/blob/main/AGENTS.md#reporting-back).
+7. **Fill in the report**, the last section of the pull request's template.
 8. **Only Aziz merges.** That closes the issue.
 
 Read `AGENTS.md` before your first task. It holds the rules every person and
