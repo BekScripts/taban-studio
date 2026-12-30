@@ -9,6 +9,8 @@ title: Roadmap
 
 The internal site-generation tool, previously called "Studio". Repo and app: `taban-studio`. This is a separate project from the public Taban Digital website, with its own repo and its own brief. The public site's brief (`claude/CLAUDE.md`) does not apply here.
 
+**The task list is now [GitHub issues](https://github.com/BekScripts/taban-studio/issues)** (D36, 2026-12-29), one milestone per phase. This page keeps the phases, the reasons and the decisions.
+
 Related docs: `claude/studio-brief.md` (the coding agent's brief) · `claude/python-template-review.md` (review of the template this repo starts from).
 
 ---
@@ -90,27 +92,29 @@ taban-studio/
 ## 3. How we work
 
 **Roles**
-- **Orchestrator (this Claude Project):** owns this roadmap, writes one task brief per task, reviews reports, updates status, records decisions.
-- **Coding agent (VS Code):** implements exactly one task brief at a time. Makes no product decisions. If something is unclear or blocked, it stops and lists the question.
-- **Aziz:** makes product decisions, relays briefs and reports, reviews and merges PRs.
+- **Orchestrator (this Claude Project):** owns this roadmap, writes one GitHub issue per task, labels it `ready` when it can start, reviews plans and reports, records decisions.
+- **Coding agent (VS Code):** works exactly one `ready` issue at a time, in its own git worktree. Makes no product decisions. If something is unclear or blocked, it stops and lists the question.
+- **Aziz:** makes product decisions, relays links to issues and PRs, reviews and merges PRs.
 
 **Rules**
-- One task per session, then stop.
-- Never commit to `main`. Branch per task: `<type>/p<phase>-t<task>-short-name`. Conventional Commits. Open a PR. Aziz merges.
+- One issue per session, then stop. Never two issues in progress in the same area.
+- Never commit to `main`. Branch per issue: `<type>/<issue>-short-name`. Conventional Commits. Open a PR that closes the issue. Aziz merges.
 - The repo's skills are the required procedure. If a task matches a skill, the agent follows it.
 - Every task ships with tests or a written check for its "done when" line, and `make check` passes.
 - No secrets in the repo. Settings go through the typed settings module and `.env.example`.
-- Report format after every task: **Task / Done / Decisions I made / Versions installed / Questions or blockers / How to verify / Next**.
+- Report format after every task, in the PR's description: **Task / Done / Decisions I made / Versions installed / Questions or blockers / How to verify / Next**.
 
-**Briefs:** the standing brief lives in the repo as `AGENTS.md`. Each task brief is Part B of `claude/studio-brief.md`, replaced by the orchestrator when the previous task is merged.
+**Briefs:** the standing brief lives in the repo as `AGENTS.md`. Each task's brief is the text of its GitHub issue. [Work an issue](../how-to/work-an-issue.md) has the steps.
 
-**Task sizes:** S = one session, M = one to two sessions, L = split into sub-briefs by the orchestrator before starting.
+**Task sizes:** S = one session, M = one to two sessions, L = split into smaller issues by the orchestrator before starting.
 
-**Status key:** `[ ]` not started · `[~]` brief issued or in progress · `[x]` merged
+**Status key**, for the list below as it stood when issues took over: `[ ]` not started · `[~]` brief issued or in progress · `[x]` merged
 
 ---
 
 ## 4. Phases and tasks
+
+**This list is no longer updated.** The tasks, and what is open, in progress or done, are in [GitHub issues](https://github.com/BekScripts/taban-studio/issues), under each phase's [milestone](https://github.com/BekScripts/taban-studio/milestones). The boxes below show where things stood on 2026-12-29; a task's text here is the starting point for its issue, and the issue wins.
 
 ### Phase 0 — Foundations
 *Goal: a healthy two-language repo that the coding agent can work in.*
@@ -240,6 +244,7 @@ More hosting targets (AWS is the likely second, once client count makes the savi
 | D10 | Jira and Atlassian tooling | Orchestrator default: removed from the repo |
 | D11 | Client email | **Decided 2026-12-03:** clients keep their own email. Solise does not provide or manage it. The tool must preserve existing email DNS records (task 4.4) |
 | D33 | Rename to Taban | **Decided 2026-12-18 by Aziz:** the business is Taban Digital and this tool is Taban Studio. Repo `BekScripts/taban-studio`, packages `taban-domain`, `taban-data-access`, `taban-api-clients` and `taban-services`, web scope `@taban/*` (ADR 0021) |
+| D36 | Task tracking | **Recorded 2026-12-29:** every task is a GitHub issue whose text is the brief. An agent takes only a `ready` issue, works it in its own git worktree on Aziz's Mac, and opens a PR that closes it. The local gate (ADR 0009) stays the bar. Never two issues in progress in the same area |
 
 Parked for later: ownership and agreements with the second developer.
 
@@ -261,6 +266,7 @@ Parked for later: ownership and agreements with the second developer.
 
 ## 8. Change log
 
+- 2026-12-29 — Tasks move to GitHub issues (D36), with a milestone for each of Phases 2 to 6. The task list in section 4 is no longer updated; section 3 describes the new way of working.
 - 2026-12-20 — Renamed to Taban (D33, ADR 0021): the business is Taban Digital, the tool Taban Studio, the repo `BekScripts/taban-studio`. Present-tense text uses the new names; the dated decisions and this change log keep the old ones. Tasks 2.2b and 2.2c added, both done.
 - 2026-12-03 — v0.6: Aziz initialised `solise-digitals` with his own layout (D1, D7): Python at the root with four packages, front end in `web/` with services and mockups. Packages get the `solise-` prefix (D8). `import-linter` moved from 2.3 into 0.1. Task paths updated throughout. Task 0.1 now on brief v0.5.
 - 2026-12-03 — v0.5: Netlify Pro decided for client sites (D5), with the cost comparison recorded. Client email out of scope (D11); task 4.4 must preserve existing email DNS records, and 4.5 sends leads to the client's own address.

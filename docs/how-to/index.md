@@ -13,6 +13,7 @@ A how-to answers "how do I *X*?" and nothing else. It does not teach, and it
 does not explain why the design is the way it is; that belongs in
 [explanation](../explanation/index.md).
 
+- [Work an issue](work-an-issue.md) — from a GitHub issue to a merged pull request
 - [Add a shared package](add-a-shared-package.md)
 - [Add a configuration setting](add-a-setting.md)
 - [Build a static site](build-a-site.md)

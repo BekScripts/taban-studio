@@ -73,7 +73,9 @@ client's details, photos, videos, and reference material; Taban Studio
 generates a complete website, the team adjusts it, and Taban Studio publishes
 it to the client's domain. Only the Taban Digital team uses it — clients never log in.
 
-The plan of record is the [roadmap](docs/reference/site-system-roadmap.md).
+The [roadmap](docs/reference/site-system-roadmap.md) holds the phases and the
+decisions. The tasks are
+[GitHub issues](https://github.com/BekScripts/taban-studio/issues).
 
 ### The rule everything depends on
 
@@ -204,8 +206,10 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | Command | Purpose |
 | --- | --- |
 | `make setup` | First-time install of both sides, the git hooks, skill links, `.env` and `.env.owner` (with random database passwords) |
-| `make check` | The whole gate, both sides, plus `check-contracts`. The push hook runs it. |
+| `make check` | The whole gate, both sides, plus `check-contracts`. The push hook runs it. Waits while another worktree runs a heavy check |
 | `make signoff` | Run `make check` on the pushed, clean `HEAD` and post a green `local/make-check` status to GitHub |
+| `make worktree ISSUE=…` / `make worktree-remove ISSUE=…` | Create and set up `../taban-studio-<n>` for a `ready` issue, on its own branch and ports / delete it once its PR is merged |
+| `make gh-setup` | Create the issue workflow's labels and milestones on GitHub. Safe to run again |
 | `make check-python` | Ruff, mypy, import-linter, pytest |
 | `make check-web` | ESLint, Prettier check, type check, Vitest |
 | `make test` | pytest with coverage (fails under 80%) |
@@ -259,13 +263,41 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 You are the developer agent. The orchestrator plans the work and Aziz makes
 product decisions.
 
-- Implement one task brief per session, then stop.
-- Do not add features, dependencies or services the brief does not ask for.
+- Work one issue per session, then stop. The issue's text is the brief.
+- Do not add features, dependencies or services the issue does not ask for.
 - Do not change the layout, the stack or the site file format on your own.
   Propose it in your report.
-- If something is unclear or blocked, stop and list the question. Do not guess.
+- If something is unclear or blocked, stop and list the question, in a comment
+  on the issue, and add `blocked`. Do not guess.
 - Small technical choices inside the task are yours. List each one in your
   report.
+
+## Working an issue
+
+Every task is a GitHub issue. The commands for each step are in
+[Work an issue](docs/how-to/work-an-issue.md).
+
+- **Take only an issue labelled `ready` and not `in-progress`.** Never start one
+  that shares an area with an issue in progress. Add `in-progress`, and comment
+  that you've started. Continue an issue that is already `in-progress` only
+  when Aziz sends you back to it.
+- **Work in its own git worktree**, made with `make worktree ISSUE=<n>`. Touch
+  no other checkout: another agent may be working there.
+- **Work in parallel, but heavy checks run one at a time** on this Mac: two at
+  once can use up its memory. `make check`, `make signoff`,
+  `make check-studio-local`, `make check-studio-browser`, `make check-reflow` and
+  `make stack-check` wait their turn, whichever worktree starts them, and so does the push hook.
+  Waiting is normal: never stop another worktree's check, and never call a
+  `…-now` target to get around the queue. A new heavy target goes through the
+  queue too (`QUEUE` in the `Makefile`).
+- **If the issue says it needs a plan** (`needs-plan`), post the plan as a
+  comment on the issue and stop. Build only after the orchestrator adds
+  `plan-approved`.
+- **The pull request closes the issue**: `Closes #<n>` in its description.
+- **Notes between sessions go in a comment on the issue**, never in a file in
+  the repository.
+- **Never put client data or a secret** in an issue, a comment or a pull
+  request.
 
 ## Honesty rules for generated sites
 
@@ -284,8 +316,8 @@ email DNS records.
 
 ## Branches
 
-`<type>/p<phase>-t<task>-short-name`, for example `chore/p0-t1-finish-scaffold`.
-Otherwise follow the `git-workflow` skill.
+`<type>/<issue>-short-name`, for example `feat/42-intake-form`;
+`make worktree` names it from the issue. Otherwise follow the `git-workflow` skill.
 
 ## Reporting back
 
@@ -304,18 +336,11 @@ The report includes the `make check` summary (test counts, coverage,
 `contracts: up to date`) and the full hash of the commit the status was posted
 for.
 
-- When your task is done, tick it in `docs/reference/site-system-roadmap.md` and
-  change nothing else in that file.
-- Briefs are saved in `.briefs/`, which is gitignored. Never commit a brief.
+Do not tick or edit the roadmap when a task is done: the merged pull request
+closes the issue, and that is the record.
 
-End every session with this report, so Aziz can relay it to the orchestrator:
-
-```
-Task: <id and name>
-Done:
-Decisions I made:
-Versions installed:
-Questions / blockers:
-How to verify:
-Next:
-```
+End every session with the report: the **Report** section of
+[the pull request template](.github/PULL_REQUEST_TEMPLATE.md), every heading
+filled in. It goes at the end of the pull request's description, and Aziz relays
+the link to the orchestrator. If the session ends without a pull request, post
+that section as a comment on the issue.

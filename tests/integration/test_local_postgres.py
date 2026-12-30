@@ -15,6 +15,7 @@ from local_postgres import (
     PG_MAJOR,
     THROWAWAY_PREFIX,
     _alive,
+    _start_time,
     clean_leftovers,
     find_bin_dir,
     free_port,
@@ -108,6 +109,17 @@ def test_a_live_runs_server_is_left_alone() -> None:
             assert connection.execute("SELECT 1").fetchone() == (1,)
         assert server.data_dir.parent not in removed
         assert server.data_dir.exists()
+
+
+def test_a_live_run_is_recognised_from_a_shell_in_another_language(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LC_ALL", "ru_RU.UTF-8")
+    in_russian = _start_time(os.getpid())
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+
+    assert in_russian is not None
+    assert _start_time(os.getpid()) == in_russian
 
 
 def test_only_folders_with_the_prefix_are_touched(tmp_path: Path) -> None:

@@ -70,10 +70,10 @@ raise `StackError`, so the timer pings `/fail`. After any change here,
 
 1. `uv run pytest --no-cov tests/unit/test_deploy_*.py tests/integration/test_deploy_*.py`
    while you work.
-2. `make stack-check`, after any change under `deploy/`. It needs Docker and a
-   machine that isn't busy with another check: timeouts under load look like
-   failures. `--part running` or `--part backups` runs half of it, and `--keep`
-   leaves it up to look at.
+2. `make stack-check`, after any change under `deploy/`. It needs Docker, and
+   queues behind any other heavy check: timeouts on a busy machine look like
+   failures. While you work, `uv run scripts/check_stack.py --part running` or
+   `--part backups` runs half of it, and `--keep` leaves it up to look at.
 3. `make check`.
 
 A new rule gets a test in `test_deploy_compose.py` if a file can show it, and a

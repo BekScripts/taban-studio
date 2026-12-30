@@ -19,6 +19,10 @@
  * with `lsof`. One that listens beyond loopback stops everything, and so does
  * a port this launcher started that `lsof` can't see: the check fails closed.
  *
+ * The team app's port: `--port` if given; else for `make studio` the one in
+ * `STUDIO_ORIGIN`, 3000 if it names none, and for `make studio-local` 3000, or a
+ * free one if something, such as another worktree's, already answers there.
+ *
  * Ctrl-C stops everything. With `--check` (`make check-studio-local`), it
  * starts as `--local` does, signs in over HTTP, checks that nothing listens
  * beyond loopback and that nothing answers on this computer's network
@@ -30,7 +34,7 @@
  */
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
@@ -49,6 +53,7 @@ import {
   stillRunning,
 } from "./loopback.ts";
 import { startDevDatabase } from "./dev-database.ts";
+import { DEFAULT_PORT, studioPort } from "./studio-port.ts";
 import { APP_DIR, NEXT, ROOT, startTestStack } from "./test-stack.ts";
 import type { Stack } from "./test-stack.ts";
 
@@ -99,6 +104,28 @@ function exited(child: ChildProcess): Promise<void> {
       resolve();
     });
   });
+}
+
+/** The team app's port when `--port` doesn't give it. */
+async function choosePort(
+  name: string,
+  check: boolean,
+  local: boolean,
+): Promise<number> {
+  if (check) return freePort();
+  if (!local) {
+    const file = join(APP_DIR, ".env.local");
+    return studioPort(
+      process.env.STUDIO_ORIGIN,
+      existsSync(file) ? readFileSync(file, "utf8") : "",
+    );
+  }
+  if (!(await answers(HOST, DEFAULT_PORT))) return DEFAULT_PORT;
+  const port = await freePort();
+  console.log(
+    `${name}: port ${String(DEFAULT_PORT)} is taken; using ${String(port)}.`,
+  );
+  return port;
 }
 
 /** Resolves true once `url` answers 200, or false if `giveUp` settles first. */
@@ -173,9 +200,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const name = check ? "check-studio-local" : local ? "studio-local" : "studio";
   const port =
     values.port === undefined
-      ? check
-        ? await freePort()
-        : 3000
+      ? await choosePort(name, check, local)
       : Number(values.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     console.error(`${name}: --port must be a port number.`);
@@ -185,7 +210,8 @@ async function main(argv: readonly string[]): Promise<number> {
   if (await answers(HOST, port)) {
     console.error(
       `${name}: something already answers on ${HOST}:${String(port)}. ` +
-        "Stop it first: is make studio or make studio-local already running?",
+        "Stop it first: is make studio or make studio-local already running? " +
+        "Or give STUDIO_ORIGIN another port in web/apps/studio/.env.local.",
     );
     return 1;
   }
