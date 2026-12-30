@@ -19,6 +19,7 @@ from taban_domain import (
     StoreError,
     client_archived,
     client_created,
+    intake_saved,
     site_created,
 )
 
@@ -227,6 +228,112 @@ async def test_a_stored_file_must_match_its_schema_version(
         async with store.transaction() as tx:
             await tx.versions.add(
                 site.id, number=1, site_file=_file(1), schema_version=2, note=None, saved_by=member
+            )
+
+
+# Intake versions
+
+
+def _intake() -> dict[str, object]:
+    return {"format_version": 1, "notes": str(uuid4())}
+
+
+async def test_a_new_client_has_no_intake(store: PostgresStore, client: Client) -> None:
+    assert client.current_intake_version_id is None
+    async with store.transaction() as tx:
+        assert await tx.intakes.latest_number(client.id) == 0
+
+
+async def test_a_saved_intake_reads_back_and_becomes_current(
+    store: PostgresStore, client: Client, member: UUID
+) -> None:
+    stored = _intake()
+    async with store.transaction() as tx:
+        version = await tx.intakes.add(
+            client.id, number=1, intake=stored, format_version=1, saved_by=member
+        )
+        moved = await tx.clients.set_current_intake(client.id, version.id)
+
+    async with store.transaction() as tx:
+        found = await tx.intakes.get(client.id, version.id)
+        latest = await tx.intakes.latest_number(client.id)
+
+    assert found is not None
+    assert (found.intake, found.number, found.saved_by) == (stored, 1, member)
+    assert (moved.current_intake_version_id, latest) == (version.id, 1)
+    assert moved.updated_at > client.updated_at
+
+
+async def test_an_intake_is_not_found_through_another_client(
+    store: PostgresStore,
+    client: Client,
+    member: UUID,
+    make_client: Callable[[str], Awaitable[Client]],
+) -> None:
+    stranger = await make_client("Dogwood Detailing")
+    async with store.transaction() as tx:
+        version = await tx.intakes.add(
+            client.id, number=1, intake=_intake(), format_version=1, saved_by=member
+        )
+
+    async with store.transaction() as tx:
+        assert await tx.intakes.get(stranger.id, version.id) is None
+
+
+async def test_a_client_cannot_point_at_another_clients_intake(
+    store: PostgresStore,
+    client: Client,
+    member: UUID,
+    make_client: Callable[[str], Awaitable[Client]],
+) -> None:
+    stranger = await make_client("Dogwood Detailing")
+    async with store.transaction() as tx:
+        version = await tx.intakes.add(
+            client.id, number=1, intake=_intake(), format_version=1, saved_by=member
+        )
+
+    with pytest.raises(StoreError, match="fk_clients_id_current_intake_version_id"):
+        async with store.transaction() as tx:
+            await tx.clients.set_current_intake(stranger.id, version.id)
+
+
+async def test_pointing_an_unknown_client_at_an_intake_fails(store: PostgresStore) -> None:
+    with pytest.raises(ClientNotFoundError, match="no client"):
+        async with store.transaction() as tx:
+            await tx.clients.set_current_intake(uuid4(), uuid4())
+
+
+async def test_two_intake_versions_cannot_share_a_number(
+    store: PostgresStore, client: Client, member: UUID
+) -> None:
+    async with store.transaction() as tx:
+        await tx.intakes.add(
+            client.id, number=1, intake=_intake(), format_version=1, saved_by=member
+        )
+
+    with pytest.raises(StoreError, match="uq_intake_versions_client_id_number"):
+        async with store.transaction() as tx:
+            await tx.intakes.add(
+                client.id, number=1, intake=_intake(), format_version=1, saved_by=member
+            )
+
+
+async def test_an_intake_entry_must_belong_to_its_client(
+    store: PostgresStore,
+    client: Client,
+    member: UUID,
+    make_client: Callable[[str], Awaitable[Client]],
+) -> None:
+    stranger = await make_client("Dogwood Detailing")
+    async with store.transaction() as tx:
+        version = await tx.intakes.add(
+            client.id, number=1, intake=_intake(), format_version=1, saved_by=member
+        )
+
+    with pytest.raises(StoreError, match="fk_activity_client_id_intake_version_id"):
+        async with store.transaction() as tx:
+            await tx.activity.record(
+                intake_saved(actor_id=member, client_id=stranger.id, intake_version_id=version.id)
             )
 
 

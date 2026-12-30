@@ -17,6 +17,7 @@ ActivityKind = Literal[
     "client.archived",
     "site.created",
     "site_version.saved",
+    "intake.saved",
     "team.member_added",
     "team.member_removed",
 ]
@@ -27,10 +28,11 @@ _SUBJECTS: dict[ActivityKind, frozenset[str]] = {
     "client.archived": frozenset({"client_id"}),
     "site.created": frozenset({"client_id", "site_id"}),
     "site_version.saved": frozenset({"client_id", "site_id", "version_id"}),
+    "intake.saved": frozenset({"client_id", "intake_version_id"}),
     "team.member_added": frozenset({"member_id"}),
     "team.member_removed": frozenset({"member_id"}),
 }
-_SUBJECT_FIELDS = ("client_id", "site_id", "version_id", "member_id")
+_SUBJECT_FIELDS = ("client_id", "site_id", "version_id", "intake_version_id", "member_id")
 
 
 class NewActivity(RecordModel):
@@ -42,7 +44,8 @@ class NewActivity(RecordModel):
             change made from the command line, where nobody is signed in.
         client_id: The client changed, or the client of the site changed.
         site_id: The site changed, or the site of the version saved.
-        version_id: The version saved.
+        version_id: The site version saved.
+        intake_version_id: The intake version saved.
         member_id: The team member added or removed.
     """
 
@@ -51,6 +54,7 @@ class NewActivity(RecordModel):
     client_id: UUID | None = None
     site_id: UUID | None = None
     version_id: UUID | None = None
+    intake_version_id: UUID | None = None
     member_id: UUID | None = None
 
     @model_validator(mode="after")
@@ -101,6 +105,16 @@ def site_version_saved(
         client_id=client_id,
         site_id=site_id,
         version_id=version_id,
+    )
+
+
+def intake_saved(*, actor_id: UUID, client_id: UUID, intake_version_id: UUID) -> NewActivity:
+    """Record that a version of a client's intake was saved."""
+    return NewActivity(
+        kind="intake.saved",
+        actor_id=actor_id,
+        client_id=client_id,
+        intake_version_id=intake_version_id,
     )
 
 

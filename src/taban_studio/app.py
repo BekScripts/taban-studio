@@ -40,12 +40,13 @@ from taban_data_access import (
     upgrade_to_head,
 )
 from taban_domain import StoreUnavailableError
-from taban_services import ClientService, SiteService, TeamService
+from taban_services import ClientService, IntakeService, SiteService, TeamService
 from taban_studio import __version__, health, me
 from taban_studio.auth import KeySourceError, KeyStore, TokenVerifier, current_member
 from taban_studio.clients import routes as clients
 from taban_studio.config import Settings, get_settings
 from taban_studio.errors import PROBLEM_MEDIA_TYPE, install_error_handlers, problem_responses
+from taban_studio.intake import routes as intake
 from taban_studio.limits import RequestLimitsMiddleware
 from taban_studio.middleware import RequestContextMiddleware
 from taban_studio.sites import routes as sites
@@ -204,6 +205,7 @@ def create_app(
         team=team,
         clients=ClientService(store),
         sites=SiteService(store),
+        intakes=IntakeService(store),
     )
     install_error_handlers(app)
     # The last added runs first: the request id is set before any limit refuses.
@@ -219,6 +221,7 @@ def create_app(
     v1.include_router(me.router)
     v1.include_router(clients.router)
     v1.include_router(sites.router)
+    v1.include_router(intake.router)
     app.include_router(v1)
 
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]  # FastAPI's documented override

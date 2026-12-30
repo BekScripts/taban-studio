@@ -53,6 +53,17 @@ async def version(store: PostgresStore, site: Site, member: UUID) -> UUID:
     return saved.id
 
 
+@pytest.fixture
+async def intake_version(store: PostgresStore, client: Client, member: UUID) -> UUID:
+    """A saved intake version, the client's current one."""
+    async with store.transaction() as tx:
+        saved = await tx.intakes.add(
+            client.id, number=1, intake={"format_version": 1}, format_version=1, saved_by=member
+        )
+        await tx.clients.set_current_intake(client.id, saved.id)
+    return saved.id
+
+
 async def _refusal(engine: AsyncEngine, statement: str, **values: object) -> str:
     """Run a statement that must fail, and return PostgreSQL's message."""
     with pytest.raises(sa_exc.DBAPIError) as caught:
@@ -67,6 +78,9 @@ CHANGES = [
     "UPDATE taban.site_versions SET note = 'changed'",
     "DELETE FROM taban.site_versions",
     "TRUNCATE taban.site_versions CASCADE",
+    "UPDATE taban.intake_versions SET number = 2",
+    "DELETE FROM taban.intake_versions",
+    "TRUNCATE taban.intake_versions CASCADE",
     "UPDATE taban.activity SET kind = 'changed'",
     "DELETE FROM taban.activity",
     "TRUNCATE taban.activity",
@@ -75,7 +89,7 @@ CHANGES = [
 
 @pytest.mark.parametrize("statement", CHANGES)
 async def test_the_app_role_cannot_change_an_append_only_table(
-    app_engine: AsyncEngine, version: UUID, statement: str
+    app_engine: AsyncEngine, version: UUID, intake_version: UUID, statement: str
 ) -> None:
     message = await _refusal(app_engine, statement)
 
@@ -89,6 +103,7 @@ async def test_even_the_owner_cannot_change_an_append_only_table(
     client: Client,
     member: UUID,
     version: UUID,
+    intake_version: UUID,
     statement: str,
 ) -> None:
 
@@ -191,6 +206,41 @@ VIOLATIONS = [
         "fk_site_versions_saved_by",
     ),
     (
+        "INSERT INTO taban.intake_versions (client_id, number, format_version, intake, saved_by) "
+        f"VALUES (gen_random_uuid(), 1, 1, '{{\"format_version\": 1}}', {MEMBER})",
+        "fk_intake_versions_client_id",
+    ),
+    (
+        "INSERT INTO taban.intake_versions (client_id, number, format_version, intake, saved_by) "
+        f"VALUES ({CLIENT}, 0, 1, '{{\"format_version\": 1}}', {MEMBER})",
+        "ck_intake_versions_number_positive",
+    ),
+    (
+        "INSERT INTO taban.intake_versions (client_id, number, format_version, intake, saved_by) "
+        f"VALUES ({CLIENT}, 9, 0, '{{\"format_version\": 0}}', {MEMBER})",
+        "ck_intake_versions_format_version_positive",
+    ),
+    (
+        "INSERT INTO taban.intake_versions (client_id, number, format_version, intake, saved_by) "
+        f"VALUES ({CLIENT}, 9, 1, '[1]', {MEMBER})",
+        "ck_intake_versions_intake_matches_format_version",
+    ),
+    (
+        "INSERT INTO taban.intake_versions (client_id, number, format_version, intake, saved_by) "
+        f"VALUES ({CLIENT}, 9, 1, '{{\"notes\": null}}', {MEMBER})",
+        "ck_intake_versions_intake_matches_format_version",
+    ),
+    (
+        "INSERT INTO taban.intake_versions (client_id, number, format_version, intake, saved_by) "
+        f"VALUES ({CLIENT}, 9, 1, '{{\"format_version\": 1}}', gen_random_uuid())",
+        "fk_intake_versions_saved_by",
+    ),
+    (
+        f"UPDATE taban.clients SET current_intake_version_id = gen_random_uuid() "
+        f"WHERE id = {CLIENT}",
+        "fk_clients_id_current_intake_version_id",
+    ),
+    (
         "INSERT INTO taban.assets (client_id, storage_key, kind, content_type, size_bytes, "
         f"created_by) VALUES ({CLIENT}, '', 'image', 'image/png', 1, {MEMBER})",
         "ck_assets_storage_key_length",
@@ -243,6 +293,16 @@ VIOLATIONS = [
         "INSERT INTO taban.activity (actor_id, kind, client_id, site_id, version_id) VALUES "
         f"({MEMBER}, 'site_version.saved', {CLIENT}, {SITE}, gen_random_uuid())",
         "fk_activity_site_id_version_id",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, intake_version_id) VALUES "
+        f"({MEMBER}, 'intake.saved', gen_random_uuid())",
+        "ck_activity_intake_has_client",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, client_id, intake_version_id) VALUES "
+        f"({MEMBER}, 'intake.saved', {CLIENT}, gen_random_uuid())",
+        "fk_activity_client_id_intake_version_id",
     ),
 ]
 

@@ -106,6 +106,46 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/clients/{client_id}/intake": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a client's intake
+     * @description The client's current intake, with what it still lacks. current is null until the intake is first saved.
+     */
+    get: operations["get_intake"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/clients/{client_id}/intake/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save a client's intake
+     * @description Saves the intake as the client's new current version, complete or not. base_version_id must be the client's current version (null for the first save), or the save is refused with 409 intake.conflict: read the intake again. Refused for an archived client.
+     */
+    post: operations["save_intake"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/clients/{client_id}/sites": {
     parameters: {
       query?: never;
@@ -236,6 +276,11 @@ export type components = {
        */
       id: string;
       /**
+       * Intake Version Id
+       * @description The intake version saved.
+       */
+      intake_version_id: string | null;
+      /**
        * Kind
        * @description What changed.
        * @enum {string}
@@ -245,6 +290,7 @@ export type components = {
         | "client.archived"
         | "site.created"
         | "site_version.saved"
+        | "intake.saved"
         | "team.member_added"
         | "team.member_removed";
       /**
@@ -265,7 +311,7 @@ export type components = {
       site_id: string | null;
       /**
        * Version Id
-       * @description The version saved.
+       * @description The site version saved.
        */
       version_id: string | null;
     };
@@ -319,6 +365,11 @@ export type components = {
        * @description When the client was added.
        */
       created_at: string;
+      /**
+       * Current Intake Version Id
+       * @description The client's current intake version; null until the intake is first saved.
+       */
+      current_intake_version_id: string | null;
       /**
        * Email
        * @description The contact's email address.
@@ -409,6 +460,11 @@ export type components = {
        */
       created_at: string;
       /**
+       * Current Intake Version Id
+       * @description The client's current intake version; null until the intake is first saved.
+       */
+      current_intake_version_id: string | null;
+      /**
        * Email
        * @description The contact's email address.
        */
@@ -470,6 +526,7 @@ export type components = {
       | "site_version.not_found"
       | "site_version.conflict"
       | "site_file.invalid"
+      | "intake.conflict"
       | "internal";
     /**
      * FieldError
@@ -504,7 +561,432 @@ export type components = {
        */
       status: "ok";
     };
+    /**
+     * Intake
+     * @description Everything the team has written down about a client's business.
+     *
+     *     Attributes:
+     *         format_version: The intake format version.
+     *         business: Who the business is and where it meets its customers.
+     *         contact: How customers reach it.
+     *         services: What it offers, in the order the team entered them.
+     *         hours: When it is open.
+     *         presence: Where it already is online.
+     *         package: The package sold.
+     *         notes: Anything else the team wants generation to know.
+     */
+    Intake: {
+      business?: components["schemas"]["IntakeBusiness"];
+      contact?: components["schemas"]["IntakeContact"];
+      /**
+       * Format Version
+       * @default 1
+       * @constant
+       */
+      format_version: 1;
+      /** Hours */
+      hours?:
+        components["schemas"]["KnownHours"] | components["schemas"]["Unknown"];
+      /** Notes */
+      notes?: string | null;
+      /** Package */
+      package?:
+        | components["schemas"]["KnownPackage"]
+        | components["schemas"]["Unknown"];
+      presence?: components["schemas"]["IntakePresence"];
+      /** Services */
+      services?: components["schemas"]["IntakeService"][];
+    };
+    /**
+     * IntakeBusiness
+     * @description The business: who it is and where it meets its customers.
+     *
+     *     Attributes:
+     *         name: The trading name.
+     *         trade: A short label for what they do, such as 'plumber' or 'nail salon'.
+     *         kind: What kind of business it is, from the site file's list.
+     *         serves: Whether customers come to it, it goes to them, or both.
+     *         address: Its street address; not applicable when it has no public one.
+     *         service_areas: The places it travels to, by name.
+     */
+    IntakeBusiness: {
+      /** Address */
+      address?:
+        | components["schemas"]["KnownAddress"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+      /** Kind */
+      kind?:
+        | components["schemas"]["KnownBusinessKind"]
+        | components["schemas"]["Unknown"];
+      /** Name */
+      name?:
+        | components["schemas"]["KnownBusinessName"]
+        | components["schemas"]["Unknown"];
+      /** Serves */
+      serves?:
+        components["schemas"]["KnownServes"] | components["schemas"]["Unknown"];
+      /** Service Areas */
+      service_areas?: string[];
+      /** Trade */
+      trade?:
+        components["schemas"]["KnownTitle"] | components["schemas"]["Unknown"];
+    };
+    /**
+     * IntakeContact
+     * @description How customers reach the business.
+     *
+     *     Attributes:
+     *         phone: The public phone number, in international format.
+     *         lead_email: The client's own address, where leads are sent.
+     *         booking_url: The online booking page, if any.
+     *         order_url: The online ordering page, if any.
+     */
+    IntakeContact: {
+      /** Booking Url */
+      booking_url?:
+        | components["schemas"]["KnownHttpsUrl"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+      /** Lead Email */
+      lead_email?:
+        components["schemas"]["KnownEmail"] | components["schemas"]["Unknown"];
+      /** Order Url */
+      order_url?:
+        | components["schemas"]["KnownHttpsUrl"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+      /** Phone */
+      phone?:
+        components["schemas"]["KnownPhone"] | components["schemas"]["Unknown"];
+    };
+    /**
+     * IntakeDetail
+     * @description A client's current intake and what it still lacks.
+     */
+    IntakeDetail: {
+      /**
+       * Client Id
+       * Format: uuid
+       * @description The client.
+       */
+      client_id: string;
+      /**
+       * Complete
+       * @description Whether the intake has every fact it needs.
+       */
+      complete: boolean;
+      /** @description The current version; null until the intake is first saved. */
+      current: components["schemas"]["IntakeVersionOut"] | null;
+      /**
+       * Missing
+       * @description The facts it needs before it counts as complete, in the form's order.
+       */
+      missing: components["schemas"]["IntakeGapOut"][];
+      /**
+       * Still To Ask
+       * @description Other facts nobody has supplied yet. They don't stop it being complete.
+       */
+      still_to_ask: components["schemas"]["IntakeGapOut"][];
+    };
+    /**
+     * IntakeGapOut
+     * @description A fact the intake still lacks.
+     */
+    IntakeGapOut: {
+      /**
+       * Field
+       * @description Where it is in the intake, dotted: contact.phone, services.2.price.
+       */
+      field: string;
+      /**
+       * Label
+       * @description What it is, in words for the team.
+       */
+      label: string;
+    };
+    /**
+     * IntakeHours
+     * @description When the business is open, in the site file's model.
+     *
+     *     Attributes:
+     *         periods: Opening periods; a weekday with none is closed.
+     *         note: A line about the hours, such as '24/7 emergency call-outs'.
+     */
+    IntakeHours: {
+      /** Note */
+      note?: string | null;
+      /** Periods */
+      periods: components["schemas"]["OpeningPeriod"][];
+    };
+    /**
+     * IntakePresence
+     * @description The business's existing presence online.
+     *
+     *     Attributes:
+     *         website: Its existing website.
+     *         facebook: Its Facebook page.
+     *         google_business_profile: Its Google Business Profile.
+     *         instagram: Its Instagram profile.
+     *         other_links: Anything else, such as a Yelp listing.
+     */
+    IntakePresence: {
+      /** Facebook */
+      facebook?:
+        | components["schemas"]["KnownHttpsUrl"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+      /** Google Business Profile */
+      google_business_profile?:
+        | components["schemas"]["KnownHttpsUrl"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+      /** Instagram */
+      instagram?:
+        | components["schemas"]["KnownHttpsUrl"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+      /** Other Links */
+      other_links?: components["schemas"]["OtherLink"][];
+      /** Website */
+      website?:
+        | components["schemas"]["KnownWebLink"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+    };
+    /**
+     * IntakeService
+     * @description One service the business offers.
+     *
+     *     Attributes:
+     *         name: The service's name.
+     *         description: A sentence or two on what it covers.
+     *         price: Its price as the business writes it; not applicable when the
+     *             business doesn't publish one.
+     */
+    IntakeService: {
+      /** Description */
+      description?: string | null;
+      /** Name */
+      name: string;
+      /** Price */
+      price?:
+        | components["schemas"]["KnownPrice"]
+        | components["schemas"]["Unknown"]
+        | components["schemas"]["NotApplicable"];
+    };
+    /**
+     * IntakeVersionOut
+     * @description A saved version of a client's intake.
+     */
+    IntakeVersionOut: {
+      /**
+       * Format Version
+       * @description The intake's format_version as stored.
+       */
+      format_version: number;
+      /**
+       * Id
+       * Format: uuid
+       * @description The version's id: the base of the next save.
+       */
+      id: string;
+      /** @description The intake, with every fact's state written out. */
+      intake: components["schemas"]["Intake"];
+      /**
+       * Number
+       * @description 1, 2, 3… within the client, in the order they were saved.
+       */
+      number: number;
+      /**
+       * Saved At
+       * Format: date-time
+       * @description When it was saved.
+       */
+      saved_at: string;
+      /**
+       * Saved By
+       * Format: uuid
+       * @description The team member who saved it.
+       */
+      saved_by: string;
+    };
     JsonValue: unknown;
+    /**
+     * KnownAddress
+     * @description A known street address.
+     */
+    KnownAddress: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      value: components["schemas"]["PostalAddress"];
+    };
+    /**
+     * KnownBusinessKind
+     * @description A known kind of business.
+     */
+    KnownBusinessKind: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /**
+       * Value
+       * @enum {string}
+       */
+      value:
+        | "trade"
+        | "home_services"
+        | "beauty"
+        | "wellness"
+        | "food"
+        | "fitness"
+        | "health"
+        | "auto"
+        | "retail"
+        | "education"
+        | "pet_care"
+        | "other";
+    };
+    /**
+     * KnownBusinessName
+     * @description A known business name.
+     */
+    KnownBusinessName: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /** Value */
+      value: string;
+    };
+    /**
+     * KnownEmail
+     * @description A known email address.
+     */
+    KnownEmail: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /** Value */
+      value: string;
+    };
+    /**
+     * KnownHours
+     * @description Known opening hours.
+     */
+    KnownHours: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      value: components["schemas"]["IntakeHours"];
+    };
+    /**
+     * KnownHttpsUrl
+     * @description A known https:// link, one the site may publish.
+     */
+    KnownHttpsUrl: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /** Value */
+      value: string;
+    };
+    /**
+     * KnownPackage
+     * @description The package sold.
+     */
+    KnownPackage: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /**
+       * Value
+       * @enum {string}
+       */
+      value: "launch_page" | "business_site" | "site_booking";
+    };
+    /**
+     * KnownPhone
+     * @description A known phone number.
+     */
+    KnownPhone: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /** Value */
+      value: string;
+    };
+    /**
+     * KnownPrice
+     * @description A known price, as the business writes it.
+     */
+    KnownPrice: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /** Value */
+      value: string;
+    };
+    /**
+     * KnownServes
+     * @description Known: where the business meets its customers.
+     */
+    KnownServes: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /**
+       * Value
+       * @enum {string}
+       */
+      value: "at_location" | "on_site" | "both";
+    };
+    /**
+     * KnownTitle
+     * @description A known short label, such as the trade.
+     */
+    KnownTitle: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /** Value */
+      value: string;
+    };
+    /**
+     * KnownWebLink
+     * @description A known http:// or https:// link, one the site never publishes.
+     */
+    KnownWebLink: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "known";
+      /** Value */
+      value: string;
+    };
     /**
      * Me
      * @description The signed-in team member.
@@ -619,6 +1101,85 @@ export type components = {
       };
     };
     /**
+     * NotApplicable
+     * @description A fact the business has none of, such as no website or no booking link.
+     */
+    NotApplicable: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "not_applicable";
+    };
+    /**
+     * OpeningPeriod
+     * @description One span of opening time on one weekday.
+     */
+    OpeningPeriod: {
+      /**
+       * Closes
+       * @description Closing time, 24-hour HH:MM. May be earlier than `opens` for overnight hours.
+       */
+      closes: string;
+      /**
+       * Day
+       * @description The weekday this period falls on.
+       * @enum {string}
+       */
+      day: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+      /**
+       * Opens
+       * @description Opening time, 24-hour HH:MM.
+       */
+      opens: string;
+    };
+    /**
+     * OtherLink
+     * @description A link to the business somewhere else.
+     *
+     *     Attributes:
+     *         label: What it is, such as 'Yelp'.
+     *         url: The link.
+     */
+    OtherLink: {
+      /** Label */
+      label: string;
+      /** Url */
+      url: string;
+    };
+    /**
+     * PostalAddress
+     * @description A street address the business is happy to publish.
+     */
+    PostalAddress: {
+      /**
+       * City
+       * @description Town or city.
+       */
+      city: string;
+      /**
+       * Country
+       * @description Two-letter country code, e.g. US.
+       * @default US
+       */
+      country: string;
+      /**
+       * Postal Code
+       * @description ZIP or postal code.
+       */
+      postal_code: string;
+      /**
+       * Region
+       * @description State, county or region.
+       */
+      region: string;
+      /**
+       * Street
+       * @description Street and number, e.g. '12 Example Lane'.
+       */
+      street: string;
+    };
+    /**
      * Problem
      * @description The body of every error response (RFC 9457 problem details).
      */
@@ -650,6 +1211,19 @@ export type components = {
        * @description The HTTP reason phrase.
        */
       title: string;
+    };
+    /**
+     * SaveIntakeIn
+     * @description An intake to save as the client's new current version.
+     */
+    SaveIntakeIn: {
+      /**
+       * Base Version Id
+       * @description The version this intake was based on: the client's current one when it was read. Required; null only for the first save. If the intake has moved on since, the save is refused with 409 intake.conflict.
+       */
+      base_version_id: string | null;
+      /** @description The intake. A fact left out is unknown; a draft is saved like any other. */
+      intake: components["schemas"]["Intake"];
     };
     /**
      * SiteDetail
@@ -829,6 +1403,17 @@ export type components = {
        * @description The site it belongs to.
        */
       site_id: string;
+    };
+    /**
+     * Unknown
+     * @description A fact nobody has supplied yet: not asked, or the client doesn't know.
+     */
+    Unknown: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      state: "unknown";
     };
     /**
      * VersionPage
@@ -1209,6 +1794,171 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  get_intake: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        client_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IntakeDetail"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  save_intake: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        client_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SaveIntakeIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IntakeDetail"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };
