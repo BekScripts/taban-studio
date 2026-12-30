@@ -404,15 +404,16 @@ async function routes(): Promise<readonly string[]> {
  * control's current value, as the page rendered it, with `fill` typed over
  * them, sent as the form's own encoding to the form's own address.
  */
-async function submit(
+/**
+ * A page's main form as a browser with JavaScript off would post it: every
+ * control's current value, as the page rendered it, with `fill` typed over
+ * them, and the address it posts to.
+ */
+function formOf(
+  html: string,
   path: string,
-  jar: Jar,
   fill: Readonly<Record<string, string>>,
-  headers: Readonly<Record<string, string>> = { origin },
-  /** The page as loaded earlier, as an older tab still shows it. */
-  loaded?: string,
-): Promise<Response> {
-  const html = loaded ?? (await (await call(path, { jar })).text());
+): { readonly body: FormData; readonly address: URL } {
   const dom = new JSDOM(html);
   const formElement = dom.window.document.querySelector("main form");
   if (formElement === null) throw new Error(`${path} has no form`);
@@ -432,7 +433,20 @@ async function submit(
   }
   for (const [name, value] of Object.entries(fill)) body.set(name, value);
   const action = formElement.getAttribute("action") ?? "";
-  const address = new URL(action, `${origin}${path}`);
+  return { body, address: new URL(action, `${origin}${path}`) };
+}
+
+/** Posts a page's main form the way a browser with JavaScript off does. */
+async function submit(
+  path: string,
+  jar: Jar,
+  fill: Readonly<Record<string, string>>,
+  headers: Readonly<Record<string, string>> = { origin },
+  /** The page as loaded earlier, as an older tab still shows it. */
+  loaded?: string,
+): Promise<Response> {
+  const html = loaded ?? (await (await call(path, { jar })).text());
+  const { body, address } = formOf(html, path, fill);
   const response = await fetch(address, {
     method: "POST",
     headers: { ...headers, cookie: jar.header },
@@ -441,6 +455,48 @@ async function submit(
   });
   jar.absorb(response);
   return response;
+}
+
+/**
+ * Posts a page's main form with a `Host` header of our choosing, as a front
+ * door that forwards to another name does. `fetch` can't set `Host`.
+ */
+async function submitVia(
+  host: string,
+  path: string,
+  jar: Jar,
+  fill: Readonly<Record<string, string>>,
+  sentOrigin: string,
+): Promise<number> {
+  const html = await (await call(path, { jar })).text();
+  const { body, address } = formOf(html, path, fill);
+  const encoded = new Request(address, { method: "POST", body });
+  const bytes = Buffer.from(await encoded.arrayBuffer());
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        host: address.hostname,
+        port: address.port,
+        path: address.pathname + address.search,
+        method: "POST",
+        headers: {
+          host,
+          origin: sentOrigin,
+          cookie: jar.header,
+          "content-type": encoded.headers.get("content-type") ?? "",
+          "content-length": String(bytes.length),
+        },
+      },
+      (res) => {
+        res.resume();
+        res.on("end", () => {
+          resolve(res.statusCode ?? 0);
+        });
+      },
+    );
+    req.once("error", reject);
+    req.end(bytes);
+  });
 }
 
 /** Adds a fictional client through the form, and returns its page's path. */
@@ -1207,6 +1263,31 @@ describe("clients", () => {
 
     expect(foreign.status).toBe(403);
     expect(spoofed.status).toBe(303);
+  });
+
+  it("are added through a front door that forwards under another host name, and only from the app's own origin", async () => {
+    const { jar } = await signIn(stack.users.member);
+    // What the home server's front door sends on: the browser's origin, and
+    // the container's own name as the host.
+    const inside = "studio.taban.internal:3000";
+
+    const forwarded = await submitVia(
+      inside,
+      "/clients/new",
+      jar,
+      CLIENT,
+      origin,
+    );
+    const forged = await submitVia(
+      inside,
+      "/clients/new",
+      jar,
+      CLIENT,
+      `http://${inside}`,
+    );
+
+    expect(forwarded).toBe(303);
+    expect(forged).toBe(403);
   });
 
   it("answer not found for an unknown or malformed id", async () => {
