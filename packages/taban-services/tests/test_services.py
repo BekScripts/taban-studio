@@ -11,6 +11,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
 
+from taban_data_access import FileBuildLock, LocalBuildOutputs, LocalMediaFiles
 from taban_domain import (
     CURRENT_SCHEMA_VERSION,
     ActivityEntry,
@@ -27,15 +28,23 @@ from taban_domain import (
     UnreadableSiteVersionError,
     VersionConflictError,
 )
-from taban_services import ClientService, IntakeService, SiteService, TeamService
+from taban_services import BuildService, ClientService, IntakeService, SiteService, TeamService
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+    from pathlib import Path
 
     from sqlalchemy.ext.asyncio import AsyncEngine
 
     from taban_data_access import PostgresStore
-    from taban_domain import ActivityLog, Client, Site, Transaction
+    from taban_domain import (
+        ActivityLog,
+        BuilderResult,
+        BuilderRun,
+        Client,
+        Site,
+        Transaction,
+    )
 
 pytestmark = pytest.mark.integration
 
@@ -118,6 +127,7 @@ class _WithBrokenLog:
         self._tx = tx
         self.clients, self.sites, self.versions = tx.clients, tx.sites, tx.versions
         self.intakes, self.assets, self.team = tx.intakes, tx.assets, tx.team
+        self.builds = tx.builds
 
     @property
     def activity(self) -> ActivityLog:
@@ -147,6 +157,36 @@ async def test_a_failed_activity_entry_leaves_no_version(
 
     assert await _count(app_engine, "site_versions") == 0
     assert (await SiteService(store).get(site.id)).current is None
+
+
+async def test_a_failed_activity_entry_leaves_no_build(
+    store: PostgresStore,
+    app_engine: AsyncEngine,
+    site: Site,
+    member: UUID,
+    current_file: dict[str, object],
+    tmp_path: Path,
+) -> None:
+    version = await SiteService(store).save_version(
+        site.id, base_version_id=None, site_file=current_file, note=None, by=member
+    )
+    builds = BuildService(
+        _BrokenLog(store),  # type: ignore[arg-type]  # the fake store
+        builder=_NoBuilder(),
+        media=LocalMediaFiles(None),
+        outputs=LocalBuildOutputs(tmp_path / "builds"),
+        lock=FileBuildLock(tmp_path / "build.lock"),
+    )
+
+    with pytest.raises(RuntimeError, match="the activity log failed"):
+        await builds.start(site.id, version.id, mode="preview", base_url=None, by=member)
+
+    assert await _count(app_engine, "builds") == 0
+
+
+class _NoBuilder:
+    async def build(self, run: BuilderRun) -> BuilderResult:
+        raise NotImplementedError
 
 
 async def test_a_refused_change_writes_no_entry(
