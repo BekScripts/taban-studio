@@ -1,6 +1,8 @@
 .shell {
   min-height: 100vh;
   display: grid;
+  /* Never wider than the screen: a wide preview frame scrolls in its box. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto 1fr;
 }
 
