@@ -47,6 +47,96 @@ df -h /
 
 It should be Ubuntu 26.04 with at least 40 GB available.
 
+### See what is already in use
+
+Your other project's app, the *other app* below, is reached over Tailscale on port
+8080, and nothing here may disturb it. Taban Studio takes two ports on the server: 3100, on `127.0.0.1`
+only, and one HTTPS port in Tailscale Serve, normally 443. **Nothing in it
+listens on 8080 on the server.** The 8080 in `deploy/compose.yaml` belongs to the
+auth gateway, inside a private Docker network of its own.
+
+```bash
+sudo ss -tlnp
+sudo ss -tlnp | grep -E ':(3100|443|8080)\s'
+sudo tailscale serve status
+```
+
+Save what these print: you compare with it later. Then decide two ports, and
+write them down:
+
+- **The local port** is 3100. If a line of `ss` says `:3100`, choose one that no
+  line has, such as 3101.
+- **The HTTPS port** is 443. If `ss` shows `:443`, or `serve status` shows
+  an `https://` address with no port or anything on `:443`, it is taken: choose one that neither shows,
+  such as 8443. Serve doesn't warn you: a second command for the same port quietly
+  replaces the first.
+
+If you chose another port, use it in all of these places. The parts below show
+3100 and 443.
+
+| Where | The local port, such as 3101 | The HTTPS port, such as 8443 |
+| --- | --- | --- |
+| Part 2, the access rule and its tests | `taban-server:3101` | `tcp:8443`, `taban-server:8443` |
+| Part 4, `server.env` | `STUDIO_PORT=3101` | `STUDIO_ORIGIN=https://<machine>.<tailnet>.ts.net:8443` |
+| Part 5, the Serve command | `http://127.0.0.1:3101` | `--https=8443` |
+| The address you open | | `https://<machine>.<tailnet>.ts.net:8443` |
+
+Browsers share cookies between all the ports of one name. So if the other app is
+also served over HTTPS under the server's name, it receives Taban Studio's
+sign-in cookie too. That is only all right while you trust that app as much as
+this one.
+
+**Never run `tailscale serve reset` or `tailscale funnel reset`.** Each removes
+every Serve and Funnel setting on the server, the other app's too. Every Serve
+command here names its own port.
+
+### See whether the server routes for others
+
+A server can pass traffic on for the rest of the tailnet: as a *subnet router*,
+to devices at home without Tailscale, or as an *exit node*, to the internet.
+Docker can stop that. When it turns forwarding on itself, it also makes the
+firewall drop whatever else is forwarded.
+
+```bash
+sudo tailscale debug prefs | grep -A 6 '"AdvertiseRoutes"'
+```
+
+- `null` or `[]`: it routes nothing. Go on to part 2.
+- `0.0.0.0/0` and `::/0`: it offers itself as an exit node.
+- Any other address, such as `192.168.1.0/24`: it is a subnet router.
+
+If it routes anything, do both of these now. Docker starts the moment it is
+installed, so the setting must be there first.
+
+1. Save the firewall's policy, to compare with later:
+
+    ```bash
+    sudo iptables -S FORWARD | head -1
+    sudo ip6tables -S FORWARD | head -1
+    ```
+
+2. Tell Docker to leave that policy alone. The setting needs Docker 28 or newer,
+   which part 3 installs.
+
+    ```bash
+    sudo install -d -m 0755 /etc/docker
+    sudo cat /etc/docker/daemon.json
+    ```
+
+    It should say `No such file or directory`. If it shows a file, add the setting
+    to that one by hand. Otherwise:
+
+    ```bash
+    sudo tee /etc/docker/daemon.json <<'EOF'
+    {
+      "ip-forward-no-drop": true
+    }
+    EOF
+    ```
+
+**Check:** `python3 -m json.tool /etc/docker/daemon.json` prints the setting, not
+an error. Docker doesn't start with a broken file.
+
 ## 2. Decide who can reach the server
 
 Tailscale is the only way in, so whoever is on the tailnet comes first.
@@ -78,7 +168,8 @@ you remove it.
 1. Find the server's Tailscale address, on the server: `tailscale ip -4`.
 2. In the admin console, open **Access controls**, copy the whole policy, and
    save the copy somewhere outside this repository.
-3. Add these to the policy. If a section exists already, add the line to it:
+3. Add these to the policy, with your own ports if you chose others in part 1. If a
+   section exists already, add the line to it:
 
     ```json
     "hosts": {
@@ -111,11 +202,41 @@ then is its sign-in, and what protects SSH is your key.
 Removing the rule is your decision, because your other project may rely on it.
 When you're ready:
 
-1. list what the other project needs to reach, and add a grant for each;
-2. delete the allow-all rule;
-3. add `"deny": ["taban-server:3100", "taban-server:631"]` to the test above. It
-   can only pass once the rule is gone, so it also tells you if it comes back;
-4. check that the other project still works.
+1. Add a grant for the other app, named in a comment, and a test that keeps it
+   reachable. Do this while the allow-all rule is still there. With port 8080 as
+   the example:
+
+    ```json
+    "grants": [
+      // <The other app's name>
+      {
+        "src": ["<who uses it: a Tailscale login>"],
+        "dst": ["taban-server"],
+        "ip": ["tcp:8080"]
+      }
+    ],
+    "tests": [
+      // <The other app's name> must stay reachable
+      {
+        "src": "<the same login>",
+        "accept": ["taban-server:8080"]
+      }
+    ]
+    ```
+
+    Add a login to `src`, and a test, for each person who uses it.
+2. Add a grant for anything else that relies on the tailnet: another port of the
+   other app, or a device that the server itself connects to. If the server routes
+   (part 1), its routes need one too, with `"ip": ["*"]`: `"dst"` is the address
+   range for a subnet router, and `"autogroup:internet"` for an exit node.
+3. Delete the allow-all rule and save. If the grant for 8080 is missing or wrong,
+   the test fails and Tailscale refuses the policy, so the other app stays
+   reachable.
+4. Add `"deny": ["taban-server:3100", "taban-server:631"]` to Taban Studio's test
+   above. It can only pass once the rule is gone, so it also tells you if it comes
+   back.
+5. Open the other app from each device that uses it. If something is missing, put
+   back the policy you saved.
 
 **Check:** `ssh <server>` still signs you in from the laptop.
 
@@ -154,8 +275,26 @@ sudo docker run --rm hello-world
 systemctl is-enabled docker
 ```
 
-The first prints a greeting, the second `enabled`. Then check that your other
-project still works: Docker adds its own firewall rules.
+The first prints a greeting, the second `enabled`. Then open your other app on
+port 8080 from the laptop: Docker adds its own firewall rules.
+
+**If the server routes for others** (part 1), check that it still does:
+
+1. The policies are the ones you saved in part 1:
+
+    ```bash
+    sudo iptables -S FORWARD | head -1
+    sudo ip6tables -S FORWARD | head -1
+    ```
+
+2. Use the route from a phone with Tailscale on and Wi-Fi off. For a subnet
+   router, open a device at home by its home address, such as the internet router's
+   own page. For an exit node, choose the server as the exit node and open any web
+   page.
+
+If a route stopped working, read `/etc/docker/daemon.json` again. If the setting
+is there, a restart of Docker doesn't undo a policy that is already set: put back
+the one you saved, for example `sudo iptables -P FORWARD ACCEPT`.
 
 ### Keep Docker up to date
 
@@ -315,6 +454,8 @@ sudo nano /etc/taban-studio/server.env
 ```
 
 Set `STUDIO_ORIGIN=https://<machine>.<tailnet>.ts.net`, with no slash at the end.
+If you chose other ports in part 1, add the HTTPS one to it, such as `:8443`, and
+set `STUDIO_PORT` to the local one.
 Leave `HEALTHCHECK_URL` empty for now.
 
 **Check:** `sudo ls -l /etc/taban-studio/server.env` starts with `-rw-------`.
@@ -343,16 +484,20 @@ password manager and keep it there.
 sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
 ```
 
+If you chose other ports in part 1, use them here.
+
 **Check:**
 
-1. `tailscale serve status` shows your address with `(tailnet only)`. If it
-   mentions Funnel, stop: `sudo tailscale funnel reset`. Funnel puts it on the
-   internet.
+1. `sudo tailscale serve status` shows your address with `(tailnet only)`. If that
+   address says `(Funnel on)`, it is on the internet: run
+   `sudo tailscale funnel --https=443 off`, then the command above again.
+   Everything you saved from `serve status` in part 1 is still there too.
 2. On the laptop, open `https://<machine>.<tailnet>.ts.net` and sign in. The
    first visit can take a few seconds, while the certificate is made.
 3. On your phone, with Tailscale off, the same address must not open.
 4. On the server, `sudo ss -ltnp | grep docker` shows one line, and its address
    is `127.0.0.1:3100`.
+5. Your other app still opens on port 8080, from the laptop.
 
 ## 6. Back it up
 
@@ -514,7 +659,9 @@ Wait three minutes, and touch nothing on the server itself.
 
 **Check:** from the laptop, `ssh <server>` works, the team app opens and signs you
 in, and on the server `sudo make server-status`, in `/opt/taban-studio`, shows all
-five services healthy.
+five services healthy. Your other app opens on port 8080. If the server routes for
+others, do that check from part 3 again: Docker and Tailscale have now both started
+afresh.
 
 ## Update it
 
@@ -594,7 +741,8 @@ On the new server:
     ```
 
     The secrets are new. The restore gives the database the new passwords.
-5. Run the `tailscale serve` command from part 5, then parts 8 and 9.
+5. Run the `tailscale serve` command from part 5, with the ports you chose in
+   part 1, then parts 8 and 9.
 
 **Check:** sign in with the password you had. Everyone has to sign in again once.
 
@@ -606,7 +754,7 @@ On the new server:
 | See what a service logged | `sudo docker logs --tail 100 taban-studio-<service>-1` |
 | Stop everything, and keep the data | `sudo make server-down` |
 | Start it again | `sudo make server-up` |
-| Take it off the tailnet | `sudo tailscale serve --https=443 off` |
+| Take it off the tailnet | `sudo tailscale serve --https=443 off`, with its own port. Never `reset` |
 
 Nothing emails a password reset: an admin sets a new password with the first
 command.

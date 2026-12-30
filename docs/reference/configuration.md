@@ -82,7 +82,7 @@ containers are given is in `deploy/compose.yaml`.
 
 | Variable | Type | Example | Description |
 | --- | --- | --- | --- |
-| `STUDIO_ORIGIN` | bare URL | `https://<machine>.<tailnet>.ts.net` | Required. The team app's address as the browser sees it. |
+| `STUDIO_ORIGIN` | bare URL | `https://<machine>.<tailnet>.ts.net` | Required. The team app's address as the browser sees it, with the port if Tailscale Serve uses another than 443. |
 | `STUDIO_PORT` | port | `3100` | Where the team app listens on `127.0.0.1`, for Tailscale Serve. |
 | `HEALTHCHECK_URL` | https URL, or empty | empty | The healthchecks.io check that is told how each backup went. Empty: nobody is told. |
 
