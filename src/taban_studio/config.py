@@ -56,6 +56,12 @@ RETIRED: Final = {
 """Settings that were removed, and what to do instead. Each one still set stops
 the app at startup, so a value someone relies on is never silently ignored."""
 
+REPOSITORY: Final = Path(__file__).resolve().parents[2]
+"""The repository this code runs from: `src/taban_studio/config.py` is two folders down.
+
+Build folders may never be inside it. In an installed copy (a container) it is
+wherever the package is, which holds no `pyproject.toml`, and the check is moot."""
+
 OWNER_PREFIX: Final = "DATABASE_OWNER_"
 """The owner role's settings live in `.env.owner`, read only by `OwnerSettings`."""
 
@@ -158,6 +164,39 @@ class Settings(BaseSettings):
         description="The app role's password. Empty: every route but /health answers 503.",
     )
 
+    build_dir: Path | None = Field(
+        default=None,
+        description=(
+            "Where builds run and their outputs are kept: work/ and outputs/ inside it. "
+            "Never inside the repository. Empty: builds answer 503."
+        ),
+    )
+    build_timeout_seconds: int = Field(
+        default=300, ge=10, le=3600, description="How long one build may run before it is stopped."
+    )
+    build_node_heap_mb: int = Field(
+        default=1024,
+        ge=256,
+        le=8192,
+        description="The largest JavaScript heap the builder's Node may use, in megabytes.",
+    )
+    build_lock_path: Path = Field(
+        # One lock for every API on this machine, whichever checkout it runs from.
+        default_factory=lambda: Path.home() / ".cache/taban-studio/build.lock",
+        description="The lock file that lets one build at a time run on this machine.",
+    )
+    builder_dir: Path = Field(
+        default=REPOSITORY / "web/apps/builder",
+        description="The static site builder's folder, with its node_modules installed.",
+    )
+    media_dir: Path | None = Field(
+        default=None,
+        description=(
+            "Where the files that site files' storage keys name are, until uploads (#34). "
+            "Empty: no media file exists, so a publish build with media is refused."
+        ),
+    )
+
     @classmethod
     def settings_customise_sources(
         cls,
@@ -202,10 +241,26 @@ class Settings(BaseSettings):
             )
         return host
 
-    @field_validator("supabase_url", mode="before")
+    @field_validator("supabase_url", "build_dir", "media_dir", mode="before")
     @classmethod
-    def _empty_url_is_unset(cls, value: object) -> object:
+    def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("build_dir")
+    @classmethod
+    def _builds_outside_the_repository(cls, folder: Path | None) -> Path | None:
+        # Outputs hold client content: never where git could pick them up.
+        if folder is None:
+            return None
+        if not folder.is_absolute():
+            raise ValueError("BUILD_DIR must be an absolute path")
+        inside = folder.resolve().is_relative_to(REPOSITORY)
+        if inside and (REPOSITORY / "pyproject.toml").is_file():
+            raise ValueError(
+                "BUILD_DIR must be outside the repository, such as "
+                "~/.cache/taban-studio/builds/<checkout>"
+            )
+        return folder
 
     @field_validator("supabase_url")
     @classmethod
@@ -270,6 +325,11 @@ class Settings(BaseSettings):
     def database_configured(self) -> bool:
         """Whether the API has a database. If not, every route but /health answers 503."""
         return bool(self.database_password.get_secret_value())
+
+    @property
+    def builds_configured(self) -> bool:
+        """Whether the API may build sites. If not, the build routes answer 503."""
+        return self.build_dir is not None and self.database_configured
 
     @property
     def auth_configured(self) -> bool:

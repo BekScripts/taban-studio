@@ -1721,10 +1721,14 @@ version = "0.1.0"
 source = { editable = "packages/taban-api-clients" }
 dependencies = [
     { name = "httpx2" },
+    { name = "taban-domain" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "httpx2", specifier = ">=2.18.1" }]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2.18.1" },
+    { name = "taban-domain", editable = "packages/taban-domain" },
+]
 
 [[package]]
 name = "taban-data-access"

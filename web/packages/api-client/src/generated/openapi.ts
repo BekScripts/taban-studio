@@ -22,6 +22,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/builds/{build_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read a build
+     * @description Where a build is (queued, running) or how it ended (succeeded, refused, failed), with its reasons, the builder's log, and its output's hash.
+     */
+    get: operations["get_build"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/clients": {
     parameters: {
       query?: never;
@@ -250,6 +270,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/sites/{site_id}/versions/{version_id}/builds": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start a build of a version
+     * @description Records a build of the site's version in publish or preview mode and queues it. Builds run one at a time; read the build until its status is no longer queued or running. A publish build needs an https base_url.
+     */
+    post: operations["start_site_build"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 };
 export type webhooks = Record<string, never>;
 export type components = {
@@ -264,6 +304,11 @@ export type components = {
        * @description The team member who made it; null for a team change from the command line.
        */
       actor_id: string | null;
+      /**
+       * Build Id
+       * @description The build started.
+       */
+      build_id: string | null;
       /**
        * Client Id
        * @description The client changed, or the site's client.
@@ -290,6 +335,7 @@ export type components = {
         | "client.archived"
         | "site.created"
         | "site_version.saved"
+        | "site_version.build_started"
         | "intake.saved"
         | "team.member_added"
         | "team.member_removed";
@@ -311,7 +357,7 @@ export type components = {
       site_id: string | null;
       /**
        * Version Id
-       * @description The site version saved.
+       * @description The site version saved, or the version built.
        */
       version_id: string | null;
     };
@@ -330,6 +376,157 @@ export type components = {
        * @description The entries on this page.
        */
       items: components["schemas"]["ActivityOut"][];
+    };
+    /**
+     * BuildOut
+     * @description A build: what was asked for, where it is, and how it ended.
+     */
+    BuildOut: {
+      /**
+       * Base Url
+       * @description The site's address it was built for.
+       */
+      base_url: string | null;
+      /**
+       * Exit Code
+       * @description The builder's exit code; null if it never ran.
+       */
+      exit_code: number | null;
+      /**
+       * Failure
+       * @description Why it failed, when it did.
+       */
+      failure:
+        | (
+            | "builder_error"
+            | "builder_crashed"
+            | "timed_out"
+            | "interrupted"
+            | "output_error"
+            | "internal"
+          )
+        | null;
+      /**
+       * Finished At
+       * @description When the build ended.
+       */
+      finished_at: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The build's id.
+       */
+      id: string;
+      /**
+       * Log
+       * @description What the builder printed, at most 65,536 characters, its work folder shown as <work>.
+       */
+      log: string;
+      /**
+       * Mode
+       * @description Publish or preview.
+       * @enum {string}
+       */
+      mode: "publish" | "preview";
+      /** @description What it wrote, when it succeeded. */
+      output: components["schemas"]["BuildOutputOut"] | null;
+      /**
+       * Reasons
+       * @description Why it was refused or failed, or each media file it stood in for.
+       */
+      reasons: components["schemas"]["BuildReasonOut"][];
+      /**
+       * Requested At
+       * Format: date-time
+       * @description When it was started.
+       */
+      requested_at: string;
+      /**
+       * Requested By
+       * Format: uuid
+       * @description The team member who started it.
+       */
+      requested_by: string;
+      /**
+       * Site Id
+       * Format: uuid
+       * @description The site.
+       */
+      site_id: string;
+      /**
+       * Started At
+       * @description When the builder started.
+       */
+      started_at: string | null;
+      /**
+       * Status
+       * @description queued or running until it ends; then succeeded, refused or failed.
+       * @enum {string}
+       */
+      status: "queued" | "running" | "succeeded" | "refused" | "failed";
+      /**
+       * Version Id
+       * Format: uuid
+       * @description The version built.
+       */
+      version_id: string;
+      /**
+       * Year
+       * @description The footer's copyright year it was built with.
+       */
+      year: number;
+    };
+    /**
+     * BuildOutputOut
+     * @description What a succeeded build wrote.
+     */
+    BuildOutputOut: {
+      /**
+       * Bytes
+       * @description Their total size.
+       */
+      bytes: number;
+      /**
+       * File Count
+       * @description How many files.
+       */
+      file_count: number;
+      /**
+       * Hash
+       * @description The SHA-256 of the output's sorted list of paths and file hashes: two builds with the same hash wrote byte-identical files.
+       */
+      hash: string;
+      /**
+       * Kept
+       * @description Whether the output folder is still kept.
+       */
+      kept: boolean;
+    };
+    /**
+     * BuildReasonOut
+     * @description Why a build was refused or failed, or a media file it stood in for.
+     */
+    BuildReasonOut: {
+      /**
+       * Code
+       * @description What kind of reason: placeholder, media.missing, media.invalid, media.unsafe_key, media.stand_in, site_file.invalid, interrupted, internal…
+       */
+      code: string;
+      /**
+       * Location
+       * @description Where in the site file, such as business.service_areas[2].
+       */
+      location: string | null;
+      /**
+       * Media
+       * @description The media id it is about.
+       */
+      media: string | null;
+      /**
+       * Message
+       * @description What happened, for a person.
+       */
+      message: string;
     };
     /**
      * ClientDetail
@@ -525,7 +722,11 @@ export type components = {
       | "site.not_found"
       | "site_version.not_found"
       | "site_version.conflict"
+      | "site_version.unreadable"
       | "site_file.invalid"
+      | "build.not_found"
+      | "build.busy"
+      | "build.unavailable"
       | "intake.conflict"
       | "internal";
     /**
@@ -1011,6 +1212,23 @@ export type components = {
       user_id: string;
     };
     /**
+     * NewBuildIn
+     * @description A build to start.
+     */
+    NewBuildIn: {
+      /**
+       * Base Url
+       * @description The site's address, such as https://example.com. Needed to publish, and then https with a host and no credentials, query or fragment. Optional in a preview.
+       */
+      base_url?: string | null;
+      /**
+       * Mode
+       * @description publish refuses a placeholder or a missing media file; preview shows each placeholder as a badge, draws a stand-in for each missing media file, and tells search engines to stay out.
+       * @enum {string}
+       */
+      mode: "publish" | "preview";
+    };
+    /**
      * NewClientIn
      * @description A client as the team enters it.
      */
@@ -1456,6 +1674,82 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HealthStatus"];
+        };
+      };
+    };
+  };
+  get_build: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        build_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BuildOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
         };
       };
     };
@@ -2405,6 +2699,87 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SiteVersionOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  start_site_build: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        version_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewBuildIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BuildOut"];
         };
       };
       /** @description Unauthorized */

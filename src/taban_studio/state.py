@@ -15,7 +15,7 @@ from fastapi import Request  # noqa: TC002 — FastAPI reads the getters' annota
 
 if TYPE_CHECKING:
     from taban_domain import TeamDirectory
-    from taban_services import ClientService, IntakeService, SiteService
+    from taban_services import BuildService, ClientService, IntakeService, SiteService
     from taban_studio.auth.tokens import TokenVerifier
 
 
@@ -30,6 +30,9 @@ class AppState:
         clients: What the team does with clients.
         sites: What the team does with sites and their versions.
         intakes: What the team does with clients' intakes.
+        builds: Builds of saved site versions; None when this API may not
+            build (no `BUILD_DIR`, no database, or no Node), in which case
+            the build routes answer 503.
     """
 
     verifier: TokenVerifier | None
@@ -37,6 +40,7 @@ class AppState:
     clients: ClientService
     sites: SiteService
     intakes: IntakeService
+    builds: BuildService | None = None
 
 
 def app_state(request: Request) -> AppState:
@@ -70,3 +74,8 @@ def site_service(request: Request) -> SiteService:
 def intake_service(request: Request) -> IntakeService:
     """Return the intake service, for a route's `Depends`."""
     return app_state(request).intakes
+
+
+def build_service(request: Request) -> BuildService | None:
+    """Return the build service, or None if this API may not build, for a route's `Depends`."""
+    return app_state(request).builds

@@ -156,7 +156,7 @@ has the issue, so a second one stops.
 
    It refuses while the pull request is not merged, or if anything in the
    folder was not committed and merged. It also deletes that worktree's `.env`
-   files and its `make db` data. The local branch stays.
+   files, its `make db` data and its builds. The local branch stays.
 
 ## If it didn't work
 

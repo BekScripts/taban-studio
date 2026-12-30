@@ -17,7 +17,7 @@ import { BuildError } from "./errors.ts";
 import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";
 import { prepareFonts } from "./fonts.ts";
 import { prepareMedia, recordMedia, resolvers } from "./media.ts";
-import type { OutputFile } from "./media.ts";
+import type { OutputFile, StandIn } from "./media.ts";
 import { isEmptyOrAbsent, writeOutput } from "./output.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
 import { validateWithPython } from "./validate.ts";
@@ -41,6 +41,11 @@ export interface BuildOptions {
   readonly year?: number;
   /** Replace a non-empty output folder, once the new one is complete. */
   readonly clean?: boolean;
+  /**
+   * In a preview build, draw a stand-in for each media file that is not in
+   * the media folder, instead of stopping. Refused in a publish build.
+   */
+  readonly standIns?: boolean;
   /** How the site file is validated. Defaults to Python's parser. */
   readonly validate?: SiteFileValidator;
 }
@@ -50,6 +55,8 @@ export interface BuildResult {
   readonly outDir: string;
   /** Every file written, as a path inside the output folder, sorted. */
   readonly files: readonly string[];
+  /** Each media file drawn as a stand-in, in order of first use. */
+  readonly standIns: readonly StandIn[];
 }
 
 /** The base URL without a trailing slash, or null when none was given. */
@@ -61,6 +68,7 @@ function checkBaseUrl(
     if (mode === "publish") {
       throw new BuildError(
         "A publish build needs --base-url (the site's address, for sitemap.xml). Use --preview to build without one.",
+        { code: "arguments" },
       );
     }
     return null;
@@ -69,7 +77,10 @@ function checkBaseUrl(
   try {
     url = new URL(baseUrl);
   } catch {
-    throw new BuildError(`--base-url ${JSON.stringify(baseUrl)} is not a URL.`);
+    throw new BuildError(
+      `--base-url ${JSON.stringify(baseUrl)} is not a URL.`,
+      { code: "arguments" },
+    );
   }
   if (
     !["http:", "https:"].includes(url.protocol) ||
@@ -78,6 +89,7 @@ function checkBaseUrl(
   ) {
     throw new BuildError(
       `--base-url ${JSON.stringify(baseUrl)} must be an http or https address with no query or fragment.`,
+      { code: "arguments" },
     );
   }
   return url.href.replace(/\/+$/, "");
@@ -117,14 +129,23 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
   const outDir = resolve(options.outDir);
   const baseUrl = checkBaseUrl(mode, options.baseUrl);
   const year = options.year ?? new Date().getFullYear();
+  const standIns = options.standIns ?? false;
+  if (standIns && mode !== "preview") {
+    throw new BuildError(
+      "Stand-ins are for preview builds only: a published site never shows one.",
+      { code: "arguments" },
+    );
+  }
   if (!Number.isInteger(year) || year < 1000 || year > 9999) {
     throw new BuildError(
       `--year ${String(options.year)} is not a four-digit year.`,
+      { code: "arguments" },
     );
   }
   if (!options.clean && !(await isEmptyOrAbsent(outDir))) {
     throw new BuildError(
       `The output folder ${outDir} is not empty. Choose another folder, or pass --clean to replace it.`,
+      { code: "arguments" },
     );
   }
 
@@ -133,6 +154,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
   );
 
   let files: OutputFile[];
+  let prepared: Awaited<ReturnType<typeof prepareMedia>>;
   try {
     // First pass: which media do the pages draw? In a publish build this is
     // also where a placeholder stops the build, before any image work.
@@ -141,10 +163,11 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
 
     const fonts = await prepareFonts(themeFontFiles(site.theme.id));
 
-    const prepared = await prepareMedia(
+    prepared = await prepareMedia(
       site,
       resolve(options.mediaDir),
       recorder.used(),
+      { standIns },
     );
     const pages = await renderAll(site, {
       mode,
@@ -175,6 +198,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     if (error instanceof UnpublishablePlaceholderError) {
       throw new BuildError(
         `${error.message}. Fill it in, or pass --preview to build with placeholders shown.`,
+        { code: "placeholder", location: error.location },
       );
     }
     throw error;
@@ -182,5 +206,9 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
   await writeOutput(outDir, files);
-  return { outDir, files: files.map((file) => file.path) };
+  return {
+    outDir,
+    files: files.map((file) => file.path),
+    standIns: prepared.standIns,
+  };
 }

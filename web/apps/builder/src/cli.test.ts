@@ -1,6 +1,52 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { main } from "./cli.ts";
+import type { BuildReport } from "./report.ts";
+
+// The report tests run whole builds, Python validation included.
+vi.setConfig({ testTimeout: 60_000 });
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const FULL = join(root, "contracts/examples/valid/full.json");
+const MINIMAL = join(root, "contracts/examples/valid/minimal.json");
+
+let work: string;
+let count = 0;
+
+/** Fresh paths for one run: an empty media folder, an output, a report. */
+function paths(): { media: string; out: string; report: string } {
+  count += 1;
+  return {
+    media: work,
+    out: join(work, `out-${String(count)}`),
+    report: join(work, `report-${String(count)}.json`),
+  };
+}
+
+async function readReport(path: string): Promise<BuildReport> {
+  return JSON.parse(await readFile(path, "utf8")) as BuildReport;
+}
+
+beforeAll(async () => {
+  work = await mkdtemp(join(tmpdir(), "taban-builder-cli-"));
+});
+
+afterAll(async () => {
+  await rm(work, { recursive: true, force: true });
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -54,5 +100,136 @@ describe("the command line", () => {
 
     expect(await main(["--help"])).toBe(0);
     expect(log.mock.calls[0]?.[0]).toContain("--base-url <address>");
+  });
+});
+
+describe("the build report", () => {
+  it("lists every file written, with its size, for a finished build", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+
+    const code = await main([
+      ...["--site", MINIMAL, "--media", media, "--out", out],
+      ...["--preview", "--year", "2026", "--report", report],
+    ]);
+
+    expect(code).toBe(0);
+    const content = await readReport(report);
+    expect(content.outcome).toBe("built");
+    expect(content.reasons).toEqual([]);
+    expect(content.stand_ins).toEqual([]);
+    const written = content.files.map((file) => file.path);
+    expect(written).toContain("index.html");
+    expect(written).toEqual([...written].sort());
+    for (const file of content.files) {
+      expect(file.bytes).toBeGreaterThan(0);
+    }
+  });
+
+  it("refuses a placeholder in a publish build, naming where it is", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+
+    const code = await main([
+      ...["--site", FULL, "--media", media, "--out", out],
+      ...["--base-url", "https://fictional-falls.example", "--report", report],
+    ]);
+
+    expect(code).toBe(1);
+    expect(await readReport(report)).toEqual({
+      outcome: "refused",
+      reasons: [
+        {
+          code: "placeholder",
+          location: "business.service_areas[2]",
+          message:
+            "Cannot publish: business.service_areas[2] is a placeholder (Owner to confirm the third service area). Fill it in, or pass --preview to build with placeholders shown.",
+        },
+      ],
+      stand_ins: [],
+      files: [],
+    });
+  });
+
+  it("refuses a preview build whose media is missing, naming each file", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+
+    const code = await main([
+      ...["--site", FULL, "--media", media, "--out", out],
+      ...["--preview", "--report", report],
+    ]);
+
+    expect(code).toBe(1);
+    const content = await readReport(report);
+    expect(content.outcome).toBe("refused");
+    expect(new Set(content.reasons.map((reason) => reason.code))).toEqual(
+      new Set(["media.missing"]),
+    );
+  });
+
+  it("lists the stand-ins of a preview build with --stand-ins", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+
+    const code = await main([
+      ...["--site", FULL, "--media", media, "--out", out],
+      ...["--preview", "--stand-ins", "--year", "2026", "--report", report],
+    ]);
+
+    expect(code).toBe(0);
+    const content = await readReport(report);
+    expect(content.outcome).toBe("built");
+    expect(content.stand_ins).toContainEqual({
+      media: "van-photo",
+      storage_key: "examples/fictional-falls/van.jpg",
+    });
+  });
+
+  it("calls stand-ins without --preview invalid", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+
+    const code = await main([
+      ...["--site", FULL, "--media", media, "--out", out],
+      ...["--base-url", "https://fictional-falls.example", "--stand-ins"],
+      ...["--report", report],
+    ]);
+
+    expect(code).toBe(1);
+    expect(await readReport(report)).toMatchObject({
+      outcome: "invalid",
+      reasons: [{ code: "arguments" }],
+    });
+  });
+
+  it("is written when a needed option is missing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { report } = paths();
+
+    expect(await main(["--site", FULL, "--report", report])).toBe(2);
+    expect(await readReport(report)).toMatchObject({
+      outcome: "invalid",
+      reasons: [{ code: "arguments" }],
+    });
+  });
+
+  it("calls an invalid site file invalid, with the parser's message", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+    const invalid = join(root, "contracts/examples/invalid/unknown-field.json");
+
+    const code = await main([
+      ...["--site", invalid, "--media", media, "--out", out],
+      ...["--preview", "--report", report],
+    ]);
+
+    expect(code).toBe(1);
+    const content = await readReport(report);
+    expect(content.outcome).toBe("invalid");
+    expect(content.reasons).toEqual([
+      expect.objectContaining({ code: "site_file.invalid" }),
+    ]);
+    expect(content.reasons[0]?.message).toMatch(/^The site file is invalid:/);
   });
 });

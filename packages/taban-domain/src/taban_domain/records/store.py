@@ -11,6 +11,7 @@ Every repository method is async. None of them caches anything.
 from collections.abc import Collection, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from pydantic import JsonValue
 
 from taban_domain.records.activity import ActivityEntry, NewActivity
 from taban_domain.records.assets import AssetRecord, NewAsset
+from taban_domain.records.builds import Build, BuildRecord, BuildResult, NewBuild, NewBuildResult
 from taban_domain.records.clients import Client, ClientStatus, NewClient
 from taban_domain.records.intake import StoredIntakeVersion
 from taban_domain.records.sites import Site, SiteVersionSummary, StoredSiteVersion
@@ -91,6 +93,14 @@ class StorageKeyTakenError(StoreError):
 
 class UnreadableSiteVersionError(StoreError):
     """A stored site file could not be read: a migration bug, never the caller's fault."""
+
+
+class BuildNotFoundError(StoreError):
+    """There is no build with that id."""
+
+
+class BuildAlreadyFinishedError(StoreError):
+    """The build already has a result: a build ends once."""
 
 
 class ClientRepository(Protocol):
@@ -204,6 +214,39 @@ class AssetRepository(Protocol):
         ...
 
 
+class BuildRepository(Protocol):
+    """Builds and their results. Both are added, never changed."""
+
+    async def add(self, build: NewBuild) -> Build:
+        """Store a build request and return it."""
+        ...
+
+    async def finish(self, result: NewBuildResult) -> BuildResult:
+        """Store how a build ended and return it.
+
+        Raises:
+            BuildNotFoundError: There is no such build.
+            BuildAlreadyFinishedError: The build already has a result.
+        """
+        ...
+
+    async def get(self, build_id: UUID) -> BuildRecord | None:
+        """Return the build with its result, if it has one yet, or None."""
+        ...
+
+    async def unfinished(self) -> list[Build]:
+        """Return every build with no result yet, oldest first."""
+        ...
+
+    async def latest_succeeded(self, *, per_site_and_mode: int) -> frozenset[UUID]:
+        """Return the ids of each site's newest succeeded builds, up to this many per mode."""
+        ...
+
+    async def succeeded_since(self, since: datetime) -> frozenset[UUID]:
+        """Return the ids of the builds that succeeded at or after `since`."""
+        ...
+
+
 class ActivityLog(Protocol):
     """The activity log. Entries are added, never changed."""
 
@@ -253,6 +296,11 @@ class Transaction(Protocol):
     @property
     def assets(self) -> AssetRepository:
         """Asset records."""
+        ...
+
+    @property
+    def builds(self) -> BuildRepository:
+        """Builds and their results."""
         ...
 
     @property

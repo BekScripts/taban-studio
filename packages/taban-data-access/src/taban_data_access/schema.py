@@ -195,6 +195,59 @@ assets = Table(
     ),
 )
 
+builds = Table(
+    "builds",
+    metadata,
+    _id(),
+    Column("site_id", UUID(as_uuid=True), nullable=False),
+    Column("version_id", UUID(as_uuid=True), nullable=False),
+    Column("mode", Text, nullable=False),
+    Column("base_url", Text),
+    Column("year", Integer, nullable=False),
+    Column("requested_by", ForeignKey("team_members.user_id"), nullable=False),
+    _time("requested_at"),
+    ForeignKeyConstraint(["site_id", "version_id"], ["site_versions.site_id", "site_versions.id"]),
+    # The activity log names a build with its version; this is what its key points at.
+    UniqueConstraint("version_id", "id"),
+    CheckConstraint("mode IN ('publish', 'preview')", name="mode"),
+    # A published site is only ever served over https. The full rule (a host,
+    # no credentials, query or fragment) is taban_domain's base_url_problem.
+    CheckConstraint(
+        "mode = 'preview' OR coalesce(base_url LIKE 'https://%', false)", name="publish_base_url"
+    ),
+    _length("base_url", 1, 2000),
+    CheckConstraint("year BETWEEN 2000 AND 9999", name="year"),
+)
+Index("ix_builds_site_id_requested_at", builds.c.site_id, builds.c.requested_at.desc())
+
+build_results = Table(
+    "build_results",
+    metadata,
+    Column("build_id", ForeignKey("builds.id"), primary_key=True),
+    Column("outcome", Text, nullable=False),
+    Column("failure", Text),
+    Column("reasons", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    Column("log", Text, nullable=False, server_default=text("''")),
+    Column("exit_code", Integer),
+    Column("started_at", DateTime(timezone=True)),
+    _time("finished_at"),
+    Column("output_hash", Text),
+    Column("file_count", Integer),
+    Column("output_bytes", BigInteger),
+    CheckConstraint("outcome IN ('succeeded', 'refused', 'failed')", name="outcome"),
+    CheckConstraint("(outcome = 'failed') = (failure IS NOT NULL)", name="failure"),
+    CheckConstraint("jsonb_typeof(reasons) = 'array'", name="reasons"),
+    CheckConstraint("char_length(log) <= 65536", name="log_length"),
+    CheckConstraint("(outcome = 'succeeded') = (output_hash IS NOT NULL)", name="output"),
+    CheckConstraint("coalesce(output_hash ~ '^[0-9a-f]{64}$', true)", name="output_hash"),
+    CheckConstraint(
+        "(file_count IS NULL) = (output_hash IS NULL) "
+        "AND (output_bytes IS NULL) = (output_hash IS NULL) "
+        "AND coalesce(file_count > 0 AND output_bytes >= 0, true)",
+        name="output_size",
+    ),
+)
+
 activity = Table(
     "activity",
     metadata,
@@ -207,23 +260,26 @@ activity = Table(
     Column("version_id", UUID(as_uuid=True)),
     Column("intake_version_id", UUID(as_uuid=True)),
     Column("member_id", ForeignKey("team_members.user_id")),
+    Column("build_id", UUID(as_uuid=True)),
     ForeignKeyConstraint(["site_id", "client_id"], ["sites.id", "sites.client_id"]),
     ForeignKeyConstraint(["site_id", "version_id"], ["site_versions.site_id", "site_versions.id"]),
     ForeignKeyConstraint(
         ["client_id", "intake_version_id"], ["intake_versions.client_id", "intake_versions.id"]
     ),
+    ForeignKeyConstraint(["version_id", "build_id"], ["builds.version_id", "builds.id"]),
     CheckConstraint(
-        "num_nonnulls(client_id, site_id, version_id, intake_version_id, member_id) >= 1",
+        "num_nonnulls(client_id, site_id, version_id, intake_version_id, member_id, build_id) >= 1",
         name="subject",
     ),
     CheckConstraint("actor_id IS NOT NULL OR kind LIKE 'team.%'", name="actor"),
     # The composite keys above are MATCH SIMPLE: one NULL column skips the
     # whole check. These make sure a site always comes with its client, and a
-    # version with its site, and an intake version with its client, so every
-    # key is always checked.
+    # version with its site, an intake version with its client, and a build
+    # with its version, so every key is always checked.
     CheckConstraint("site_id IS NULL OR client_id IS NOT NULL", name="site_has_client"),
     CheckConstraint("version_id IS NULL OR site_id IS NOT NULL", name="version_has_site"),
     CheckConstraint("intake_version_id IS NULL OR client_id IS NOT NULL", name="intake_has_client"),
+    CheckConstraint("build_id IS NULL OR version_id IS NOT NULL", name="build_has_version"),
 )
 Index(
     "ix_activity_client_id_occurred_at",
@@ -232,7 +288,7 @@ Index(
     activity.c.id.desc(),
 )
 
-APPEND_ONLY: Final = ("site_versions", "intake_versions", "activity")
+APPEND_ONLY: Final = ("site_versions", "intake_versions", "activity", "builds", "build_results")
 """Tables whose rows are never changed or deleted: the app role may only read
 and add to them, and triggers refuse anyone else."""
 
@@ -244,6 +300,8 @@ APP_PRIVILEGES: Final = {
     "intake_versions": frozenset({"SELECT", "INSERT"}),
     "assets": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "activity": frozenset({"SELECT", "INSERT"}),
+    "builds": frozenset({"SELECT", "INSERT"}),
+    "build_results": frozenset({"SELECT", "INSERT"}),
     "alembic_version": frozenset({"SELECT"}),
 }
 """Exactly what the API's role may do on each table. No DELETE or TRUNCATE anywhere."""
