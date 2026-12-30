@@ -450,3 +450,43 @@ def test_the_owners_settings_come_from_env_owner_only() -> None:
 def test_the_owners_password_is_required() -> None:
     with pytest.raises(ValueError, match="password"):
         OwnerSettings()  # type: ignore[call-arg]  # nothing to read
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.unit
+def test_builds_are_off_until_a_build_folder_and_a_database_are_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert Settings().builds_configured is False
+    monkeypatch.setenv("BUILD_DIR", "")
+    assert Settings().build_dir is None
+    monkeypatch.delenv("BUILD_DIR")
+    assert Settings(build_dir=Path("/var/taban/builds")).builds_configured is False
+
+    monkeypatch.setenv("DATABASE_PASSWORD", "app-role-password-for-the-test")
+
+    assert Settings(build_dir=Path("/var/taban/builds")).builds_configured is True
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("folder", "message"),
+    [
+        (ROOT / ".local/builds", "outside the repository"),
+        (ROOT, "outside the repository"),
+        (Path("builds"), "absolute path"),
+    ],
+)
+def test_build_folder_inside_the_repository_or_relative_is_refused(
+    folder: Path, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        Settings(build_dir=folder)
+
+
+@pytest.mark.unit
+def test_build_lock_is_shared_by_every_checkout_on_the_machine() -> None:
+    assert Settings().build_lock_path == Path.home() / ".cache/taban-studio/build.lock"
+    assert Settings().builder_dir == ROOT / "web/apps/builder"

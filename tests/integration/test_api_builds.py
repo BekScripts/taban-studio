@@ -1,0 +1,327 @@
+"""The build routes, through HTTP, into PostgreSQL and the build queue.
+
+The builder is a stand-in, so a build ends at once and the way the test says.
+The real builder runs in the service tests.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from itertools import pairwise
+from typing import TYPE_CHECKING, Any
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api_kit import app_settings, database_app, example, seed_team
+from auth_kit import MEMBER_ID, FakeKeySource, Issuer, bearer
+from taban_data_access import PostgresStore, create_database_engine
+from taban_domain import BuilderResult
+from taban_services import QUEUE_LIMIT
+from taban_studio.app import create_app
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
+
+    import httpx2
+    from fastapi import FastAPI
+
+    from postgres_fixtures import Database
+    from taban_domain import BuilderRun
+
+pytestmark = pytest.mark.integration
+
+ISSUER = Issuer()
+AUTH = bearer(ISSUER.token())
+BASE_URL = "https://fernbrook-gutters.example"
+Body = dict[str, Any]
+
+
+@dataclass
+class StandInBuilder:
+    """Writes one page, unless told to wait; notes when each build ran."""
+
+    gate: threading.Event | None = None
+    intervals: list[tuple[float, float]] = field(default_factory=list)
+
+    async def build(self, run: BuilderRun) -> BuilderResult:
+        started = time.monotonic()
+        while self.gate is not None and not self.gate.is_set():
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.02)
+        run.out_dir.mkdir()
+        (run.out_dir / "index.html").write_text("<h1>Fernbrook Gutters</h1>\n")
+        self.intervals.append((started, time.monotonic()))
+        return BuilderResult(
+            status="built",
+            reasons=(),
+            stand_ins=(),
+            exit_code=0,
+            log="out build-site: wrote 1 files to <work>/out\n",
+            started_at=datetime.now(UTC),
+        )
+
+
+def builds_app(
+    database: Database, tmp_path: Path, builder: StandInBuilder | None = None
+) -> FastAPI:
+    """The API with builds set up, on this test's folders, with a stand-in builder."""
+    settings = app_settings(
+        database.app, build_dir=tmp_path / "builds", build_lock_path=tmp_path / "build.lock"
+    )
+    return create_app(
+        settings,
+        jwks=FakeKeySource(ISSUER.key_set()),
+        builder=builder if builder is not None else StandInBuilder(),
+    )
+
+
+@pytest.fixture
+def builder() -> StandInBuilder:
+    return StandInBuilder()
+
+
+@pytest.fixture
+def api(database: Database, tmp_path: Path, builder: StandInBuilder) -> Iterator[TestClient]:
+    seed_team(database.app)
+    with TestClient(builds_app(database, tmp_path, builder)) as client:
+        yield client
+
+
+@dataclass(frozen=True)
+class Ids:
+    client: str
+    site: str
+    version: str
+
+
+def _site_with(api: TestClient, name: str) -> Ids:
+    client = api.post(
+        "/v1/clients", headers=AUTH, json={"name": "Fernbrook Gutters", "business_kind": "trade"}
+    ).json()["id"]
+    site = api.post(f"/v1/clients/{client}/sites", headers=AUTH, json={"name": "Main"}).json()
+    version = api.post(
+        f"/v1/sites/{site['id']}/versions",
+        headers=AUTH,
+        json={"base_version_id": None, "site_file": example(name)},
+    ).json()["id"]
+    return Ids(client=client, site=site["id"], version=version)
+
+
+@pytest.fixture
+def minimal(api: TestClient) -> Ids:
+    return _site_with(api, "minimal")
+
+
+def start(api: TestClient, ids: Ids, body: Body) -> httpx2.Response:
+    return api.post(f"/v1/sites/{ids.site}/versions/{ids.version}/builds", headers=AUTH, json=body)
+
+
+def finished(api: TestClient, build_id: str) -> Body:
+    """Read the build until it has ended."""
+    for _ in range(500):
+        body: Body = api.get(f"/v1/builds/{build_id}", headers=AUTH).json()
+        if body["status"] not in ("queued", "running"):
+            return body
+        time.sleep(0.01)
+    raise AssertionError(f"build {build_id} did not end")
+
+
+def problem(response: httpx2.Response, status: int, code: str) -> Body:
+    assert response.status_code == status, response.text
+    assert response.headers["content-type"] == "application/problem+json"
+    body: Body = response.json()
+    assert body["code"] == code
+    return body
+
+
+def test_a_publish_build_is_accepted_and_then_succeeds_with_its_output(
+    api: TestClient, minimal: Ids
+) -> None:
+    response = start(api, minimal, {"mode": "publish", "base_url": BASE_URL})
+
+    assert response.status_code == 202, response.text
+    accepted = response.json()
+    assert response.headers["location"] == f"/v1/builds/{accepted['id']}"
+    assert (accepted["status"], accepted["mode"], accepted["base_url"]) == (
+        "queued",
+        "publish",
+        BASE_URL,
+    )
+    assert accepted["year"] == datetime.now(UTC).year
+    done = finished(api, accepted["id"])
+    assert (done["status"], done["failure"], done["reasons"], done["exit_code"]) == (
+        "succeeded",
+        None,
+        [],
+        0,
+    )
+    assert done["log"] == "out build-site: wrote 1 files to <work>/out\n"
+    assert done["output"]["kept"] is True
+    assert len(done["output"]["hash"]) == 64
+    assert done["output"]["file_count"] == 1
+
+
+def test_a_build_writes_one_activity_entry_naming_it(api: TestClient, minimal: Ids) -> None:
+    build_id = start(api, minimal, {"mode": "preview"}).json()["id"]
+
+    entries = api.get(f"/v1/clients/{minimal.client}/activity", headers=AUTH).json()["items"]
+
+    assert (entries[0]["kind"], entries[0]["build_id"], entries[0]["version_id"]) == (
+        "site_version.build_started",
+        build_id,
+        minimal.version,
+    )
+
+
+def test_a_publish_build_with_placeholders_is_refused_with_every_one(api: TestClient) -> None:
+    ids = _site_with(api, "full")
+
+    build_id = start(api, ids, {"mode": "publish", "base_url": BASE_URL}).json()["id"]
+
+    done = finished(api, build_id)
+    assert (done["status"], done["output"], done["started_at"]) == ("refused", None, None)
+    locations = [reason["location"] for reason in done["reasons"]]
+    assert "business.service_areas[2]" in locations
+    assert {reason["code"] for reason in done["reasons"]} == {"placeholder"}
+
+
+def test_a_preview_of_the_same_version_builds(api: TestClient) -> None:
+    ids = _site_with(api, "full")
+
+    build_id = start(api, ids, {"mode": "preview"}).json()["id"]
+
+    assert finished(api, build_id)["status"] == "succeeded"
+
+
+@pytest.mark.parametrize(
+    ("body", "location"),
+    [
+        ({"mode": "publish"}, "body"),
+        ({"mode": "publish", "base_url": "http://fernbrook-gutters.example"}, "body"),
+        ({"mode": "publish", "base_url": f"{BASE_URL}/?page=1"}, "body"),
+        ({"mode": "publish", "base_url": "https://user:secret@fernbrook.example"}, "body"),
+        ({"mode": "draft"}, "body.mode"),
+        ({"mode": "preview", "base_url": ""}, "body.base_url"),
+        ({"mode": "preview", "extra": True}, "body.extra"),
+    ],
+)
+def test_a_build_request_that_breaks_a_rule_is_invalid(
+    api: TestClient, minimal: Ids, body: Body, location: str
+) -> None:
+    refused = problem(start(api, minimal, body), 422, "request.invalid")
+
+    assert [error["location"] for error in refused["errors"]] == [location]
+    assert "secret" not in str(refused)
+
+
+def test_an_unknown_site_or_version_is_not_found(api: TestClient, minimal: Ids) -> None:
+    other = _site_with(api, "minimal")
+
+    problem(
+        start(api, Ids(minimal.client, str(uuid4()), minimal.version), {"mode": "preview"}),
+        404,
+        "site.not_found",
+    )
+    problem(
+        start(api, Ids(minimal.client, minimal.site, other.version), {"mode": "preview"}),
+        404,
+        "site_version.not_found",
+    )
+
+
+def test_an_unknown_build_is_not_found(api: TestClient) -> None:
+    problem(api.get(f"/v1/builds/{uuid4()}", headers=AUTH), 404, "build.not_found")
+
+
+def test_an_unreadable_version_is_named_and_never_queued(
+    api: TestClient, minimal: Ids, database: Database
+) -> None:
+    async def store_unreadable() -> str:
+        engine = create_database_engine(database.app)
+        try:
+            async with PostgresStore(engine).transaction() as tx:
+                stored = await tx.versions.add(
+                    UUID(minimal.site),
+                    number=99,
+                    site_file={"schema_version": 2},
+                    schema_version=2,
+                    note=None,
+                    saved_by=MEMBER_ID,
+                )
+            return str(stored.id)
+        finally:
+            await engine.dispose()
+
+    unreadable = asyncio.run(store_unreadable())
+    ids = Ids(minimal.client, minimal.site, unreadable)
+
+    problem(start(api, ids, {"mode": "preview"}), 500, "site_version.unreadable")
+    problem(
+        api.get(f"/v1/sites/{ids.site}/versions/{unreadable}", headers=AUTH),
+        500,
+        "site_version.unreadable",
+    )
+
+
+def test_builds_are_unavailable_without_a_build_folder(database: Database, minimal: Ids) -> None:
+    with TestClient(database_app(database.app, ISSUER)) as plain:
+        refused = problem(start(plain, minimal, {"mode": "preview"}), 503, "build.unavailable")
+        problem(plain.get(f"/v1/builds/{uuid4()}", headers=AUTH), 503, "build.unavailable")
+
+    assert "BUILD_DIR" not in refused["detail"]
+
+
+def test_a_full_queue_answers_busy_with_retry_after(
+    database: Database, tmp_path: Path, minimal: Ids
+) -> None:
+    gate = threading.Event()
+    with TestClient(builds_app(database, tmp_path, StandInBuilder(gate=gate))) as api:
+        first = start(api, minimal, {"mode": "preview"}).json()["id"]
+        while api.get(f"/v1/builds/{first}", headers=AUTH).json()["status"] != "running":
+            time.sleep(0.01)
+        for _ in range(QUEUE_LIMIT):
+            assert start(api, minimal, {"mode": "preview"}).status_code == 202
+
+        busy = start(api, minimal, {"mode": "preview"})
+
+        problem(busy, 503, "build.busy")
+        assert busy.headers["retry-after"] == "30"
+        gate.set()
+
+
+def test_concurrent_requests_are_all_built_one_at_a_time(
+    api: TestClient, minimal: Ids, builder: StandInBuilder
+) -> None:
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        responses = list(pool.map(lambda _: start(api, minimal, {"mode": "preview"}), range(4)))
+
+    assert [response.status_code for response in responses] == [202] * 4
+    results = [finished(api, response.json()["id"]) for response in responses]
+    assert {result["status"] for result in results} == {"succeeded"}
+    assert len({result["output"]["hash"] for result in results}) == 1
+    intervals = sorted(builder.intervals)
+    assert all(end <= begin for (_, end), (begin, _) in pairwise(intervals))
+
+
+def test_a_build_unfinished_at_shutdown_is_interrupted_at_the_next_start(
+    database: Database, tmp_path: Path, minimal: Ids
+) -> None:
+    gate = threading.Event()
+    with TestClient(builds_app(database, tmp_path, StandInBuilder(gate=gate))) as first:
+        build_id = start(first, minimal, {"mode": "preview"}).json()["id"]
+        while first.get(f"/v1/builds/{build_id}", headers=AUTH).json()["status"] != "running":
+            time.sleep(0.01)
+
+    with TestClient(builds_app(database, tmp_path)) as again:
+        done = again.get(f"/v1/builds/{build_id}", headers=AUTH).json()
+
+    assert (done["status"], done["failure"]) == ("failed", "interrupted")
+    assert not (tmp_path / "builds/work" / build_id).exists()

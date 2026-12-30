@@ -20,8 +20,12 @@ other route is reachable without a token.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import shutil
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from http import HTTPStatus
+from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import httpx2
@@ -29,9 +33,12 @@ import structlog
 from fastapi import APIRouter, FastAPI, Security
 from fastapi.openapi.utils import get_openapi
 
-from taban_api_clients import AuthServiceUnavailableError, SupabaseAuthClient
+from taban_api_clients import AuthServiceUnavailableError, NodeSiteBuilder, SupabaseAuthClient
 from taban_data_access import (
     DatabaseConfig,
+    FileBuildLock,
+    LocalBuildOutputs,
+    LocalMediaFiles,
     PostgresStore,
     PostgresTeamDirectory,
     app_role_problems,
@@ -40,9 +47,11 @@ from taban_data_access import (
     upgrade_to_head,
 )
 from taban_domain import StoreUnavailableError
-from taban_services import ClientService, IntakeService, SiteService, TeamService
+from taban_services import BuildService, ClientService, IntakeService, SiteService, TeamService
 from taban_studio import __version__, health, me
 from taban_studio.auth import KeySourceError, KeyStore, TokenVerifier, current_member
+from taban_studio.builds import routes as builds_routes
+from taban_studio.builds.worker import prune_outputs, run_builds
 from taban_studio.clients import routes as clients
 from taban_studio.config import Settings, get_settings
 from taban_studio.errors import PROBLEM_MEDIA_TYPE, install_error_handlers, problem_responses
@@ -59,7 +68,7 @@ if TYPE_CHECKING:
     from fastapi.routing import APIRoute
     from sqlalchemy.ext.asyncio import AsyncEngine
 
-    from taban_domain import Store, TeamDirectory, TeamRole, Transaction
+    from taban_domain import SiteBuilder, Store, TeamDirectory, TeamRole, Transaction
     from taban_studio.auth import JwksSource
     from taban_studio.config import OwnerSettings
 
@@ -132,12 +141,32 @@ async def check_database(engine: AsyncEngine) -> None:
         )
 
 
+def node_site_builder(settings: Settings) -> NodeSiteBuilder | None:
+    """The static site builder as this machine can run it, or None without Node or uv.
+
+    The builder sees only the folders Node and uv are in: nothing else from
+    this process's environment.
+    """
+    node, uv = shutil.which("node"), shutil.which("uv")
+    if node is None or uv is None:
+        return None
+    return NodeSiteBuilder(
+        builder_dir=settings.builder_dir,
+        node=Path(node),
+        search_path=sorted({Path(node).parent, Path(uv).parent}),
+        home=Path.home(),
+        timeout_seconds=settings.build_timeout_seconds,
+        heap_mb=settings.build_node_heap_mb,
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     jwks: JwksSource | None = None,
     team: TeamDirectory | None = None,
     store: Store | None = None,
+    builder: SiteBuilder | None = None,
 ) -> FastAPI:
     """Build the Taban Studio API.
 
@@ -151,6 +180,8 @@ def create_app(
             omitted.
         team: Who is on the team; the database's team list when omitted.
         store: Where records are kept; the database when omitted.
+        builder: Runs the static site builder; Node, with `web/apps/builder`,
+            when omitted. Used only when `BUILD_DIR` and the database are set.
 
     Returns:
         A FastAPI application with every router mounted.
@@ -174,17 +205,44 @@ def create_app(
     store = store if store is not None else _NoDatabase()
     team = team if team is not None else _NoDatabase()
 
+    builds: BuildService | None = None
+    if settings.builds_configured and settings.build_dir is not None:
+        builder = builder if builder is not None else node_site_builder(settings)
+        if builder is not None:
+            builds = BuildService(
+                store,
+                builder=builder,
+                media=LocalMediaFiles(settings.media_dir),
+                outputs=LocalBuildOutputs(settings.build_dir),
+                lock=FileBuildLock(settings.build_lock_path),
+            )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if verifier is None:
             log.warning("auth not configured; every route but /health will refuse")
         if not settings.database_configured:
             log.warning("database not configured; every route but /health will refuse")
+        if builds is None:
+            log.warning("builds not available: BUILD_DIR, the database, Node or uv is missing")
+        worker: asyncio.Task[None] | None = None
         try:
             if engine is not None:
                 await check_database(engine)
+            if builds is not None:
+                # One API process per database (ADR 0027): any build still
+                # unfinished was this process's before it stopped.
+                interrupted = await builds.recover()
+                if interrupted:
+                    log.warning("builds interrupted by a restart", count=interrupted)
+                await prune_outputs(builds)
+                worker = asyncio.create_task(run_builds(builds), name="builds")
             yield
         finally:
+            if worker is not None:
+                worker.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await worker
             if http is not None:
                 await http.aclose()
             if engine is not None:
@@ -206,6 +264,7 @@ def create_app(
         clients=ClientService(store),
         sites=SiteService(store),
         intakes=IntakeService(store),
+        builds=builds,
     )
     install_error_handlers(app)
     # The last added runs first: the request id is set before any limit refuses.
@@ -222,6 +281,7 @@ def create_app(
     v1.include_router(clients.router)
     v1.include_router(sites.router)
     v1.include_router(intake.router)
+    v1.include_router(builds_routes.router)
     app.include_router(v1)
 
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]  # FastAPI's documented override
