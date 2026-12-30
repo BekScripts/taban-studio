@@ -1,0 +1,111 @@
+/* The content editor's layout, on top of form.module.css. */
+.group {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.group legend,
+.waiting legend {
+  font-weight: 700;
+  padding: 0 0.25rem;
+}
+
+.group[aria-invalid="true"],
+.waiting[aria-invalid="true"] {
+  border: 2px solid var(--alert);
+}
+
+.tag,
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* A placeholder: "Still to fill in" in words, not only in colour. */
+.waiting {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.fillable {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.mark {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mark summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.items {
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  scroll-margin-top: 1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.action {
+  font: inherit;
+  font-weight: 600;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.saved {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.saved p {
+  margin: 0;
+}
+
+.value {
+  white-space: pre-line;
+}
