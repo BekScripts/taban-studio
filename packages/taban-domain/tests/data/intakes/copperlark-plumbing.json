@@ -1,0 +1,155 @@
+{
+  "format_version": 1,
+  "business": {
+    "name": {
+      "state": "known",
+      "value": "Copperlark Plumbing"
+    },
+    "trade": {
+      "state": "known",
+      "value": "plumber"
+    },
+    "kind": {
+      "state": "known",
+      "value": "trade"
+    },
+    "serves": {
+      "state": "known",
+      "value": "on_site"
+    },
+    "address": {
+      "state": "known",
+      "value": {
+        "street": "21 Bellows Court",
+        "city": "Tinwhistle Hollow",
+        "region": "Example State",
+        "postal_code": "00000",
+        "country": "US"
+      }
+    },
+    "service_areas": [
+      "Tinwhistle Hollow",
+      "Marrowgate East",
+      "Pennywick Flats",
+      "Anywhere within 25 miles of the workshop"
+    ]
+  },
+  "contact": {
+    "phone": {
+      "state": "known",
+      "value": "+15555550111"
+    },
+    "lead_email": {
+      "state": "known",
+      "value": "jobs@copperlark-plumbing.example"
+    },
+    "booking_url": {
+      "state": "not_applicable"
+    },
+    "order_url": {
+      "state": "not_applicable"
+    }
+  },
+  "services": [
+    {
+      "name": "Emergency leak repair",
+      "description": "A burst or leaking pipe, made safe on the first visit and repaired properly, not patched.",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Drain clearing",
+      "description": "Blockages cleared by rod or jet. A camera inspection is included when a drain has blocked more than once.",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Boiler repair and servicing",
+      "description": "Fault finding, repairs and a yearly service, with a written note of what we checked.",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Bathroom plumbing",
+      "description": "New taps, toilets, basins and showers fitted to your existing pipework.",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Outside taps and water butts",
+      "description": "An outside tap fitted in about an hour, with a shut-off valve indoors for the winter.",
+      "price": {
+        "state": "not_applicable"
+      }
+    }
+  ],
+  "hours": {
+    "state": "known",
+    "value": {
+      "periods": [
+        {
+          "day": "mon",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "tue",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "wed",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "thu",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "fri",
+          "opens": "07:30",
+          "closes": "18:00"
+        },
+        {
+          "day": "sat",
+          "opens": "08:00",
+          "closes": "13:00"
+        }
+      ],
+      "note": "Burst pipe outside these hours? Call anyway: the phone is answered until 10 PM."
+    }
+  },
+  "presence": {
+    "website": {
+      "state": "known",
+      "value": "http://copperlark-plumbing.example"
+    },
+    "facebook": {
+      "state": "known",
+      "value": "https://social.example/copperlark-plumbing"
+    },
+    "google_business_profile": {
+      "state": "not_applicable"
+    },
+    "instagram": {
+      "state": "not_applicable"
+    },
+    "other_links": [
+      {
+        "label": "Yelp",
+        "url": "https://listings.example/copperlark-plumbing"
+      }
+    ]
+  },
+  "package": {
+    "state": "known",
+    "value": "business_site"
+  },
+  "notes": "Fictional business for tests. Works from a home workshop: never publish its address."
+}
