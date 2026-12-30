@@ -21,14 +21,15 @@ If you are on `main` and need to commit, create a branch first.
 ## Branches
 
 ```
-<type>/p<phase>-t<task>-<short-description>    chore/p0-t1-finish-scaffold
-<type>/<short-description>                     fix/health-route-typo
+<type>/<issue>-<short-description>    feat/42-intake-form
+<type>/<short-description>            fix/health-route-typo
 ```
 
 Types match commit types below. Lowercase, hyphenated, no personal names.
-Work from a roadmap task uses the first form, with the phase and task numbers
-from `docs/reference/site-system-roadmap.md`; the second is for anything
-outside a task.
+Work on an issue uses the first form, and happens in the issue's own git
+worktree: `make worktree ISSUE=<n>` creates both, naming the branch from the
+issue's title. The second is for anything without an issue. The whole procedure
+is in `docs/how-to/work-an-issue.md`.
 
 ## Commits — Conventional Commits
 
@@ -104,13 +105,16 @@ The description explains the change to someone with no context:
 One paragraph on what changed.
 
 ## Why
-The problem this solves. Link the issue, or name the roadmap task.
+The problem this solves. For an issue, `Closes #<n>` on a line of its own.
 
 ## How
 Notable implementation decisions, and anything rejected along the way.
 
 ## Testing
 What you ran, and what a reviewer should check by hand.
+
+## Report
+The end-of-session report, in the format at the end of `AGENTS.md`.
 ```
 
 - Small PRs get real reviews; 2,000-line PRs get rubber-stamped.
@@ -129,4 +133,5 @@ What you ran, and what a reviewer should check by hand.
 - [ ] Conventional Commit with correct type and scope
 - [ ] Subject imperative and under 72 chars; body explains why
 - [ ] One logical change per commit
+- [ ] The PR says `Closes #<n>` and ends with the report
 - [ ] User approved the commit/push

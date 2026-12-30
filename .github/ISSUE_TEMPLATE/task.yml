@@ -1,0 +1,80 @@
+name: Task
+description: One piece of work for an agent. The issue is the brief.
+title: "feat: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The issue is the brief: an agent works from it alone. Never put client data or a secret here.
+
+        Start the title with the type of change, as a commit does: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `ci:` or `perf:`. The branch is named from it.
+
+        After you create it, add the labels for the area and size (and `needs-plan`), and the phase's milestone. Add `ready` once an agent may start.
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What this makes possible, or what goes wrong without it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: brief
+    attributes:
+      label: The brief
+      description: What to build, the decisions already made, and what to leave alone.
+    validations:
+      required: true
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: What someone can check to say it is finished.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Only one issue per area is in progress at a time. Pick every area the work changes.
+      multiple: true
+      options:
+        - area:schema
+        - area:database
+        - area:api
+        - area:studio
+        - area:sections
+        - area:builder
+        - area:deploy
+        - area:ai
+        - area:publish
+        - area:docs
+        - area:ci
+    validations:
+      required: true
+
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      description: S is one session, M is one or two. Split an L into smaller issues before it starts.
+      options:
+        - S
+        - M
+        - L
+    validations:
+      required: true
+
+  - type: dropdown
+    id: plan
+    attributes:
+      label: Does it need a plan review first?
+      description: If yes, the agent posts a plan as a comment and stops until `plan-approved` is added.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true

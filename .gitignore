@@ -43,7 +43,7 @@ site/
 CLAUDE.local.md
 .codex/config.local.toml
 
-# Task briefs from the orchestrator — never committed
+# Old task briefs; briefs are GitHub issues now — never committed
 .briefs/
 
 # Design review output from `make theme-preview` — never committed

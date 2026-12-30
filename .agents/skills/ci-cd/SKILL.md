@@ -27,6 +27,10 @@ only when someone starts it by hand, so it spends no minutes by default.
 - **A commit hook must stay fast and file-scoped.** Anything that checks the
   whole workspace (mypy, the test suite, `check-contracts`) belongs at push,
   through `make check`, not at commit.
+- **Heavy checks run one at a time on a computer.** `make check` and the other
+  heavy targets go through `scripts/heavy_check.py` (`QUEUE` in the `Makefile`),
+  which waits for any other worktree's check to end. Put a new heavy target
+  through it too, as a pair: `x`, which queues, and `x-now`, the work.
 - **A new hook is a new dependency.** Vet it as the `dependency-management`
   skill describes, pin its `rev`, and prefer a `local` hook that runs a tool the
   repo already pins over a second copy of it.

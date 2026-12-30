@@ -2,6 +2,8 @@
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
+        gh-setup worktree worktree-remove check-now check-reflow-now \
+        check-studio-local-now check-studio-browser-now \
         build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
         studio-local check-studio-local db db-migrate db-revision team-add team-remove team-list
 
@@ -15,6 +17,12 @@ export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
 # Run from inside web/: corepack resolves packageManager from the working
 # directory, not from pnpm's --dir flag.
 WEB := cd web && $(PNPM)
+
+# Heavy checks run one at a time on this computer, whichever worktree starts
+# them: $(call QUEUE,<name>) <command> waits for its turn. Each heavy target is a
+# pair, `x`, which queues, and `x-now`, the work, which only `x` should call.
+QUEUE = $(UV) run scripts/heavy_check.py --name "make $(1)" --
+NOW = $(MAKE) --no-print-directory
 
 # Optional trees, resolved at call time: mypy errors on a configured path that
 # matches nothing, and packages/ and scripts/ may be absent or empty.
@@ -53,7 +61,7 @@ help:  ## Show this help
 setup:  ## First-time setup: install everything, the git hooks, and the agent skills
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
-	$(UV) run pre-commit install --install-hooks
+	@$(UV) run scripts/worktree.py hooks
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && \
 	  $(UV) run --no-sync python -c "$$FILL_SECRET" .env DATABASE_PASSWORD && \
@@ -70,10 +78,24 @@ sync:  ## Reinstall the workspace after dependency changes
 	$(UV) sync --all-packages --all-groups
 	$(WEB) install --frozen-lockfile
 
-check: check-python check-web check-contracts  ## The whole gate, both sides; the push hook runs it
+check:  ## The whole gate, both sides; the push hook runs it. Waits if another heavy check is running
+	@$(call QUEUE,check) $(NOW) check-now
+
+check-now: check-python check-web check-contracts
 
 signoff:  ## Run make check, then post a green local/make-check status on the pushed HEAD
-	$(UV) run scripts/signoff.py
+	@$(call QUEUE,signoff) $(UV) run scripts/signoff.py
+
+gh-setup:  ## Create the issue workflow's labels and milestones on GitHub; safe to run again
+	@$(UV) run scripts/gh_setup.py
+
+worktree:  ## Create and set up ../taban-studio-<n> for a ready issue: make worktree ISSUE=<n> [TYPE=fix]
+	@test -n "$(ISSUE)" || { echo "usage: make worktree ISSUE=<number> [TYPE=fix]"; exit 2; }
+	@$(UV) run scripts/worktree.py add "$(ISSUE)" $(if $(TYPE),--type "$(TYPE)")
+
+worktree-remove:  ## Delete ../taban-studio-<n> once its pull request is merged: make worktree-remove ISSUE=<n>
+	@test -n "$(ISSUE)" || { echo "usage: make worktree-remove ISSUE=<number>"; exit 2; }
+	@$(UV) run scripts/worktree.py remove "$(ISSUE)" --apply
 
 check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
 
@@ -152,7 +174,10 @@ catalog:  ## Build the section catalog from the fixtures into build/catalog/
 	@$(WEB) --silent --filter @taban/builder run catalog \
 	  --fixtures "$(CURDIR)/fixtures/sites" --out "$(CURDIR)/build/catalog"
 
-check-reflow: build-fixtures catalog  ## Build the fixtures and the catalog, then fail if any page scrolls sideways from 320 to 1024px, or an opening period wraps (needs Chrome)
+check-reflow:  ## Build the fixtures and the catalog, then fail if any page scrolls sideways from 320 to 1024px, or an opening period wraps (needs Chrome)
+	@$(call QUEUE,check-reflow) $(NOW) check-reflow-now
+
+check-reflow-now: build-fixtures catalog
 	@$(WEB) --silent --filter @taban/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
 
@@ -163,9 +188,15 @@ studio-local:  ## Run the team app against the test API and a fake Supabase Auth
 	@$(WEB) --silent --filter @taban/studio run studio-local
 
 check-studio-local:  ## Start studio-local, prove nothing listens beyond 127.0.0.1, sign in over HTTP, and check Ctrl-C stops everything
+	@$(call QUEUE,check-studio-local) $(NOW) check-studio-local-now
+
+check-studio-local-now:
 	@$(WEB) --silent --filter @taban/studio run check-local
 
 check-studio-browser:  ## Build the team app and drive it in headless Chrome against the test API and a fake Supabase Auth: sign-in by keyboard, axe, reflow, back button, hosts (needs Chrome)
+	@$(call QUEUE,check-studio-browser) $(NOW) check-studio-browser-now
+
+check-studio-browser-now:
 	@NEXT_TELEMETRY_DISABLED=1 $(WEB) --silent --filter @taban/studio run check-browser
 
 db:  ## Run the local PostgreSQL 17 on 127.0.0.1: creates .local/postgres, the roles and the database on first run, and migrates; Ctrl-C stops it
@@ -223,8 +254,8 @@ cov:  ## Coverage report as HTML
 	$(UV) run pytest --cov --cov-report=html
 	@echo "open htmlcov/index.html"
 
-docs:  ## Serve the docs site locally
-	$(UV) run mkdocs serve
+docs:  ## Serve the docs site locally, on port 8000: make docs [DOCS_PORT=8001]
+	$(UV) run mkdocs serve --dev-addr "127.0.0.1:$(or $(DOCS_PORT),8000)"
 
 docs-build:  ## Build the docs site
 	$(UV) run mkdocs build --strict
