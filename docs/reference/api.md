@@ -19,9 +19,11 @@ ADR 0022 the data model behind the client and site routes.
 | `GET /v1/me` | needed | the signed-in team member: `user_id`, `email`, `role` (`admin` or `member`) |
 | `POST /v1/clients` | needed | 201, the client added. Body: `name`, `business_kind`, and optionally `contact_name`, `email`, `phone`, `notes`, `status` (`lead`, the default, or `active`) |
 | `GET /v1/clients` | needed | `items`: the clients with any `status` given (repeatable), newest first; with none given, `lead` and `active` |
-| `GET /v1/clients/{client_id}` | needed | the client, with `sites`, oldest first |
+| `GET /v1/clients/{client_id}` | needed | the client, with `sites`, oldest first, and `current_intake_version_id` (null before the intake's first save) |
 | `POST /v1/clients/{client_id}/archive` | needed | the client, archived. Archiving an archived client changes nothing |
 | `GET /v1/clients/{client_id}/activity` | needed | `items`, `has_more`: the client's activity and its sites', newest first. `limit` 1–200 (50); `before`: an entry's id, for the next page |
+| `GET /v1/clients/{client_id}/intake` | needed | `current` (the intake version, with its `intake`, or null before the first save), `complete`, `missing` and `still_to_ask`: each a list of `{field, label}` |
+| `POST /v1/clients/{client_id}/intake/versions` | needed | 201, the same as reading it, now at the version saved. Body: `base_version_id` (required; null only for the first save), `intake`. A draft is saved like any other |
 | `POST /v1/clients/{client_id}/sites` | needed | 201, the site added, with no version yet. Body: `name` |
 | `GET /v1/sites/{site_id}` | needed | the site, with `current_version` (and its `site_file`), or null before the first save |
 | `POST /v1/sites/{site_id}/versions` | needed | 201, the version saved. Body: `base_version_id` (required; null only for the first save), `site_file`, optionally `note` |
@@ -41,12 +43,22 @@ the current schema version. A `site_file` returned is always at the current
 schema version: an older stored file is migrated when it is read and left as
 stored. A version's `schema_version` says what is stored.
 
+### Intakes
+
+An `intake` holds each fact as `{"state": "known", "value": …}`,
+`{"state": "unknown"}` or, where a business can lack it,
+`{"state": "not_applicable"}`. A fact left out is unknown, so a draft can be
+sparse; a stored intake always has every state written out. A malformed value
+is refused with 422 `request.invalid` at its path, as
+`body.intake.contact.phone.known.value`; an incomplete intake never is.
+[Intake](intake.md) lists every field, and what makes an intake complete.
+
 ### Saving over someone else
 
 A save names the version it was based on in `base_version_id`: the site's
-`current_version_id` when the file was read. If the site has moved on since,
-the save is refused with 409 `site_version.conflict` and nothing is stored.
-Read the site again and redo the change.
+`current_version_id`, or the intake's `current.id`, when it was read. If it
+has moved on since, the save is refused with 409 `site_version.conflict` or
+`intake.conflict` and nothing is stored. Read it again and redo the change.
 
 ### Limits
 
@@ -127,11 +139,12 @@ Each entry in `errors`:
 | `auth.unavailable` | 503 | sign-in is not configured, or the signing keys cannot be had |
 | `database.unavailable` | 503 | no database is configured, or it can't be reached; `Retry-After: 5` |
 | `client.not_found` | 404 | no client has this id |
-| `client.archived` | 409 | the client is archived, so no site or version can be added |
+| `client.archived` | 409 | the client is archived, so no site, version or intake can be added |
 | `site.not_found` | 404 | no site has this id |
 | `site_version.not_found` | 404 | the site has no version with this id |
 | `site_version.conflict` | 409 | `base_version_id` is not the site's current version |
 | `site_file.invalid` | 422 | the site file breaks a rule; `errors` lists each one |
+| `intake.conflict` | 409 | `base_version_id` is not the client's current intake version |
 | `internal` | 500 | an unexpected error; the details are in the log under the request id |
 
 A 401 carries `WWW-Authenticate: Bearer`, with `error="invalid_token"` for

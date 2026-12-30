@@ -62,6 +62,25 @@ def test_migrate_brings_an_empty_database_up_to_date_as_the_owner(
     assert (code, capsys.readouterr().out) == (0, "The database has every migration.\n")
 
 
+def test_migrate_needs_only_the_owners_password_from_a_secret_file(
+    empty_database: str,
+    postgres: RunPostgres,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    (secrets / "database_owner_password").write_text(postgres.owner.password, encoding="utf-8")
+    monkeypatch.setattr("taban_studio.config.SECRETS_DIR", secrets)
+    monkeypatch.setenv("DATABASE_OWNER_USER", postgres.owner.name)
+    monkeypatch.delenv("DATABASE_PASSWORD")
+
+    code = main(["migrate"])
+
+    assert (code, capsys.readouterr().out) == (0, "The database has every migration.\n")
+
+
 def test_migrate_needs_the_owners_password(
     empty_database: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

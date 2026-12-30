@@ -36,6 +36,19 @@
             "title": "Id",
             "type": "string"
           },
+          "intake_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The intake version saved.",
+            "title": "Intake Version Id"
+          },
           "kind": {
             "description": "What changed.",
             "enum": [
@@ -43,6 +56,7 @@
               "client.archived",
               "site.created",
               "site_version.saved",
+              "intake.saved",
               "team.member_added",
               "team.member_removed"
             ],
@@ -91,7 +105,7 @@
                 "type": "null"
               }
             ],
-            "description": "The version saved.",
+            "description": "The site version saved.",
             "title": "Version Id"
           }
         },
@@ -103,6 +117,7 @@
           "client_id",
           "site_id",
           "version_id",
+          "intake_version_id",
           "member_id"
         ],
         "title": "ActivityOut",
@@ -171,6 +186,19 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "current_intake_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client's current intake version; null until the intake is first saved.",
+            "title": "Current Intake Version Id"
           },
           "email": {
             "anyOf": [
@@ -253,6 +281,7 @@
           "phone",
           "notes",
           "status",
+          "current_intake_version_id",
           "created_at",
           "updated_at",
           "sites"
@@ -317,6 +346,19 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "current_intake_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client's current intake version; null until the intake is first saved.",
+            "title": "Current Intake Version Id"
           },
           "email": {
             "anyOf": [
@@ -391,6 +433,7 @@
           "phone",
           "notes",
           "status",
+          "current_intake_version_id",
           "created_at",
           "updated_at"
         ],
@@ -417,6 +460,7 @@
           "site_version.not_found",
           "site_version.conflict",
           "site_file.invalid",
+          "intake.conflict",
           "internal"
         ],
         "title": "ErrorCode",
@@ -462,7 +506,882 @@
         "title": "HealthStatus",
         "type": "object"
       },
+      "Intake": {
+        "additionalProperties": false,
+        "description": "Everything the team has written down about a client's business.\n\nAttributes:\n    format_version: The intake format version.\n    business: Who the business is and where it meets its customers.\n    contact: How customers reach it.\n    services: What it offers, in the order the team entered them.\n    hours: When it is open.\n    presence: Where it already is online.\n    package: The package sold.\n    notes: Anything else the team wants generation to know.",
+        "properties": {
+          "business": {
+            "$ref": "#/components/schemas/IntakeBusiness"
+          },
+          "contact": {
+            "$ref": "#/components/schemas/IntakeContact"
+          },
+          "format_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "hours": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownHours",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownHours"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Hours"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "package": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownPackage",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownPackage"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Package"
+          },
+          "presence": {
+            "$ref": "#/components/schemas/IntakePresence"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeService"
+            },
+            "maxItems": 40,
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "title": "Intake",
+        "type": "object"
+      },
+      "IntakeBusiness": {
+        "additionalProperties": false,
+        "description": "The business: who it is and where it meets its customers.\n\nAttributes:\n    name: The trading name.\n    trade: A short label for what they do, such as 'plumber' or 'nail salon'.\n    kind: What kind of business it is, from the site file's list.\n    serves: Whether customers come to it, it goes to them, or both.\n    address: Its street address; not applicable when it has no public one.\n    service_areas: The places it travels to, by name.",
+        "properties": {
+          "address": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownAddress",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownAddress"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Address"
+          },
+          "kind": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownBusinessKind",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownBusinessKind"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownBusinessName",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownBusinessName"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Name"
+          },
+          "serves": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownServes",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownServes"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Serves"
+          },
+          "service_areas": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Service Areas",
+            "type": "array"
+          },
+          "trade": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownTitle",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownTitle"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Trade"
+          }
+        },
+        "title": "IntakeBusiness",
+        "type": "object"
+      },
+      "IntakeContact": {
+        "additionalProperties": false,
+        "description": "How customers reach the business.\n\nAttributes:\n    phone: The public phone number, in international format.\n    lead_email: The client's own address, where leads are sent.\n    booking_url: The online booking page, if any.\n    order_url: The online ordering page, if any.",
+        "properties": {
+          "booking_url": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownHttpsUrl",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownHttpsUrl"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Booking Url"
+          },
+          "lead_email": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownEmail",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownEmail"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Lead Email"
+          },
+          "order_url": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownHttpsUrl",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownHttpsUrl"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Order Url"
+          },
+          "phone": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownPhone",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownPhone"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "IntakeContact",
+        "type": "object"
+      },
+      "IntakeDetail": {
+        "description": "A client's current intake and what it still lacks.",
+        "properties": {
+          "client_id": {
+            "description": "The client.",
+            "format": "uuid",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "complete": {
+            "description": "Whether the intake has every fact it needs.",
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntakeVersionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current version; null until the intake is first saved."
+          },
+          "missing": {
+            "description": "The facts it needs before it counts as complete, in the form's order.",
+            "items": {
+              "$ref": "#/components/schemas/IntakeGapOut"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "still_to_ask": {
+            "description": "Other facts nobody has supplied yet. They don't stop it being complete.",
+            "items": {
+              "$ref": "#/components/schemas/IntakeGapOut"
+            },
+            "title": "Still To Ask",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_id",
+          "current",
+          "complete",
+          "missing",
+          "still_to_ask"
+        ],
+        "title": "IntakeDetail",
+        "type": "object"
+      },
+      "IntakeGapOut": {
+        "description": "A fact the intake still lacks.",
+        "properties": {
+          "field": {
+            "description": "Where it is in the intake, dotted: contact.phone, services.2.price.",
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it is, in words for the team.",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "label"
+        ],
+        "title": "IntakeGapOut",
+        "type": "object"
+      },
+      "IntakeHours": {
+        "additionalProperties": false,
+        "description": "When the business is open, in the site file's model.\n\nAttributes:\n    periods: Opening periods; a weekday with none is closed.\n    note: A line about the hours, such as '24/7 emergency call-outs'.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningPeriod"
+            },
+            "maxItems": 14,
+            "minItems": 1,
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods"
+        ],
+        "title": "IntakeHours",
+        "type": "object"
+      },
+      "IntakePresence": {
+        "additionalProperties": false,
+        "description": "The business's existing presence online.\n\nAttributes:\n    website: Its existing website.\n    facebook: Its Facebook page.\n    google_business_profile: Its Google Business Profile.\n    instagram: Its Instagram profile.\n    other_links: Anything else, such as a Yelp listing.",
+        "properties": {
+          "facebook": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownHttpsUrl",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownHttpsUrl"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Facebook"
+          },
+          "google_business_profile": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownHttpsUrl",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownHttpsUrl"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Google Business Profile"
+          },
+          "instagram": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownHttpsUrl",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownHttpsUrl"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Instagram"
+          },
+          "other_links": {
+            "items": {
+              "$ref": "#/components/schemas/OtherLink"
+            },
+            "maxItems": 10,
+            "title": "Other Links",
+            "type": "array"
+          },
+          "website": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownWebLink",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownWebLink"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "title": "IntakePresence",
+        "type": "object"
+      },
+      "IntakeService": {
+        "additionalProperties": false,
+        "description": "One service the business offers.\n\nAttributes:\n    name: The service's name.\n    description: A sentence or two on what it covers.\n    price: Its price as the business writes it; not applicable when the\n        business doesn't publish one.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "discriminator": {
+              "mapping": {
+                "known": "#/components/schemas/KnownPrice",
+                "not_applicable": "#/components/schemas/NotApplicable",
+                "unknown": "#/components/schemas/Unknown"
+              },
+              "propertyName": "state"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownPrice"
+              },
+              {
+                "$ref": "#/components/schemas/Unknown"
+              },
+              {
+                "$ref": "#/components/schemas/NotApplicable"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "IntakeService",
+        "type": "object"
+      },
+      "IntakeVersionOut": {
+        "description": "A saved version of a client's intake.",
+        "properties": {
+          "format_version": {
+            "description": "The intake's format_version as stored.",
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The version's id: the base of the next save.",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "intake": {
+            "$ref": "#/components/schemas/Intake",
+            "description": "The intake, with every fact's state written out."
+          },
+          "number": {
+            "description": "1, 2, 3… within the client, in the order they were saved.",
+            "title": "Number",
+            "type": "integer"
+          },
+          "saved_at": {
+            "description": "When it was saved.",
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "saved_by": {
+            "description": "The team member who saved it.",
+            "format": "uuid",
+            "title": "Saved By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "format_version",
+          "saved_by",
+          "saved_at",
+          "intake"
+        ],
+        "title": "IntakeVersionOut",
+        "type": "object"
+      },
       "JsonValue": {},
+      "KnownAddress": {
+        "additionalProperties": false,
+        "description": "A known street address.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/PostalAddress"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownAddress",
+        "type": "object"
+      },
+      "KnownBusinessKind": {
+        "additionalProperties": false,
+        "description": "A known kind of business.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "trade",
+              "home_services",
+              "beauty",
+              "wellness",
+              "food",
+              "fitness",
+              "health",
+              "auto",
+              "retail",
+              "education",
+              "pet_care",
+              "other"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownBusinessKind",
+        "type": "object"
+      },
+      "KnownBusinessName": {
+        "additionalProperties": false,
+        "description": "A known business name.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownBusinessName",
+        "type": "object"
+      },
+      "KnownEmail": {
+        "additionalProperties": false,
+        "description": "A known email address.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownEmail",
+        "type": "object"
+      },
+      "KnownHours": {
+        "additionalProperties": false,
+        "description": "Known opening hours.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/IntakeHours"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownHours",
+        "type": "object"
+      },
+      "KnownHttpsUrl": {
+        "additionalProperties": false,
+        "description": "A known https:// link, one the site may publish.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 2048,
+            "pattern": "^https://\\S+$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownHttpsUrl",
+        "type": "object"
+      },
+      "KnownPackage": {
+        "additionalProperties": false,
+        "description": "The package sold.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "launch_page",
+              "business_site",
+              "site_booking"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownPackage",
+        "type": "object"
+      },
+      "KnownPhone": {
+        "additionalProperties": false,
+        "description": "A known phone number.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^\\+[1-9][0-9]{6,14}$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownPhone",
+        "type": "object"
+      },
+      "KnownPrice": {
+        "additionalProperties": false,
+        "description": "A known price, as the business writes it.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownPrice",
+        "type": "object"
+      },
+      "KnownServes": {
+        "additionalProperties": false,
+        "description": "Known: where the business meets its customers.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "at_location",
+              "on_site",
+              "both"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownServes",
+        "type": "object"
+      },
+      "KnownTitle": {
+        "additionalProperties": false,
+        "description": "A known short label, such as the trade.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownTitle",
+        "type": "object"
+      },
+      "KnownWebLink": {
+        "additionalProperties": false,
+        "description": "A known http:// or https:// link, one the site never publishes.",
+        "properties": {
+          "state": {
+            "const": "known",
+            "default": "known",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 2048,
+            "pattern": "^https?://\\S+$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "KnownWebLink",
+        "type": "object"
+      },
       "Me": {
         "description": "The signed-in team member.",
         "properties": {
@@ -661,6 +1580,132 @@
         "title": "NewVersionIn",
         "type": "object"
       },
+      "NotApplicable": {
+        "additionalProperties": false,
+        "description": "A fact the business has none of, such as no website or no booking link.",
+        "properties": {
+          "state": {
+            "const": "not_applicable",
+            "default": "not_applicable",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "title": "NotApplicable",
+        "type": "object"
+      },
+      "OpeningPeriod": {
+        "additionalProperties": false,
+        "description": "One span of opening time on one weekday.",
+        "properties": {
+          "closes": {
+            "description": "Closing time, 24-hour HH:MM. May be earlier than `opens` for overnight hours.",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Closes",
+            "type": "string"
+          },
+          "day": {
+            "description": "The weekday this period falls on.",
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ],
+            "title": "Day",
+            "type": "string"
+          },
+          "opens": {
+            "description": "Opening time, 24-hour HH:MM.",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Opens",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "opens",
+          "closes"
+        ],
+        "title": "OpeningPeriod",
+        "type": "object"
+      },
+      "OtherLink": {
+        "additionalProperties": false,
+        "description": "A link to the business somewhere else.\n\nAttributes:\n    label: What it is, such as 'Yelp'.\n    url: The link.",
+        "properties": {
+          "label": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "pattern": "^https?://\\S+$",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "OtherLink",
+        "type": "object"
+      },
+      "PostalAddress": {
+        "additionalProperties": false,
+        "description": "A street address the business is happy to publish.",
+        "properties": {
+          "city": {
+            "description": "Town or city.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "City",
+            "type": "string"
+          },
+          "country": {
+            "default": "US",
+            "description": "Two-letter country code, e.g. US.",
+            "pattern": "^[A-Z]{2}$",
+            "title": "Country",
+            "type": "string"
+          },
+          "postal_code": {
+            "description": "ZIP or postal code.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Postal Code",
+            "type": "string"
+          },
+          "region": {
+            "description": "State, county or region.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Region",
+            "type": "string"
+          },
+          "street": {
+            "description": "Street and number, e.g. '12 Example Lane'.",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
+          }
+        },
+        "required": [
+          "street",
+          "city",
+          "region",
+          "postal_code"
+        ],
+        "title": "PostalAddress",
+        "type": "object"
+      },
       "Problem": {
         "description": "The body of every error response (RFC 9457 problem details).",
         "properties": {
@@ -712,6 +1757,35 @@
           "request_id"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "SaveIntakeIn": {
+        "additionalProperties": false,
+        "description": "An intake to save as the client's new current version.",
+        "properties": {
+          "base_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version this intake was based on: the client's current one when it was read. Required; null only for the first save. If the intake has moved on since, the save is refused with 409 intake.conflict.",
+            "title": "Base Version Id"
+          },
+          "intake": {
+            "$ref": "#/components/schemas/Intake",
+            "description": "The intake. A fact left out is unknown; a draft is saved like any other."
+          }
+        },
+        "required": [
+          "base_version_id",
+          "intake"
+        ],
+        "title": "SaveIntakeIn",
         "type": "object"
       },
       "SiteDetail": {
@@ -971,6 +2045,20 @@
           "saved_at"
         ],
         "title": "SiteVersionSummaryOut",
+        "type": "object"
+      },
+      "Unknown": {
+        "additionalProperties": false,
+        "description": "A fact nobody has supplied yet: not asked, or the client doesn't know.",
+        "properties": {
+          "state": {
+            "const": "unknown",
+            "default": "unknown",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "title": "Unknown",
         "type": "object"
       },
       "VersionPage": {
@@ -1552,6 +2640,224 @@
         "summary": "Archive a client",
         "tags": [
           "clients"
+        ]
+      }
+    },
+    "/v1/clients/{client_id}/intake": {
+      "get": {
+        "description": "The client's current intake, with what it still lacks. current is null until the intake is first saved.",
+        "operationId": "get_intake",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read a client's intake",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/v1/clients/{client_id}/intake/versions": {
+      "post": {
+        "description": "Saves the intake as the client's new current version, complete or not. base_version_id must be the client's current version (null for the first save), or the save is refused with 409 intake.conflict: read the intake again. Refused for an archived client.",
+        "operationId": "save_intake",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveIntakeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Save a client's intake",
+        "tags": [
+          "intake"
         ]
       }
     },

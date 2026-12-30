@@ -19,6 +19,7 @@ from pydantic import JsonValue
 from taban_domain.records.activity import ActivityEntry, NewActivity
 from taban_domain.records.assets import AssetRecord, NewAsset
 from taban_domain.records.clients import Client, ClientStatus, NewClient
+from taban_domain.records.intake import StoredIntakeVersion
 from taban_domain.records.sites import Site, SiteVersionSummary, StoredSiteVersion
 from taban_domain.team import TeamRoster
 
@@ -69,7 +70,15 @@ class SiteVersionNotFoundError(StoreError):
 
 
 class VersionConflictError(StoreError):
-    """The site has moved on since the version a save was based on."""
+    """The site, or the client's intake, has moved on since the version a save was based on."""
+
+
+class IntakeVersionNotFoundError(StoreError):
+    """The client has no intake version with that id."""
+
+
+class UnreadableIntakeVersionError(StoreError):
+    """A stored intake could not be read: a bug, never the caller's fault."""
 
 
 class CursorError(StoreError):
@@ -101,6 +110,10 @@ class ClientRepository(Protocol):
 
     async def set_status(self, client_id: UUID, status: ClientStatus) -> Client:
         """Change the client's status and return it. Raises `ClientNotFoundError`."""
+        ...
+
+    async def set_current_intake(self, client_id: UUID, version_id: UUID) -> Client:
+        """Point the client at one of its intake versions and return it."""
         ...
 
 
@@ -155,6 +168,30 @@ class SiteVersionRepository(Protocol):
         ...
 
 
+class IntakeVersionRepository(Protocol):
+    """Saved versions of clients' intakes. They are added, never changed."""
+
+    async def add(
+        self,
+        client_id: UUID,
+        *,
+        number: int,
+        intake: Mapping[str, JsonValue],
+        format_version: int,
+        saved_by: UUID,
+    ) -> StoredIntakeVersion:
+        """Store a version and return it."""
+        ...
+
+    async def get(self, client_id: UUID, version_id: UUID) -> StoredIntakeVersion | None:
+        """Return the client's version, or None, also when it belongs to another client."""
+        ...
+
+    async def latest_number(self, client_id: UUID) -> int:
+        """Return the highest intake version number the client has, or 0."""
+        ...
+
+
 class AssetRepository(Protocol):
     """Asset records."""
 
@@ -206,6 +243,11 @@ class Transaction(Protocol):
     @property
     def versions(self) -> SiteVersionRepository:
         """Saved site file versions."""
+        ...
+
+    @property
+    def intakes(self) -> IntakeVersionRepository:
+        """Saved intake versions."""
         ...
 
     @property

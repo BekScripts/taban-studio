@@ -35,6 +35,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `dependency-management` | adding, upgrading, or removing a dependency |
 | `config-and-secrets` | reading configuration, adding an env var, handling a credential |
 | `observability` | adding logging, metrics, or error handling |
+| `server-stack` | changing anything under `deploy/`: a container, image, network, secret, backup, restore, update, or a `make server-…` command |
 | `ci-cd` | changing anything in `.github/workflows/` or the git hooks, running CI by hand, or a check failing |
 | `documentation` | writing docstrings, README, or anything under `docs/` |
 | `adr` | making a decision that is expensive to reverse |
@@ -61,6 +62,7 @@ next one. The skill is written from what the task learned, in the same PR.
 | `api-endpoint` | a route in `taban_studio` | task 2.1 |
 | `studio-screen` | a screen in the team app | task 2.2 |
 | `database-change` | a table, migration or repository | task 2.3 |
+| `server-stack` | a container, secret or command of the home server's stack | task 2.3b |
 | `generation-step` | a step in the AI pipeline, with its evaluation | task 3.1 |
 | `publish-target` | a hosting target | task 4.3 |
 
@@ -92,6 +94,7 @@ taban-studio/
 ├── .agents/skills/  .claude/  .github/
 ├── docs/                         mkdocs site by Diátaxis type, plus adr/
 ├── contracts/                    GENERATED: site file and theme contracts, and the API's OpenAPI spec
+├── deploy/                       the home server's containers: Compose file, images, and stack.py, which runs them
 ├── fixtures/sites/               three complete fictional sites with generated media, for tests
 │
 ├── src/taban_studio/             the deployable: FastAPI app. Routes, auth, wiring. Thin.
@@ -140,6 +143,7 @@ page declares `type:` in frontmatter and belongs to exactly one.
 | Calling an outside HTTP service | `packages/taban-api-clients` |
 | A workflow that combines the above (generate a site, process an upload, publish) | `packages/taban-services` |
 | An HTTP route, auth, or wiring things together | `src/taban_studio` |
+| How the containers on the home server are built, joined and run | `deploy/` |
 | Anything that draws a page, or a front-end service that feeds one | `web/` |
 | A design mockup or throwaway prototype | `web/mockups/` |
 
@@ -223,6 +227,10 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make catalog` | Build the section catalog into `build/catalog/`: every section, layout and theme, from the fixtures |
 | `make check-reflow` | Build the fixtures and the catalog, and fail if any page scrolls sideways at any of five widths from 320 to 1024px (needs Chrome). Run after any sections change |
 | `make sync` | Reinstall both sides after dependency changes |
+| `make stack-check` | Run the home server's containers on this computer with throwaway secrets, and prove them: sign-in, round trip, roles, ports, clean stop. Needs Docker. Run after any change under `deploy/` |
+| `make stack-digests` | Pin the newest build of each third-party image in `deploy/`; then run `make stack-check` |
+| `make stack-restore-from-s3` | Restore the server's newest backup on the Mac, from the password manager's keys alone. Run by Aziz: it is real client data |
+| `make server-…` | On the home server only, as root, by Aziz. Never run one here |
 | `make db` | Run the local PostgreSQL 17 on 127.0.0.1, with its data in `.local/postgres/`; creates the roles and database and migrates. Needs PostgreSQL 17 installed |
 | `make db-migrate` | Run every migration not yet applied, as the owner role from `.env.owner` |
 | `make db-revision MESSAGE=…` | Draft the next migration from `schema.py`, against a throwaway server (the `database-change` skill) |
@@ -279,8 +287,8 @@ skill: `/work-issue` takes the next free issue, `/work-issue <n>` that one.
   no other checkout: another agent may be working there.
 - **Work in parallel, but heavy checks run one at a time** on this Mac: two at
   once can use up its memory. `make check`, `make signoff`,
-  `make check-studio-local`, `make check-studio-browser` and `make check-reflow`
-  wait their turn, whichever worktree starts them, and so does the push hook.
+  `make check-studio-local`, `make check-studio-browser`, `make check-reflow` and
+  `make stack-check` wait their turn, whichever worktree starts them, and so does the push hook.
   Waiting is normal: never stop another worktree's check, and never call a
   `…-now` target to get around the queue. A new heavy target goes through the
   queue too (`QUEUE` in the `Makefile`).

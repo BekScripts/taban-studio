@@ -17,6 +17,8 @@ venv/
 .env.*
 !.env.example
 !.env.owner.example
+!.env.server.example
+!.env.backup.example
 
 # Node
 node_modules/

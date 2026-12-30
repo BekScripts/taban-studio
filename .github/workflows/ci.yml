@@ -53,6 +53,7 @@ jobs:
               - 'packages/**'
               - 'tests/**'
               - 'scripts/**'
+              - 'deploy/**'
               - 'pyproject.toml'
               - 'uv.lock'
               - '.python-version'

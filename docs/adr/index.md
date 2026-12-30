@@ -31,8 +31,12 @@ See the `adr` skill for when to write one and the format to use.
 | [0015](0015-hero-video-script.md) | A background video's pause button: the one script a site may carry | Accepted |
 | [0016](0016-nothing-loads-before-a-tap.md) | Client pages load nothing from another host until the visitor taps | Accepted |
 | [0017](0017-palettes.md) | Palettes: three colours, derived into each theme, curated per theme | Accepted |
-| [0018](0018-api-authentication.md) | API sign-in: Supabase tokens checked against published keys, and a team list | Accepted; its team list (`TEAM_MEMBERS`) superseded by [0022](0022-data-model-and-database.md) |
+| [0018](0018-api-authentication.md) | API sign-in: Supabase tokens checked against published keys, and a team list | Accepted; its team list (`TEAM_MEMBERS`) superseded by [0022](0022-data-model-and-database.md), and its https rule by [0023](0023-home-server-hosting.md) |
 | [0019](0019-api-errors-and-generated-client.md) | API errors as problem details, and a client generated from the spec | Accepted |
 | [0020](0020-team-app-sign-in-and-session.md) | The team app's sign-in and session: on the server, in httpOnly cookies | Accepted |
 | [0021](0021-rename-to-taban.md) | Rename the project to Taban Studio, and the package prefix to taban- | Accepted |
-| [0022](0022-data-model-and-database.md) | The data model: PostgreSQL 17, two roles, append-only history, and saves that name their base | Accepted |
+| [0022](0022-data-model-and-database.md) | The data model: PostgreSQL 17, two roles, append-only history, and saves that name their base | Accepted; TLS to the database superseded by [0023](0023-home-server-hosting.md) |
+| [0023](0023-home-server-hosting.md) | Hosting: one Compose project on the home server, reached only through Tailscale | Accepted; the team app's published port and Serve on the server superseded by [0024](0024-own-tailnet-machine.md) |
+| [0024](0024-own-tailnet-machine.md) | The team app's own machine on the tailnet | Accepted |
+| [0025](0025-intake-model.md) | The intake: a versioned document of facts, each known, not known or not applicable | Accepted |
+| [0026](0026-server-action-forms.md) | Team app forms post to server actions, and answer only the app's own origin | Accepted |

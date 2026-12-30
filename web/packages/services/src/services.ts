@@ -6,7 +6,15 @@
  * the client built for their request.
  */
 import { createApiClient } from "@taban/api-client";
-import type { Me, Problem } from "@taban/api-client";
+import type {
+  ClientDetail,
+  ClientOut,
+  IntakeDetail,
+  Me,
+  NewClientIn,
+  Problem,
+  SaveIntakeIn,
+} from "@taban/api-client";
 
 import { failureOf } from "./outcome.ts";
 import type { Outcome } from "./outcome.ts";
@@ -41,6 +49,19 @@ export interface ServicesOptions {
 export interface Services {
   /** The signed-in team member. */
   readonly getMe: () => Promise<Outcome<Me>>;
+  /** The leads and active clients, newest first. */
+  readonly listClients: () => Promise<Outcome<readonly ClientOut[]>>;
+  /** Adds a client in the signed-in member's name. */
+  readonly createClient: (client: NewClientIn) => Promise<Outcome<ClientOut>>;
+  /** A client and its sites. */
+  readonly getClient: (clientId: string) => Promise<Outcome<ClientDetail>>;
+  /** A client's current intake and what it lacks. */
+  readonly getIntake: (clientId: string) => Promise<Outcome<IntakeDetail>>;
+  /** Saves a client's intake as its new current version. */
+  readonly saveIntake: (
+    clientId: string,
+    save: SaveIntakeIn,
+  ) => Promise<Outcome<IntakeDetail>>;
 }
 
 interface Sent<T> {
@@ -58,8 +79,33 @@ export function createServices(options: ServicesOptions): Services {
     getAccessToken: options.tokens.token,
     fetch: (request) => withDeadline(send, request, deadline),
   });
+  const tokens = options.tokens;
+  const clientPath = (clientId: string) => ({
+    params: { path: { client_id: clientId } },
+  });
   return {
-    getMe: () => call(options.tokens, () => client.GET("/v1/me")),
+    getMe: () => call(tokens, () => client.GET("/v1/me")),
+    listClients: async () => {
+      const outcome = await call(tokens, () => client.GET("/v1/clients"));
+      return outcome.ok ? { ok: true, data: outcome.data.items } : outcome;
+    },
+    createClient: (body) =>
+      call(tokens, () => client.POST("/v1/clients", { body })),
+    getClient: (clientId) =>
+      call(tokens, () =>
+        client.GET("/v1/clients/{client_id}", clientPath(clientId)),
+      ),
+    getIntake: (clientId) =>
+      call(tokens, () =>
+        client.GET("/v1/clients/{client_id}/intake", clientPath(clientId)),
+      ),
+    saveIntake: (clientId, body) =>
+      call(tokens, () =>
+        client.POST("/v1/clients/{client_id}/intake/versions", {
+          ...clientPath(clientId),
+          body,
+        }),
+      ),
   };
 }
 

@@ -1,6 +1,7 @@
 # 0018. API sign-in: Supabase tokens checked against published keys, and a team list
 
-- Status: Accepted
+- Status: Accepted. "Over https unless it is loopback" superseded by
+  [ADR 0023](0023-home-server-hosting.md)
 - Date: 2026-12-18
 
 ## Context

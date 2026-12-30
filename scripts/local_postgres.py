@@ -72,6 +72,11 @@ ROOT: Final = Path(__file__).resolve().parents[1]
 DEV_ROOT: Final = ROOT / ".local" / "postgres"
 READY_WITHIN_SECONDS: Final = 30
 STOP_WITHIN_SECONDS: Final = 10
+SERVER_LOCALE: Final = "C.UTF-8"
+"""The locale initdb and the server run under. With none set, as in many
+containers and agent shells, PostgreSQL 17 on macOS refuses to start
+("postmaster became multithreaded during startup"). C.UTF-8 exists on macOS and
+in glibc. The data folder's own locale is still C (`initdb --locale=C`)."""
 
 BIN_DIRS: Final = (
     Path("/opt/homebrew/opt/postgresql@17/bin"),
@@ -155,6 +160,11 @@ def free_port() -> int:
         return int(probe.getsockname()[1])
 
 
+def server_environment() -> dict[str, str]:
+    """Return this process's environment, with `SERVER_LOCALE` as every locale."""
+    return {**os.environ, "LC_ALL": SERVER_LOCALE, "LANG": SERVER_LOCALE}
+
+
 def init_data_dir(bin_dir: Path, data_dir: Path, superuser: Role) -> None:
     """Create a data folder whose only door is scram-sha-256 on 127.0.0.1.
 
@@ -187,6 +197,7 @@ def init_data_dir(bin_dir: Path, data_dir: Path, superuser: Role) -> None:
             check=True,
             capture_output=True,
             timeout=120,
+            env=server_environment(),
         )
     finally:
         Path(name).unlink(missing_ok=True)
@@ -300,7 +311,9 @@ def start_server(
         if throwaway:
             arguments += ["-c", "fsync=off", "-c", "synchronous_commit=off"]
             arguments += ["-c", "full_page_writes=off"]
-        process = subprocess.Popen(arguments, stdout=log, stderr=log)  # noqa: S603 — no shell
+        process = subprocess.Popen(  # noqa: S603 — no shell
+            arguments, stdout=log, stderr=log, env=server_environment()
+        )
         server = Server(process=process, data_dir=data_dir, port=chosen, superuser=superuser)
         if _wait_until_ready(server):
             return server

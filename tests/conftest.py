@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING
 
 import pytest
@@ -35,9 +36,12 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     Moves to an empty working directory so no `.env` file is picked up, and
     clears every variable `Settings` reads. Tests that want a value set it
     explicitly with `monkeypatch.setenv`.
+
+    Git's own variables go too. A hook sets `GIT_DIR` in a worktree, and with it
+    a test's `git init` would act on this repository instead of its own.
     """
     monkeypatch.chdir(tmp_path)
-    for name in settings_env_vars():
+    for name in [*settings_env_vars(), *(name for name in os.environ if name.startswith("GIT_"))]:
         monkeypatch.delenv(name, raising=False)
 
 

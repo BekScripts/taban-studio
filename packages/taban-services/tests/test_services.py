@@ -17,6 +17,8 @@ from taban_domain import (
     ClientArchivedError,
     ClientNotFoundError,
     CursorError,
+    Intake,
+    IntakeVersionNotFoundError,
     NewActivity,
     NewClient,
     SiteFileError,
@@ -25,7 +27,7 @@ from taban_domain import (
     UnreadableSiteVersionError,
     VersionConflictError,
 )
-from taban_services import ClientService, SiteService, TeamService
+from taban_services import ClientService, IntakeService, SiteService, TeamService
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -115,7 +117,7 @@ class _WithBrokenLog:
     def __init__(self, tx: Transaction) -> None:
         self._tx = tx
         self.clients, self.sites, self.versions = tx.clients, tx.sites, tx.versions
-        self.assets, self.team = tx.assets, tx.team
+        self.intakes, self.assets, self.team = tx.intakes, tx.assets, tx.team
 
     @property
     def activity(self) -> ActivityLog:
@@ -499,3 +501,133 @@ async def test_removing_a_member_is_recorded_and_ends_their_access(
 async def test_a_member_needs_a_valid_email(store: PostgresStore) -> None:
     with pytest.raises(ValidationError, match="should match pattern"):
         await TeamService(store).add_member(uuid4(), "not-an-address", "member", by=None)
+
+
+# Intakes
+
+DRAFT = Intake.model_validate({"business": {"name": {"state": "known", "value": "Fernbrook"}}})
+
+
+async def test_a_client_with_no_intake_lacks_everything(
+    store: PostgresStore, client: Client
+) -> None:
+    found = await IntakeService(store).get_current(client.id)
+
+    assert found.current is None
+    assert not found.gaps.complete
+    assert "business.name" in {gap.field for gap in found.gaps.missing}
+
+
+async def test_saving_an_intake_writes_one_entry_and_becomes_current(
+    store: PostgresStore, app_engine: AsyncEngine, client: Client, member: UUID
+) -> None:
+    intakes = IntakeService(store)
+
+    first = await intakes.save(client.id, base_version_id=None, intake=DRAFT, by=member)
+    assert first.current is not None
+    second = await intakes.save(
+        client.id, base_version_id=first.current.id, intake=Intake(), by=member
+    )
+    found = await intakes.get_current(client.id)
+
+    assert second.current is not None
+    assert (found.current, second.current.number) == (second.current, 2)
+    assert await intakes.get_version(client.id, first.current.id) == first.current
+    page = await ClientService(store).activity(client.id, limit=10)
+    assert [(e.kind, e.intake_version_id) for e in page.items[:2]] == [
+        ("intake.saved", second.current.id),
+        ("intake.saved", first.current.id),
+    ]
+    assert await _count(app_engine, "intake_versions") == 2
+
+
+async def test_a_draft_saves_and_says_what_it_lacks(
+    store: PostgresStore, client: Client, member: UUID
+) -> None:
+    saved = await IntakeService(store).save(
+        client.id, base_version_id=None, intake=DRAFT, by=member
+    )
+
+    missing = {gap.field for gap in saved.gaps.missing}
+    assert "business.name" not in missing
+    assert "contact.phone" in missing
+
+
+@pytest.mark.parametrize("stale", ["none", "older", "unknown"])
+async def test_an_intake_save_on_a_stale_base_is_refused_and_changes_nothing(
+    store: PostgresStore, app_engine: AsyncEngine, client: Client, member: UUID, stale: str
+) -> None:
+    intakes = IntakeService(store)
+    first = await intakes.save(client.id, base_version_id=None, intake=DRAFT, by=member)
+    assert first.current is not None
+    second = await intakes.save(
+        client.id, base_version_id=first.current.id, intake=DRAFT, by=member
+    )
+    base = {"none": None, "older": first.current.id, "unknown": uuid4()}[stale]
+    entries = await _count(app_engine, "activity")
+
+    with pytest.raises(VersionConflictError, match="moved on"):
+        await intakes.save(client.id, base_version_id=base, intake=DRAFT, by=member)
+
+    assert (await intakes.get_current(client.id)).current == second.current
+    assert await _count(app_engine, "intake_versions") == 2
+    assert await _count(app_engine, "activity") == entries
+
+
+async def test_two_intake_saves_on_the_same_base_at_once_cannot_both_win(
+    store: PostgresStore, app_engine: AsyncEngine, client: Client, member: UUID
+) -> None:
+    intakes = IntakeService(store)
+
+    results = await asyncio.gather(
+        *(intakes.save(client.id, base_version_id=None, intake=DRAFT, by=member) for _ in range(2)),
+        return_exceptions=True,
+    )
+
+    assert len([r for r in results if isinstance(r, VersionConflictError)]) == 1
+    assert await _count(app_engine, "intake_versions") == 1
+
+
+async def test_a_failed_activity_entry_leaves_no_intake(
+    store: PostgresStore, app_engine: AsyncEngine, client: Client, member: UUID
+) -> None:
+    with pytest.raises(RuntimeError, match="the activity log failed"):
+        await IntakeService(_BrokenLog(store)).save(  # type: ignore[arg-type]  # the fake store
+            client.id, base_version_id=None, intake=DRAFT, by=member
+        )
+
+    assert await _count(app_engine, "intake_versions") == 0
+    assert (await IntakeService(store).get_current(client.id)).current is None
+
+
+async def test_an_archived_clients_intake_is_read_only(
+    store: PostgresStore, app_engine: AsyncEngine, client: Client, member: UUID
+) -> None:
+    await ClientService(store).archive(client.id, by=member)
+    entries = await _count(app_engine, "activity")
+
+    with pytest.raises(ClientArchivedError, match="archived"):
+        await IntakeService(store).save(client.id, base_version_id=None, intake=DRAFT, by=member)
+
+    assert await _count(app_engine, "activity") == entries
+
+
+async def test_an_unknown_clients_intake_is_not_found(store: PostgresStore, member: UUID) -> None:
+    intakes = IntakeService(store)
+
+    with pytest.raises(ClientNotFoundError, match="no client"):
+        await intakes.get_current(uuid4())
+    with pytest.raises(ClientNotFoundError, match="no client"):
+        await intakes.save(uuid4(), base_version_id=None, intake=DRAFT, by=member)
+
+
+async def test_an_intake_version_of_another_client_is_not_found(
+    store: PostgresStore, client: Client, member: UUID
+) -> None:
+    intakes = IntakeService(store)
+    saved = await intakes.save(client.id, base_version_id=None, intake=DRAFT, by=member)
+    other = await ClientService(store).create(NEW, by=member)
+    assert saved.current is not None
+
+    with pytest.raises(IntakeVersionNotFoundError, match="has no intake"):
+        await intakes.get_version(other.id, saved.current.id)

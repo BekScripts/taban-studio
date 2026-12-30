@@ -97,7 +97,8 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
    ```
 
    `make check`, `make signoff`, `make check-studio-local`,
-   `make check-studio-browser` and `make check-reflow` all queue. Give them time,
+   `make check-studio-browser`, `make check-reflow` and `make stack-check` all
+   queue. Give them time,
    and never stop another worktree's check. For quick feedback while you
    work, run a single test file; that doesn't queue.
 3. If you need an answer, ask in a comment, add `blocked`, and stop:

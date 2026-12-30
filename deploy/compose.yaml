@@ -1,0 +1,398 @@
+# Taban Studio on the home server (ADR 0023). Run it through deploy/stack.py
+# (`sudo make server-up`), which fills in every ${…} below; docs/how-to has the
+# checklist. tests/unit/test_deploy_compose.py holds this file to its rules.
+#
+# Nothing publishes a port on the server. The team app is reached only through
+# `tailscale`, its own machine on the tailnet (ADR 0024). Every network but
+# `edge` and `backup` is internal, and each carries one conversation.
+name: taban-studio
+
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+# A one-off command: started by hand, gone when it finishes.
+x-one-off: &one-off
+  <<: *service
+  restart: "no"
+  profiles: [tools]
+  image: taban-studio-api:${TABAN_VERSION:-local}
+  pull_policy: never
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 128
+  tmpfs: ["/tmp:size=16m,mode=1777"]
+  healthcheck: { disable: true }
+
+x-database: &database
+  ENVIRONMENT: production
+  LOG_JSON: "true"
+  DATABASE_HOST: db.taban.internal
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: taban_studio
+  DATABASE_USER: taban_app
+
+services:
+  db:
+    <<: *service
+    image: supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
+    user: "100:101" # the image's own `postgres`: it never runs as root
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - hba_file=/etc/taban/pg_hba.conf
+      # Write-ahead log to keep, so none that a running backup needs is
+      # recycled. backup.sh also streams it, and checks that it is all there.
+      - -c
+      - wal_keep_size=1GB
+      # The image logs every CREATE and ALTER ROLE, password included. Nor may
+      # an error quote a row or a statement.
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - { source: db_postgres_password, target: postgres_password }
+      - { source: db_supabase_auth_admin_password, target: supabase_auth_admin_password }
+      - { source: db_taban_owner_password, target: taban_owner_password }
+      - { source: db_taban_app_password, target: taban_app_password }
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - db-config:/etc/postgresql-custom
+      - ./db/pg_hba.conf:/etc/taban/pg_hba.conf:ro
+      - backup-staging:/home/postgres # why this path: see backup.sh
+      - ./db/zz-taban-init.sh:/docker-entrypoint-initdb.d/zz-taban-init.sh:ro
+      - ./db/passwords.sql:/etc/taban/passwords.sql:ro
+      - ./db/backup.sh:/etc/taban/backup.sh:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /run/postgresql:size=1m,uid=100,gid=101,mode=0755
+    shm_size: 256m
+    networks:
+      db-auth: { aliases: [db.taban.internal] }
+      db-api: { aliases: [db.taban.internal] }
+    # SIGINT is PostgreSQL's fast shutdown: it ends the sessions and writes a
+    # checkpoint. Docker's usual 10 seconds may be too few for that.
+    stop_signal: SIGINT
+    stop_grace_period: 60s
+    healthcheck:
+      # As a role pg_hba.conf lets in, or every check would log a refusal. The
+      # image's set-up answers on the socket too, but then process 1 is still
+      # its script.
+      test: ["CMD-SHELL", "grep -q postgres /proc/1/comm && pg_isready -q -U supabase_admin"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+      start_interval: 1s
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    labels: { dev.taban.config: "${TABAN_CONFIG_HASH:-none}" }
+
+  auth:
+    <<: *service
+    image: supabase/gotrue:v2.200.0@sha256:d802683e59043f37d2e08be01cdbdc496f0003d971b0baff6963060180cc601e
+    user: "10003:10003" # not the image's 1000, usually a person's account
+    entrypoint: ["/bin/sh", "/etc/taban/start.sh"]
+    environment:
+      API_EXTERNAL_URL: http://auth-gateway.taban.internal:8080/auth/v1
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      GOTRUE_SITE_URL: ${STUDIO_ORIGIN:?set STUDIO_ORIGIN in server.env}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_MAX_POOL_SIZE: "5"
+      # Never GOTRUE_JWT_VALID_METHODS: start.sh explains the two keys.
+      GOTRUE_JWT_ISSUER: http://auth-gateway.taban.internal:8080/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: "12"
+      # Without this, GoTrue applies no per-address rate limit at all.
+      GOTRUE_RATE_LIMIT_HEADER: X-Real-IP
+    secrets:
+      - { source: auth_supabase_auth_admin_password, target: supabase_auth_admin_password }
+      - { source: auth_jwt_keys, target: jwt_keys }
+    volumes:
+      - ./auth/start.sh:/etc/taban/start.sh:ro
+    networks:
+      db-auth: {}
+      auth-admin: { aliases: [auth.taban.internal] }
+    depends_on:
+      db: { condition: service_healthy }
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9999/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+      start_interval: 1s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    labels: { dev.taban.config: "${TABAN_CONFIG_HASH:-none}" }
+
+  auth-gateway:
+    <<: *service
+    image: nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+    user: "10004:10004"
+    entrypoint: ["nginx", "-c", "/etc/taban/nginx.conf", "-g", "daemon off;"]
+    volumes:
+      - ./auth-gateway/nginx.conf:/etc/taban/nginx.conf:ro
+    tmpfs: ["/tmp:size=8m,mode=1777"]
+    networks:
+      auth-admin: {}
+      app: { aliases: [auth-gateway.taban.internal] }
+    depends_on:
+      auth: { condition: service_healthy }
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/auth/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+      start_interval: 1s
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    labels: { dev.taban.config: "${TABAN_CONFIG_HASH:-none}" }
+
+  api:
+    <<: *service
+    build: { context: .., dockerfile: deploy/api.Dockerfile }
+    image: taban-studio-api:${TABAN_VERSION:-local}
+    pull_policy: never
+    user: "10001:10001"
+    environment:
+      <<: *database
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+      SUPABASE_URL: http://auth-gateway.taban.internal:8080
+      AUTH_ISSUER: http://auth-gateway.taban.internal:8080/auth/v1
+      AUTH_AUDIENCE: authenticated
+    secrets:
+      - { source: api_database_password, target: database_password }
+    volumes:
+      - media:/var/lib/taban/media # empty until uploads arrive (task 2.5)
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    networks:
+      db-api: {}
+      app: { aliases: [api.taban.internal] }
+    depends_on:
+      db: { condition: service_healthy }
+      auth-gateway: { condition: service_healthy }
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=4)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+      start_interval: 1s
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 128
+
+  studio:
+    <<: *service
+    build: { context: .., dockerfile: deploy/studio.Dockerfile }
+    image: taban-studio-studio:${TABAN_VERSION:-local}
+    pull_policy: never
+    user: "10002:10002"
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      STUDIO_ORIGIN: ${STUDIO_ORIGIN:?set STUDIO_ORIGIN in server.env}
+      TABAN_API_URL: http://api.taban.internal:8000
+      SUPABASE_URL: http://auth-gateway.taban.internal:8080
+      # Not a secret: GoTrue ignores it. Only Supabase's own gateway reads it.
+      SUPABASE_PUBLISHABLE_KEY: self-hosted
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /opt/taban/apps/studio/.next/cache:size=64m,uid=10002,gid=10002,mode=0700
+    networks:
+      app: {}
+      front: { aliases: [studio.taban.internal] }
+    depends_on:
+      api: { condition: service_healthy }
+      auth-gateway: { condition: service_healthy }
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+      start_interval: 1s
+    mem_limit: 768m
+    cpus: 1
+    pids_limit: 128
+
+  # The team app's own machine on the tailnet, and its only way in: Tailscale
+  # Serve, inside this container, answers HTTPS for the machine's own name and
+  # passes it to the team app. Userspace networking needs no device and no
+  # capability, and gives no container a way into the tailnet.
+  tailscale:
+    <<: *service
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
+    user: "10005:10005" # the image's default is root, which it doesn't need
+    environment:
+      TS_HOSTNAME: ${TAILSCALE_HOSTNAME:-taban}
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SOCKET: /tmp/tailscaled.sock
+      # A path, not the key: `tailscale up` reads the file. It is used only to
+      # join; once signed in, the machine's own key is in its state.
+      TS_AUTHKEY: file:/run/secrets/tailnet_key
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /etc/taban/serve.json
+      # The .internal names stay with Docker's DNS.
+      TS_ACCEPT_DNS: "false"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    secrets:
+      - { source: tailscale_tailnet_key, target: tailnet_key }
+    volumes:
+      # A folder stack.py makes for uid 10005: a new volume would be root's.
+      - ${TABAN_STATE:-/var/lib/taban-studio}/tailscale:/var/lib/tailscale
+      - ./tailscale/serve.json:/etc/taban/serve.json:ro
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks:
+      front: {}
+      edge: {}
+    depends_on:
+      studio: { condition: service_healthy }
+    stop_grace_period: 20s
+    healthcheck:
+      # 200 once the machine has its tailnet address, 503 until then.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 1s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    labels: { dev.taban.config: "${TABAN_CONFIG_HASH:-none}" }
+
+  # Runs every migration not yet applied, as the owner role. It is the only
+  # container that ever holds that role's password, apart from the database.
+  migrate:
+    <<: *one-off
+    command: ["taban-studio-admin", "migrate"]
+    user: "10001:10001"
+    environment: *database
+    secrets:
+      - { source: migrate_database_owner_password, target: database_owner_password }
+    networks: [db-api]
+
+  # Creates accounts: the only client of GoTrue's admin routes.
+  admin:
+    <<: *one-off
+    entrypoint: ["python", "/opt/taban/tools/auth_admin.py"]
+    user: "10001:10001"
+    environment: *database
+    secrets:
+      - { source: admin_database_password, target: database_password }
+      - { source: admin_gotrue_admin_key, target: gotrue_admin_key }
+    networks: [db-api, auth-admin]
+
+  # Signs in and reads everything the API holds, to compare a restored copy
+  # with the original (deploy/tools/fingerprint.py). It holds no secret.
+  fingerprint:
+    <<: *one-off
+    entrypoint: ["python", "/opt/taban/tools/fingerprint.py"]
+    user: "10001:10001"
+    networks: [app]
+
+  # Backups. It runs as root, because the files belong to several containers'
+  # users, but the one power root keeps here is to read any file, and every
+  # volume is read-only.
+  restic: &restic
+    <<: *one-off
+    image: restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+    pull_policy: missing
+    entrypoint: ["/bin/sh", "/etc/taban/run.sh"]
+    user: "0:0"
+    cap_add: [DAC_READ_SEARCH]
+    secrets:
+      - { source: backup_env, target: backup_env }
+    volumes:
+      - ./restic/run.sh:/etc/taban/run.sh:ro
+      - backup-staging:/snapshot/db:ro
+      - db-config:/snapshot/db-config:ro
+      - media:/snapshot/media:ro
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    mem_limit: 1g
+    networks: [backup]
+
+  # Fills new, empty volumes from a snapshot, giving each file its owner back.
+  restore:
+    <<: *restic
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    volumes:
+      - ./restic/run.sh:/etc/taban/run.sh:ro
+      - db-data:/snapshot/db
+      - db-config:/snapshot/db-config
+      - media:/snapshot/media
+    tmpfs: ["/tmp:size=512m,mode=1777", "/snapshot:size=1m,mode=0755"]
+
+networks:
+  db-auth: { internal: true }
+  db-api: { internal: true }
+  auth-admin: { internal: true }
+  app: { internal: true }
+  front: { internal: true } # Tailscale Serve to the team app
+  edge: {} # tailscale's way out to the tailnet; nothing else is on it
+  backup: {} # restic's way to the storage; nothing else is on it
+
+volumes:
+  db-data: {}
+  db-config: {} # the image's own encryption key for pgsodium and Vault
+  media: {}
+  backup-staging: {} # holds a copy of the database only while a backup runs
+
+# One folder for each container, holding only what it needs. Written by
+# `make server-secrets`; deploy/stack.py lists them.
+secrets:
+  db_postgres_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/db/postgres_password" }
+  db_supabase_auth_admin_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/db/supabase_auth_admin_password" }
+  db_taban_owner_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/db/taban_owner_password" }
+  db_taban_app_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/db/taban_app_password" }
+  auth_supabase_auth_admin_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/auth/supabase_auth_admin_password" }
+  auth_jwt_keys: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/auth/jwt_keys" }
+  api_database_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/api/database_password" }
+  migrate_database_owner_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/migrate/database_owner_password" }
+  admin_database_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/admin/database_password" }
+  admin_gotrue_admin_key: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/admin/gotrue_admin_key" }
+  # Pasted in once, by `make server-tailnet-key`: see the checklist.
+  tailscale_tailnet_key: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/tailscale/tailnet_key" }
+  # Typed in by hand, from the password manager: see .env.backup.example.
+  backup_env: { file: "${TABAN_CONFIG:-/etc/taban-studio}/backup.env" }

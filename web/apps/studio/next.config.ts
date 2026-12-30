@@ -6,18 +6,40 @@
  * - `next dev` would write managed blocks into an `AGENTS.md` in this folder
  *   (agent rules, upgrade nudges, feedback instructions). All three are off;
  *   the repository's own `AGENTS.md` is the only agent guide.
+ * - The home server's image is built with `TABAN_STANDALONE=1`
+ *   (`deploy/studio.Dockerfile`): `next build` then also writes a folder
+ *   holding only the files the server needs, traced from all of `web/`. Every
+ *   other build and `next start` are unchanged. It is a build switch, not a
+ *   setting, so it isn't in `src/settings.ts`.
  * - Static files get the same fixed security headers the proxy sets on
  *   everything else, with a policy that allows nothing to run from them.
+ * - Server actions (the forms) take at most 256 KB, and answer no origin but
+ *   the app's own: `allowedOrigins` is empty, so Next.js compares an action's
+ *   `Origin` with the host the proxy sets from `STUDIO_ORIGIN` (`proxy.ts`,
+ *   ADR 0026).
  */
+import { join } from "node:path";
+
 import type { NextConfig } from "next";
 
 import { FIXED_HEADERS } from "./src/lib/headers";
 
+// eslint-disable-next-line no-restricted-properties -- a build switch, see above
+const standalone = process.env.TABAN_STANDALONE === "1";
+
 const config: NextConfig = {
+  ...(standalone && {
+    output: "standalone" as const,
+    outputFileTracingRoot: join(import.meta.dirname, "../.."),
+  }),
   poweredByHeader: false,
   reactStrictMode: true,
   agentRules: false,
-  experimental: { agentUpgrade: false, agentFeedback: false },
+  experimental: {
+    agentUpgrade: false,
+    agentFeedback: false,
+    serverActions: { bodySizeLimit: "256kb", allowedOrigins: [] },
+  },
   transpilePackages: ["@taban/services", "@taban/api-client"],
   images: { unoptimized: true },
   headers() {

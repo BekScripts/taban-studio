@@ -1,6 +1,7 @@
 # 0022. The data model: PostgreSQL 17, two roles, append-only history, and saves that name their base
 
-- Status: Accepted
+- Status: Accepted. TLS to the database, and `DATABASE_HOST` being loopback only,
+  superseded by [ADR 0023](0023-home-server-hosting.md)
 - Date: 2026-12-21
 
 ## Context

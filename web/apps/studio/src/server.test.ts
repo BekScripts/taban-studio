@@ -399,11 +399,167 @@ async function routes(): Promise<readonly string[]> {
   });
 }
 
+/**
+ * Posts a page's form the way a browser with JavaScript off does: every
+ * control's current value, as the page rendered it, with `fill` typed over
+ * them, sent as the form's own encoding to the form's own address.
+ */
+/**
+ * A page's main form as a browser with JavaScript off would post it: every
+ * control's current value, as the page rendered it, with `fill` typed over
+ * them, and the address it posts to.
+ */
+function formOf(
+  html: string,
+  path: string,
+  fill: Readonly<Record<string, string>>,
+): { readonly body: FormData; readonly address: URL } {
+  const dom = new JSDOM(html);
+  const formElement = dom.window.document.querySelector("main form");
+  if (formElement === null) throw new Error(`${path} has no form`);
+  const body = new FormData();
+  for (const control of formElement.querySelectorAll<
+    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+  >("input[name], select[name], textarea[name]")) {
+    if (
+      control instanceof dom.window.HTMLInputElement &&
+      (control.type === "radio" || control.type === "checkbox") &&
+      !control.checked
+    ) {
+      continue;
+    }
+    if (Object.hasOwn(fill, control.name)) continue;
+    body.append(control.name, control.value);
+  }
+  for (const [name, value] of Object.entries(fill)) body.set(name, value);
+  const action = formElement.getAttribute("action") ?? "";
+  return { body, address: new URL(action, `${origin}${path}`) };
+}
+
+/** Posts a page's main form the way a browser with JavaScript off does. */
+async function submit(
+  path: string,
+  jar: Jar,
+  fill: Readonly<Record<string, string>>,
+  headers: Readonly<Record<string, string>> = { origin },
+  /** The page as loaded earlier, as an older tab still shows it. */
+  loaded?: string,
+): Promise<Response> {
+  const html = loaded ?? (await (await call(path, { jar })).text());
+  const { body, address } = formOf(html, path, fill);
+  const response = await fetch(address, {
+    method: "POST",
+    headers: { ...headers, cookie: jar.header },
+    body,
+    redirect: "manual",
+  });
+  jar.absorb(response);
+  return response;
+}
+
+/**
+ * Posts a page's main form with a `Host` header of our choosing, as a front
+ * door that forwards to another name does. `fetch` can't set `Host`.
+ */
+async function submitVia(
+  host: string,
+  path: string,
+  jar: Jar,
+  fill: Readonly<Record<string, string>>,
+  sentOrigin: string,
+): Promise<number> {
+  const html = await (await call(path, { jar })).text();
+  const { body, address } = formOf(html, path, fill);
+  const encoded = new Request(address, { method: "POST", body });
+  const bytes = Buffer.from(await encoded.arrayBuffer());
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        host: address.hostname,
+        port: address.port,
+        path: address.pathname + address.search,
+        method: "POST",
+        headers: {
+          host,
+          origin: sentOrigin,
+          cookie: jar.header,
+          "content-type": encoded.headers.get("content-type") ?? "",
+          "content-length": String(bytes.length),
+        },
+      },
+      (res) => {
+        res.resume();
+        res.on("end", () => {
+          resolve(res.statusCode ?? 0);
+        });
+      },
+    );
+    req.once("error", reject);
+    req.end(bytes);
+  });
+}
+
+/** Adds a fictional client through the form, and returns its page's path. */
+async function addClient(jar: Jar): Promise<string> {
+  const added = target(await submit("/clients/new", jar, CLIENT)) ?? "";
+  if (!/^\/clients\/[0-9a-f-]{36}$/.test(added)) {
+    throw new Error(`adding a client went to ${added}`);
+  }
+  return added;
+}
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"];
+
+/** A complete intake, as the form's fields. */
+const INTAKE = {
+  "business.trade": "gutter cleaner",
+  "business.serves": "on_site",
+  "business.address.none": "on",
+  "business.service_areas": "Springfield\nChatham",
+  "contact.phone": "555 555 0199",
+  "contact.lead_email": "leads@fernbrook.example",
+  "contact.booking_url.none": "on",
+  "services.0.name": "Gutter cleaning",
+  "services.0.price": "from $90",
+  "services.1.name": "Repairs",
+  "services.1.price.none": "on",
+  ...Object.fromEntries(
+    WEEKDAYS.flatMap((day) => [
+      [`hours.${day}.opens`, "08:00"],
+      [`hours.${day}.closes`, "17:00"],
+    ]),
+  ),
+  "hours.sat.closed": "on",
+  "hours.sun.closed": "on",
+  "presence.website.none": "on",
+  "presence.facebook": "https://facebook.example/fernbrook",
+  package: "business_site",
+};
+
+const CLIENT = {
+  name: "Fernbrook Gutters",
+  business_kind: "home_services",
+  contact_name: "Rowan Fictional",
+  email: "rowan@fernbrook.example",
+  phone: "(555) 555-0123",
+  notes: "Prefers mornings.",
+  status: "lead",
+};
+
 // --- signed out ------------------------------------------------------------------------
 
 describe("signed out", () => {
   it("knows every route the build serves", async () => {
-    const known = new Set([...PUBLIC_PATHS, ...SESSION_PATHS, "/"]);
+    const known = new Set([
+      ...PUBLIC_PATHS,
+      ...SESSION_PATHS,
+      "/",
+      "/clients",
+      "/clients/new",
+      "/clients/[clientId]",
+      "/clients/[clientId]/intake",
+      "/clients/[clientId]/intake/edit",
+    ]);
 
     expect(new Set(await routes())).toEqual(known);
   });
@@ -843,8 +999,10 @@ describe("signing in", () => {
   it("sends a signed-in user who isn't on the team to the not-on-team page, from every route", async () => {
     const { jar } = await signIn(stack.users.stranger);
     const landed: string[] = [];
-    for (const path of await routes()) {
-      if (PUBLIC_PATHS.has(path) || SESSION_PATHS.has(path)) continue;
+    const protectedPaths = (await routes()).filter(
+      (path) => !PUBLIC_PATHS.has(path) && !SESSION_PATHS.has(path),
+    );
+    for (const path of protectedPaths) {
       const response = await call(path, { jar });
       expectNothingProtected(await response.text());
       landed.push(
@@ -853,7 +1011,10 @@ describe("signing in", () => {
     }
     const page = await call("/not-on-team", { jar });
 
-    expect(landed).toEqual(["/ -> 307 /not-on-team"]);
+    expect(protectedPaths).toContain("/");
+    expect(landed).toEqual(
+      protectedPaths.map((path) => `${path} -> 307 /not-on-team`),
+    );
     expect(await page.text()).toMatch(
       /isn(&#x27;|')t on the Taban Digital team/,
     );
@@ -1041,11 +1202,275 @@ describe("the session", () => {
   });
 });
 
+// --- clients --------------------------------------------------------------------------
+
+describe("clients", () => {
+  it("are added with JavaScript off, and the page shows the saved phone number", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    const added = await submit("/clients/new", jar, CLIENT);
+    const where = target(added) ?? "";
+    const page = await call(where, { jar });
+    const html = await page.text();
+    const list = await (await call("/clients", { jar })).text();
+
+    expect(added.status).toBe(303);
+    expect(where).toMatch(/^\/clients\/[0-9a-f-]{36}$/);
+    expect(page.status).toBe(200);
+    expect(html).toContain("Fernbrook Gutters");
+    expect(html).toContain("+15555550123");
+    expect(html).toContain("Not started");
+    expect(list).toContain(`href="${where}"`);
+  });
+
+  it("come back as typed, with the errors tied to their fields, when refused", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    const refused = await submit("/clients/new", jar, {
+      ...CLIENT,
+      email: "rowan at fernbrook",
+      phone: "555-0123",
+    });
+    const html = await refused.text();
+    const dom = new JSDOM(html);
+    const field = (id: string) =>
+      dom.window.document.getElementById(id) as HTMLInputElement | null;
+
+    expect(refused.status).toBe(200);
+    expect(html).toMatch(/role="alert"/);
+    expect(field("name")?.value).toBe("Fernbrook Gutters");
+    expect(field("email")?.value).toBe("rowan at fernbrook");
+    expect(field("email")?.getAttribute("aria-invalid")).toBe("true");
+    expect(field("email")?.getAttribute("aria-describedby")).toBe(
+      "email-error",
+    );
+    expect(field("phone")?.getAttribute("aria-describedby")).toBe(
+      "phone-hint phone-error",
+    );
+    expect(dom.window.document.getElementById("email-error")).not.toBeNull();
+  });
+
+  it("are added only from the app's own origin", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    const foreign = await submit("/clients/new", jar, CLIENT, {
+      origin: "https://evil.example",
+    });
+    const spoofed = await submit("/clients/new", jar, CLIENT, {
+      origin,
+      "x-forwarded-host": "evil.example",
+    });
+
+    expect(foreign.status).toBe(403);
+    expect(spoofed.status).toBe(303);
+  });
+
+  it("are added through a front door that forwards under another host name, and only from the app's own origin", async () => {
+    const { jar } = await signIn(stack.users.member);
+    // What the home server's front door sends on: the browser's origin, and
+    // the container's own name as the host.
+    const inside = "studio.taban.internal:3000";
+
+    const forwarded = await submitVia(
+      inside,
+      "/clients/new",
+      jar,
+      CLIENT,
+      origin,
+    );
+    const forged = await submitVia(
+      inside,
+      "/clients/new",
+      jar,
+      CLIENT,
+      `http://${inside}`,
+    );
+
+    expect(forwarded).toBe(303);
+    expect(forged).toBe(403);
+  });
+
+  it("answer not found for an unknown or malformed id", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    for (const id of [
+      "00000000-0000-4000-8000-000000000000",
+      "x",
+      "[clientId]",
+    ]) {
+      const response = await call(`/clients/${id}`, { jar });
+
+      expect([id, response.status]).toEqual([id, 404]);
+    }
+  });
+});
+
+// --- the intake -----------------------------------------------------------------------
+
+describe("the intake", () => {
+  it("is filled in and saved with JavaScript off, and its view tells the three states apart", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const first = await (await call(`${client}/intake/edit`, { jar })).text();
+
+    const saved = await submit(`${client}/intake/edit`, jar, INTAKE);
+    const again = await saved.text();
+    const view = await (await call(`${client}/intake`, { jar })).text();
+    const page = await (await call(client, { jar })).text();
+
+    expect(first).toContain('value="Fernbrook Gutters"');
+    expect(first).not.toContain("leads@");
+    expect(saved.status).toBe(200);
+    expect(again).toContain("Saved as version 1. It has everything it needs.");
+    expect(again).toContain('value="+15555550199"');
+    expect(view).toContain("Complete");
+    expect(view).toContain("+15555550199");
+    expect(view).toContain("No website");
+    expect(view).toContain("Not published");
+    expect(view).toMatch(/Instagram<\/dt><dd><span[^>]*>Not known yet/);
+    expect(page).toContain("Continue the intake");
+  });
+
+  it("saves a draft, and lists what is missing", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+
+    const saved = await submit(`${client}/intake/edit`, jar, {});
+    const view = await (await call(`${client}/intake`, { jar })).text();
+
+    expect(await saved.text()).toMatch(
+      /Saved as version 1\. \d+ facts still missing/,
+    );
+    expect(view).toContain("Draft");
+    expect(view).toContain("The public phone number");
+    expect(view).toContain(`href="${client}/intake/edit#contact-phone"`);
+  });
+
+  it("comes back as typed, with the errors tied to their fields, when refused", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+
+    const refused = await submit(`${client}/intake/edit`, jar, {
+      ...INTAKE,
+      "contact.phone": "555-0199",
+      "hours.wed.opens": "",
+      "hours.wed.closes": "",
+    });
+    const html = await refused.text();
+    const dom = new JSDOM(html);
+    const field = (id: string) =>
+      dom.window.document.getElementById(id) as HTMLInputElement | null;
+
+    expect(refused.status).toBe(200);
+    expect(html).toContain("Nothing was saved.");
+    expect(field("contact-phone")?.value).toBe("555-0199");
+    expect(field("contact-phone")?.getAttribute("aria-describedby")).toBe(
+      "contact-phone-hint contact-phone-error",
+    );
+    expect(field("contact-lead_email")?.value).toBe("leads@fernbrook.example");
+    expect(
+      dom.window.document.getElementById("hours-wed-error"),
+    ).not.toBeNull();
+    expect(html).toContain('href="#hours-wed"');
+  });
+
+  it("refuses a stale save, keeps everything typed, and saves it as the newest version only when asked", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const path = `${client}/intake/edit`;
+    const older = await (await call(path, { jar })).text();
+    await submit(path, jar, INTAKE);
+
+    const stale = await submit(
+      path,
+      jar,
+      { ...INTAKE, "business.trade": "roof and gutter care" },
+      { origin },
+      older,
+    );
+    const html = await stale.text();
+    const dom = new JSDOM(html);
+    const trade = dom.window.document.getElementById(
+      "business-trade",
+    ) as HTMLInputElement | null;
+    const view = await (await call(`${client}/intake`, { jar })).text();
+
+    expect(stale.status).toBe(200);
+    expect(html).toContain("Someone else saved this intake");
+    expect(html).toContain("Version 1 was saved");
+    expect(trade?.value).toBe("roof and gutter care");
+    expect(view).toContain("gutter cleaner");
+    expect(view).not.toContain("roof and gutter care");
+
+    const plain = await submit(path, jar, {}, { origin }, html);
+    const mine = await submit(
+      path,
+      jar,
+      { intent: "overwrite" },
+      { origin },
+      html,
+    );
+    const after = await (await call(`${client}/intake`, { jar })).text();
+
+    expect(plain.status).toBe(200);
+    expect(await plain.text()).toContain("Someone else saved this intake");
+    expect(mine.status).toBe(200);
+    expect(await mine.text()).toContain("Saved as version 2.");
+    expect(after).toContain("roof and gutter care");
+  });
+
+  it("saves again from the form it hands back, at the new version", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const path = `${client}/intake/edit`;
+
+    const first = await (await submit(path, jar, INTAKE)).text();
+    const second = await submit(
+      path,
+      jar,
+      { "business.trade": "gutter specialist" },
+      { origin },
+      first,
+    );
+
+    expect(await second.text()).toContain("Saved as version 2.");
+  });
+
+  it("offers more blank rows after saving with Save and add more rows", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+
+    const saved = await submit(`${client}/intake/edit`, jar, {
+      ...INTAKE,
+      intent: "more",
+    });
+    const html = await saved.text();
+
+    expect(html).toContain('name="services.7.name"');
+    expect(html).not.toContain('name="services.8.name"');
+  });
+
+  it("answers not found for an unknown client, and before anything is saved says so", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const unknown = "/clients/00000000-0000-4000-8000-000000000000";
+
+    expect((await call(`${unknown}/intake`, { jar })).status).toBe(404);
+    expect((await call(`${unknown}/intake/edit`, { jar })).status).toBe(404);
+    expect(await (await call(`${client}/intake`, { jar })).text()).toContain(
+      "Nothing has been saved yet.",
+    );
+  });
+});
+
 // --- accessibility and leaks ----------------------------------------------------------------
 
 describe("accessibility", () => {
   async function violations(path: string, jar?: Jar): Promise<string[]> {
-    const html = await (await call(path, { jar })).text();
+    return violationsIn(await (await call(path, { jar })).text());
+  }
+
+  async function violationsIn(html: string): Promise<string[]> {
     const dom = new JSDOM(html, { runScripts: "outside-only" });
     dom.window.eval(axe.source);
     const runner = (dom.window as unknown as { axe: typeof axe }).axe;
@@ -1064,6 +1489,52 @@ describe("accessibility", () => {
     const { jar } = await signIn(stack.users.member);
 
     expect(await violations("/", jar)).toEqual([]);
+  });
+
+  it("finds nothing wrong on the clients pages", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const added = target(await submit("/clients/new", jar, CLIENT)) ?? "";
+
+    for (const path of ["/clients", "/clients/new", added]) {
+      expect([path, await violations(path, jar)]).toEqual([path, []]);
+    }
+  });
+
+  it("finds nothing wrong on the intake pages, in every state", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const path = `${client}/intake/edit`;
+    const older = await (await call(path, { jar })).text();
+    const pages = [path, `${client}/intake`];
+    await submit(path, jar, INTAKE);
+    pages.push(path, `${client}/intake`);
+
+    for (const page of pages) {
+      expect([page, await violations(page, jar)]).toEqual([page, []]);
+    }
+    for (const html of [
+      await (
+        await submit(path, jar, { ...INTAKE, "contact.phone": "1" })
+      ).text(),
+      await (await submit(path, jar, INTAKE, { origin }, older)).text(),
+    ]) {
+      expect(await violationsIn(html)).toEqual([]);
+    }
+  });
+
+  it("finds nothing wrong on a refused form", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const html = await (
+      await submit("/clients/new", jar, { ...CLIENT, name: "" })
+    ).text();
+    const dom = new JSDOM(html, { runScripts: "outside-only" });
+    dom.window.eval(axe.source);
+    const runner = (dom.window as unknown as { axe: typeof axe }).axe;
+    const result = await runner.run(dom.window.document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 });
 

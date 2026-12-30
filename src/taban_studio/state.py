@@ -15,7 +15,7 @@ from fastapi import Request  # noqa: TC002 — FastAPI reads the getters' annota
 
 if TYPE_CHECKING:
     from taban_domain import TeamDirectory
-    from taban_services import ClientService, SiteService
+    from taban_services import ClientService, IntakeService, SiteService
     from taban_studio.auth.tokens import TokenVerifier
 
 
@@ -29,12 +29,14 @@ class AppState:
         team: Says who is on the team.
         clients: What the team does with clients.
         sites: What the team does with sites and their versions.
+        intakes: What the team does with clients' intakes.
     """
 
     verifier: TokenVerifier | None
     team: TeamDirectory
     clients: ClientService
     sites: SiteService
+    intakes: IntakeService
 
 
 def app_state(request: Request) -> AppState:
@@ -63,3 +65,8 @@ def client_service(request: Request) -> ClientService:
 def site_service(request: Request) -> SiteService:
     """Return the site service, for a route's `Depends`."""
     return app_state(request).sites
+
+
+def intake_service(request: Request) -> IntakeService:
+    """Return the intake service, for a route's `Depends`."""
+    return app_state(request).intakes

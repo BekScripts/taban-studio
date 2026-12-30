@@ -1,4 +1,4 @@
-"""The client and site routes, through HTTP and into PostgreSQL."""
+"""The client, site and intake routes, through HTTP and into PostgreSQL."""
 
 from __future__ import annotations
 
@@ -140,13 +140,34 @@ ROUTES = [
         None,
         "path.version_id",
     ),
+    Route(
+        "GET",
+        "/v1/clients/{client}/intake",
+        None,
+        200,
+        "/v1/clients/x/intake",
+        None,
+        "path.client_id",
+    ),
+    Route(
+        "POST",
+        "/v1/clients/{client}/intake/versions",
+        {"base_version_id": None, "intake": {}},
+        201,
+        "/v1/clients/{client}/intake/versions",
+        {
+            "base_version_id": None,
+            "intake": {"contact": {"phone": {"state": "known", "value": "5"}}},
+        },
+        "body.intake.contact.phone.known.value",
+    ),
 ]
 NAMES = [f"{route.method} {route.path}" for route in ROUTES]
 
 
 def _body(route: Route, ids: Ids) -> Body | None:
-    """The route's body; a save must name the site's current version."""
-    if route.method == "POST" and route.path.endswith("/versions"):
+    """The route's body; a site file save must name the site's current version."""
+    if route.method == "POST" and route.path.startswith("/v1/sites/"):
         return {"base_version_id": ids.version, "site_file": example("minimal")}
     return route.body
 
@@ -201,7 +222,7 @@ def test_each_route_answers_not_found_for_an_unknown_id(
 ) -> None:
     body = (
         json_save(ids)
-        if route.path.endswith("/versions") and route.method == "POST"
+        if route.path.startswith("/v1/sites/") and route.method == "POST"
         else (route.body)
     )
 
