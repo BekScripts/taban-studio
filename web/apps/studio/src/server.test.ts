@@ -24,6 +24,7 @@ import axe from "axe-core";
 import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { PREVIEW_SANDBOX, previewPolicy } from "./lib/headers";
 import { PUBLIC_PATHS, SESSION_PATHS } from "./lib/routes";
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -412,7 +413,7 @@ async function routes(): Promise<readonly string[]> {
 function formOf(
   html: string,
   path: string,
-  fill: Readonly<Record<string, string>>,
+  fill: Readonly<Record<string, string | File>>,
 ): { readonly body: FormData; readonly address: URL } {
   const dom = new JSDOM(html);
   const formElement = dom.window.document.querySelector("main form");
@@ -440,7 +441,7 @@ function formOf(
 async function submit(
   path: string,
   jar: Jar,
-  fill: Readonly<Record<string, string>>,
+  fill: Readonly<Record<string, string | File>>,
   headers: Readonly<Record<string, string>> = { origin },
   /** The page as loaded earlier, as an older tab still shows it. */
   loaded?: string,
@@ -508,6 +509,58 @@ async function addClient(jar: Jar): Promise<string> {
   return added;
 }
 
+/** An id no record has. */
+const UNKNOWN = "00000000-0000-4000-8000-000000000000";
+
+/** A site file from the repository, as a file chosen from disk. */
+async function siteFile(
+  path: string,
+  change?: (file: Record<string, unknown>) => void,
+): Promise<File> {
+  const parsed = JSON.parse(await readFile(join(ROOT, path), "utf8")) as Record<
+    string,
+    unknown
+  >;
+  change?.(parsed);
+  return new File([JSON.stringify(parsed)], "site.json", {
+    type: "application/json",
+  });
+}
+
+/** A fictional fixture site, complete, on three pages. */
+const FIXTURE = "fixtures/sites/clovermint-lawn-co/site.json";
+/** The full sample, with placeholders. */
+const SAMPLE = "contracts/examples/valid/full.json";
+
+/** Adds a client and a site through the forms; returns the site's path. */
+async function addSite(jar: Jar): Promise<string> {
+  const client = await addClient(jar);
+  const added = target(await submit(client, jar, { name: "Main site" })) ?? "";
+  if (!/^\/sites\/[0-9a-f-]{36}$/.test(added)) {
+    throw new Error(`adding a site went to ${added}`);
+  }
+  return added;
+}
+
+/** The preview frame's address on a site's page, or undefined without one. */
+function frameOf(html: string): string | undefined {
+  const frame = new JSDOM(html).window.document.querySelector("main iframe");
+  return frame?.getAttribute("src") ?? undefined;
+}
+
+/** The headers every answer from the preview frame carries. */
+function expectFrameHeaders(response: Response): void {
+  expect(Object.fromEntries(response.headers)).toMatchObject({
+    "content-security-policy": previewPolicy(),
+    "referrer-policy": "same-origin",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex, nofollow",
+    "cross-origin-opener-policy": "same-origin",
+    "permissions-policy": "camera=(), microphone=(), geolocation=()",
+    "cache-control": "no-store",
+  });
+}
+
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"];
 
 /** A complete intake, as the form's fields. */
@@ -559,9 +612,31 @@ describe("signed out", () => {
       "/clients/[clientId]",
       "/clients/[clientId]/intake",
       "/clients/[clientId]/intake/edit",
+      "/sites/[siteId]",
     ]);
 
     expect(new Set(await routes())).toEqual(known);
+  });
+
+  it("can't reach the preview frame either: it goes to sign in, under the frame's own policy", async () => {
+    const path = `/api/sites/${UNKNOWN}/frame/${UNKNOWN}?page=&width=375`;
+    for (const method of ["GET", "HEAD"]) {
+      const response = await call(path, { method });
+
+      expect(response.status).toBe(307);
+      expect(target(response)).toMatch(/^\/login\?next=/);
+      expect(response.headers.get("content-security-policy")).toBe(
+        previewPolicy(),
+      );
+    }
+    for (const method of ["POST", "PUT", "DELETE"]) {
+      const response = await call(path, { method, headers: { origin } });
+
+      expect([method, response.status]).toEqual([method, 401]);
+      expect(response.headers.get("content-security-policy")).toBe(
+        previewPolicy(),
+      );
+    }
   });
 
   it("can reach nothing outside the public list: every route goes to sign in", async () => {
@@ -1465,6 +1540,264 @@ describe("the intake", () => {
 
 // --- accessibility and leaks ----------------------------------------------------------------
 
+// --- sites and the preview ---------------------------------------------------------------
+
+describe("sites", () => {
+  it("are added on a client's page with JavaScript off, and open with no version yet", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const html = await (await call(site, { jar })).text();
+
+    expect(html).toContain("Main site");
+    expect(html).toContain("No version yet.");
+    expect(frameOf(html)).toBeUndefined();
+  });
+
+  it("refuse a site with no name, keeping the client's page", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const response = await submit(client, jar, { name: "  " });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("Give the site a name.");
+  });
+
+  it("save a version from a site file, and show it in the sandboxed preview", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const saved = await submit(site, jar, {
+      site_file: await siteFile(FIXTURE),
+      note: "first cut",
+    });
+    const html = await saved.text();
+    const doc = new JSDOM(html).window.document;
+    const frame = doc.querySelector("main iframe");
+
+    expect(html).toContain("Saved as version 1.");
+    expect(html).toContain("Version 1, saved");
+    expect(frame?.getAttribute("sandbox")).toBe(PREVIEW_SANDBOX);
+    expect(frame?.getAttribute("width")).toBe("375");
+    expect(frame?.getAttribute("title")).toMatch(
+      /^Preview of Home, phone width/,
+    );
+    // Every page of the site, and the three widths, are plain links.
+    const links = [...doc.querySelectorAll("main nav a")].map((a) =>
+      a.getAttribute("href"),
+    );
+    const id = site.slice("/sites/".length);
+    for (const slug of ["", "quote"]) {
+      expect(links).toContain(`/sites/${id}?page=${slug}&width=375`);
+    }
+    for (const width of ["768", "1280"]) {
+      expect(links).toContain(`/sites/${id}?page=&width=${width}`);
+    }
+  });
+
+  it("show the page and width the URL names, and the home page for one that's gone", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    await submit(site, jar, { site_file: await siteFile(FIXTURE) });
+
+    const wide = await (
+      await call(`${site}?page=quote&width=1280`, { jar })
+    ).text();
+    const gone = await (
+      await call(`${site}?page=gone&width=9`, { jar })
+    ).text();
+
+    expect(frameOf(wide)).toMatch(/\?page=quote&width=1280$/);
+    expect(wide).toContain(
+      "Preview of Quote and hours, desktop width (1280 pixels)",
+    );
+    expect(frameOf(gone)).toMatch(/\?page=&width=375$/);
+    expect(gone).toContain("That page isn&#x27;t in this version");
+  });
+
+  it("refuse a stale save: nothing is saved, and the page shows the newer version", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    await submit(site, jar, { site_file: await siteFile(FIXTURE) });
+    const older = await (await call(site, { jar })).text();
+    await submit(site, jar, { site_file: await siteFile(FIXTURE) });
+
+    const stale = await (
+      await submit(
+        site,
+        jar,
+        { site_file: await siteFile(SAMPLE) },
+        { origin },
+        older,
+      )
+    ).text();
+
+    expect(stale).toContain("Not saved: a newer version was saved");
+    expect(stale).toContain("Version 2, saved");
+  });
+
+  it("refuse a file that isn't a site file, saying what is wrong where", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+
+    const notJson = await (
+      await submit(site, jar, {
+        site_file: new File(["not json"], "site.json"),
+      })
+    ).text();
+    const invalid = await (
+      await submit(site, jar, {
+        site_file: await siteFile(FIXTURE, (file) => {
+          file.pages = "none";
+        }),
+      })
+    ).text();
+
+    expect(notJson).toContain(
+      "This file isn&#x27;t a site file: it must be JSON.",
+    );
+    expect(invalid).toContain(
+      "The site file has problems, so it wasn&#x27;t saved.",
+    );
+    expect(invalid).toMatch(/<li>pages[^<]*<\/li>/);
+    expect(invalid).toContain("No version yet.");
+  });
+
+  it("answer not found for an unknown or malformed site", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    for (const path of [`/sites/${UNKNOWN}`, "/sites/not-an-id"]) {
+      const response = await call(path, { jar });
+      expect([path, response.status]).toEqual([path, 404]);
+    }
+  });
+});
+
+describe("the preview frame", () => {
+  async function savedSite(
+    path = FIXTURE,
+    change?: (file: Record<string, unknown>) => void,
+  ): Promise<{ jar: Jar; site: string; frame: string }> {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const html = await (
+      await submit(site, jar, { site_file: await siteFile(path, change) })
+    ).text();
+    return { jar, site, frame: frameOf(html) ?? "" };
+  }
+
+  it("renders every page in preview mode, asking nothing of anyone, under its own headers", async () => {
+    const { jar, site, frame } = await savedSite(SAMPLE);
+    const id = site.slice("/sites/".length);
+
+    for (const slug of ["", "contact"]) {
+      const path = frame.replace(/\?page=[^&]*/, `?page=${slug}`);
+      const response = await call(path, { jar });
+      const html = await response.text();
+      const doc = new JSDOM(html).window.document;
+
+      expect([slug, response.status]).toEqual([slug, 200]);
+      expectFrameHeaders(response);
+      expect(response.headers.get("content-type")).toMatch(/^text\/html/);
+      // Placeholders are flagged, as in preview mode.
+      expect(doc.querySelectorAll("[data-placeholder]").length).toBeGreaterThan(
+        0,
+      );
+      // Media are stand-ins and fonts are inline: nothing has an address.
+      for (const element of doc.querySelectorAll("img, video, source, track")) {
+        for (const name of ["src", "poster", "srcset"]) {
+          const value = element.getAttribute(name);
+          if (value !== null) expect(value).toMatch(/^data:/);
+        }
+      }
+      expect(doc.querySelector("link[rel=preload]")).toBeNull();
+      expect(html).toContain("src:url(data:font/woff2;base64,");
+      // The site's own pages open the preview of them, in the top window.
+      expect(doc.querySelector("base")?.getAttribute("target")).toBe("_blank");
+      for (const link of doc.querySelectorAll('nav[aria-label="Main"] a')) {
+        expect(link.getAttribute("target")).toBe("_top");
+        expect(link.getAttribute("href")).toMatch(
+          new RegExp(`^/sites/${id}\\?page=[a-z-]*&width=375$`),
+        );
+      }
+    }
+  });
+
+  it("answers HEAD with no body, and nothing but GET and HEAD", async () => {
+    const { jar, frame } = await savedSite();
+
+    const head = await call(frame, { jar, method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    for (const method of ["POST", "PUT", "DELETE", "PATCH"]) {
+      const response = await call(frame, { jar, method, headers: { origin } });
+      expect([method, response.status]).toEqual([method, 405]);
+      expect(response.headers.get("allow")).toBe("GET, HEAD");
+      expectFrameHeaders(response);
+    }
+  });
+
+  it("answers not found, under its own headers, for anything that isn't a page of a version of that site", async () => {
+    const { jar, frame } = await savedSite();
+    const other = await savedSite();
+    const otherVersion = /frame\/([0-9a-f-]{36})/.exec(other.frame)?.[1] ?? "";
+    const paths = [
+      frame.replace(/frame\/[0-9a-f-]{36}/, `frame/${UNKNOWN}`),
+      frame.replace(/frame\/[0-9a-f-]{36}/, `frame/${otherVersion}`),
+      frame.replace(/sites\/[0-9a-f-]{36}/, `sites/${UNKNOWN}`),
+      frame.replace(/frame\/[0-9a-f-]{36}/, "frame/not-an-id"),
+      frame.replace(/\?page=[^&]*/, "?page=gone"),
+      frame.replace(/\?page=[^&]*/, "?page=constructor"),
+    ];
+
+    for (const path of paths) {
+      const response = await call(path, { jar });
+      expect([path, response.status]).toEqual([path, 404]);
+      expectFrameHeaders(response);
+      expect(await response.text()).not.toContain("Clovermint");
+    }
+  });
+
+  it("shows someone who isn't on the team only that their session ended", async () => {
+    const { frame } = await savedSite();
+    const { jar } = await signIn(stack.users.stranger);
+    const response = await call(frame, { jar });
+    const html = await response.text();
+
+    expect(response.status).toBe(401);
+    expectFrameHeaders(response);
+    expect(html).toContain("Your session ended: reload the page.");
+    expect(html).not.toContain("Clovermint");
+  });
+
+  it("takes no token but the proxy's: a forged header is replaced, and no session is no preview", async () => {
+    const { frame } = await savedSite();
+
+    const forged = await call(frame, {
+      headers: { "x-taban-access-token": "forged" },
+    });
+
+    expect(forged.status).toBe(307);
+    expect(target(forged)).toMatch(/^\/login\?next=/);
+  });
+
+  it("escapes a hostile site file, and runs no script of its own", async () => {
+    const hostile =
+      '</title></style><script>parent.document.title="x"</script>';
+    const { jar, frame } = await savedSite(SAMPLE, (file) => {
+      const business = file.business as Record<string, unknown>;
+      business.name = hostile;
+      const pages = file.pages as Record<string, unknown>[];
+      if (pages[1] !== undefined)
+        pages[1].nav_label = '"><img src=x onerror=alert(1)>';
+    });
+    const html = await (await call(frame, { jar })).text();
+
+    expect(html).not.toContain(hostile);
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;/title&gt;&lt;/style&gt;&lt;script&gt;");
+    expect(html).not.toMatch(/<script(?! data-hero-video)/);
+  });
+});
+
 describe("accessibility", () => {
   async function violations(path: string, jar?: Jar): Promise<string[]> {
     return violationsIn(await (await call(path, { jar })).text());
@@ -1522,6 +1855,24 @@ describe("accessibility", () => {
     }
   });
 
+  it("finds nothing wrong on a site's page, before and after its first version, and on a refused file", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const client =
+      /href="(\/clients\/[0-9a-f-]{36})"/.exec(
+        await (await call(site, { jar })).text(),
+      )?.[1] ?? "";
+
+    expect(await violations(site, jar)).toEqual([]);
+    expect(await violations(client, jar)).toEqual([]);
+    const refused = await (
+      await submit(site, jar, { site_file: new File(["x"], "site.json") })
+    ).text();
+    expect(await violationsIn(refused)).toEqual([]);
+    await submit(site, jar, { site_file: await siteFile(FIXTURE) });
+    expect(await violations(site, jar)).toEqual([]);
+  });
+
   it("finds nothing wrong on a refused form", async () => {
     const { jar } = await signIn(stack.users.member);
     const html = await (
@@ -1556,5 +1907,24 @@ describe("secrets", () => {
       expect(location).not.toMatch(/eyJ|access_token|refresh_token/);
     for (const cookie of setCookies)
       expect(cookie.split("=")[0]).not.toMatch(/token/i);
+  });
+
+  it("never put a site file's content in a log", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const html = await (
+      await submit(site, jar, { site_file: await siteFile(FIXTURE) })
+    ).text();
+    await call(frameOf(html) ?? "/", { jar });
+    await submit(site, jar, {
+      site_file: await siteFile(FIXTURE, (file) => {
+        file.pages = "none";
+      }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const logs = output.join("");
+
+    for (const text of ["Clovermint", "first cut", "Main site"])
+      expect(logs).not.toContain(text);
   });
 });

@@ -13,6 +13,14 @@
  *   setting, so it isn't in `src/settings.ts`.
  * - Static files get the same fixed security headers the proxy sets on
  *   everything else, with a policy that allows nothing to run from them.
+ * - The site preview's frame (`src/pages/api/`, the one Pages Router route)
+ *   renders with `@taban/sections`, compiled here like the other workspace
+ *   packages. Tailwind's compiler stays a plain Node package: it loads a
+ *   native addon. The sections find their stylesheet and font files on disk
+ *   when they render, and Tailwind resolves `tailwindcss` from beside them,
+ *   so the standalone build is told to carry all three. The Pages Router
+ *   bundles its dependencies as the App Router does, so `server-only` is
+ *   the server's empty module there too, not the one that throws.
  * - Server actions (the forms) take at most 256 KB, and answer no origin but
  *   the app's own: `allowedOrigins` is empty, so Next.js compares an action's
  *   `Origin` with the host the proxy sets from `STUDIO_ORIGIN` (`proxy.ts`,
@@ -40,7 +48,24 @@ const config: NextConfig = {
     agentFeedback: false,
     serverActions: { bodySizeLimit: "256kb", allowedOrigins: [] },
   },
-  transpilePackages: ["@taban/services", "@taban/api-client"],
+  transpilePackages: [
+    "@taban/services",
+    "@taban/api-client",
+    "@taban/sections",
+    "@taban/site-types",
+  ],
+  serverExternalPackages: ["@tailwindcss/node"],
+  bundlePagesRouterDependencies: true,
+  outputFileTracingIncludes: {
+    // A glob over route paths: the frame route is the only one under it.
+    "/api/sites/**": [
+      "../../packages/sections/src/css/styles.css",
+      "../../packages/sections/node_modules/tailwindcss/**/*",
+      "../../packages/sections/node_modules/@fontsource*/*/package.json",
+      "../../packages/sections/node_modules/@fontsource*/*/files/*-latin-wght-normal.woff2",
+      "../../packages/sections/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2",
+    ],
+  },
   images: { unoptimized: true },
   headers() {
     return Promise.resolve([

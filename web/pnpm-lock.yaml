@@ -56,9 +56,15 @@ importers:
       '@supabase/supabase-js':
         specifier: 2.120.1
         version: 2.120.1
+      '@taban/sections':
+        specifier: workspace:*
+        version: link:../../packages/sections
       '@taban/services':
         specifier: workspace:*
         version: link:../../packages/services
+      '@taban/site-types':
+        specifier: workspace:*
+        version: link:../../packages/site-types
       next:
         specifier: 16.5.3
         version: 16.5.3(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
