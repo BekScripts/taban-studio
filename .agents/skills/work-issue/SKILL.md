@@ -23,7 +23,6 @@ gh issue list --state open --limit 200 --json number,title,labels --jq '
   | [$busy[] | select(any(.labels[]; startswith("area:") and IN($l[])))] as $clash
   | "#\(.number) \(.title): " + (
       if $l | index("in-progress") then "in progress"
-        + if $l | index("plan-approved") then ", plan approved" else "" end
       elif $l | index("blocked") then "blocked"
       elif $clash != [] then "waits for " + ($clash | map("#\(.number)") | join(", "))
       else "free" end)'
@@ -36,7 +35,7 @@ One line per open issue that is `ready` or `in-progress`, lowest number first:
 | `free` | it can be taken |
 | `waits for #31` | it shares an `area:` label with #31, which is in progress |
 | `blocked` | it waits for an answer |
-| `in progress` | someone has it; `, plan approved` once its plan is approved |
+| `in progress` | someone has it, or a session ended and it waits to be continued |
 
 ## 2. Choose
 
@@ -53,9 +52,16 @@ gh issue view 42 --json state,labels,comments --jq '
 ```
 
 - Its step-1 line ends `free`: take it.
-- `in progress`: continue it only if it has `plan-approved`, or its last comment
-  is a session's report (the **Report** headings of the pull request template).
-  That is how Aziz sends an agent back. Otherwise another agent has it: stop.
+- `in progress`: continue it only if its **last comment** is one of these. That
+  is how Aziz sends an agent back.
+  - A session's end: the **Report** headings of the pull request template, or
+    handover notes for the next session (`## Session 1 notes (for session 2)`).
+  - The orchestrator's plan approval (`## Plan approved by the orchestrator`),
+    with no comment after it.
+
+  Anything else, `Started.` or `Continuing.` included, means another agent has
+  it: stop. The `plan-approved` label alone is not enough, because it stays on
+  through the whole build.
 - `waits for …`, `blocked`, not `OPEN`, or not listed at all (so not `ready`):
   stop, and give that as the reason.
 
@@ -65,6 +71,9 @@ gh issue view 42 --json state,labels,comments --jq '
 gh issue edit 42 --add-label in-progress
 gh issue comment 42 --body "Started."     # "Continuing." when sent back
 ```
+
+Always post the comment, even when continuing: it is what makes a later
+`/work-issue 42` stop.
 
 Then the worktree:
 

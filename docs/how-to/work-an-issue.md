@@ -80,9 +80,16 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
 
 2. The orchestrator answers in the comments, and adds `plan-approved` when it
    can be built. `in-progress` stays on, so the area stays reserved.
-3. When Aziz sends an agent back to the issue, it checks for `plan-approved`,
-   reads the comments, and runs `make worktree ISSUE=42` again. That finds the
+3. When Aziz sends an agent back to the issue, it reads the comments, comments
+   `Continuing.`, and runs `make worktree ISSUE=42` again. That finds the
    folder already there.
+
+An agent continues an `in-progress` issue only when its last comment is a
+session's report or handover notes, or the orchestrator's
+`## Plan approved by the orchestrator` with nothing after it. The
+`plan-approved` label alone is not enough: it stays on through the build. A
+claim (`Started.` or `Continuing.`) as the last comment means another agent
+has the issue, so a second one stops.
 
 ## Build it
 
@@ -110,7 +117,8 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
 
    Whoever answers removes `blocked`.
 4. If the work goes on in another session, leave what the next one needs to
-   know in a comment.
+   know in a comment, as the issue's last comment: that is what lets the next
+   agent continue it.
 
 ## Open the pull request
 
