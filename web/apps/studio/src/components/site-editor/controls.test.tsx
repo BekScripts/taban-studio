@@ -124,7 +124,7 @@ describe("the content editor's form", () => {
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
       expect(button.getAttribute("aria-label")).toMatch(
-        new RegExp(`^${button.textContent ?? ""}\\b`),
+        new RegExp(`^${button.textContent}\\b`),
       );
     }
   });
