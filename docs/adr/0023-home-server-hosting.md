@@ -1,6 +1,8 @@
 # 0023. Hosting: one Compose project on the home server, reached only through Tailscale
 
-- Status: Accepted
+- Status: Accepted; the team app's published port, Tailscale Serve on the
+  server, and accepted risks 1 and 5 superseded by
+  [ADR 0024](0024-own-tailnet-machine.md)
 - Date: 2026-12-29
 - Supersedes: in [ADR 0018](0018-api-authentication.md), "The URL must be the
   bare project URL, over https unless it is loopback"; in

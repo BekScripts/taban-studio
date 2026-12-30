@@ -63,7 +63,7 @@ def restore(copy: server.Stack) -> None:
     print("From the password manager, and nowhere else:")
     write_private(copy.config / "backup.env", ask())
     # Only so the settings are complete: the team app doesn't start here.
-    write_private(copy.config / "server.env", {"STUDIO_ORIGIN": "http://127.0.0.1:3100"})
+    write_private(copy.config / "server.env", {"STUDIO_ORIGIN": "https://taban.restore.invalid"})
     backups = Backups(copy)
     backups.require_settings()
     # The keys are tried before anything else is asked or built.

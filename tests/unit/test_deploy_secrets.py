@@ -193,12 +193,20 @@ def test_a_password_gotrue_would_refuse_is_refused_first(password: str, complain
 @pytest.mark.integration  # reads a file
 def test_reads_the_servers_settings(tmp_path: Path) -> None:
     path = tmp_path / "server.env"
-    path.write_text("# a comment\n\nSTUDIO_ORIGIN=https://studio.example\nSTUDIO_PORT = 3100\n")
+    path.write_text("# a comment\n\nSTUDIO_ORIGIN = https://taban.tailnet.ts.net\n")
 
     assert stack.read_settings(path) == {
-        "STUDIO_ORIGIN": "https://studio.example",
-        "STUDIO_PORT": "3100",
+        "STUDIO_ORIGIN": "https://taban.tailnet.ts.net",
+        "TAILSCALE_HOSTNAME": "taban",
     }
+
+
+@pytest.mark.integration  # reads a file
+def test_the_team_apps_machine_may_have_another_name(tmp_path: Path) -> None:
+    path = tmp_path / "server.env"
+    path.write_text("STUDIO_ORIGIN=https://studio-2.tailnet.ts.net\nTAILSCALE_HOSTNAME=studio-2\n")
+
+    assert stack.read_settings(path)["TAILSCALE_HOSTNAME"] == "studio-2"
 
 
 @pytest.mark.integration  # reads a file
@@ -206,28 +214,35 @@ def test_reads_the_servers_settings(tmp_path: Path) -> None:
     ("content", "complaint"),
     [
         (None, "doesn't exist"),
-        ("STUDIO_PORT=3100\n", "set STUDIO_ORIGIN"),
-        ("STUDIO_ORIGIN=https://machine-name.tailnet-name.ts.net\n", "still the example"),
+        ("HEALTHCHECK_URL=\n", "set STUDIO_ORIGIN"),
+        ("STUDIO_ORIGIN=https://taban.tailnet-name.ts.net\n", "still the example"),
+        ("STUDIO_ORIGIN=https://taban.tailnet.ts.net\nSTUDIO_PORT=3100\n", "no longer used"),
+        ("STUDIO_ORIGIN=https://taban.tailnet.ts.net\nTAILSCALE_HOSTNAME=Taban\n", "lower-case"),
+        ("STUDIO_ORIGIN=https://server.tailnet.ts.net\n", "https://taban.<tailnet>"),
+        ("STUDIO_ORIGIN=https://taban.tailnet.ts.net:8443\n", "no port"),
+        ("STUDIO_ORIGIN=https://taban.tailnet.ts.net/\n", "no port"),
+        ("STUDIO_ORIGIN=http://taban.tailnet.ts.net\n", "https://taban"),
+        ("STUDIO_ORIGIN=https://taban\n", "https://taban.<tailnet>"),
     ],
 )
-def test_refuses_settings_that_are_not_filled_in(
+def test_refuses_settings_that_are_not_filled_in_or_not_the_tailnet_machine(
     tmp_path: Path, content: str | None, complaint: str
 ) -> None:
     path = tmp_path / "server.env"
     if content is not None:
         path.write_text(content)
 
-    with pytest.raises(StackError, match=complaint):
+    with pytest.raises(StackError, match=re.escape(complaint)):
         stack.read_settings(path)
 
 
 @pytest.mark.integration  # reads a file
 def test_compose_sees_no_stray_variable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "server.env").write_text("STUDIO_ORIGIN=https://studio.example\n")
+    (tmp_path / "server.env").write_text("STUDIO_ORIGIN=https://taban.tailnet.ts.net\n")
     monkeypatch.setenv("STUDIO_ORIGIN", "https://elsewhere.example")
     monkeypatch.setenv("COMPOSE_FILE", "/somewhere/else.yaml")
 
     environment = stack.Stack(tmp_path, tag="test").environment()
 
-    assert environment["STUDIO_ORIGIN"] == "https://studio.example"
+    assert environment["STUDIO_ORIGIN"] == "https://taban.tailnet.ts.net"
     assert "COMPOSE_FILE" not in environment

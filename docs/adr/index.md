@@ -36,4 +36,5 @@ See the `adr` skill for when to write one and the format to use.
 | [0020](0020-team-app-sign-in-and-session.md) | The team app's sign-in and session: on the server, in httpOnly cookies | Accepted |
 | [0021](0021-rename-to-taban.md) | Rename the project to Taban Studio, and the package prefix to taban- | Accepted |
 | [0022](0022-data-model-and-database.md) | The data model: PostgreSQL 17, two roles, append-only history, and saves that name their base | Accepted; TLS to the database superseded by [0023](0023-home-server-hosting.md) |
-| [0023](0023-home-server-hosting.md) | Hosting: one Compose project on the home server, reached only through Tailscale | Accepted |
+| [0023](0023-home-server-hosting.md) | Hosting: one Compose project on the home server, reached only through Tailscale | Accepted; the team app's published port and Serve on the server superseded by [0024](0024-own-tailnet-machine.md) |
+| [0024](0024-own-tailnet-machine.md) | The team app's own machine on the tailnet | Accepted |

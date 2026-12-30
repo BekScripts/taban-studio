@@ -1,12 +1,14 @@
 ---
 name: server-stack
-description: Change how Taban Studio runs on the home server, in deploy/ — a container, image, network, volume, secret or server setting, the backups and restores, the update and rollback, or a make server-… command. Covers the rules every container keeps, where each kind of change goes, the traps in the Supabase images, and proving a change with make stack-check. Use whenever the task mentions deploy/, Docker, Compose, the home server, Tailscale Serve, GoTrue, restic, a backup, a restore, stack.py, or an image digest.
+description: Change how Taban Studio runs on the home server, in deploy/ — a container, image, network, volume, secret or server setting, the backups and restores, the update and rollback, the team app's machine on the tailnet, or a make server-… command. Covers the rules every container keeps, where each kind of change goes, the traps in the Supabase and Tailscale images, and proving a change with make stack-check. Use whenever the task mentions deploy/, Docker, Compose, the home server, Tailscale, Tailscale Serve, GoTrue, restic, a backup, a restore, stack.py, or an image digest.
 ---
 
 # The home server's stack
 
 [ADR 0023](../../../docs/adr/0023-home-server-hosting.md) records why it is built
-this way and which risks are accepted. The
+this way and which risks are accepted, and
+[ADR 0024](../../../docs/adr/0024-own-tailnet-machine.md) why the team app is
+reached through a machine of its own on the tailnet. The
 [checklist](../../../docs/how-to/run-on-the-home-server.md) is what Aziz follows.
 
 **Never connect to the server, and never run a `make server-…` command here.**
@@ -24,6 +26,7 @@ the repo.
 | Something that must survive a dead disk | a volume in `restic` *and* `restore` in `compose.yaml`, and `REPLACED` in `backups.py` |
 | A command | `_parser()` and `_run()` in `stack.py`, a `server-…` target in the `Makefile`, `docs/reference/commands.md` |
 | An image's build | `make stack-digests`; a new version also means its tag, by hand, in `compose.yaml` |
+| How the tailnet reaches the team app | `deploy/tailscale/serve.json`, and `serve_problems()` in `stack.py`, which `server-status` holds the running machine to |
 
 `stack.py`, `backups.py`, `releases.py` and `common.py` run with the server's own
 Python: standard library only. Anything that needs a package runs in the API's
@@ -35,8 +38,12 @@ image, in `deploy/tools/`.
   memory, processors and processes. Only the two restic one-offs are root, with
   the few capabilities named in the test.
 - No Docker socket, nothing privileged, no host network.
-- Only `studio` publishes a port, on `127.0.0.1`. Docker's ports bypass `ufw`.
+- Nothing publishes a port on the server: no `ports:` anywhere. The team app is
+  reached through `tailscale` alone, and `server-up`, `server-update` and
+  `server-restore` refuse a Compose config that publishes one.
 - A network is `internal`, and joins only containers that talk to each other.
+  The two that aren't are each one container's way out: `edge` for `tailscale`,
+  `backup` for restic.
 - An image is pinned by digest, or built here with `pull_policy: never`.
 - A secret is a file for one container. Never an environment value in
   `compose.yaml`, an argument, a log line or a printed message.
@@ -58,6 +65,17 @@ image, in `deploy/tools/`.
   That is a task of its own: propose it.
 - `update` runs the *old* version's `releases.py`, then hands over to the new
   version's `apply`. A change to that hand-over must work from both sides.
+- The Tailscale image runs as root unless told otherwise. It works as its own
+  uid with userspace networking, but then a new named volume would be root's, so
+  its state is a folder `stack.py` makes (`Stack.state`).
+- `TS_AUTHKEY` is `file:…`, a path the CLI reads, and `TS_AUTH_ONCE` keeps the key
+  from being used again. Never put a key, route, exit node, SOCKS or HTTP proxy
+  setting in `tailscale`'s environment: each would give something a way into the
+  tailnet.
+- Keep `TS_ACCEPT_DNS` false, so `.internal` names stay with Docker's DNS.
+- Its health check passes only once the machine is signed in. `make stack-check`
+  can't sign in, so its overlay replaces that check and keeps the container off
+  every network that leaves the stack.
 
 ## Backups
 
@@ -72,7 +90,9 @@ raise `StackError`, so the timer pings `/fail`. After any change here,
    while you work.
 2. `make stack-check`, after any change under `deploy/`. It needs Docker, and
    queues behind any other heavy check: timeouts on a busy machine look like
-   failures. While you work, `uv run scripts/check_stack.py --part running` or
+   failures. It has no tailnet: a front door made only for the check
+   (`front-door`) stands in for Tailscale Serve, so a change to what Serve does
+   is proven only on the server, by the checklist and `server-status`. While you work, `uv run scripts/check_stack.py --part running` or
    `--part backups` runs half of it, and `--keep` leaves it up to look at.
 3. `make check`.
 

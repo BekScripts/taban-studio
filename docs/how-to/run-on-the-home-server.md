@@ -7,8 +7,10 @@ title: Run Taban Studio on the home server
 
 Set up the server from nothing, back it up, prove the backup restores, and keep
 it up to date. Why it is built this way is in
-[ADR 0023](../adr/0023-home-server-hosting.md); what each `make server-…`
-command does is in [Commands](../reference/commands.md#on-the-home-server).
+[ADR 0023](../adr/0023-home-server-hosting.md) and, for its own machine on the
+tailnet, [ADR 0024](../adr/0024-own-tailnet-machine.md); what each
+`make server-…` command does is in
+[Commands](../reference/commands.md#on-the-home-server).
 
 Do the parts in order. Each step says how to check it worked: don't go on until
 it did. Plan on an afternoon, sitting where you can reach the server's own
@@ -50,45 +52,23 @@ It should be Ubuntu 26.04 with at least 40 GB available.
 ### See what is already in use
 
 Your other project's app, the *other app* below, is reached over Tailscale on port
-8080, and nothing here may disturb it. Taban Studio takes two ports on the server: 3100, on `127.0.0.1`
-only, and one HTTPS port in Tailscale Serve, normally 443. **Nothing in it
-listens on 8080 on the server.** The 8080 in `deploy/compose.yaml` belongs to the
-auth gateway, inside a private Docker network of its own.
+8080, and nothing here may disturb it. Taban Studio takes no port on the server:
+it joins the tailnet as a machine of its own, `taban`, and answers there, so it
+shares no cookies with anything on the server. **Nothing in it listens on 8080 on
+the server.** The 8080 in `deploy/compose.yaml` belongs to the auth gateway,
+inside a private Docker network of its own.
 
 ```bash
 sudo ss -tlnp
-sudo ss -tlnp | grep -E ':(3100|443|8080)\s'
 sudo tailscale serve status
 ```
 
-Save what these print: you compare with it later. Then decide two ports, and
-write them down:
+Save what these print: you compare with it later, to see that nothing changed.
 
-- **The local port** is 3100. If a line of `ss` says `:3100`, choose one that no
-  line has, such as 3101.
-- **The HTTPS port** is 443. If `ss` shows `:443`, or `serve status` shows
-  an `https://` address with no port or anything on `:443`, it is taken: choose one that neither shows,
-  such as 8443. Serve doesn't warn you: a second command for the same port quietly
-  replaces the first.
-
-If you chose another port, use it in all of these places. The parts below show
-3100 and 443.
-
-| Where | The local port, such as 3101 | The HTTPS port, such as 8443 |
-| --- | --- | --- |
-| Part 2, the access rule and its tests | `taban-server:3101` | `tcp:8443`, `taban-server:8443` |
-| Part 4, `server.env` | `STUDIO_PORT=3101` | `STUDIO_ORIGIN=https://<machine>.<tailnet>.ts.net:8443` |
-| Part 5, the Serve command | `http://127.0.0.1:3101` | `--https=8443` |
-| The address you open | | `https://<machine>.<tailnet>.ts.net:8443` |
-
-Browsers share cookies between all the ports of one name. So if the other app is
-also served over HTTPS under the server's name, it receives Taban Studio's
-sign-in cookie too. That is only all right while you trust that app as much as
-this one.
-
-**Never run `tailscale serve reset` or `tailscale funnel reset`.** Each removes
-every Serve and Funnel setting on the server, the other app's too. Every Serve
-command here names its own port.
+**Never run `tailscale serve reset` or `tailscale funnel reset` on the server.**
+Each removes every Serve and Funnel setting on it, the other app's too. Taban
+Studio uses none of the server's own Tailscale settings: no step here runs a
+`tailscale serve` command on the server at all.
 
 ### See whether the server routes for others
 
@@ -163,34 +143,53 @@ what each device is.
 If your other project uses one of these devices or keys, find that out before
 you remove it.
 
-### Limit who reaches the server
+### Limit who reaches Taban Studio
+
+Taban Studio's machine, `taban`, carries a *tag*, `tag:taban`. A tag belongs to
+the tailnet rather than to a person, so the access rules name it, and the
+server's own rules, the other app's included, stay as they are.
 
 1. Find the server's Tailscale address, on the server: `tailscale ip -4`.
 2. In the admin console, open **Access controls**, copy the whole policy, and
    save the copy somewhere outside this repository.
-3. Add these to the policy, with your own ports if you chose others in part 1. If a
-   section exists already, add the line to it:
+3. Add these to the policy. If a section exists already, add the lines to it:
 
     ```json
+    "tagOwners": {
+      "tag:taban": ["<your Tailscale login>"]
+    },
     "hosts": {
       "taban-server": "<the server's Tailscale address>"
     },
     "grants": [
+      // Taban Studio: its own machine, on 443 only
+      {
+        "src": ["<your Tailscale login>"],
+        "dst": ["tag:taban"],
+        "ip": ["tcp:443"]
+      },
+      // SSH to the server
       {
         "src": ["<your Tailscale login>"],
         "dst": ["taban-server"],
-        "ip": ["tcp:443", "tcp:22"]
+        "ip": ["tcp:22"]
       }
     ],
     "tests": [
       {
         "src": "<your Tailscale login>",
-        "accept": ["taban-server:443", "taban-server:22"]
+        "accept": ["tag:taban:443", "taban-server:22"]
       }
     ]
     ```
 
+    Add each person on the team to the first grant's `src`, with a test of their
+    own.
+
 4. Save. Tailscale runs the tests, and refuses the policy if one fails.
+
+No grant has `tag:taban` as its source, so once the allow-all rule below is gone,
+Taban Studio's machine can reach nothing on the tailnet.
 
 **What the allow-all rule means.** A new tailnet has a rule that lets everything
 reach everything: a grant or an ACL whose source and destination are both `*`.
@@ -232,9 +231,10 @@ When you're ready:
 3. Delete the allow-all rule and save. If the grant for 8080 is missing or wrong,
    the test fails and Tailscale refuses the policy, so the other app stays
    reachable.
-4. Add `"deny": ["taban-server:3100", "taban-server:631"]` to Taban Studio's test
-   above. It can only pass once the rule is gone, so it also tells you if it comes
-   back.
+4. Add `"deny": ["tag:taban:80", "taban-server:631"]` to Taban Studio's test
+   above, and a test that its machine reaches nothing:
+   `{"src": "tag:taban", "deny": ["taban-server:22", "taban-server:8080"]}`. They
+   can only pass once the rule is gone, so they also tell you if it comes back.
 5. Open the other app from each device that uses it. If something is missing, put
    back the policy you saved.
 
@@ -430,19 +430,24 @@ in it as root.
 
 ### Turn on HTTPS names
 
-1. The server's name and your tailnet's name become **public**, in the
-   certificate logs anyone can search. If the server's name says something it
-   shouldn't, rename it under **Machines** first, but only if your other project
-   doesn't use the old name.
+1. Taban Studio's machine's name, `taban`, and your tailnet's name become
+   **public**, in the certificate logs anyone can search. If `taban` says more than
+   you want, choose another name now and use it for `TAILSCALE_HOSTNAME` below.
 2. In the admin console open **DNS**. Turn on **MagicDNS** if it is off, then
    **HTTPS Certificates → Enable HTTPS**.
-3. Find the server's full name:
+3. On the same page, note the **Tailnet DNS name**: `<tailnet>.ts.net`.
 
-    ```bash
-    tailscale status --json | grep -m1 DNSName
-    ```
+### Make the key that joins the tailnet
 
-    Leave off the dot at the end: `<machine>.<tailnet>.ts.net`.
+Taban Studio's machine joins the tailnet once, with an *auth key*. After that it
+signs itself in, after a reboot too.
+
+1. In the admin console open **Settings → Keys → Generate auth key**.
+2. Set: a description, `taban`; **Reusable** off; **Expiration** 1 day;
+   **Ephemeral** off; **Tags** on, with `tag:taban`; and **Pre-approved** on, if it
+   is offered.
+3. Generate, and copy the key. Don't save it anywhere: part 5 asks for it, and it
+   is no use after that. If a day passes first, make another.
 
 ### Write the settings
 
@@ -453,10 +458,9 @@ sudo install -m 0600 .env.server.example /etc/taban-studio/server.env
 sudo nano /etc/taban-studio/server.env
 ```
 
-Set `STUDIO_ORIGIN=https://<machine>.<tailnet>.ts.net`, with no slash at the end.
-If you chose other ports in part 1, add the HTTPS one to it, such as `:8443`, and
-set `STUDIO_PORT` to the local one.
-Leave `HEALTHCHECK_URL` empty for now.
+Set `STUDIO_ORIGIN=https://taban.<tailnet>.ts.net`, with no slash at the end. If
+you chose another name in part 4, put it in place of `taban` there and in
+`TAILSCALE_HOSTNAME`. Leave `HEALTHCHECK_URL` empty for now.
 
 **Check:** `sudo ls -l /etc/taban-studio/server.env` starts with `-rw-------`.
 
@@ -472,32 +476,31 @@ sudo make server-up
 sudo make server-user-add EMAIL=<your address> ROLE=admin
 ```
 
-The last asks for a new password of at least 12 characters. Make it in the
-password manager and keep it there.
+The first asks for the auth key from part 4: paste it. The last asks for a new
+password of at least 12 characters. Make it in the password manager and keep it
+there.
 
-**Check:** `sudo make server-status` shows five services, each `running` and
-`healthy`. The last line says the backups are `not set up`.
+**Check:** `sudo make server-status` shows six services, each `running` and
+`healthy`. The `tailnet` line says `taban.<tailnet>.ts.net, serving the team app
+on 443, Funnel off`. The last line says the backups are `not set up`.
 
-### Put it on the tailnet
+### Check it on the tailnet
 
-```bash
-sudo tailscale serve --bg --https=443 http://127.0.0.1:3100
-```
+`make stack-check` can't join a tailnet, so this is where the way in is proven.
 
-If you chose other ports in part 1, use them here.
-
-**Check:**
-
-1. `sudo tailscale serve status` shows your address with `(tailnet only)`. If that
-   address says `(Funnel on)`, it is on the internet: run
-   `sudo tailscale funnel --https=443 off`, then the command above again.
-   Everything you saved from `serve status` in part 1 is still there too.
-2. On the laptop, open `https://<machine>.<tailnet>.ts.net` and sign in. The
-   first visit can take a few seconds, while the certificate is made.
+1. In the admin console, **Machines** shows `taban`, with the tag `tag:taban`
+   and **Expiry disabled**. If it is called `taban-1`, an old machine has the
+   name: remove that one, then rename this one `taban` from its `⋯` menu.
+2. On the laptop, open `https://taban.<tailnet>.ts.net` and sign in. The first
+   visit can take a few seconds, while the certificate is made.
 3. On your phone, with Tailscale off, the same address must not open.
-4. On the server, `sudo ss -ltnp | grep docker` shows one line, and its address
-   is `127.0.0.1:3100`.
-5. Your other app still opens on port 8080, from the laptop.
+4. `sudo make server-status` passes. Its `tailnet` line reads the machine's own
+   Tailscale Serve settings: it fails unless they pass everything to the team app,
+   on 443 only, with Funnel off.
+5. On the server, `sudo ss -ltnp | grep docker` prints nothing: no container
+   publishes a port. `sudo tailscale serve status` prints just what you saved in
+   part 1.
+6. Your other app still opens on port 8080, from the laptop.
 
 ## 6. Back it up
 
@@ -658,8 +661,8 @@ sudo reboot
 Wait three minutes, and touch nothing on the server itself.
 
 **Check:** from the laptop, `ssh <server>` works, the team app opens and signs you
-in, and on the server `sudo make server-status`, in `/opt/taban-studio`, shows all
-five services healthy. Your other app opens on port 8080. If the server routes for
+in, and on the server `sudo make server-status`, in `/opt/taban-studio`, passes:
+all six services healthy, and the `tailnet` line as in part 5. Your other app opens on port 8080. If the server routes for
 others, do that check from part 3 again: Docker and Tailscale have now both started
 afresh.
 
@@ -727,10 +730,11 @@ What is there now is then gone for good.
 
 On the new server:
 
-1. If the old server was stolen, or might start again, shut it out: remove it from
-   the tailnet, and in IAM deactivate its access key and make a new one. Save the
-   new one in the password manager.
-2. Do parts 1 to 4.
+1. In the admin console, remove the old `taban` machine, so the new one can
+   have its name. If the old server was stolen, or might start again, shut it
+   out: remove the server from the tailnet too, and in IAM deactivate its access
+   key and make a new one. Save the new one in the password manager.
+2. Do parts 1 to 4. Part 4 makes a new auth key.
 3. Fill in `/etc/taban-studio/backup.env` from the password manager, as in part 6.
    Don't make a new bucket or a new password.
 4. Instead of part 5:
@@ -740,9 +744,9 @@ On the new server:
     sudo make server-restore
     ```
 
-    The secrets are new. The restore gives the database the new passwords.
-5. Run the `tailscale serve` command from part 5, with the ports you chose in
-   part 1, then parts 8 and 9.
+    The secrets are new, and `server-secrets` asks for the auth key. The
+    restore gives the database the new passwords.
+5. Do the checks in part 5, under *Check it on the tailnet*, then parts 8 and 9.
 
 **Check:** sign in with the password you had. Everyone has to sign in again once.
 
@@ -754,7 +758,8 @@ On the new server:
 | See what a service logged | `sudo docker logs --tail 100 taban-studio-<service>-1` |
 | Stop everything, and keep the data | `sudo make server-down` |
 | Start it again | `sudo make server-up` |
-| Take it off the tailnet | `sudo tailscale serve --https=443 off`, with its own port. Never `reset` |
+| Take it off the tailnet | `sudo make server-down`, or remove the `taban` machine in the admin console. Never a `tailscale` command on the server |
+| Join the tailnet again, after its machine was removed | Make an auth key as in part 4, `sudo make server-tailnet-key`, then `sudo rm -r /var/lib/taban-studio/tailscale` and `sudo make server-up` |
 
 Nothing emails a password reset: an admin sets a new password with the first
 command.

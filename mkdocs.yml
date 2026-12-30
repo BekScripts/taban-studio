@@ -92,3 +92,4 @@ nav:
       - 0021 Rename to Taban: adr/0021-rename-to-taban.md
       - 0022 Data model and database: adr/0022-data-model-and-database.md
       - 0023 Home server hosting: adr/0023-home-server-hosting.md
+      - 0024 Own tailnet machine: adr/0024-own-tailnet-machine.md

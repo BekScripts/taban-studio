@@ -2,8 +2,9 @@
 # (`sudo make server-up`), which fills in every ${…} below; docs/how-to has the
 # checklist. tests/unit/test_deploy_compose.py holds this file to its rules.
 #
-# Only the team app publishes a port, on 127.0.0.1, where Tailscale Serve finds
-# it. Every network but `edge` is internal, and each carries one conversation.
+# Nothing publishes a port on the server. The team app is reached only through
+# `tailscale`, its own machine on the tailnet (ADR 0024). Every network but
+# `edge` and `backup` is internal, and each carries one conversation.
 name: taban-studio
 
 x-service: &service
@@ -228,15 +229,12 @@ services:
       SUPABASE_URL: http://auth-gateway.taban.internal:8080
       # Not a secret: GoTrue ignores it. Only Supabase's own gateway reads it.
       SUPABASE_PUBLISHABLE_KEY: self-hosted
-    ports:
-      # On 127.0.0.1 only: Docker's published ports bypass ufw.
-      - "127.0.0.1:${STUDIO_PORT:-3100}:3000"
     tmpfs:
       - /tmp:size=64m,mode=1777
       - /opt/taban/apps/studio/.next/cache:size=64m,uid=10002,gid=10002,mode=0700
     networks:
       app: {}
-      edge: {}
+      front: { aliases: [studio.taban.internal] }
     depends_on:
       api: { condition: service_healthy }
       auth-gateway: { condition: service_healthy }
@@ -255,6 +253,54 @@ services:
     mem_limit: 768m
     cpus: 1
     pids_limit: 128
+
+  # The team app's own machine on the tailnet, and its only way in: Tailscale
+  # Serve, inside this container, answers HTTPS for the machine's own name and
+  # passes it to the team app. Userspace networking needs no device and no
+  # capability, and gives no container a way into the tailnet.
+  tailscale:
+    <<: *service
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
+    user: "10005:10005" # the image's default is root, which it doesn't need
+    environment:
+      TS_HOSTNAME: ${TAILSCALE_HOSTNAME:-taban}
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SOCKET: /tmp/tailscaled.sock
+      # A path, not the key: `tailscale up` reads the file. It is used only to
+      # join; once signed in, the machine's own key is in its state.
+      TS_AUTHKEY: file:/run/secrets/tailnet_key
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /etc/taban/serve.json
+      # The .internal names stay with Docker's DNS.
+      TS_ACCEPT_DNS: "false"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    secrets:
+      - { source: tailscale_tailnet_key, target: tailnet_key }
+    volumes:
+      # A folder stack.py makes for uid 10005: a new volume would be root's.
+      - ${TABAN_STATE:-/var/lib/taban-studio}/tailscale:/var/lib/tailscale
+      - ./tailscale/serve.json:/etc/taban/serve.json:ro
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks:
+      front: {}
+      edge: {}
+    depends_on:
+      studio: { condition: service_healthy }
+    stop_grace_period: 20s
+    healthcheck:
+      # 200 once the machine has its tailnet address, 503 until then.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 1s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    labels: { dev.taban.config: "${TABAN_CONFIG_HASH:-none}" }
 
   # Runs every migration not yet applied, as the owner role. It is the only
   # container that ever holds that role's password, apart from the database.
@@ -323,7 +369,8 @@ networks:
   db-api: { internal: true }
   auth-admin: { internal: true }
   app: { internal: true }
-  edge: {} # Docker publishes a port only from a network that isn't internal
+  front: { internal: true } # Tailscale Serve to the team app
+  edge: {} # tailscale's way out to the tailnet; nothing else is on it
   backup: {} # restic's way to the storage; nothing else is on it
 
 volumes:
@@ -345,5 +392,7 @@ secrets:
   migrate_database_owner_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/migrate/database_owner_password" }
   admin_database_password: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/admin/database_password" }
   admin_gotrue_admin_key: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/admin/gotrue_admin_key" }
+  # Pasted in once, by `make server-tailnet-key`: see the checklist.
+  tailscale_tailnet_key: { file: "${TABAN_SECRETS:-/etc/taban-studio/secrets}/tailscale/tailnet_key" }
   # Typed in by hand, from the password manager: see .env.backup.example.
   backup_env: { file: "${TABAN_CONFIG:-/etc/taban-studio}/backup.env" }

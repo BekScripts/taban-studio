@@ -46,7 +46,7 @@ REPLACED: Final = ("db-data", "db-config", "media")
 """The volumes a restore replaces."""
 
 COPIED: Final = ("db", "auth", "auth-gateway", "api")
-"""What a restored copy needs to be signed in to and read. It publishes no port."""
+"""What a restored copy needs to be signed in to and read. It never joins the tailnet."""
 
 Fingerprint = dict[str, dict[str, str]]
 """Everything the API holds, from deploy/tools/fingerprint.py."""
@@ -296,6 +296,8 @@ class Backups:
         """
         self.require_settings()
         self.stack.require_secrets()
+        if not services:
+            self.stack.require_tailnet_key()
         snapshot = self.find(wanted)
         self._check_fits(snapshot)
         # Everything that can fail without touching the data comes first.
@@ -352,7 +354,7 @@ class Backups:
 
         Every row of every database is read too, not only what the API shows.
         """
-        self.stack.create_secrets()
+        self.stack.create_secrets(ask_tailnet_key=False)
         self.restore(wanted, confirm=lambda _: False, services=COPIED)
         self.stack.compose(
             *("exec", "--no-TTY", "db", "sh", "-c"),
@@ -365,8 +367,8 @@ class Backups:
     def restore_test(self, email: str, password: str) -> Fingerprint:
         """Back up, restore that into a second, separate stack, and compare the two.
 
-        The second stack has its own secrets and volumes, publishes no port,
-        and is removed again whatever happens.
+        The second stack has its own secrets and volumes, never joins the
+        tailnet, and is removed again whatever happens.
 
         Args:
             email: A team member's address.
