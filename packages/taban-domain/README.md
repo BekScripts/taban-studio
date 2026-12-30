@@ -17,6 +17,11 @@ for missing in find_placeholders(site):
 `parse_site_file` migrates the data to the current `schema_version`, then
 validates it, including the contrast of a primary colour override.
 
+`publish_problems(site, intake)` lists everything that stops a site file from
+being published: placeholders, filler text, poor alt text, contact facts that
+differ from the client's intake, and quote forms. Each check is listed in
+`docs/reference/pre-publish-checks.md`.
+
 Themes live here too: `THEMES` is the catalogue, `resolve_theme(site.theme)`
 returns the final tokens with overrides applied, and `check_theme` lists any
 contrast pair a theme fails. `docs/reference/themes.md` lists every token, and
