@@ -63,6 +63,7 @@ nav:
       - Intake: reference/intake.md
       - Site file: reference/site-file.md
       - Page head: reference/page-head.md
+      - Pre-publish checks: reference/pre-publish-checks.md
       - Site preview: reference/site-preview.md
       - Themes: reference/themes.md
       - Fixture sites: reference/fixtures.md
