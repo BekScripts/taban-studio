@@ -157,6 +157,9 @@ importers:
       '@capsizecss/metrics':
         specifier: 4.5.0
         version: 4.5.0
+      '@taban/headless-chrome':
+        specifier: workspace:*
+        version: link:../headless-chrome
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3

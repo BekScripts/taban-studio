@@ -20,13 +20,16 @@ import { themeCss } from "./theme.ts";
  * (ADR 0015), every style from the theme's custom properties, and the CSS for
  * exactly the classes the page uses inlined in the head. With
  * `structuredData` set, the head also carries the business's structured
- * data, a JSON-LD block that never runs. The theme's
+ * data, a JSON-LD block that never runs. With `previewLink` set, the page
+ * carries the preview banner and a robots meta tag that keeps it out of
+ * search engines. The theme's
  * properties are a `:root` rule in the head, after `<meta charset>`.
  *
  * @param site - A site file that has passed validation in taban-domain.
  * @param pageSlug - The page to render: `""` for the home page.
  * @param context - Preview or publish, and how to resolve media ids.
  * @returns The document, starting with `<!doctype html>`.
+ * @throws Error if `previewLink` is set in publish mode.
  * @throws Error if the site has no page with that slug.
  * @throws UnpublishablePlaceholderError in publish mode, at the first
  *   placeholder the page renders, naming its location in the site file.
@@ -36,6 +39,11 @@ export async function renderPage(
   pageSlug: string,
   context: RenderContext,
 ): Promise<string> {
+  if (context.previewLink === true && context.mode === "publish") {
+    throw new Error(
+      "previewLink is for preview renders only: a published page never carries the preview banner or the noindex tag.",
+    );
+  }
   const page = site.pages.find((candidate) => candidate.slug === pageSlug);
   if (page === undefined) {
     const slugs = site.pages.map((candidate) => JSON.stringify(candidate.slug));

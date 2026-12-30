@@ -2,7 +2,7 @@
 import axe from "axe-core";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { render, renderCases } from "./testing.tsx";
+import { renderCase, renderCases } from "./testing.tsx";
 
 /**
  * axe-core over every sample page in every theme and mode. jsdom has no
@@ -22,7 +22,7 @@ describe.each(renderCases().map((testCase) => [testCase.name, testCase]))(
   "%s",
   (_name, testCase) => {
     it("has no axe-core violations", async () => {
-      const html = await render(testCase.site, testCase.slug, testCase.mode);
+      const html = await renderCase(testCase);
       const parsed = new DOMParser().parseFromString(html, "text/html");
       document.replaceChild(
         document.importNode(parsed.documentElement, true),

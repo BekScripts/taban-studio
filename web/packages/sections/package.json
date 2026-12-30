@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/generate-icons.ts && prettier --write src/icons/generated.ts",
     "preview": "node scripts/preview.ts",
-    "sections-preview": "node --import ./scripts/jsx-loader.ts scripts/sections-preview.ts"
+    "sections-preview": "node --import ./scripts/jsx-loader.ts scripts/sections-preview.ts",
+    "check-browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@capsizecss/metrics": "4.5.0",
+    "@taban/headless-chrome": "workspace:*",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "axe-core": "^4.14.1",

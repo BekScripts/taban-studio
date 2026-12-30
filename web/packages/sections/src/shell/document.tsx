@@ -7,6 +7,7 @@ import { backgroundVideo } from "../media.ts";
 import { PageSections } from "../sections.tsx";
 import { Footer } from "./footer.tsx";
 import { Header } from "./header.tsx";
+import { PreviewBanner } from "./preview-banner.tsx";
 
 /**
  * Where `renderPage` puts the theme's custom properties and the page's CSS.
@@ -37,9 +38,10 @@ export function PageBody(): ReactNode {
 /**
  * A whole page: the head, with `<meta charset>` first so it sits inside the
  * first 1024 bytes where browsers look for it, then the theme's custom
- * properties, the page's SEO fields and link-preview tags, the structured
- * data's slot when the caller asks for it, and the caller's icon, if it has
- * one, then the skip link, header, sections and footer.
+ * properties, the page's SEO fields (with the robots meta for a preview
+ * link) and link-preview tags, the structured data's slot when the caller
+ * asks for it, and the caller's icon, if it has one, then the preview banner
+ * when asked for, the skip link, header, sections and footer.
  */
 export function Document(): ReactNode {
   const { site, page, context } = useRenderState();
@@ -77,6 +79,10 @@ export function Document(): ReactNode {
         ))}
         <title>{page.seo.title}</title>
         <meta name="description" content={page.seo.description} />
+        {/* A preview link's pages stay out of search engines. */}
+        {context.previewLink === true ? (
+          <meta name="robots" content="noindex, nofollow" />
+        ) : null}
         {/* Link previews. None of these can be a placeholder. */}
         <meta property="og:title" content={page.seo.title} />
         <meta property="og:description" content={page.seo.description} />
@@ -93,6 +99,7 @@ export function Document(): ReactNode {
         <style data-css="" />
       </head>
       <body>
+        {context.previewLink === true ? <PreviewBanner /> : null}
         <a
           href="#main"
           target={inPageTarget}
