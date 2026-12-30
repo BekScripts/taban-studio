@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 from taban_domain import (
     KEEP_LATEST_OUTPUTS,
     KEEP_OUTPUTS_DAYS,
+    MESSAGE_LIMIT,
     REASON_LIMIT,
     BuilderRun,
     BuildNotFoundError,
@@ -277,15 +278,21 @@ class BuildService:
                 self._running = None
         return result
 
-    async def fail(self, build_id: UUID) -> None:
+    async def fail(self, build_id: UUID, error: BaseException | None = None) -> None:
         """Record that a build failed because the build service did: a bug.
+
+        Args:
+            build_id: The build.
+            error: What was raised. Its type and message go into the record,
+                which only the team reads, and never into a log.
 
         Raises:
             BuildAlreadyFinishedError: The build had already ended.
         """
-        reason = BuildReason(
-            code="internal", message="The build service failed unexpectedly. Start it again."
-        )
+        message = "The build service failed unexpectedly. Start it again."
+        if error is not None:
+            message += f" ({type(error).__name__}: {error})"
+        reason = BuildReason(code="internal", message=message[:MESSAGE_LIMIT])
         async with self._store.transaction() as tx:
             await tx.builds.finish(
                 NewBuildResult(
