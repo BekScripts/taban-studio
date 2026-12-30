@@ -10,6 +10,7 @@
  * There is no `loading.tsx` here or above: nothing may stream before the
  * membership check, so a redirect is a real redirect with no page in it.
  */
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SignOutButton } from "../../components/sign-out-button.tsx";
@@ -39,8 +40,15 @@ export default async function TeamLayout({
           <SignOutButton />
         </div>
       </header>
-      {/* Later tasks add their screens here. */}
-      <nav aria-label="Main" className={styles.nav} />
+      <nav aria-label="Main" className={styles.nav}>
+        <ul className={styles.links}>
+          <li>
+            <Link href="/clients" className={styles.link}>
+              Clients
+            </Link>
+          </li>
+        </ul>
+      </nav>
       <main className={styles.main}>{children}</main>
     </div>
   );

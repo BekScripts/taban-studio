@@ -11,6 +11,10 @@
  *   which shows the member's email and role;
  * - axe finds nothing wrong on the login and home pages, colour contrast
  *   included;
+ * - on a phone-sized window, a client is added through the form with
+ *   JavaScript on and again with it off; a refused form keeps what was
+ *   typed, announces its errors and moves focus to them; axe finds nothing
+ *   wrong on the clients pages;
  * - no page scrolls sideways at 320, 375, 768, 1024 or 1280px;
  * - a session Supabase has revoked ends at the login page with its note;
  * - after signing out, the back button shows nothing protected;
@@ -184,6 +188,36 @@ async function axeViolations(
   return Array.isArray(found) ? found.map(String) : ["axe did not run"];
 }
 
+/** Waits until `expression` is true in the page, for up to 15 seconds. */
+async function waitFor(tab: StudioTab, expression: string): Promise<boolean> {
+  for (let tries = 0; tries < 150; tries++) {
+    if ((await tab.evaluate(expression)) === true) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
+/** Types into the new-client form's fields, as set values, then presses Add. */
+async function fillClientForm(
+  tab: StudioTab,
+  fields: Readonly<Record<string, string>>,
+): Promise<void> {
+  await tab.evaluate(`(() => {
+    const fields = ${JSON.stringify(fields)};
+    for (const [name, value] of Object.entries(fields)) {
+      const control = document.querySelector("main form [name='" + name + "']:not([type=radio])");
+      if (control) control.value = value;
+    }
+    document.querySelector("main form button[type=submit]").click();
+  })()`);
+}
+
+const NEW_CLIENT = {
+  name: "Fernbrook Gutters",
+  business_kind: "home_services",
+  phone: "(555) 555-0123",
+};
+
 async function signInByKeyboard(
   tab: StudioTab,
   origin: string,
@@ -314,8 +348,68 @@ async function main(argv: readonly string[]): Promise<number> {
         `axe on the home page: ${homeAxe.length === 0 ? "nothing wrong" : homeAxe.join("; ")}`,
       );
 
+      await tab.width(375);
+      await tab.navigate(`${origin}/clients/new`);
+      await fillClientForm(tab, { ...NEW_CLIENT, email: "rowan at fernbrook" });
+      const announced = await waitFor(
+        tab,
+        `document.activeElement?.getAttribute("role") === "alert"`,
+      );
+      const kept = await tab.text(`document.getElementById("name").value`);
+      report(
+        announced && kept === NEW_CLIENT.name,
+        `a refused client form keeps what was typed and moves focus to its errors (${kept})`,
+      );
+      const refusedAxe = await axeViolations(tab, axeSource);
+      report(
+        refusedAxe.length === 0,
+        `axe on a refused form: ${refusedAxe.length === 0 ? "nothing wrong" : refusedAxe.join("; ")}`,
+      );
+
+      await fillClientForm(tab, { ...NEW_CLIENT, email: "" });
+      const added = await waitFor(
+        tab,
+        `/^\\/clients\\/[0-9a-f-]{36}$/.test(location.pathname)`,
+      );
+      const clientPath = await tab.text("location.pathname");
+      const shown = await tab.text("document.body.innerText");
+      report(
+        added && shown.includes("+15555550123"),
+        `a client is added with JavaScript on, and its page shows the saved phone (${clientPath})`,
+      );
+
+      await tab.send("Emulation.setScriptExecutionDisabled", { value: true });
+      await tab.navigate(`${origin}/clients/new`);
+      const plainLoaded = tab.nextLoad();
+      await fillClientForm(tab, { ...NEW_CLIENT, name: "Dogwood Detailing" });
+      await plainLoaded;
+      const plainPath = await tab.text("location.pathname");
+      const plainShown = await tab.text("document.body.innerText");
+      await tab.send("Emulation.setScriptExecutionDisabled", { value: false });
+      report(
+        /^\/clients\/[0-9a-f-]{36}$/.test(plainPath) &&
+          plainShown.includes("Dogwood Detailing"),
+        `a client is added with JavaScript off (${plainPath})`,
+      );
+
+      for (const path of ["/clients", "/clients/new", clientPath]) {
+        await tab.navigate(`${origin}${path}`);
+        const found = await axeViolations(tab, axeSource);
+        report(
+          found.length === 0,
+          `axe on ${path}: ${found.length === 0 ? "nothing wrong" : found.join("; ")}`,
+        );
+      }
+
       const wide: string[] = [];
-      for (const path of ["/", "/login", "/not-on-team"]) {
+      for (const path of [
+        "/",
+        "/login",
+        "/not-on-team",
+        "/clients",
+        "/clients/new",
+        clientPath,
+      ]) {
         for (const width of WIDTHS) {
           await tab.width(width);
           await tab.navigate(`${origin}${path}`);

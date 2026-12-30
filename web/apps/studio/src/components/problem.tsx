@@ -16,7 +16,7 @@ export function Problem({
   /** The page to try again, inside the app. */
   readonly retry: string;
 }) {
-  const { title, body, reference } = describe(failure);
+  const { title, body, reference } = describeFailure(failure);
   return (
     <section className={styles.problem} aria-labelledby="problem-title">
       <h1 id="problem-title">{title}</h1>
@@ -33,7 +33,8 @@ export function Problem({
   );
 }
 
-function describe(failure: ShownFailure): {
+/** The words for a failure: a title, a sentence, and a reference to quote. */
+export function describeFailure(failure: ShownFailure): {
   title: string;
   body: string;
   reference?: string;

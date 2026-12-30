@@ -1,0 +1,26 @@
+/**
+ * `/clients/new`: add a client. The form posts to a server action, so it
+ * works with JavaScript off; a refused post comes back with what was typed.
+ */
+import { ClientForm } from "../../../../components/client-form.tsx";
+import { Problem } from "../../../../components/problem.tsx";
+import { requireMember } from "../../../../lib/member.ts";
+
+import { createClient } from "./actions.ts";
+
+export const metadata = { title: "Add a client" };
+
+export default async function NewClientPage() {
+  const gate = await requireMember();
+  if (!gate.ok) return <Problem failure={gate.failure} retry={gate.path} />;
+  return (
+    <section aria-labelledby="new-client-title">
+      <h1 id="new-client-title">Add a client</h1>
+      <p>
+        The person you deal with and their details are for the team. The
+        business&apos;s public phone and email go in its intake.
+      </p>
+      <ClientForm action={createClient} />
+    </section>
+  );
+}

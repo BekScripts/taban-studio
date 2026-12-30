@@ -15,6 +15,13 @@
  *    unreachable: 503, the cookies kept.
  * 3. Sets the security headers, with a fresh content security policy nonce
  *    that Next.js stamps on its own scripts.
+ * 4. Tells Next.js the app's own host in `X-Forwarded-Host`, replacing any a
+ *    caller sent. Next.js refuses a server action whose `Origin` host isn't
+ *    that host: the same rule as step 1, checked a second time. Behind a
+ *    front door that forwards to another name, the `Host` Next.js sees isn't
+ *    the browser's, so it can't be compared with; `STUDIO_ORIGIN` is a
+ *    setting read when the server starts, and `serverActions.allowedOrigins`
+ *    is fixed when the app is built.
  */
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -91,6 +98,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     contentSecurityPolicy(nonce, policy),
   );
   forwarded.set(PATH_HEADER, here);
+  forwarded.set("x-forwarded-host", new URL(current.origin).host);
   // Only the proxy may set these; never pass on a caller's own.
   forwarded.delete("x-middleware-subrequest");
   forwarded.delete(TOKEN_HEADER);

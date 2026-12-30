@@ -6,6 +6,11 @@
  * `requireMember()` would be unguarded if the proxy were ever skipped. This
  * reads the app's source and fails on any page or handler outside the public
  * and session lists that doesn't.
+ *
+ * Server actions are endpoints too. Each lives in an `actions.ts` beside its
+ * page, starts with `"use server"`, and calls `requireMember()` before
+ * anything else; none logs anything, so nothing typed into a form can reach a
+ * log. `"use server"` anywhere else fails.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -21,11 +26,13 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), "app");
 const ROUTE_FILES = new Set(["page.tsx", "route.ts"]);
 const METADATA_FILES = new Set(["robots.ts", "icon.svg"]);
 const OTHER_FILES = new Set(["layout.tsx", "not-found.tsx", "globals.css"]);
+const ACTION_FILE = "actions.ts";
+const SRC = dirname(APP);
 
 interface Found {
   readonly path: string;
   readonly file: string;
-  readonly kind: "route" | "metadata";
+  readonly kind: "route" | "metadata" | "actions";
 }
 
 function walk(folder: string): Found[] {
@@ -42,6 +49,8 @@ function walk(folder: string): Found[] {
     const base = `/${segments.join("/")}`;
     if (ROUTE_FILES.has(entry.name)) {
       found.push({ path: base, file: full, kind: "route" });
+    } else if (entry.name === ACTION_FILE) {
+      found.push({ path: base, file: full, kind: "actions" });
     } else if (METADATA_FILES.has(entry.name)) {
       const name = entry.name === "robots.ts" ? "robots.txt" : entry.name;
       found.push({
@@ -62,6 +71,26 @@ function walk(folder: string): Found[] {
 }
 
 const FOUND = walk(APP);
+
+/** Every source file under `src/`, but the tests. */
+function sources(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(folder, entry.name);
+    if (entry.isDirectory()) return sources(full);
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
+      ? [full]
+      : [];
+  });
+}
+
+/** The exported functions of an actions file, each with its body's text. */
+function exportedActions(text: string): { name: string; body: string }[] {
+  const starts = [...text.matchAll(/^export async function (\w+)/gm)];
+  return starts.map((match, index) => ({
+    name: match[1] ?? "",
+    body: text.slice(match.index, starts[index + 1]?.index ?? text.length),
+  }));
+}
 
 describe("the app's routes", () => {
   it("are all recognised", () => {
@@ -85,6 +114,51 @@ describe("the app's routes", () => {
     ).map((route) => relative(APP, route.file));
 
     expect(unguarded).toEqual([]);
+  });
+
+  it('keep every server action in an actions.ts that starts with "use server"', () => {
+    const elsewhere = sources(SRC).filter(
+      (file) =>
+        !file.endsWith(`${sep}${ACTION_FILE}`) &&
+        readFileSync(file, "utf8").includes('"use server"'),
+    );
+    const unmarked = FOUND.filter(
+      (route) =>
+        route.kind === "actions" &&
+        !readFileSync(route.file, "utf8").startsWith('"use server";'),
+    );
+
+    expect(elsewhere.map((file) => relative(SRC, file))).toEqual([]);
+    expect(unmarked.map((route) => relative(APP, route.file))).toEqual([]);
+  });
+
+  it("check membership first in every server action, and log nothing", () => {
+    const files = FOUND.filter((route) => route.kind === "actions");
+    const actions = files.flatMap((route) => {
+      const text = readFileSync(route.file, "utf8");
+      return exportedActions(text).map((action) => ({
+        ...action,
+        file: relative(APP, route.file),
+        exports: (text.match(/^export /gm) ?? []).length,
+        all: text,
+      }));
+    });
+
+    for (const action of actions) {
+      const firstAwait = action.body.indexOf("await ");
+      expect(
+        action.body.slice(firstAwait).startsWith("await requireMember()"),
+        `${action.file}: ${action.name} must call requireMember() first`,
+      ).toBe(true);
+      expect(action.all, `${action.file} must log nothing`).not.toMatch(
+        /console\.|structlog|logger/,
+      );
+      expect(
+        action.exports,
+        `${action.file} must export only async functions`,
+      ).toBe(exportedActions(action.all).length);
+    }
+    expect(files.length).toBeGreaterThan(0);
   });
 
   it("have no loading.tsx, so nothing streams before the membership check", () => {
