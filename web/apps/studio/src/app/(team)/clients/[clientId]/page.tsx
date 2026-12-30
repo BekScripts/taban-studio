@@ -101,6 +101,24 @@ export default async function ClientPage({
             </ul>
           </>
         )}
+        <div className={styles.actions}>
+          {client.status === "archived" ? null : (
+            <Link
+              href={`/clients/${clientId}/intake/edit`}
+              className={styles.action}
+            >
+              {current === null ? "Fill in the intake" : "Continue the intake"}
+            </Link>
+          )}
+          {current === null ? null : (
+            <Link
+              href={`/clients/${clientId}/intake`}
+              className={styles.secondary}
+            >
+              View the intake
+            </Link>
+          )}
+        </div>
       </section>
 
       <section aria-labelledby="sites-title" className={styles.section}>

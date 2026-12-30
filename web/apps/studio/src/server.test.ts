@@ -409,9 +409,11 @@ async function submit(
   jar: Jar,
   fill: Readonly<Record<string, string>>,
   headers: Readonly<Record<string, string>> = { origin },
+  /** The page as loaded earlier, as an older tab still shows it. */
+  loaded?: string,
 ): Promise<Response> {
-  const page = await call(path, { jar });
-  const dom = new JSDOM(await page.text());
+  const html = loaded ?? (await (await call(path, { jar })).text());
+  const dom = new JSDOM(html);
   const formElement = dom.window.document.querySelector("main form");
   if (formElement === null) throw new Error(`${path} has no form`);
   const body = new FormData();
@@ -441,6 +443,43 @@ async function submit(
   return response;
 }
 
+/** Adds a fictional client through the form, and returns its page's path. */
+async function addClient(jar: Jar): Promise<string> {
+  const added = target(await submit("/clients/new", jar, CLIENT)) ?? "";
+  if (!/^\/clients\/[0-9a-f-]{36}$/.test(added)) {
+    throw new Error(`adding a client went to ${added}`);
+  }
+  return added;
+}
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"];
+
+/** A complete intake, as the form's fields. */
+const INTAKE = {
+  "business.trade": "gutter cleaner",
+  "business.serves": "on_site",
+  "business.address.none": "on",
+  "business.service_areas": "Springfield\nChatham",
+  "contact.phone": "555 555 0199",
+  "contact.lead_email": "leads@fernbrook.example",
+  "contact.booking_url.none": "on",
+  "services.0.name": "Gutter cleaning",
+  "services.0.price": "from $90",
+  "services.1.name": "Repairs",
+  "services.1.price.none": "on",
+  ...Object.fromEntries(
+    WEEKDAYS.flatMap((day) => [
+      [`hours.${day}.opens`, "08:00"],
+      [`hours.${day}.closes`, "17:00"],
+    ]),
+  ),
+  "hours.sat.closed": "on",
+  "hours.sun.closed": "on",
+  "presence.website.none": "on",
+  "presence.facebook": "https://facebook.example/fernbrook",
+  package: "business_site",
+};
+
 const CLIENT = {
   name: "Fernbrook Gutters",
   business_kind: "home_services",
@@ -462,6 +501,8 @@ describe("signed out", () => {
       "/clients",
       "/clients/new",
       "/clients/[clientId]",
+      "/clients/[clientId]/intake",
+      "/clients/[clientId]/intake/edit",
     ]);
 
     expect(new Set(await routes())).toEqual(known);
@@ -1183,11 +1224,172 @@ describe("clients", () => {
   });
 });
 
+// --- the intake -----------------------------------------------------------------------
+
+describe("the intake", () => {
+  it("is filled in and saved with JavaScript off, and its view tells the three states apart", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const first = await (await call(`${client}/intake/edit`, { jar })).text();
+
+    const saved = await submit(`${client}/intake/edit`, jar, INTAKE);
+    const again = await saved.text();
+    const view = await (await call(`${client}/intake`, { jar })).text();
+    const page = await (await call(client, { jar })).text();
+
+    expect(first).toContain('value="Fernbrook Gutters"');
+    expect(first).not.toContain("leads@");
+    expect(saved.status).toBe(200);
+    expect(again).toContain("Saved as version 1. It has everything it needs.");
+    expect(again).toContain('value="+15555550199"');
+    expect(view).toContain("Complete");
+    expect(view).toContain("+15555550199");
+    expect(view).toContain("No website");
+    expect(view).toContain("Not published");
+    expect(view).toMatch(/Instagram<\/dt><dd><span[^>]*>Not known yet/);
+    expect(page).toContain("Continue the intake");
+  });
+
+  it("saves a draft, and lists what is missing", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+
+    const saved = await submit(`${client}/intake/edit`, jar, {});
+    const view = await (await call(`${client}/intake`, { jar })).text();
+
+    expect(await saved.text()).toMatch(
+      /Saved as version 1\. \d+ facts still missing/,
+    );
+    expect(view).toContain("Draft");
+    expect(view).toContain("The public phone number");
+    expect(view).toContain(`href="${client}/intake/edit#contact-phone"`);
+  });
+
+  it("comes back as typed, with the errors tied to their fields, when refused", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+
+    const refused = await submit(`${client}/intake/edit`, jar, {
+      ...INTAKE,
+      "contact.phone": "555-0199",
+      "hours.wed.opens": "",
+      "hours.wed.closes": "",
+    });
+    const html = await refused.text();
+    const dom = new JSDOM(html);
+    const field = (id: string) =>
+      dom.window.document.getElementById(id) as HTMLInputElement | null;
+
+    expect(refused.status).toBe(200);
+    expect(html).toContain("Nothing was saved.");
+    expect(field("contact-phone")?.value).toBe("555-0199");
+    expect(field("contact-phone")?.getAttribute("aria-describedby")).toBe(
+      "contact-phone-hint contact-phone-error",
+    );
+    expect(field("contact-lead_email")?.value).toBe("leads@fernbrook.example");
+    expect(
+      dom.window.document.getElementById("hours-wed-error"),
+    ).not.toBeNull();
+    expect(html).toContain('href="#hours-wed"');
+  });
+
+  it("refuses a stale save, keeps everything typed, and saves it as the newest version only when asked", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const path = `${client}/intake/edit`;
+    const older = await (await call(path, { jar })).text();
+    await submit(path, jar, INTAKE);
+
+    const stale = await submit(
+      path,
+      jar,
+      { ...INTAKE, "business.trade": "roof and gutter care" },
+      { origin },
+      older,
+    );
+    const html = await stale.text();
+    const dom = new JSDOM(html);
+    const trade = dom.window.document.getElementById(
+      "business-trade",
+    ) as HTMLInputElement | null;
+    const view = await (await call(`${client}/intake`, { jar })).text();
+
+    expect(stale.status).toBe(200);
+    expect(html).toContain("Someone else saved this intake");
+    expect(html).toContain("Version 1 was saved");
+    expect(trade?.value).toBe("roof and gutter care");
+    expect(view).toContain("gutter cleaner");
+    expect(view).not.toContain("roof and gutter care");
+
+    const plain = await submit(path, jar, {}, { origin }, html);
+    const mine = await submit(
+      path,
+      jar,
+      { intent: "overwrite" },
+      { origin },
+      html,
+    );
+    const after = await (await call(`${client}/intake`, { jar })).text();
+
+    expect(plain.status).toBe(200);
+    expect(await plain.text()).toContain("Someone else saved this intake");
+    expect(mine.status).toBe(200);
+    expect(await mine.text()).toContain("Saved as version 2.");
+    expect(after).toContain("roof and gutter care");
+  });
+
+  it("saves again from the form it hands back, at the new version", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const path = `${client}/intake/edit`;
+
+    const first = await (await submit(path, jar, INTAKE)).text();
+    const second = await submit(
+      path,
+      jar,
+      { "business.trade": "gutter specialist" },
+      { origin },
+      first,
+    );
+
+    expect(await second.text()).toContain("Saved as version 2.");
+  });
+
+  it("offers more blank rows after saving with Save and add more rows", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+
+    const saved = await submit(`${client}/intake/edit`, jar, {
+      ...INTAKE,
+      intent: "more",
+    });
+    const html = await saved.text();
+
+    expect(html).toContain('name="services.7.name"');
+    expect(html).not.toContain('name="services.8.name"');
+  });
+
+  it("answers not found for an unknown client, and before anything is saved says so", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const unknown = "/clients/00000000-0000-4000-8000-000000000000";
+
+    expect((await call(`${unknown}/intake`, { jar })).status).toBe(404);
+    expect((await call(`${unknown}/intake/edit`, { jar })).status).toBe(404);
+    expect(await (await call(`${client}/intake`, { jar })).text()).toContain(
+      "Nothing has been saved yet.",
+    );
+  });
+});
+
 // --- accessibility and leaks ----------------------------------------------------------------
 
 describe("accessibility", () => {
   async function violations(path: string, jar?: Jar): Promise<string[]> {
-    const html = await (await call(path, { jar })).text();
+    return violationsIn(await (await call(path, { jar })).text());
+  }
+
+  async function violationsIn(html: string): Promise<string[]> {
     const dom = new JSDOM(html, { runScripts: "outside-only" });
     dom.window.eval(axe.source);
     const runner = (dom.window as unknown as { axe: typeof axe }).axe;
@@ -1214,6 +1416,28 @@ describe("accessibility", () => {
 
     for (const path of ["/clients", "/clients/new", added]) {
       expect([path, await violations(path, jar)]).toEqual([path, []]);
+    }
+  });
+
+  it("finds nothing wrong on the intake pages, in every state", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const path = `${client}/intake/edit`;
+    const older = await (await call(path, { jar })).text();
+    const pages = [path, `${client}/intake`];
+    await submit(path, jar, INTAKE);
+    pages.push(path, `${client}/intake`);
+
+    for (const page of pages) {
+      expect([page, await violations(page, jar)]).toEqual([page, []]);
+    }
+    for (const html of [
+      await (
+        await submit(path, jar, { ...INTAKE, "contact.phone": "1" })
+      ).text(),
+      await (await submit(path, jar, INTAKE, { origin }, older)).text(),
+    ]) {
+      expect(await violationsIn(html)).toEqual([]);
     }
   });
 

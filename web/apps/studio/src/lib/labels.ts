@@ -40,3 +40,11 @@ export function labelOf<K extends string>(
 ): string {
   return labels.get(value) ?? value;
 }
+
+/** The label for any text, from a map of labels, or the text itself. */
+export function labelOfText(
+  labels: ReadonlyMap<string, string>,
+  value: string,
+): string {
+  return labels.get(value) ?? value;
+}

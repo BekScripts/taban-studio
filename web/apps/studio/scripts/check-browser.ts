@@ -15,6 +15,10 @@
  *   JavaScript on and again with it off; a refused form keeps what was
  *   typed, announces its errors and moves focus to them; axe finds nothing
  *   wrong on the clients pages;
+ * - on the same window, a full intake is filled in and saved with JavaScript
+ *   on, and its view tells known, not known and not applicable apart; with
+ *   JavaScript off, a save made stale by someone else's is refused, keeps
+ *   what was typed, and is saved as the newest version only when asked;
  * - no page scrolls sideways at 320, 375, 768, 1024 or 1280px;
  * - a session Supabase has revoked ends at the login page with its note;
  * - after signing out, the back button shows nothing protected;
@@ -212,6 +216,102 @@ async function fillClientForm(
   })()`);
 }
 
+/** Sets the intake form's fields by name: text, choices and boxes alike. */
+async function fillIntake(
+  tab: StudioTab,
+  fields: Readonly<Record<string, string>>,
+): Promise<void> {
+  await tab.evaluate(`(() => {
+    const fields = ${JSON.stringify(fields)};
+    const form = document.querySelector("main form");
+    for (const [name, value] of Object.entries(fields)) {
+      for (const control of form.querySelectorAll('[name="' + name + '"]')) {
+        if (control.type === "checkbox") control.checked = value === "on";
+        else if (control.type === "radio") control.checked = control.value === value;
+        else control.value = value;
+      }
+    }
+  })()`);
+}
+
+/** Presses a submit button of the intake form, the visible one for its value. */
+async function press(tab: StudioTab, value: string): Promise<void> {
+  await tab.evaluate(
+    `[...document.querySelectorAll('main form button[value="${value}"]')].at(-1).click()`,
+  );
+}
+
+/** An access token for the API, as another device signed in as `user` has. */
+async function apiToken(stack: Stack, user: FakeAccount): Promise<string> {
+  const response = await fetch(
+    `${stack.supabase_url}/auth/v1/token?grant_type=password`,
+    {
+      method: "POST",
+      headers: {
+        apikey: stack.publishable_key,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ email: user.email, password: user.password }),
+    },
+  );
+  const body = (await response.json()) as { access_token?: string };
+  if (body.access_token === undefined) throw new Error("no access token");
+  return body.access_token;
+}
+
+/** Saves a client's intake through the API: someone else, on another device. */
+async function saveElsewhere(
+  stack: Stack,
+  token: string,
+  clientId: string,
+): Promise<number> {
+  const headers = {
+    authorization: `Bearer ${token}`,
+    "content-type": "application/json",
+  };
+  const url = `${stack.base_url}/v1/clients/${clientId}/intake`;
+  const read = (await (await fetch(url, { headers })).json()) as {
+    current: { id: string; intake: Record<string, unknown> } | null;
+  };
+  const saved = await fetch(`${url}/versions`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      base_version_id: read.current?.id ?? null,
+      intake: { ...read.current?.intake, notes: "Saved on another device." },
+    }),
+  });
+  return saved.status;
+}
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"];
+
+/** A complete intake, as the form's fields. */
+const INTAKE: Readonly<Record<string, string>> = {
+  "business.trade": "gutter cleaner",
+  "business.serves": "on_site",
+  "business.address.none": "on",
+  "business.service_areas": "Springfield\nChatham",
+  "contact.phone": "555 555 0199",
+  "contact.lead_email": "leads@fernbrook.example",
+  "contact.booking_url.none": "on",
+  "services.0.name": "Gutter cleaning",
+  "services.0.price": "from $90",
+  "services.1.name": "Repairs",
+  "services.1.price.none": "on",
+  ...Object.fromEntries(
+    WEEKDAYS.flatMap((day) => [
+      [`hours.${day}.opens`, "08:00"],
+      [`hours.${day}.closes`, "17:00"],
+    ]),
+  ),
+  "hours.sat.closed": "on",
+  "hours.sun.closed": "on",
+  "presence.website.none": "on",
+  "presence.facebook": "https://facebook.example/fernbrook",
+  package: "business_site",
+};
+
 const NEW_CLIENT = {
   name: "Fernbrook Gutters",
   business_kind: "home_services",
@@ -401,6 +501,68 @@ async function main(argv: readonly string[]): Promise<number> {
         );
       }
 
+      const editPath = `${clientPath}/intake/edit`;
+      const viewPath = `${clientPath}/intake`;
+      await tab.width(375);
+      await tab.navigate(`${origin}${editPath}`);
+      await fillIntake(tab, INTAKE);
+      await press(tab, "save");
+      const savedOne = await waitFor(
+        tab,
+        `document.querySelector('[role="status"]')?.textContent.includes("Saved as version 1.") ?? false`,
+      );
+      const phone = await tab.text(
+        `document.getElementById("contact-phone").value`,
+      );
+      report(
+        savedOne && phone === "+15555550199",
+        `a full intake is saved on a phone-sized window with JavaScript on, and shows the saved phone (${phone})`,
+      );
+      for (const path of [editPath, viewPath]) {
+        await tab.navigate(`${origin}${path}`);
+        const found = await axeViolations(tab, axeSource);
+        report(
+          found.length === 0,
+          `axe on ${path}: ${found.length === 0 ? "nothing wrong" : found.join("; ")}`,
+        );
+      }
+      const view = await tab.text("document.body.innerText");
+      report(
+        ["Complete", "+15555550199", "No website", "Not known yet"].every(
+          (text) => view.includes(text),
+        ),
+        "the intake's view shows known, not known and not applicable facts apart",
+      );
+
+      const clientId = clientPath.split("/").at(-1) ?? "";
+      const token = await apiToken(stack, stack.users.member);
+      await tab.send("Emulation.setScriptExecutionDisabled", { value: true });
+      await tab.navigate(`${origin}${editPath}`);
+      await fillIntake(tab, { "business.trade": "roof and gutter care" });
+      const elsewhere = await saveElsewhere(stack, token, clientId);
+      const refusedLoad = tab.nextLoad();
+      await press(tab, "save");
+      await refusedLoad;
+      const banner = await tab.text("document.body.innerText");
+      const keptTrade = await tab.text(
+        `document.getElementById("business-trade").value`,
+      );
+      const mineLoad = tab.nextLoad();
+      await press(tab, "overwrite");
+      await mineLoad;
+      const after = await tab.text("document.body.innerText");
+      await tab.send("Emulation.setScriptExecutionDisabled", { value: false });
+      report(
+        elsewhere === 201 &&
+          banner.includes("Someone else saved this intake") &&
+          keptTrade === "roof and gutter care",
+        `with JavaScript off, a stale intake save is refused and keeps what was typed (${keptTrade})`,
+      );
+      report(
+        after.includes("Saved as version 3."),
+        "with JavaScript off, the refused intake is saved as the newest version when asked",
+      );
+
       const wide: string[] = [];
       for (const path of [
         "/",
@@ -409,6 +571,8 @@ async function main(argv: readonly string[]): Promise<number> {
         "/clients",
         "/clients/new",
         clientPath,
+        editPath,
+        viewPath,
       ]) {
         for (const width of WIDTHS) {
           await tab.width(width);
