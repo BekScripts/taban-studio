@@ -2,31 +2,48 @@ import type { ReactNode } from "react";
 
 import { Icon } from "../blocks/icon.tsx";
 import { useRenderState } from "../context.tsx";
-import { pageHref } from "../format.ts";
+import { usePageLink } from "../links.ts";
 import { PrimaryAction } from "./primary-action.tsx";
 
+function NavLink({
+  slug,
+  label,
+}: {
+  readonly slug: string;
+  readonly label: string;
+}): ReactNode {
+  const { page } = useRenderState();
+  const link = usePageLink(slug);
+  const current = slug === page.slug;
+  return (
+    <li>
+      <a
+        href={link.href}
+        target={link.target}
+        aria-current={current ? "page" : undefined}
+        className={
+          current
+            ? "inline-flex min-h-tap min-w-tap items-center px-3 text-text underline"
+            : "inline-flex min-h-tap min-w-tap items-center px-3 text-text no-underline hover:underline"
+        }
+      >
+        {label}
+      </a>
+    </li>
+  );
+}
+
 function NavLinks({ column }: { readonly column: boolean }): ReactNode {
-  const { site, page } = useRenderState();
+  const { site } = useRenderState();
   return (
     <ul className={column ? "flex flex-col pb-2" : "flex flex-wrap"}>
-      {site.pages.map((target) => {
-        const current = target.slug === page.slug;
-        return (
-          <li key={target.slug}>
-            <a
-              href={pageHref(target.slug)}
-              aria-current={current ? "page" : undefined}
-              className={
-                current
-                  ? "inline-flex min-h-tap min-w-tap items-center px-3 text-text underline"
-                  : "inline-flex min-h-tap min-w-tap items-center px-3 text-text no-underline hover:underline"
-              }
-            >
-              {target.nav_label}
-            </a>
-          </li>
-        );
-      })}
+      {site.pages.map((target) => (
+        <NavLink
+          key={target.slug}
+          slug={target.slug}
+          label={target.nav_label}
+        />
+      ))}
     </ul>
   );
 }
@@ -47,11 +64,13 @@ function NavLinks({ column }: { readonly column: boolean }): ReactNode {
  */
 export function Header(): ReactNode {
   const { site } = useRenderState();
+  const home = usePageLink("");
   return (
     <header className="relative z-10 border-b border-border bg-background md:sticky md:top-0">
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-3 px-4 py-3">
         <a
-          href={pageHref("")}
+          href={home.href}
+          target={home.target}
           className="small-heading mr-auto inline-flex min-h-tap min-w-tap flex-1 items-center text-subheading text-text no-underline hover:underline"
         >
           {site.business.name}

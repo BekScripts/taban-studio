@@ -9,8 +9,6 @@
  * another host. Which family a theme uses, and the numbers for its fallback
  * face, are theme tokens (`typography.heading_face`, `body_face`).
  */
-import { createRequire } from "node:module";
-
 import { themes } from "@taban/site-types";
 import type { ThemeId, ThemeTokens } from "@taban/site-types";
 
@@ -45,8 +43,15 @@ const PACKAGE_FILES: Readonly<Record<FontFile, string>> = {
 /** Every font file this package ships. */
 export const FONT_FILES = Object.keys(PACKAGE_FILES) as FontFile[];
 
-/** Where a font file is on disk, for a builder to copy. */
+/**
+ * Where a font file is on disk, for a builder to copy or the team app's
+ * preview to read. Looked up when called, from this file's own place, like
+ * the stylesheet in `css/build.ts`: `createRequire` comes from
+ * `getBuiltinModule` so that a bundler (the team app's) leaves the lookup
+ * alone instead of replacing it with a module of its own.
+ */
 export function fontFilePath(file: FontFile): string {
+  const { createRequire } = process.getBuiltinModule("node:module");
   return createRequire(import.meta.url).resolve(PACKAGE_FILES[file]);
 }
 
@@ -66,8 +71,13 @@ export function themeFontFiles(themeId: ThemeId): FontFile[] {
 
 const percent = (value: number): string => `${String(value)}%`;
 
+// A path, or a whole woff2 file inlined as base64 (the team app's preview,
+// whose sandboxed frame cannot fetch from the app).
+const FONT_ADDRESS =
+  /^(?:[A-Za-z0-9_./-]+|data:font\/woff2;base64,[A-Za-z0-9+/]+={0,2})$/;
+
 function faceCss(face: FontFace, href: string): string {
-  if (!/^[A-Za-z0-9_./-]+$/.test(href)) {
+  if (!FONT_ADDRESS.test(href)) {
     throw new Error(
       `A font address cannot be written into a stylesheet: ${JSON.stringify(href)}.`,
     );
@@ -86,7 +96,8 @@ function faceCss(face: FontFace, href: string): string {
  * The `@font-face` rules for the given themes: each family once, with its
  * metric-matched fallback face.
  *
- * @throws Error if the resolver returns an address that is not a plain path.
+ * @throws Error if the resolver returns an address that is neither a plain
+ *   path nor a base64 woff2 `data:` URL.
  */
 export function fontCss(
   themeIds: readonly ThemeId[],

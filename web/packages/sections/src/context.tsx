@@ -42,6 +42,11 @@ export interface ResolvedVideo {
   readonly height: number;
   /** The captions file, when the video has one: a `<track>` for every player. */
   readonly captions?: ResolvedCaptions;
+  /**
+   * A poster for a video the site file gives none: the team app's preview
+   * marks a video still to come with one. The builder never sets it.
+   */
+  readonly poster?: string;
 }
 
 /** A video's WebVTT captions, ready for a `<track kind="captions">`. */
@@ -78,6 +83,21 @@ export interface RenderContext {
    * every page's head links it; the caller writes the file.
    */
   readonly faviconHref?: string;
+  /**
+   * Set when the page is shown inside the team app's preview frame, a
+   * sandbox without popups. Links to the site's own pages then go
+   * to the preview's page for them, in the top window; links within the page
+   * stay in the frame; and every other link (another site, a phone number, a
+   * booking page) opens in a new window by default, which the sandbox
+   * refuses, so a click in the preview never leaves for another host.
+   */
+  readonly frame?: PreviewFrame;
+}
+
+/** How a page in the team app's preview frame links to the site's pages. */
+export interface PreviewFrame {
+  /** The address of the preview showing the page with this slug. */
+  readonly pageHref: (slug: string) => string;
 }
 
 /** Everything a component may read while a page renders. */

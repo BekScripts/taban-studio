@@ -5,8 +5,9 @@ import { Icon } from "../blocks/icon.tsx";
 import type { ButtonVariant } from "../blocks/button.tsx";
 import { useRenderState } from "../context.tsx";
 import { Fill } from "../fill.tsx";
-import { formatPhone, quoteHref } from "../format.ts";
+import { formatPhone } from "../format.ts";
 import { actionLabel } from "../labels.ts";
+import { useQuoteLink } from "../links.ts";
 
 /**
  * The site's main call to action, from `primary_action`: call (a `tel:`
@@ -26,7 +27,8 @@ export function PrimaryAction({
   /** As wide as its container: the action bar on phones. */
   readonly full?: boolean;
 }): ReactNode {
-  const { site, page } = useRenderState();
+  const { site } = useRenderState();
+  const quote = useQuoteLink();
   const { business } = site;
   switch (site.primary_action) {
     case "call":
@@ -42,7 +44,12 @@ export function PrimaryAction({
       );
     case "quote":
       return (
-        <Button href={quoteHref(site, page)} variant={variant} full={full}>
+        <Button
+          href={quote.href}
+          target={quote.target}
+          variant={variant}
+          full={full}
+        >
           {actionLabel("quote", business.kind)}
         </Button>
       );

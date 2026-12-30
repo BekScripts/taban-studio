@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { useRenderState } from "../context.tsx";
 import { themeFontFiles } from "../fonts.ts";
+import { useInPageTarget } from "../links.ts";
 import { backgroundVideo } from "../media.ts";
 import { PageSections } from "../sections.tsx";
 import { Footer } from "./footer.tsx";
@@ -40,6 +41,16 @@ export function PageBody(): ReactNode {
  */
 export function Document(): ReactNode {
   const { site, page, context } = useRenderState();
+  const inPageTarget = useInPageTarget();
+  // A font inlined as a `data:` URL (the team app's preview) arrives with
+  // the page: there is nothing to preload.
+  const preloads =
+    context.resolveFont === undefined
+      ? []
+      : themeFontFiles(site.theme.id).flatMap((file) => {
+          const href = context.resolveFont?.(file) ?? "";
+          return href.startsWith("data:") ? [] : [{ file, href }];
+        });
   return (
     <html lang="en">
       <head>
@@ -48,19 +59,20 @@ export function Document(): ReactNode {
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
+        {/* In the preview frame, every link that names no target opens a new
+            window, which the frame's sandbox refuses. */}
+        {context.frame === undefined ? null : <base target="_blank" />}
         <style data-theme="" />
-        {context.resolveFont === undefined
-          ? null
-          : themeFontFiles(site.theme.id).map((file) => (
-              <link
-                key={file}
-                rel="preload"
-                as="font"
-                type="font/woff2"
-                href={context.resolveFont?.(file)}
-                crossOrigin="anonymous"
-              />
-            ))}
+        {preloads.map(({ file, href }) => (
+          <link
+            key={file}
+            rel="preload"
+            as="font"
+            type="font/woff2"
+            href={href}
+            crossOrigin="anonymous"
+          />
+        ))}
         <title>{page.seo.title}</title>
         <meta name="description" content={page.seo.description} />
         {context.faviconHref === undefined ? null : (
@@ -71,6 +83,7 @@ export function Document(): ReactNode {
       <body>
         <a
           href="#main"
+          target={inPageTarget}
           className="sr-only min-h-tap min-w-tap focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:inline-flex focus:items-center focus:bg-background focus:px-3"
         >
           Skip to content

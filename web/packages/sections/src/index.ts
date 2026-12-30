@@ -16,6 +16,7 @@ export type { FontFace, FontFile, FontResolver } from "./fonts.ts";
 export { renderPage } from "./render.tsx";
 export type {
   MediaResolver,
+  PreviewFrame,
   RenderContext,
   RenderMode,
   ResolvedImage,
@@ -30,6 +31,8 @@ export {
 } from "./placeholders.ts";
 export type { Fillable, PlaceholderLocation } from "./placeholders.ts";
 export { pageHref } from "./format.ts";
+export { standInMedia } from "./stand-in-media.ts";
+export { HERO_VIDEO_SCRIPT } from "./hero-video-script.ts";
 export { backgroundVideo } from "./media.ts";
 export { resolveColours, themeCss, themeVariables } from "./theme.ts";
 export type { CssProperty, ThemeOverrides, ThemeVariables } from "./theme.ts";
