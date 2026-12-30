@@ -41,6 +41,7 @@ into `.claude/skills/` for Claude Code. Invoke one directly with `/<name>` (or
 | `adr` | making a decision that is expensive to reverse |
 | `scripts` | adding a one-off or maintenance script |
 | `git-workflow` | branching, committing, or opening a PR |
+| `work-issue` | starting an issue: the next free one, one you are given, or one you are sent back to |
 
 Domain-specific procedures are written per project as they earn their place. Add
 one with a new directory in `.agents/skills/` and a row in this table, then run
@@ -275,7 +276,8 @@ product decisions.
 ## Working an issue
 
 Every task is a GitHub issue. The commands for each step are in
-[Work an issue](docs/how-to/work-an-issue.md).
+[Work an issue](docs/how-to/work-an-issue.md). Start one with the `work-issue`
+skill: `/work-issue` takes the next free issue, `/work-issue <n>` that one.
 
 - **Take only an issue labelled `ready` and not `in-progress`.** Never start one
   that shares an area with an issue in progress. Add `in-progress`, and comment
