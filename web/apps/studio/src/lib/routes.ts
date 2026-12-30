@@ -22,6 +22,40 @@ export const SESSION_PATHS: ReadonlySet<string> = new Set([
   "/auth/refresh",
 ]);
 
+/**
+ * The site preview's frame: one page of one version of a site, rendered from
+ * its site file. The only route in the Pages Router (`src/pages/api/`),
+ * because an App Router route handler can't render the section library. It
+ * answers with a policy of its own (`previewPolicy` in `headers.ts`).
+ */
+const PREVIEW_FRAME = /^\/api\/sites\/[^/]+\/frame\/[^/]+$/;
+
+/** Whether a path is the preview frame's, which gets the frame's headers. */
+export function isPreviewFrame(path: string): boolean {
+  return PREVIEW_FRAME.test(path);
+}
+
+/** The address of the preview frame for one page of one version of a site. */
+export function previewFrameHref(
+  siteId: string,
+  versionId: string,
+  page: string,
+  width: number,
+): string {
+  const query = new URLSearchParams({ page, width: String(width) });
+  return `/api/sites/${encodeURIComponent(siteId)}/frame/${encodeURIComponent(versionId)}?${query.toString()}`;
+}
+
+/** The address of a site's page in the team app, showing one page at one width. */
+export function sitePreviewHref(
+  siteId: string,
+  page: string,
+  width: number,
+): string {
+  const query = new URLSearchParams({ page, width: String(width) });
+  return `/sites/${encodeURIComponent(siteId)}?${query.toString()}`;
+}
+
 /** The session cookie's name. Supabase's client splits it into `.0`, `.1` chunks. */
 export const SESSION_COOKIE = "__Host-taban-session";
 

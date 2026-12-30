@@ -19,6 +19,7 @@ reference page, that sentence belongs in
 - [Database](database.md) — PostgreSQL 17, the roles, every table and the rules the database enforces
 - [Builds](builds.md) — how a saved version becomes a static site: modes, statuses, reasons, limits, and how long outputs are kept
 - [Site file](site-file.md) — every field of the site file, generated from the models
+- [Site preview](site-preview.md) — the team app's preview of a site: its routes, frame, headers and live updates
 - [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue
 - [Licences of shipped assets](licences.md) — the fonts and icons copied onto client sites, and what each licence allows
 - [Fixture sites](fixtures.md) — the three complete fictional sites in `fixtures/sites/`, what each covers, and how to build them

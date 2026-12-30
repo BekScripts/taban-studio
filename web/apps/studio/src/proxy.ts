@@ -14,7 +14,8 @@
  *    cookies are deleted and the visitor goes to `/login?ended=1`. Supabase
  *    unreachable: 503, the cookies kept.
  * 3. Sets the security headers, with a fresh content security policy nonce
- *    that Next.js stamps on its own scripts.
+ *    that Next.js stamps on its own scripts; on the site preview's frame, the
+ *    frame's own policy instead.
  * 4. Tells Next.js the app's own host in `X-Forwarded-Host`, replacing any a
  *    caller sent. Next.js refuses a server action whose `Origin` host isn't
  *    that host: the same rule as step 1, checked a second time. Behind a
@@ -27,13 +28,19 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import {
+  applyPreviewHeaders,
   applySecurityHeaders,
   contentSecurityPolicy,
   makeNonce,
 } from "./lib/headers.ts";
 import type { PolicyOptions } from "./lib/headers.ts";
 import { redirectTo, setCookies, unavailablePage } from "./lib/http.ts";
-import { PATH_HEADER, PUBLIC_PATHS, TOKEN_HEADER } from "./lib/routes.ts";
+import {
+  isPreviewFrame,
+  PATH_HEADER,
+  PUBLIC_PATHS,
+  TOKEN_HEADER,
+} from "./lib/routes.ts";
 import { safeNext } from "./lib/safe-next.ts";
 import { checkSession } from "./lib/session.ts";
 import type { CookieWrite } from "./lib/session.ts";
@@ -46,8 +53,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     development: current.development,
     https: current.origin.startsWith("https:"),
   };
+  // The preview frame holds a rendered site file: it gets its own policy,
+  // which sandboxes it, on every answer, a refusal or a redirect included.
+  const framed = isPreviewFrame(request.nextUrl.pathname);
   const finish = (response: NextResponse): NextResponse => {
-    applySecurityHeaders(response.headers, nonce, policy);
+    if (framed) applyPreviewHeaders(response.headers);
+    else applySecurityHeaders(response.headers, nonce, policy);
     return response;
   };
   const read = request.method === "GET" || request.method === "HEAD";

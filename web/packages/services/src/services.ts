@@ -9,6 +9,7 @@ import { createApiClient } from "@taban/api-client";
 import type {
   ClientDetail,
   ClientOut,
+  components,
   IntakeDetail,
   Me,
   NewClientIn,
@@ -18,6 +19,21 @@ import type {
 
 import { failureOf } from "./outcome.ts";
 import type { Outcome } from "./outcome.ts";
+
+type Schemas = components["schemas"];
+
+/** A site, as the API returns it: its name, client and current version's id. */
+export type SiteOut = Schemas["SiteOut"];
+/** A site with its current version, file included, from `GET /v1/sites/{site_id}`. */
+export type SiteDetail = Schemas["SiteDetail"];
+/** One saved version of a site, with its site file. */
+export type SiteVersionOut = Schemas["SiteVersionOut"];
+/** One saved version of a site, without its site file. */
+export type SiteVersionSummaryOut = Schemas["SiteVersionSummaryOut"];
+/** A new site, for `POST /v1/clients/{client_id}/sites`. */
+export type NewSiteIn = Schemas["NewSiteIn"];
+/** A site file to save as a site's new current version. */
+export type NewVersionIn = Schemas["NewVersionIn"];
 
 /** The most a call to the API may take, from sending to the last byte. */
 export const API_DEADLINE_MS = 10_000;
@@ -62,6 +78,35 @@ export interface Services {
     clientId: string,
     save: SaveIntakeIn,
   ) => Promise<Outcome<IntakeDetail>>;
+  /** Adds a site to a client. */
+  readonly createSite: (
+    clientId: string,
+    site: NewSiteIn,
+  ) => Promise<Outcome<SiteOut>>;
+  /** A site and its current version, site file included. */
+  readonly getSite: (siteId: string) => Promise<Outcome<SiteDetail>>;
+  /** One version of a site, with its site file. */
+  readonly getSiteVersion: (
+    siteId: string,
+    versionId: string,
+  ) => Promise<Outcome<SiteVersionOut>>;
+  /**
+   * The site's newest version, without its file, or null before the first
+   * save. Every save, a restore included, makes a new version the current
+   * one, so the newest is the current: the preview asks this to see whether
+   * it is up to date.
+   */
+  readonly latestSiteVersion: (
+    siteId: string,
+  ) => Promise<Outcome<SiteVersionSummaryOut | null>>;
+  /**
+   * Saves a site file as the site's new current version. The API checks the
+   * file; a stale base is refused with `site_version.conflict`.
+   */
+  readonly saveSiteVersion: (
+    siteId: string,
+    save: NewVersionIn,
+  ) => Promise<Outcome<SiteVersionOut>>;
 }
 
 interface Sent<T> {
@@ -83,6 +128,9 @@ export function createServices(options: ServicesOptions): Services {
   const clientPath = (clientId: string) => ({
     params: { path: { client_id: clientId } },
   });
+  const sitePath = (siteId: string) => ({
+    params: { path: { site_id: siteId } },
+  });
   return {
     getMe: () => call(tokens, () => client.GET("/v1/me")),
     listClients: async () => {
@@ -103,6 +151,38 @@ export function createServices(options: ServicesOptions): Services {
       call(tokens, () =>
         client.POST("/v1/clients/{client_id}/intake/versions", {
           ...clientPath(clientId),
+          body,
+        }),
+      ),
+    createSite: (clientId, body) =>
+      call(tokens, () =>
+        client.POST("/v1/clients/{client_id}/sites", {
+          ...clientPath(clientId),
+          body,
+        }),
+      ),
+    getSite: (siteId) =>
+      call(tokens, () => client.GET("/v1/sites/{site_id}", sitePath(siteId))),
+    getSiteVersion: (siteId, versionId) =>
+      call(tokens, () =>
+        client.GET("/v1/sites/{site_id}/versions/{version_id}", {
+          params: { path: { site_id: siteId, version_id: versionId } },
+        }),
+      ),
+    latestSiteVersion: async (siteId) => {
+      const outcome = await call(tokens, () =>
+        client.GET("/v1/sites/{site_id}/versions", {
+          params: { path: { site_id: siteId }, query: { limit: 1 } },
+        }),
+      );
+      return outcome.ok
+        ? { ok: true, data: outcome.data.items[0] ?? null }
+        : outcome;
+    },
+    saveSiteVersion: (siteId, body) =>
+      call(tokens, () =>
+        client.POST("/v1/sites/{site_id}/versions", {
+          ...sitePath(siteId),
           body,
         }),
       ),

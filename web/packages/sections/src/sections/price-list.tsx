@@ -8,6 +8,7 @@ import {
   Text,
   useCardClasses,
 } from "../blocks/index.ts";
+import { useInPageTarget } from "../links.ts";
 
 /** The anchor of a group, so the links at the top can jump to it. */
 function groupId(sectionId: string, index: number): string {
@@ -82,6 +83,7 @@ export function PriceList({
 }: {
   readonly section: PriceListSection;
 }): ReactNode {
+  const inPageTarget = useInPageTarget();
   const card = useCardClasses();
   const cards = section.layout === "cards";
   const columns = cardGrid(section.groups.length);
@@ -103,6 +105,7 @@ export function PriceList({
             <li key={index}>
               <a
                 href={`#${groupId(section.id, index)}`}
+                target={inPageTarget}
                 className="inline-flex min-h-tap min-w-tap items-center rounded-button border border-border px-4 no-underline hover:underline"
               >
                 <Text value={group.name} as="span" />

@@ -77,6 +77,24 @@ describe("fontCss", () => {
     ).toThrow(/cannot be written into a stylesheet/);
   });
 
+  it("takes a whole woff2 file as a base64 data: URL", () => {
+    const inline = "data:font/woff2;base64,d09GMgABAAA+/w==";
+    const css = fontCss(["clean"], () => inline);
+
+    expect(css).toContain(`src:url(${inline}) format("woff2")`);
+  });
+
+  it.each([
+    "data:text/css;base64,QUJD",
+    "data:font/woff2,raw",
+    "data:font/woff2;base64,QUJD) ; } </style>",
+    "data:font/woff2;base64,QU=JD",
+  ])("refuses any other data: URL: %s", (address) => {
+    expect(() => fontCss(["clean"], () => address)).toThrow(
+      /cannot be written into a stylesheet/,
+    );
+  });
+
   it.each(THEME_IDS)("names %s's families in its font stacks", (id) => {
     const { typography } = themes[id];
 
@@ -188,6 +206,23 @@ describe("a page", () => {
       expect(doc.head.firstElementChild?.getAttribute("charset")).toBe("utf-8");
     },
   );
+
+  it("with fonts inlined as data: URLs preloads nothing", async () => {
+    const site = loadSample("minimal");
+    site.theme = { id: "warm" };
+    const html = await renderPage(site, "", {
+      mode: "preview",
+      resolveMedia: fakeMediaResolver(site),
+      resolveVideo: fakeVideoResolver(site),
+      resolveFont: () => "data:font/woff2;base64,d09GMg==",
+    });
+    const doc = new DOMParser().parseFromString(html, "text/html");
+
+    expect(doc.head.querySelector('link[rel="preload"]')).toBeNull();
+    expect(doc.head.querySelector("style[data-theme]")?.textContent).toContain(
+      "src:url(data:font/woff2;base64,d09GMg==)",
+    );
+  });
 
   it("without a font resolver has no font rule and no preload", async () => {
     const doc = await page("warm", false);

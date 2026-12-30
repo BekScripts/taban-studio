@@ -58,21 +58,33 @@ export function pageHref(slug: string): string {
 }
 
 /**
+ * The site's first visible quote form: the slug of its page and its section
+ * id. Null when the site has none.
+ */
+export function quoteSection(
+  site: SiteFile,
+): { readonly slug: string; readonly id: string } | null {
+  for (const candidate of site.pages) {
+    for (const section of candidate.sections) {
+      if (section.type === "quote_form" && !section.hidden) {
+        return { slug: candidate.slug, id: section.id };
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Where the quote button goes: the first visible quote form on the site,
  * as `#<id>` on its own page or `/<slug>/#<id>` from another, or `#quote`
  * when the site has none.
  */
 export function quoteHref(site: SiteFile, page: Page): string {
-  for (const candidate of site.pages) {
-    for (const section of candidate.sections) {
-      if (section.type === "quote_form" && !section.hidden) {
-        return candidate.slug === page.slug
-          ? `#${section.id}`
-          : `${pageHref(candidate.slug)}#${section.id}`;
-      }
-    }
-  }
-  return "#quote";
+  const form = quoteSection(site);
+  if (form === null) return "#quote";
+  return form.slug === page.slug
+    ? `#${form.id}`
+    : `${pageHref(form.slug)}#${form.id}`;
 }
 
 /** The address on one line, as a maps search reads it. */

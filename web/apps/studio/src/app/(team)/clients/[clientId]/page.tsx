@@ -1,11 +1,13 @@
 /**
  * `/clients/[clientId]`: a client, its sites, and where its intake stands:
- * none yet, a draft with what is missing, or complete.
+ * none yet, a draft with what is missing, or complete. A new site is added
+ * here, and opens its own page.
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Problem } from "../../../../components/problem.tsx";
+import { SiteForm } from "../../../../components/site-form.tsx";
 import { isUuid } from "../../../../lib/ids.ts";
 import {
   BUSINESS_KINDS,
@@ -15,6 +17,8 @@ import {
 import { requireMember } from "../../../../lib/member.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
 import styles from "../clients.module.css";
+
+import { createSite } from "./actions.ts";
 
 export const metadata = { title: "Client" };
 
@@ -128,9 +132,15 @@ export default async function ClientPage({
         ) : (
           <ul className={styles.gaps}>
             {client.sites.map((site) => (
-              <li key={site.id}>{site.name}</li>
+              <li key={site.id}>
+                <Link href={`/sites/${site.id}`}>{site.name}</Link>
+                {site.current_version_id === null ? " (no version yet)" : null}
+              </li>
             ))}
           </ul>
+        )}
+        {client.status === "archived" ? null : (
+          <SiteForm clientId={clientId} action={createSite} />
         )}
       </section>
 

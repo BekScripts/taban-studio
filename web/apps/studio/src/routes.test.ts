@@ -21,6 +21,16 @@ import { describe, expect, it } from "vitest";
 import { PUBLIC_PATHS, SESSION_PATHS } from "./lib/routes";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "app");
+const PAGES = join(dirname(fileURLToPath(import.meta.url)), "pages");
+/** The Pages Router's one file: the site preview's frame. */
+const FRAME_ROUTE = join(
+  PAGES,
+  "api",
+  "sites",
+  "[siteId]",
+  "frame",
+  "[versionId].ts",
+);
 
 /** Route files Next.js serves, and the special files allowed beside them. */
 const ROUTE_FILES = new Set(["page.tsx", "route.ts"]);
@@ -165,5 +175,37 @@ describe("the app's routes", () => {
     expect(FOUND.some((route) => route.file.endsWith("loading.tsx"))).toBe(
       false,
     );
+  });
+});
+
+/** Every file under a folder, at any depth. */
+function files(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? files(join(folder, entry.name))
+      : [join(folder, entry.name)],
+  );
+}
+
+describe("the Pages Router", () => {
+  it("holds only the preview frame's route: no _app, no _document, no page", () => {
+    expect(files(PAGES)).toEqual([FRAME_ROUTE]);
+  });
+
+  it("checks membership through the API before anything else", () => {
+    const text = readFileSync(FRAME_ROUTE, "utf8");
+    const handler = text.slice(text.indexOf("export default async function"));
+    const firstAwait = handler.indexOf("await ");
+
+    expect(
+      handler
+        .slice(firstAwait)
+        .startsWith("await requireMemberApi(req.headers)"),
+    ).toBe(true);
+    // Its headers are set before anything can answer.
+    expect(handler.indexOf("applyPreviewHeaders(")).toBeLessThan(
+      handler.indexOf("send("),
+    );
+    expect(text).not.toMatch(/console\.|structlog|logger/);
   });
 });
