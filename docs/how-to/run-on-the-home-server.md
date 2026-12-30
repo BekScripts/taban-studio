@@ -275,9 +275,9 @@ On GitHub, open the repository's **Settings → Deploy keys → Add deploy key**
 paste that line. Leave **Allow write access** off. Then:
 
 ```bash
-sudo git clone \
-  -c core.sshCommand='ssh -i /root/.ssh/taban-studio-deploy -o IdentitiesOnly=yes' \
-  git@github.com:BekScripts/taban-studio.git /opt/taban-studio
+sudo sh -c 'umask 022 && git clone \
+  -c core.sshCommand="ssh -i /root/.ssh/taban-studio-deploy -o IdentitiesOnly=yes" \
+  git@github.com:BekScripts/taban-studio.git /opt/taban-studio'
 ```
 
 The first time, `ssh` shows GitHub's fingerprint. Compare it with

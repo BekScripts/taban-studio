@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from backups import Backups, describe, healthcheck_url, ping
-from common import StackError, capture, exclusive, read_env
+from common import StackError, capture, complaint, exclusive, read_env
 from releases import Releases
 
 if TYPE_CHECKING:
@@ -619,6 +619,9 @@ def main(argv: list[str] | None = None) -> int:
         The process exit code.
     """
     arguments = _parser().parse_args(argv)
+    # An update's files must be readable in the containers, whatever root's own
+    # mask is. Secrets are written with their own modes.
+    os.umask(0o022)
     if arguments.config == DEFAULT_CONFIG and os.geteuid() != 0:
         print("stack: this needs root; run it with sudo, on the server.", file=sys.stderr)
         return 2
@@ -633,7 +636,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"stack: {error}.", file=sys.stderr)
     except subprocess.CalledProcessError as error:
         # What the program said, but never what it was given.
-        said = (error.stderr or "").strip()[-1500:]
+        said = complaint(error)
         print(f"stack: `{error.cmd[0]}` failed (exit {error.returncode}). {said}", file=sys.stderr)
     except subprocess.TimeoutExpired as error:
         print(f"stack: `{error.cmd[0]}` took too long.", file=sys.stderr)

@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "deploy"))
 
 import stack as server  # noqa: E402 — deploy/ is not a package
 from backups import Backups, describe  # noqa: E402
-from common import StackError  # noqa: E402
+from common import StackError, complaint  # noqa: E402
 
 PROJECT: Final = "taban-studio-from-s3"
 CONFIG: Final = ROOT / ".local" / "restore-from-s3"
@@ -66,10 +66,12 @@ def restore(copy: server.Stack) -> None:
     write_private(copy.config / "server.env", {"STUDIO_ORIGIN": "http://127.0.0.1:3100"})
     backups = Backups(copy)
     backups.require_settings()
+    # The keys are tried before anything else is asked or built.
+    snapshot = backups.find("latest")
+    print(f"The keys work. The newest backup is {snapshot}.")
     print("Your Taban Studio account, to read the restored copy:")
     email = input("Email: ").strip()
     password = getpass.getpass("Password (it won't show): ")
-    snapshot = backups.find("latest")
     found = backups.rehearse(snapshot.id, email, password)
     print(f"\nBackup {snapshot} is restored, and you could sign in to it.")
     print(f"It holds {describe(found)}:")
@@ -98,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"restore-from-s3: {error}.", file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as error:
-        print(f"restore-from-s3: failed. {(error.stderr or '').strip()[-1500:]}", file=sys.stderr)
+        print(f"restore-from-s3: failed. {complaint(error)}", file=sys.stderr)
         return 1
     finally:
         copy.discard()

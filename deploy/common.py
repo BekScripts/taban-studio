@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import re
 import subprocess
 import time
 from typing import TYPE_CHECKING, Final
@@ -17,6 +18,13 @@ LOCK_WAIT_SECONDS: Final = 900
 
 class StackError(Exception):
     """A command could not be carried out. The message is for the person at the terminal."""
+
+
+def complaint(error: subprocess.CalledProcessError) -> str:
+    """Return what a failed program said, without Docker Compose's progress lines."""
+    lines = str(error.stderr or "").splitlines()
+    said = [line for line in lines if not re.match(r"\s*(Container|Network|Volume|Image)\s", line)]
+    return "\n".join(said).strip()[-1500:]
 
 
 def capture(arguments: Sequence[str]) -> str:

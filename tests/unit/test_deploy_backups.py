@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import urllib.error
 from datetime import UTC, datetime, timedelta
@@ -12,7 +13,7 @@ import pytest
 
 import backups
 import stack
-from common import StackError
+from common import StackError, complaint
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -345,3 +346,28 @@ def test_reads_the_database_image_and_refuses_one_not_pinned() -> None:
     assert found == stack.DatabaseImage("17", DIGEST[:12])
     with pytest.raises(StackError, match="not pinned"):
         stack.DatabaseImage.parse("supabase/postgres:17.6.1.136")
+
+
+@pytest.mark.unit
+def test_a_complaint_leaves_out_composes_progress() -> None:
+    said = " Container taban-db-1  Running\n Network taban_backup  Created\nFatal: wrong password\n"
+
+    assert complaint(subprocess.CalledProcessError(1, "docker", stderr=said)) == (
+        "Fatal: wrong password"
+    )
+    assert complaint(subprocess.CalledProcessError(1, "docker")) == ""
+
+
+@pytest.mark.integration  # changes the process's file mask, and puts it back
+def test_an_updates_files_stay_readable_under_a_strict_mask(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = tmp_path / "from-git"
+    monkeypatch.setattr(stack.Stack, "migrate", lambda _: made.touch(), raising=False)
+    before = os.umask(0o077)
+    try:
+        stack.main(["--config", str(tmp_path), "--project", "fake", "migrate"])
+    finally:
+        os.umask(before)
+
+    assert made.stat().st_mode & 0o777 == 0o644
