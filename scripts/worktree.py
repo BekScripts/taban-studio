@@ -11,6 +11,8 @@
   or a branch that is already there.
 - `remove` (`make worktree-remove`): deletes that folder, only when its pull
   request is merged and nothing in it would be lost. The branch stays.
+- `build-dir` (`make setup`): prints where a checkout's builds go, outside it:
+  `~/.cache/taban-studio/builds/<checkout folder>`. `remove` deletes it too.
 - `hooks` (`make setup`): installs the git hooks. Every worktree of a clone
   shares one set of hooks, and pre-commit writes the path of the environment
   that installed them into each. They must run from the main checkout's, or
@@ -22,6 +24,7 @@ Usage:
     uv run scripts/worktree.py add 42 [--type fix] [--base origin/main]
     uv run scripts/worktree.py remove 42            # say what would happen
     uv run scripts/worktree.py remove 42 --apply
+    uv run scripts/worktree.py build-dir
     uv run scripts/worktree.py hooks
 """
 
@@ -29,6 +32,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import unicodedata
@@ -145,6 +149,18 @@ def _worktrees() -> dict[Path, str | None]:
 
 def _main_checkout() -> Path:
     return next(iter(_worktrees()))
+
+
+def builds_folder(checkout: Path) -> Path:
+    """Return where a checkout's builds go: outside the repository, by its folder's name.
+
+    Args:
+        checkout: The main checkout or a worktree.
+
+    Returns:
+        `~/.cache/taban-studio/builds/<checkout folder>`, which `BUILD_DIR` names.
+    """
+    return Path.home() / ".cache/taban-studio/builds" / checkout.name
 
 
 def _folder(main: Path, issue: int) -> Path:
@@ -319,7 +335,12 @@ def remove(issue: int, *, apply: bool) -> None:
         print(f"worktree: would remove {folder} ({branch}, merged in {pull}). --apply does it.")
         return
     _run("git", "worktree", "remove", str(folder), cwd=main)
-    print(f"worktree: removed {folder} ({branch}, merged in {pull}). The local branch stays.")
+    # Its builds are outside it (BUILD_DIR), so git leaves them behind.
+    shutil.rmtree(builds_folder(folder), ignore_errors=True)
+    print(
+        f"worktree: removed {folder} ({branch}, merged in {pull}), and its builds. "
+        "The local branch stays."
+    )
 
 
 def install_hooks() -> None:
@@ -369,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     removing = commands.add_parser("remove", help="delete a merged issue's worktree")
     removing.add_argument("issue", type=int, help="the issue's number")
     removing.add_argument("--apply", action="store_true", help="delete it (default: only check)")
+    commands.add_parser("build-dir", help="print where this checkout's builds go")
     commands.add_parser("hooks", help="install the git hooks")
     args = parser.parse_args(argv)
     try:
@@ -376,6 +398,8 @@ def main(argv: list[str] | None = None) -> int:
             add(args.issue, kind=args.type, base=args.base)
         elif args.command == "remove":
             remove(args.issue, apply=args.apply)
+        elif args.command == "build-dir":
+            print(builds_folder(Path(_ask("git", "rev-parse", "--show-toplevel"))))
         else:
             install_hooks()
     except WorktreeError as error:

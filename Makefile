@@ -58,6 +58,16 @@ path.write_text("".join(
 endef
 export FILL_SECRET
 
+define FILL_VALUE
+import pathlib, sys
+path, name, value = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+lines = path.read_text().splitlines()
+path.write_text("".join(
+    (f"{name}={value}" if line == f"{name}=" else line) + "\n"
+    for line in lines))
+endef
+export FILL_VALUE
+
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -69,7 +79,9 @@ setup:  ## First-time setup: install everything, the git hooks, and the agent sk
 	$(MAKE) sync-skills
 	@test -f .env || (cp .env.example .env && \
 	  $(UV) run --no-sync python -c "$$FILL_SECRET" .env DATABASE_PASSWORD && \
-	  echo "created .env from .env.example, with a random DATABASE_PASSWORD")
+	  $(UV) run --no-sync python -c "$$FILL_VALUE" .env BUILD_DIR \
+	    "$$($(UV) run --quiet scripts/worktree.py build-dir)" && \
+	  echo "created .env from .env.example, with a random DATABASE_PASSWORD and its BUILD_DIR")
 	@test -f .env.owner || (cp .env.owner.example .env.owner && \
 	  $(UV) run --no-sync python -c "$$FILL_SECRET" .env.owner DATABASE_OWNER_PASSWORD && \
 	  echo "created .env.owner from .env.owner.example, with a random DATABASE_OWNER_PASSWORD")

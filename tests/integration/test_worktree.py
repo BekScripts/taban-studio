@@ -59,6 +59,8 @@ class Clone:
 def clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Clone:
     """A clone with one commit, and `gh` answering from files."""
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    # Removing a worktree deletes its builds under ~/.cache: never the real one.
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "gitconfig").write_text(
         "[user]\nname = Test\nemail = test@taban.example\n[init]\ndefaultBranch = main\n"
     )
@@ -181,6 +183,29 @@ def test_removes_a_merged_worktree_and_keeps_its_branch(clone: Clone) -> None:
 
     assert not clone.folder(42).exists()
     assert "feat/42-intake-form" in _git(clone.main, "branch", "--list")
+
+
+def test_removing_a_worktree_deletes_its_builds_and_no_other(clone: Clone) -> None:
+    main(["add", "42"])
+    clone.merged(_commit(clone.folder(42)))
+    builds = Path.home() / ".cache/taban-studio/builds"
+    (builds / "taban-studio-42/outputs").mkdir(parents=True)
+    (builds / "taban-studio/outputs").mkdir(parents=True)
+
+    assert main(["remove", "42", "--apply"]) == 0
+
+    assert not (builds / "taban-studio-42").exists()
+    assert (builds / "taban-studio").exists()
+
+
+def test_prints_where_a_checkouts_builds_go(
+    clone: Clone, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["build-dir"]) == 0
+
+    printed = capsys.readouterr().out.strip()
+    assert printed == str(Path.home() / ".cache/taban-studio/builds/taban-studio")
+    assert not Path(printed).is_relative_to(clone.main)
 
 
 def test_removes_nothing_without_apply(clone: Clone, capsys: pytest.CaptureFixture[str]) -> None:
