@@ -1,0 +1,115 @@
+---
+type: reference
+title: Builds
+---
+
+# Builds
+
+A build turns one saved site version into a folder of static files, with the
+builder in `web/apps/builder` ([ADR 0011](../adr/0011-plain-node-static-builder.md)).
+`BuildService` in `taban-services` runs it, and the API's build routes start and read
+it ([API](api.md#builds)). How builds run is recorded in
+[ADR 0027](../adr/0027-builds-run-in-the-api-process.md).
+
+## Modes
+
+| Mode | Placeholders | A missing media file | `robots.txt`, `sitemap.xml` | `base_url` |
+| --- | --- | --- | --- | --- |
+| `publish` | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: `https://`, a host, no credentials, query or fragment |
+| `preview` | shown as "Needs: …" badges | drawn as a stand-in (`media.stand_in`) | tells crawlers to stay out; no sitemap | optional; `http` or `https` |
+
+A stand-in image is a flat grey picture of the image's shape; a stand-in
+video is a one-second grey clip, so its poster still shows; missing captions
+are left out.
+
+## Statuses
+
+| `status` | Means |
+| --- | --- |
+| `queued` | recorded and waiting its turn |
+| `running` | this API is building it |
+| `succeeded` | the output folder is written and kept; `output` has its hash |
+| `refused` | the site is not ready to publish: see `reasons` |
+| `failed` | see `failure` and `reasons` |
+
+## Failures
+
+| `failure` | Means |
+| --- | --- |
+| `builder_error` | the builder stopped on its input: an invalid site file, a media file that is not what the site file says, or a storage key that does not name a file inside the media storage |
+| `builder_crashed` | the builder failed in a way it did not expect, or left no report |
+| `timed_out` | the build ran past `BUILD_TIMEOUT_SECONDS` and was stopped |
+| `interrupted` | the API stopped while the build was queued or running |
+| `output_error` | the build finished, but its output could not be kept |
+| `internal` | the build service failed: a bug. The reason's message names the error |
+
+## Reasons
+
+Each reason has a `code`, a `message`, and where known a `location` in the
+site file and a `media` id.
+
+| `code` | From | Means |
+| --- | --- | --- |
+| `placeholder` | Python, then the builder | a placeholder in a publish build |
+| `media.missing` | builder | a media file the pages use is not in the media storage |
+| `media.stand_in` | builder | a preview drew a stand-in for a missing media file |
+| `media.invalid` | builder | a media file is the wrong kind or shape, unreadable, over its budget, a video with no extension, or captions that are not WebVTT |
+| `media.unsafe_key` | Python, then the builder | a storage key leads through a link, to something other than a file, or out of the media storage |
+| `site_file.invalid` | builder | the builder's Python step refused the site file |
+| `arguments`, `environment`, `build` | builder | the builder was run wrongly, or something it needs is missing |
+| `interrupted` | the API | the API stopped before the build ended |
+| `internal` | the API | the build service failed |
+| `output` | the API | the output could not be kept |
+
+## Records
+
+A build is two rows, both append-only ([Database](database.md)): `builds`,
+written when it is started, with one `site_version.build_started` activity
+entry in the same transaction; and `build_results`, written once when it
+ends. A build's record keeps every input (`version_id`, `mode`, `base_url`,
+`year`), so it can be built again, and its output's hash, so the rebuild can
+be compared.
+
+The output hash is the SHA-256 of one line per file, sorted by path:
+`<path>`, a NUL character, the file's SHA-256 in hex, and a newline. Two
+outputs have the same hash exactly when their files are byte-identical. The
+same version and inputs give the same hash on the same platform; WebP files
+from another platform's libvips may differ.
+
+## Running the builder
+
+| | |
+| --- | --- |
+| Command | `node --max-old-space-size=<BUILD_NODE_HEAP_MB> --import @taban/sections/jsx-loader src/cli.ts --site … --media … --out … --year … --report … [--base-url …] [--preview --stand-ins]`, in `BUILDER_DIR` |
+| Work folder | `<BUILD_DIR>/work/<build id>/`: `site.json` (the version's site file after `parse_site_file`), `media/` (the files the site file names, hard-linked where possible), `out/`, `report.json`. Removed after every build, and at startup |
+| Environment | `PATH` with only Node's and uv's folders, `HOME`, `LANG=C.UTF-8`, `TZ=UTC`, `NO_COLOR=1`, `VIPS_CONCURRENCY=2`, `UV_THREADPOOL_SIZE=2`. Nothing else from the API's environment |
+| Time limit | `BUILD_TIMEOUT_SECONDS`; then SIGTERM to the builder's process group, SIGKILL 5 seconds later |
+| Memory | the JavaScript heap is capped by `BUILD_NODE_HEAP_MB`; image work is limited to two threads |
+| One at a time | an exclusive `flock` on `BUILD_LOCK_PATH`, shared by every API on the machine; at most 20 builds wait in one API's queue |
+| Log | stdout and stderr, each line marked `out` or `err`, at most 65,536 characters (head and tail kept), with the work folder shown as `<work>` |
+| Report | `--report` JSON: `outcome` (`built`, `refused`, `invalid`, `error`), `reasons`, `stand_ins`, `files` |
+
+The log and the reasons can quote the site file. They are stored with the
+build and shown to the team, and never written to the API's logs, which
+carry ids, the outcome, the exit code, the duration and the output's size.
+
+## Outputs
+
+A succeeded build's output is moved to `<BUILD_DIR>/outputs/<build id>/`.
+It is kept while it is:
+
+- one of its site's 3 newest succeeded outputs in its mode;
+- published (once publishing exists, #48); or
+- under 14 days old.
+
+Any other output is deleted at startup and after each build. The records are
+never deleted: an output can be built again from its record. `output.kept`
+says whether the folder is still there.
+
+## Media
+
+Until uploads (#34), storage keys are read from `MEDIA_DIR`. Only a regular
+file inside it is copied: a key that passes through a link (even one leading
+back inside), names a folder, or resolves outside it fails the build with
+`media.unsafe_key` before the builder starts. With no `MEDIA_DIR`, no media
+file exists.

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -12,14 +14,18 @@ import structlog
 from fastapi.testclient import TestClient
 
 from api_kit import app_settings, database_app, example, seed_team
-from auth_kit import MEMBER_ID, Issuer, bearer
+from auth_kit import MEMBER_ID, FakeKeySource, Issuer, bearer
 from taban_data_access import PostgresStore, create_database_engine
+from taban_domain import BuilderResult, BuildReason, StandIn
+from taban_studio.app import create_app
 from taban_studio.logging import configure_logging
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
 
     from postgres_fixtures import Database
+    from taban_domain import BuilderRun
 
 pytestmark = pytest.mark.integration
 
@@ -176,3 +182,87 @@ def test_nothing_private_reaches_the_logs(
     assert "INSERT INTO taban.clients" in logged
     assert "INSERT INTO taban.intake_versions" in logged
     assert "SQL parameters hidden due to hide_parameters=True" in logged
+
+
+class _TalkativeBuilder:
+    """A stand-in builder whose log and reasons quote private values, then one that raises."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def build(self, run: BuilderRun) -> BuilderResult:
+        self.calls += 1
+        if self.calls > 1:
+            raise RuntimeError(f"fell over at {PRIVATE['phone']}")
+        reason = BuildReason(code="media.invalid", message=PRIVATE["notes"], media="van-photo")
+        return BuilderResult(
+            status="invalid",
+            reasons=(reason,),
+            stand_ins=(StandIn(media="van-photo", storage_key="clients/fernbrook/van.jpg"),),
+            exit_code=1,
+            log=f"err build-site: {PRIVATE['email']}\n",
+            started_at=datetime.now(UTC),
+        )
+
+
+@pytest.mark.usefixtures("restore_root_logging")
+def test_no_build_reason_log_or_address_reaches_the_logs(
+    database: Database, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    seed_team(database.app)
+    settings = app_settings(
+        database.app,
+        log_level="DEBUG",
+        log_json=True,
+        build_dir=tmp_path / "builds",
+        build_lock_path=tmp_path / "build.lock",
+    )
+    configure_logging(settings)
+    structlog.configure(cache_logger_on_first_use=False)
+    site_file = example("full")
+    site_file["business"]["service_areas"][2]["note"] = PRIVATE["contact_name"]  # type: ignore[index]  # raw JSON
+    address = "https://fernbrook-private.example"
+    ended = []
+
+    app = create_app(settings, jwks=FakeKeySource(ISSUER.key_set()), builder=_TalkativeBuilder())
+    with TestClient(app) as api:
+        client_id = api.post(
+            "/v1/clients", headers=AUTH, json={"name": "Main client", "business_kind": "trade"}
+        ).json()["id"]
+        site_id = api.post(
+            f"/v1/clients/{client_id}/sites", headers=AUTH, json={"name": "Main"}
+        ).json()["id"]
+        version_id = api.post(
+            f"/v1/sites/{site_id}/versions",
+            headers=AUTH,
+            json={"base_version_id": None, "site_file": site_file},
+        ).json()["id"]
+        builds = f"/v1/sites/{site_id}/versions/{version_id}/builds"
+        started = [
+            api.post(builds, headers=AUTH, json={"mode": "publish", "base_url": address}),
+            api.post(builds, headers=AUTH, json={"mode": "preview", "base_url": address}),
+            api.post(builds, headers=AUTH, json={"mode": "preview"}),
+        ]
+        for response in started:
+            build_id = response.json()["id"]
+            for _ in range(500):
+                body = api.get(f"/v1/builds/{build_id}", headers=AUTH).json()
+                if body["status"] not in ("queued", "running"):
+                    break
+                time.sleep(0.01)
+            ended.append((body["status"], body["failure"], str(body["reasons"])))
+
+    captured = capsys.readouterr()
+    logged = captured.out + captured.err
+    assert [(status, failure) for status, failure, _ in ended] == [
+        ("refused", None),
+        ("failed", "builder_error"),
+        ("failed", "internal"),
+    ]
+    assert PRIVATE["contact_name"] in ended[0][2]
+    assert PRIVATE["notes"] in ended[1][2]
+    assert PRIVATE["phone"] in ended[2][2]
+    assert "build finished" in logged
+    assert "build failed unexpectedly" in logged
+    for private in (*PRIVATE.values(), address, "clients/fernbrook", site_file["business"]["name"]):  # type: ignore[index]  # raw JSON
+        assert private not in logged

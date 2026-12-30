@@ -57,11 +57,22 @@ export const validateWithPython: SiteFileValidator = async (sitePath) => {
   if (code === "ENOENT") {
     throw new BuildError(
       "Cannot validate the site file: `uv` was not found. Run `make setup` first.",
+      { code: "environment" },
     );
   }
   if (code !== 0) {
+    // The script exits 1 for an invalid site file and 2 for one it cannot
+    // read; anything else is the validator itself failing.
     throw new BuildError(
       stderr.trim() || `Validating the site file failed (${String(code)}).`,
+      {
+        code:
+          code === 1
+            ? "site_file.invalid"
+            : code === 2
+              ? "arguments"
+              : "environment",
+      },
     );
   }
   return JSON.parse(stdout) as SiteFile;

@@ -17,6 +17,19 @@
             "description": "The team member who made it; null for a team change from the command line.",
             "title": "Actor Id"
           },
+          "build_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The build started.",
+            "title": "Build Id"
+          },
           "client_id": {
             "anyOf": [
               {
@@ -56,6 +69,7 @@
               "client.archived",
               "site.created",
               "site_version.saved",
+              "site_version.build_started",
               "intake.saved",
               "team.member_added",
               "team.member_removed"
@@ -105,7 +119,7 @@
                 "type": "null"
               }
             ],
-            "description": "The site version saved.",
+            "description": "The site version saved, or the version built.",
             "title": "Version Id"
           }
         },
@@ -117,6 +131,7 @@
           "client_id",
           "site_id",
           "version_id",
+          "build_id",
           "intake_version_id",
           "member_id"
         ],
@@ -145,6 +160,261 @@
           "has_more"
         ],
         "title": "ActivityPage",
+        "type": "object"
+      },
+      "BuildOut": {
+        "description": "A build: what was asked for, where it is, and how it ended.",
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site's address it was built for.",
+            "title": "Base Url"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The builder's exit code; null if it never ran.",
+            "title": "Exit Code"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "builder_error",
+                  "builder_crashed",
+                  "timed_out",
+                  "interrupted",
+                  "output_error",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed, when it did.",
+            "title": "Failure"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the build ended.",
+            "title": "Finished At"
+          },
+          "id": {
+            "description": "The build's id.",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "log": {
+            "description": "What the builder printed, at most 65,536 characters, its work folder shown as <work>.",
+            "title": "Log",
+            "type": "string"
+          },
+          "mode": {
+            "description": "Publish or preview.",
+            "enum": [
+              "publish",
+              "preview"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildOutputOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it wrote, when it succeeded."
+          },
+          "reasons": {
+            "description": "Why it was refused or failed, or each media file it stood in for.",
+            "items": {
+              "$ref": "#/components/schemas/BuildReasonOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "requested_at": {
+            "description": "When it was started.",
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "description": "The team member who started it.",
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "site_id": {
+            "description": "The site.",
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the builder started.",
+            "title": "Started At"
+          },
+          "status": {
+            "description": "queued or running until it ends; then succeeded, refused or failed.",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "refused",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version_id": {
+            "description": "The version built.",
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          },
+          "year": {
+            "description": "The footer's copyright year it was built with.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "version_id",
+          "mode",
+          "base_url",
+          "year",
+          "requested_by",
+          "requested_at",
+          "status",
+          "failure",
+          "reasons",
+          "log",
+          "exit_code",
+          "started_at",
+          "finished_at",
+          "output"
+        ],
+        "title": "BuildOut",
+        "type": "object"
+      },
+      "BuildOutputOut": {
+        "description": "What a succeeded build wrote.",
+        "properties": {
+          "bytes": {
+            "description": "Their total size.",
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "file_count": {
+            "description": "How many files.",
+            "title": "File Count",
+            "type": "integer"
+          },
+          "hash": {
+            "description": "The SHA-256 of the output's sorted list of paths and file hashes: two builds with the same hash wrote byte-identical files.",
+            "title": "Hash",
+            "type": "string"
+          },
+          "kept": {
+            "description": "Whether the output folder is still kept.",
+            "title": "Kept",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hash",
+          "file_count",
+          "bytes",
+          "kept"
+        ],
+        "title": "BuildOutputOut",
+        "type": "object"
+      },
+      "BuildReasonOut": {
+        "description": "Why a build was refused or failed, or a media file it stood in for.",
+        "properties": {
+          "code": {
+            "description": "What kind of reason: placeholder, media.missing, media.invalid, media.unsafe_key, media.stand_in, site_file.invalid, interrupted, internal…",
+            "title": "Code",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where in the site file, such as business.service_areas[2].",
+            "title": "Location"
+          },
+          "media": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The media id it is about.",
+            "title": "Media"
+          },
+          "message": {
+            "description": "What happened, for a person.",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "location",
+          "media"
+        ],
+        "title": "BuildReasonOut",
         "type": "object"
       },
       "ClientDetail": {
@@ -459,7 +729,11 @@
           "site.not_found",
           "site_version.not_found",
           "site_version.conflict",
+          "site_version.unreadable",
           "site_file.invalid",
+          "build.not_found",
+          "build.busy",
+          "build.unavailable",
           "intake.conflict",
           "internal"
         ],
@@ -1414,6 +1688,40 @@
         "title": "Me",
         "type": "object"
       },
+      "NewBuildIn": {
+        "additionalProperties": false,
+        "description": "A build to start.",
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site's address, such as https://example.com. Needed to publish, and then https with a host and no credentials, query or fragment. Optional in a preview.",
+            "title": "Base Url"
+          },
+          "mode": {
+            "description": "publish refuses a placeholder or a missing media file; preview shows each placeholder as a badge, draws a stand-in for each missing media file, and tells search engines to stay out.",
+            "enum": [
+              "publish",
+              "preview"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "NewBuildIn",
+        "type": "object"
+      },
       "NewClientIn": {
         "additionalProperties": false,
         "description": "A client as the team enters it.",
@@ -2120,6 +2428,105 @@
         "summary": "Liveness check",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/builds/{build_id}": {
+      "get": {
+        "description": "Where a build is (queued, running) or how it ended (succeeded, refused, failed), with its reasons, the builder's log, and its output's hash.",
+        "operationId": "get_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read a build",
+        "tags": [
+          "builds"
         ]
       }
     },
@@ -3501,6 +3908,125 @@
         "summary": "Read one version",
         "tags": [
           "sites"
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/versions/{version_id}/builds": {
+      "post": {
+        "description": "Records a build of the site's version in publish or preview mode and queues it. Builds run one at a time; read the build until its status is no longer queued or running. A publish build needs an https base_url.",
+        "operationId": "start_site_build",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBuildIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Start a build of a version",
+        "tags": [
+          "builds"
         ]
       }
     }

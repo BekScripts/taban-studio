@@ -28,6 +28,12 @@ working directory. Field names map to upper-case variables: `log_level` reads
 | `DATABASE_NAME` | lowercase SQL name | `taban_studio` | The database. |
 | `DATABASE_USER` | lowercase SQL name | `taban_app` | The app role the API connects as. It may read and add rows and update the mutable tables, and never delete; the API refuses to start as anything more powerful (see [Database](database.md#roles)). |
 | `DATABASE_PASSWORD` | secret | empty | The app role's password. Empty: every route but `/health` answers 503 `database.unavailable`. Never logged or shown in an error. |
+| `BUILD_DIR` | absolute path, or empty | empty | Where builds run (`work/<build id>/`, removed after each build) and their outputs are kept (`outputs/<build id>/`). Must be outside the repository. Empty: the build routes answer 503 `build.unavailable`. `make setup` sets `~/.cache/taban-studio/builds/<checkout folder>` in a new `.env`. |
+| `BUILD_TIMEOUT_SECONDS` | int, 10–3600 | `300` | How long one build may run. Then the builder and everything it started get SIGTERM, and SIGKILL 5 seconds later; the build fails, `timed_out`. |
+| `BUILD_NODE_HEAP_MB` | int, 256–8192 | `1024` | The builder's largest JavaScript heap (`--max-old-space-size`). |
+| `BUILD_LOCK_PATH` | path | `~/.cache/taban-studio/build.lock` | The file locked while a build runs, so builds run one at a time on the machine, whichever checkout's API runs them. |
+| `BUILDER_DIR` | path | the repository's `web/apps/builder` | The static site builder, with `web/node_modules` installed (dev dependencies included). |
+| `MEDIA_DIR` | path, or empty | empty | Until uploads (#34): the folder the site files' storage keys are read from. Empty: no media file exists, so a publish build whose pages use media is refused, and a preview draws stand-ins. |
 
 A field without a default is required: the process fails at startup if the
 variable is absent.
@@ -38,6 +44,17 @@ all. All three empty is a safe default: the API starts, and every route but
 API at startup, naming the missing ones. None of these values is a secret:
 tokens are checked against published public keys, so the API holds no shared
 key.
+
+Builds also need Node and `uv` on the API's `PATH`: the builder is a Node
+program whose first step runs Python through `uv`. Without them the build
+routes answer 503 `build.unavailable`.
+
+**One API process per database.** The build queue lives in the API process,
+and at startup the API records every build still unfinished as `interrupted`,
+since only a stopped process can have left one. A second process on the same
+database would mark the first one's builds as interrupted. `uv run
+taban-studio` runs one process; never run the API with several workers. See
+[ADR 0027](../adr/0027-builds-run-in-the-api-process.md).
 
 At startup, with a database configured, the API also checks it: the schema
 must be at the newest migration, and `DATABASE_USER` must be the limited app

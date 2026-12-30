@@ -25,7 +25,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildSite } from "./build.ts";
 import type { BuildOptions } from "./build.ts";
 import { BuildError } from "./errors.ts";
-import { BUDGETS } from "./media.ts";
+import { BUDGETS, STAND_IN_VIDEO } from "./media.ts";
 import { validateWithPython } from "./validate.ts";
 
 // These tests build whole sites: Python validation, image encoding and
@@ -76,6 +76,16 @@ function siteFrom(
     return site;
   };
 }
+
+/** The full sample with van-tour's captions at another key. */
+const withCaptionsKey = (key: string) =>
+  siteFrom(FULL, (site) => {
+    for (const asset of site.media ?? []) {
+      if (asset.kind === "video" && asset.captions) {
+        asset.captions.storage_key = key;
+      }
+    }
+  });
 
 function preview(overrides: Partial<BuildOptions> = {}): BuildOptions {
   return {
@@ -390,6 +400,7 @@ describe("a publish build", () => {
     ).rejects.toThrow(
       new BuildError(
         "Cannot publish: business.service_areas[2] is a placeholder (Owner to confirm the third service area). Fill it in, or pass --preview to build with placeholders shown.",
+        { code: "placeholder", location: "business.service_areas[2]" },
       ),
     );
     expect(await listFiles(work)).not.toContain(outDir);
@@ -651,6 +662,7 @@ describe("media files", () => {
     await expect(build).rejects.toThrow(
       new BuildError(
         'Media "van-photo": no file at "examples/fictional-falls/gone.jpg" in the media folder.',
+        { code: "media.missing", media: "van-photo" },
       ),
     );
     await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
@@ -717,6 +729,161 @@ describe("media files", () => {
     expect(hero?.getAttribute("height")).toBe("200");
     expect(hero?.hasAttribute("srcset")).toBe(false);
     expect(hero?.hasAttribute("sizes")).toBe(false);
+  });
+});
+
+describe("missing media", () => {
+  /** A media folder that holds nothing: every file the pages use is missing. */
+  let empty: string;
+
+  beforeAll(async () => {
+    empty = join(media, "nothing");
+    await mkdir(empty, { recursive: true });
+  });
+
+  it("names every missing file, not only the first, with a code each", async () => {
+    const outDir = freshOut();
+
+    const error = await buildSite(preview({ outDir, mediaDir: empty })).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(BuildError);
+    const reasons = (error as BuildError).reasons;
+    expect(reasons.map((reason) => reason.code)).toEqual(
+      reasons.map(() => "media.missing"),
+    );
+    expect(reasons.map((reason) => reason.media)).toEqual(
+      expect.arrayContaining(["van-photo", "van-tour"]),
+    );
+    expect(
+      reasons.some((reason) => reason.message.includes("van-tour.en.vtt")),
+    ).toBe(true);
+    expect((error as BuildError).message.split("\n")).toHaveLength(
+      reasons.length,
+    );
+    await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it("names missing captions when the video itself is there", async () => {
+    const build = buildSite(
+      preview({
+        validate: withCaptionsKey("examples/fictional-falls/gone.vtt"),
+      }),
+    );
+
+    await expect(build).rejects.toThrow(
+      new BuildError(
+        'Media "van-tour": no file at "examples/fictional-falls/gone.vtt" in the media folder.',
+        { code: "media.missing", media: "van-tour" },
+      ),
+    );
+  });
+
+  it("gives a code to a media file that is not what the site file says", async () => {
+    const error = await buildSite(
+      preview({
+        validate: siteFrom(FULL, (site) => {
+          const asset = site.media?.find(({ id }) => id === "van-photo");
+          if (asset?.kind === "image") asset.height = 400;
+        }),
+      }),
+    ).catch((caught: unknown) => caught);
+
+    expect((error as BuildError).reasons).toEqual([
+      expect.objectContaining({ code: "media.invalid", media: "van-photo" }),
+    ]);
+  });
+
+  describe("with stand-ins, in a preview build", () => {
+    let outDir: string;
+    let standIns: readonly { media: string; storageKey: string }[];
+
+    beforeAll(async () => {
+      ({ outDir, standIns } = await buildSite(
+        preview({ mediaDir: empty, standIns: true }),
+      ));
+    });
+
+    it("lists each media file it stood in for, captions included", () => {
+      expect(standIns).toContainEqual({
+        media: "van-photo",
+        storageKey: "examples/fictional-falls/van.jpg",
+      });
+      expect(standIns).toContainEqual({
+        media: "van-tour",
+        storageKey: "examples/fictional-falls/van-tour.en.vtt",
+      });
+      expect(standIns).toContainEqual({
+        media: "van-tour",
+        storageKey: "examples/fictional-falls/van-tour.mp4",
+      });
+    });
+
+    it("draws each image as a flat grey picture of the site file's shape", async () => {
+      const images = parse(join(outDir, "index.html")).querySelectorAll("img");
+      expect(images.length).toBeGreaterThan(0);
+      for (const image of images) {
+        const src = image.getAttribute("src") ?? "";
+        const { width, height } = await sharp(join(outDir, src)).metadata();
+        const declared =
+          Number(image.getAttribute("width")) /
+          Number(image.getAttribute("height"));
+        expect(Math.abs(width / height - declared) / declared).toBeLessThan(
+          0.01,
+        );
+      }
+    });
+
+    it("draws a missing video as the stand-in clip, keeps its poster and leaves out its captions", async () => {
+      const video = parse(join(outDir, "index.html")).querySelector("video");
+      const src =
+        video?.querySelector("source")?.getAttribute("src") ??
+        video?.getAttribute("src") ??
+        "";
+
+      expect(src).toMatch(/^\/media\/van-tour-[0-9a-f]{8}\.mp4$/);
+      expect(await readFile(join(outDir, src))).toEqual(
+        await readFile(STAND_IN_VIDEO),
+      );
+      expect(video?.getAttribute("poster")).toMatch(/^\/media\/van-photo-/);
+      expect(video?.querySelector("track")).toBeNull();
+    });
+
+    it("is byte-identical when built again", async () => {
+      const again = await buildSite(
+        preview({ mediaDir: empty, standIns: true }),
+      );
+
+      expect(again.files).toEqual(await listFiles(outDir));
+      for (const file of again.files) {
+        expect(await readFile(join(again.outDir, file))).toEqual(
+          await readFile(join(outDir, file)),
+        );
+      }
+    });
+
+    it("draws nothing when every file is there", async () => {
+      const { standIns: none } = await buildSite(preview({ standIns: true }));
+
+      expect(none).toEqual([]);
+    });
+  });
+
+  it("refuses stand-ins in a publish build, before anything else", async () => {
+    const build = buildSite({
+      ...preview({ mediaDir: empty, standIns: true }),
+      mode: "publish",
+      baseUrl: BASE_URL,
+    });
+
+    await expect(build).rejects.toThrow(
+      new BuildError(
+        "Stand-ins are for preview builds only: a published site never shows one.",
+        { code: "arguments" },
+      ),
+    );
   });
 });
 

@@ -156,7 +156,9 @@ REFUSED: dict[str, tuple[Callable[[], Headers], str, str]] = {
         "bad_signature",
     ),
     "not valid before a future nbf": (
-        lambda: as_headers(ISSUER.token(claims={"nbf": NOW + 120})),
+        # The time is read when the token is made, not at import: a long run
+        # would otherwise reach this case after NOW + 120 is no longer future.
+        lambda: as_headers(ISSUER.token(claims={"nbf": int(time.time()) + 120})),
         "auth.token_invalid",
         "not_yet_valid",
     ),

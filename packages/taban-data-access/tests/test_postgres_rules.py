@@ -22,6 +22,8 @@ from taban_data_access import (
 )
 from taban_domain import (
     Client,
+    NewBuild,
+    NewBuildResult,
     NewClient,
     Site,
     StoreError,
@@ -64,6 +66,19 @@ async def intake_version(store: PostgresStore, client: Client, member: UUID) -> 
     return saved.id
 
 
+@pytest.fixture
+async def build(store: PostgresStore, site: Site, version: UUID, member: UUID) -> UUID:
+    """A build of the version, with its result."""
+    async with store.transaction() as tx:
+        added = await tx.builds.add(
+            NewBuild(
+                site_id=site.id, version_id=version, mode="preview", year=2026, requested_by=member
+            )
+        )
+        await tx.builds.finish(NewBuildResult(build_id=added.id, outcome="refused"))
+    return added.id
+
+
 async def _refusal(engine: AsyncEngine, statement: str, **values: object) -> str:
     """Run a statement that must fail, and return PostgreSQL's message."""
     with pytest.raises(sa_exc.DBAPIError) as caught:
@@ -84,12 +99,18 @@ CHANGES = [
     "UPDATE taban.activity SET kind = 'changed'",
     "DELETE FROM taban.activity",
     "TRUNCATE taban.activity",
+    "UPDATE taban.builds SET year = 2030",
+    "DELETE FROM taban.builds",
+    "TRUNCATE taban.builds CASCADE",
+    "UPDATE taban.build_results SET log = 'changed'",
+    "DELETE FROM taban.build_results",
+    "TRUNCATE taban.build_results",
 ]
 
 
 @pytest.mark.parametrize("statement", CHANGES)
 async def test_the_app_role_cannot_change_an_append_only_table(
-    app_engine: AsyncEngine, version: UUID, intake_version: UUID, statement: str
+    app_engine: AsyncEngine, version: UUID, intake_version: UUID, build: UUID, statement: str
 ) -> None:
     message = await _refusal(app_engine, statement)
 
@@ -104,6 +125,7 @@ async def test_even_the_owner_cannot_change_an_append_only_table(
     member: UUID,
     version: UUID,
     intake_version: UUID,
+    build: UUID,
     statement: str,
 ) -> None:
 
@@ -127,6 +149,16 @@ async def test_the_app_role_can_delete_nothing(app_engine: AsyncEngine, table: s
 CLIENT = "(SELECT id FROM taban.clients LIMIT 1)"
 SITE = "(SELECT id FROM taban.sites LIMIT 1)"
 MEMBER = "(SELECT user_id FROM taban.team_members LIMIT 1)"
+VERSION = "(SELECT id FROM taban.site_versions LIMIT 1)"
+# A CHECK is tested before any key, so a CHECK's row may name a build that
+# does not exist.
+BUILD = "INSERT INTO taban.builds (site_id, version_id, mode, base_url, year, requested_by) VALUES "
+RESULT = (
+    "INSERT INTO taban.build_results "
+    "(build_id, outcome, failure, reasons, log, output_hash, file_count, output_bytes) VALUES "
+    "(gen_random_uuid(), "
+)
+HASH = "'" + "0" * 64 + "'"
 
 VIOLATIONS = [
     (
@@ -304,12 +336,96 @@ VIOLATIONS = [
         f"({MEMBER}, 'intake.saved', {CLIENT}, gen_random_uuid())",
         "fk_activity_client_id_intake_version_id",
     ),
+    (
+        f"{BUILD}({SITE}, {VERSION}, 'draft', 'https://a.example', 2026, {MEMBER})",
+        "ck_builds_mode",
+    ),
+    (
+        f"{BUILD}({SITE}, {VERSION}, 'publish', 'http://a.example', 2026, {MEMBER})",
+        "ck_builds_publish_base_url",
+    ),
+    (
+        f"{BUILD}({SITE}, {VERSION}, 'publish', NULL, 2026, {MEMBER})",
+        "ck_builds_publish_base_url",
+    ),
+    (
+        f"{BUILD}({SITE}, {VERSION}, 'preview', '', 2026, {MEMBER})",
+        "ck_builds_base_url_length",
+    ),
+    (
+        f"{BUILD}({SITE}, {VERSION}, 'preview', NULL, 1999, {MEMBER})",
+        "ck_builds_year",
+    ),
+    (
+        f"{BUILD}({SITE}, gen_random_uuid(), 'preview', NULL, 2026, {MEMBER})",
+        "fk_builds_site_id_version_id",
+    ),
+    (
+        f"{BUILD}({SITE}, {VERSION}, 'preview', NULL, 2026, gen_random_uuid())",
+        "fk_builds_requested_by",
+    ),
+    (
+        f"{RESULT}'done', NULL, '[]', '', NULL, NULL, NULL)",
+        "ck_build_results_outcome",
+    ),
+    (
+        f"{RESULT}'failed', NULL, '[]', '', NULL, NULL, NULL)",
+        "ck_build_results_failure",
+    ),
+    (
+        f"{RESULT}'refused', 'timed_out', '[]', '', NULL, NULL, NULL)",
+        "ck_build_results_failure",
+    ),
+    (
+        f"{RESULT}'refused', NULL, '{{}}', '', NULL, NULL, NULL)",
+        "ck_build_results_reasons",
+    ),
+    (
+        f"{RESULT}'refused', NULL, '[]', repeat('x', 65537), NULL, NULL, NULL)",
+        "ck_build_results_log_length",
+    ),
+    (
+        f"{RESULT}'succeeded', NULL, '[]', '', NULL, NULL, NULL)",
+        "ck_build_results_output",
+    ),
+    (
+        f"{RESULT}'succeeded', NULL, '[]', '', 'not-a-hash', 1, 1)",
+        "ck_build_results_output_hash",
+    ),
+    (
+        f"{RESULT}'succeeded', NULL, '[]', '', {HASH}, NULL, 1)",
+        "ck_build_results_output_size",
+    ),
+    (
+        f"{RESULT}'succeeded', NULL, '[]', '', {HASH}, 0, 1)",
+        "ck_build_results_output_size",
+    ),
+    (
+        f"{RESULT}'refused', NULL, '[]', '', NULL, NULL, NULL)",
+        "fk_build_results_build_id",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, client_id, build_id) VALUES "
+        f"({MEMBER}, 'site_version.build_started', {CLIENT}, gen_random_uuid())",
+        "ck_activity_build_has_version",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, client_id, site_id, version_id, build_id) "
+        f"VALUES ({MEMBER}, 'site_version.build_started', {CLIENT}, {SITE}, {VERSION}, "
+        "gen_random_uuid())",
+        "fk_activity_version_id_build_id",
+    ),
 ]
 
 
 @pytest.mark.parametrize(("statement", "constraint"), VIOLATIONS)
 async def test_the_database_refuses_a_row_that_breaks_a_rule(
-    app_engine: AsyncEngine, site: Site, member: UUID, statement: str, constraint: str
+    app_engine: AsyncEngine,
+    site: Site,
+    version: UUID,
+    member: UUID,
+    statement: str,
+    constraint: str,
 ) -> None:
     with pytest.raises(sa_exc.IntegrityError) as caught:
         async with app_engine.begin() as connection:

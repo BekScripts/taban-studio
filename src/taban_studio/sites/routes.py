@@ -21,6 +21,7 @@ from taban_domain import (
     SiteFileError,
     SiteNotFoundError,
     SiteVersionNotFoundError,
+    UnreadableSiteVersionError,
     VersionConflictError,
 )
 from taban_services import SiteService
@@ -52,6 +53,17 @@ def _client_archived() -> ApiError:
         ErrorCode.CLIENT_ARCHIVED,
         HTTPStatus.CONFLICT,
         "That client is archived, so nothing can be added to it.",
+    )
+
+
+def unreadable_version() -> ApiError:
+    """The error for a stored version that can no longer be read: a bug, logged as one."""
+    return ApiError(
+        ErrorCode.SITE_VERSION_UNREADABLE,
+        HTTPStatus.INTERNAL_SERVER_ERROR,
+        "That version could not be read. This is a bug: tell the team.",
+        reason="the stored site file failed parse_site_file",
+        log_level="error",
     )
 
 
@@ -200,4 +212,6 @@ async def get_site_version(site_id: UUID, version_id: UUID, sites: Sites) -> Sit
             HTTPStatus.NOT_FOUND,
             "That site has no such version.",
         ) from None
+    except UnreadableSiteVersionError:
+        raise unreadable_version() from None
     return SiteVersionOut.from_version(version)

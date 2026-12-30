@@ -51,7 +51,7 @@ from that very folder.
 | --- | --- | --- | --- | --- |
 | superuser | `postgres`; on the home server `supabase_admin` | the server | everything | `scripts/local_postgres.py`, or on the home server the image's set-up, backups and restores, from inside the container only |
 | owner | `taban_owner` | the database, schema `taban`, every table, index and function in it | run migrations | `make db-migrate`, `make db-revision`, `make db` |
-| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `intake_versions`, `activity`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
+| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
 
 `PUBLIC` has no privileges on the database, on `taban` or on `public`. The
 app role has no `DELETE` or `TRUNCATE` anywhere and cannot create anything.
@@ -148,6 +148,42 @@ Index `ix_clients_status_created_at` on (`status`, `created_at` descending).
 
 Records only: the files themselves are in file storage (task 2.5).
 
+### `builds` (append-only)
+
+One row per build a team member asks for.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key; unique with `version_id` |
+| `site_id`, `version_id` | uuid | not null; together, a version of that site (`fk_builds_site_id_version_id`) |
+| `mode` | text | not null; `publish` or `preview` |
+| `base_url` | text | 1–2000 characters; in a publish build, not null and starting `https://` (the full rule, with no credentials, query or fragment, is the domain's) |
+| `year` | integer | not null; 2000–9999; the footer's copyright year |
+| `requested_by` | uuid | not null; a team member |
+| `requested_at` | timestamptz | not null |
+
+Index `ix_builds_site_id_requested_at` on (`site_id`, `requested_at` descending).
+
+### `build_results` (append-only)
+
+How a build ended: one row, written once.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `build_id` | uuid | primary key, so a build ends once; a build |
+| `outcome` | text | not null; `succeeded`, `refused` or `failed` |
+| `failure` | text | set exactly when `outcome` is `failed`: one of the domain's `BuildFailure` values |
+| `reasons` | jsonb | not null, `[]` by default; an array of `{code, message, location?, media?}` |
+| `log` | text | not null; at most 65,536 characters |
+| `exit_code` | integer | the builder's; null if it never ran or was killed |
+| `started_at` | timestamptz | when the builder started; null if it never did |
+| `finished_at` | timestamptz | not null |
+| `output_hash` | text | set exactly when `outcome` is `succeeded`; 64 lowercase hex characters |
+| `file_count`, `output_bytes` | integer, bigint | set exactly with `output_hash`; above 0 and at least 0 |
+
+The reasons and the log may quote the site file: they are shown to the team,
+never logged.
+
 ### `activity` (append-only)
 
 | Column | Type | Rules |
@@ -161,9 +197,10 @@ Records only: the files themselves are in file storage (task 2.5).
 | `version_id` | uuid | with `site_id`, a version of that site |
 | `intake_version_id` | uuid | with `client_id`, an intake version of that client |
 | `member_id` | uuid | a team member |
+| `build_id` | uuid | with `version_id`, a build of that version |
 
 At least one of `client_id`, `site_id`, `version_id`, `intake_version_id`,
-`member_id` is set.
+`member_id`, `build_id` is set.
 Index `ix_activity_client_id_occurred_at` on (`client_id`, `occurred_at`
 descending, `id` descending).
 
@@ -172,6 +209,7 @@ descending, `id` descending).
 | `client.created`, `client.archived` | `client_id` |
 | `site.created` | `client_id`, `site_id` |
 | `site_version.saved` | `client_id`, `site_id`, `version_id` |
+| `site_version.build_started` | `client_id`, `site_id`, `version_id`, `build_id` |
 | `intake.saved` | `client_id`, `intake_version_id` |
 | `team.member_added`, `team.member_removed` | `member_id` |
 
@@ -181,8 +219,10 @@ descending, `id` descending).
 | --- | --- |
 | A site's current version is one of its own versions | `fk_sites_id_current_version_id` |
 | A client's current intake is one of its own intake versions | `fk_clients_id_current_intake_version_id` |
-| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site, and its intake version to its client | composite foreign keys, with `ck_activity_site_has_client`, `ck_activity_version_has_site` and `ck_activity_intake_has_client` so a NULL never skips them (MATCH SIMPLE) |
-| `site_versions`, `intake_versions` and `activity` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
+| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site, its intake version to its client, and its build to its version | composite foreign keys, with `ck_activity_site_has_client`, `ck_activity_version_has_site`, `ck_activity_intake_has_client` and `ck_activity_build_has_version` so a NULL never skips them (MATCH SIMPLE) |
+| A build is of a version of its own site | `fk_builds_site_id_version_id` |
+| A build ends once | `pk_build_results` |
+| `site_versions`, `intake_versions`, `activity`, `builds` and `build_results` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
 | A save is based on the current version | the site's, or for an intake the client's, row is locked for the save; `uq_site_versions_site_id_number` and `uq_intake_versions_client_id_number` as backstops |
 | Every change writes one activity entry, in its transaction | the services in `taban-services` |
 | A site file is valid | `parse_site_file`, before anything is stored |
@@ -201,6 +241,7 @@ forward only: every `downgrade()` raises.
 | --- | --- |
 | `0001` | the first tables, their triggers, and the app role's privileges |
 | `0002` | `intake_versions` and its triggers and privileges; `clients.current_intake_version_id`; `activity.intake_version_id` |
+| `0003` | `builds` and `build_results`, their triggers and privileges; `activity.build_id` |
 
 ## Related
 
