@@ -81,6 +81,25 @@ import type { SiteFile } from "./site-file";
 export const fullExample: SiteFile = ${JSON.stringify(example, null, 2)};
 `;
 
+const schemaModule = `${BANNER}
+// contracts/site-file.schema.json as a constant, for code that reads the
+// schema itself when it runs: the team app's content editor builds its forms
+// from it. The team app's image is built from web/ alone, so it can't read
+// contracts/ there.
+
+/** A JSON value, as the schema is written. */
+export type SchemaValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly SchemaValue[]
+  | { readonly [key: string]: SchemaValue };
+
+/** The site file's JSON Schema. */
+export const siteFileSchema: { readonly [key: string]: SchemaValue } = ${JSON.stringify(schema, null, 2)};
+`;
+
 const themeSchema = JSON.parse(
   await readFile(themeSchemaPath, "utf8"),
 ) as JSONSchema;
@@ -169,8 +188,9 @@ export const palettes: Readonly<Record<PaletteId, Palette>> = ${JSON.stringify(p
 await mkdir(out, { recursive: true });
 await writeFile(join(out, "site-file.ts"), await tidy(types));
 await writeFile(join(out, "full-example.ts"), await tidy(fullExample));
+await writeFile(join(out, "site-file-schema.ts"), await tidy(schemaModule));
 await writeFile(join(out, "themes.ts"), await tidy(themesModule));
 await writeFile(join(out, "palettes.ts"), await tidy(palettesModule));
 console.log(
-  `wrote site-file.ts, full-example.ts, themes.ts and palettes.ts in ${out}`,
+  `wrote site-file.ts, site-file-schema.ts, full-example.ts, themes.ts and palettes.ts in ${out}`,
 );

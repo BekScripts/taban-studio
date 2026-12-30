@@ -4,7 +4,7 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 
 import { fullExample } from "./generated/full-example";
-import { themeContrast, themes } from "./index";
+import { siteFileSchema, themeContrast, themes } from "./index";
 import type { Section, SiteFile, ThemeId } from "./index";
 
 const contracts = new URL("../../../../contracts/", import.meta.url);
@@ -185,5 +185,11 @@ describe("generated themes", () => {
       .filter((check) => check.ratio < check.minimum);
 
     expect(failing).toEqual([]);
+  });
+});
+
+describe("siteFileSchema", () => {
+  it("is the contract's schema, exactly", () => {
+    expect(siteFileSchema).toEqual(readJson("site-file.schema.json"));
   });
 });
