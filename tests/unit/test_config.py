@@ -269,12 +269,126 @@ def test_reads_the_database_settings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("host", ["10.0.0.5", "db.example", "0.0.0.0"])  # noqa: S104 — refused
-def test_the_database_must_be_on_loopback(monkeypatch: pytest.MonkeyPatch, host: str) -> None:
+@pytest.mark.parametrize(
+    "host",
+    [
+        "10.0.0.5",
+        "db.example",
+        "0.0.0.0",  # noqa: S104 — refused
+        "db",
+        "db.taban",
+        "internal",
+        "db.internal.example",
+        "DB.TABAN.INTERNAL",
+        "-db.taban.internal",
+    ],
+)
+def test_the_database_must_be_on_loopback_or_internal(
+    monkeypatch: pytest.MonkeyPatch, host: str
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("DATABASE_HOST", host)
 
     with pytest.raises(ValueError, match="DATABASE_HOST must be a loopback address"):
         Settings()
+
+
+@pytest.mark.unit
+def test_the_database_may_be_an_internal_name_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DATABASE_HOST", "db.taban.internal")
+
+    assert Settings().database_host == "db.taban.internal"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("environment", ["local", "test", "staging"])
+def test_the_database_is_an_internal_name_only_in_production(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setenv("DATABASE_HOST", "db.taban.internal")
+
+    with pytest.raises(ValueError, match=r"under \.internal only in production"):
+        Settings()
+
+
+@pytest.mark.unit
+def test_supabase_may_be_an_internal_name_over_plain_http_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SUPABASE_URL", "http://auth-gateway.taban.internal:8080")
+    monkeypatch.setenv("AUTH_ISSUER", "http://auth-gateway.taban.internal:8080/auth/v1")
+    monkeypatch.setenv("AUTH_AUDIENCE", "authenticated")
+
+    assert Settings().auth_configured is True
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("environment", ["local", "test", "staging"])
+def test_supabase_is_an_internal_name_only_in_production(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setenv("SUPABASE_URL", "http://auth-gateway.taban.internal:8080")
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    with pytest.raises(ValueError, match=r"under \.internal only in production"):
+        Settings()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("url", ["http://auth.taban", "http://auth.internal.example"])
+def test_supabase_over_plain_http_is_refused_for_any_other_name_in_production(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SUPABASE_URL", url)
+    monkeypatch.setenv("AUTH_ISSUER", "i")
+    monkeypatch.setenv("AUTH_AUDIENCE", "a")
+
+    with pytest.raises(ValueError, match="must use https unless"):
+        Settings()
+
+
+# Secret files, as Docker mounts them
+
+
+@pytest.mark.integration  # reads a secret file
+def test_reads_the_database_password_from_a_secret_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "database_password").write_text("app-secret-from-a-file", encoding="utf-8")
+    monkeypatch.setattr("taban_studio.config.SECRETS_DIR", tmp_path)
+
+    settings = Settings()
+
+    assert settings.database_password.get_secret_value() == "app-secret-from-a-file"
+
+
+@pytest.mark.integration  # reads a secret file
+def test_reads_the_owners_password_from_a_secret_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "database_owner_password").write_text("owner-secret-from-a-file", encoding="utf-8")
+    monkeypatch.setattr("taban_studio.config.SECRETS_DIR", tmp_path)
+
+    owner = OwnerSettings()  # type: ignore[call-arg]  # read from the secret file
+
+    assert owner.password.get_secret_value() == "owner-secret-from-a-file"
+
+
+@pytest.mark.unit
+def test_a_missing_secrets_folder_is_not_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("taban_studio.config.SECRETS_DIR", tmp_path / "absent")
+
+    assert Settings().database_configured is False
 
 
 @pytest.mark.unit

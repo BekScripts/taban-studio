@@ -1,0 +1,13 @@
+# Installed by `sudo make server-timers`. The outcome is in the journal
+# (`journalctl -u taban-studio-backup`) and goes to healthchecks.io.
+[Unit]
+Description=Back up Taban Studio
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/taban-studio
+ExecStart=/usr/bin/python3 /opt/taban-studio/deploy/stack.py backup
+TimeoutStartSec=2h
+Nice=10

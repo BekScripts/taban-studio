@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Taban Studio's backups every week
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

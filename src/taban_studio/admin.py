@@ -127,7 +127,9 @@ def main(argv: list[str] | None = None) -> int:
     structlog.configure(
         logger_factory=structlog.PrintLoggerFactory(sys.stderr), cache_logger_on_first_use=False
     )
-    if not settings.database_configured:
+    # Migrations run as the owner and need only the app role's name, to grant
+    # to it; the team commands connect as the app role.
+    if arguments.command != "migrate" and not settings.database_configured:
         sys.stderr.write("taban-studio-admin: set DATABASE_PASSWORD in .env first.\n")
         return 2
     try:
