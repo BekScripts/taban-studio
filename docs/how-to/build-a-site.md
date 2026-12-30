@@ -52,8 +52,10 @@ can serve.
 | `OUT` | The folder to write. Required. It must be absent or empty, unless `CLEAN=1`. |
 | `BASE_URL` | The site's address, such as `https://example.com`. Required unless `PREVIEW=1`; it goes into `sitemap.xml` and `robots.txt`. |
 | `PREVIEW=1` | Show placeholders as badges instead of refusing them. `robots.txt` disallows everything and no sitemap is written. |
+| `STAND_INS=1` | With `PREVIEW=1` only: draw a stand-in for each media file that is not in the media folder, instead of stopping. A missing image becomes a flat grey picture of its shape, a missing video a short grey clip (its poster still shows), and missing captions are left out. Each stand-in is named when the build ends. A publish build refuses this option. |
 | `YEAR` | The footer's copyright year. Defaults to the current year. Set it to make a rebuild in a later year byte-identical. |
 | `CLEAN=1` | Replace a non-empty output folder. The old folder is removed only after the new one is complete. |
+| `REPORT` | Also write what happened to this file, as JSON, whether the build finished or stopped. For programs that run the builder; see below. |
 
 ## What is written
 
@@ -73,7 +75,9 @@ Building twice from the same input gives byte-identical files.
 
 ## When the build stops
 
-A stopped build writes nothing: the output folder is left as it was.
+A stopped build writes nothing: the output folder is left as it was. A
+missing media file is reported together with every other missing file, not
+only the first.
 
 | Message starts with | What to do |
 | --- | --- |
@@ -84,6 +88,21 @@ A stopped build writes nothing: the output folder is left as it was.
 | `Media "<id>": the file is W×H, but the site file says …` | Correct the asset's `width` and `height` in the site file. |
 | `The output folder … is not empty` | Choose another folder, or add `CLEAN=1`. |
 | `A publish build needs --base-url` | Add `BASE_URL=…`, or build with `PREVIEW=1`. |
+
+## Read the report
+
+With `REPORT=<file>`, the build also writes a JSON file, so a program never
+has to parse the messages above:
+
+| Field | Holds |
+| --- | --- |
+| `outcome` | `built`; `refused` when the site is only not ready (a placeholder in a publish build, or a missing media file); `invalid` for anything else that stopped it; `error` for a failure the builder did not expect, which is a bug. |
+| `reasons` | Why it stopped, one entry per problem: `code`, `message`, and where known `location` (in the site file) and `media` (the media id). Codes: `arguments`, `environment`, `site_file.invalid`, `placeholder`, `media.missing`, `media.unsafe_key`, `media.invalid`, `build`, `internal`. |
+| `stand_ins` | Each `media` id and `storage_key` drawn as a stand-in. |
+| `files` | Every file written, with its size in `bytes`, sorted by `path`. |
+
+A publish build stops at the first placeholder it meets, so `reasons` names
+one. To list every placeholder, use `find_placeholders` from `taban_domain`.
 
 ## See also
 

@@ -5,7 +5,8 @@
  */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { extname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { backgroundVideo } from "@taban/sections";
 import type {
@@ -19,6 +20,7 @@ import type { MediaAsset, SiteFile } from "@taban/site-types";
 import sharp from "sharp";
 
 import { BuildError } from "./errors.ts";
+import type { BuildReason } from "./errors.ts";
 
 /** The widths an image is written at, in pixels; never wider than its source. */
 export const IMAGE_WIDTHS: readonly number[] = [480, 800, 1200, 1600];
@@ -69,7 +71,10 @@ function contentHash(bytes: Uint8Array): string {
 function find(site: SiteFile, id: string): MediaAsset {
   const asset = site.media?.find((candidate) => candidate.id === id);
   if (asset === undefined) {
-    throw new BuildError(`The site file has no media with the id "${id}".`);
+    throw new BuildError(`The site file has no media with the id "${id}".`, {
+      code: "build",
+      media: id,
+    });
   }
   return asset;
 }
@@ -97,6 +102,7 @@ export function recordMedia(site: SiteFile): MediaRecorder {
       if (asset.kind !== "image") {
         throw new BuildError(
           `Media "${id}" is used as an image but is a video.`,
+          { code: "media.invalid", media: id },
         );
       }
       used.add(id);
@@ -112,6 +118,7 @@ export function recordMedia(site: SiteFile): MediaRecorder {
       if (asset.kind !== "video") {
         throw new BuildError(
           `Media "${id}" is used as a video but is an image.`,
+          { code: "media.invalid", media: id },
         );
       }
       used.add(id);
@@ -137,6 +144,7 @@ export async function locateMedia(
   const refuse = (why: string): BuildError =>
     new BuildError(
       `Media "${asset.id}": the storage key ${JSON.stringify(key)} ${why}. Storage keys must stay inside the media folder.`,
+      { code: "media.unsafe_key", media: asset.id },
     );
   if (isAbsolute(key) || /^[a-zA-Z]:/.test(key) || key.startsWith("\\")) {
     throw refuse("is an absolute path");
@@ -149,7 +157,9 @@ export async function locateMedia(
   try {
     root = await realpath(mediaDir);
   } catch {
-    throw new BuildError(`The media folder ${mediaDir} does not exist.`);
+    throw new BuildError(`The media folder ${mediaDir} does not exist.`, {
+      code: "arguments",
+    });
   }
   let file: string;
   try {
@@ -157,6 +167,7 @@ export async function locateMedia(
   } catch {
     throw new BuildError(
       `Media "${asset.id}": no file at ${JSON.stringify(key)} in the media folder.`,
+      { code: "media.missing", media: asset.id },
     );
   }
   const inside = relative(root, file);
@@ -177,10 +188,51 @@ export interface OutputFile {
   readonly bytes: Uint8Array;
 }
 
+/** A media file that was not in the media folder, drawn as a stand-in. */
+export interface StandIn {
+  /** The media id. */
+  readonly media: string;
+  /** The storage key that named no file: the asset's, or its captions'. */
+  readonly storageKey: string;
+}
+
 interface Prepared {
   readonly images: ReadonlyMap<string, ResolvedImage>;
   readonly videos: ReadonlyMap<string, ResolvedVideo>;
   readonly files: readonly OutputFile[];
+  readonly standIns: readonly StandIn[];
+}
+
+/** A stand-in image's colour: a flat, neutral grey. */
+const STAND_IN_COLOUR = "#cfd4da";
+
+/**
+ * A stand-in video: one second of the stand-in grey, 16×16 pixels, H.264,
+ * 1.5 KB. Made once, with no metadata, by
+ * `ffmpeg -f lavfi -i "color=c=0xcfd4da:s=16x16:d=1:r=1" -c:v libx264
+ * -pix_fmt yuv420p -tune stillimage -movflags +faststart -map_metadata -1
+ * -fflags +bitexact -flags:v +bitexact assets/stand-in.mp4`, and committed so
+ * that its bytes, and every build that uses it, never change.
+ */
+export const STAND_IN_VIDEO = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../assets/stand-in.mp4",
+);
+
+/**
+ * A stand-in for an image: a flat grey picture of the site file's shape, at
+ * most as wide as the widest image the build writes.
+ */
+function standInImage(
+  asset: Extract<MediaAsset, { kind: "image" }>,
+): Promise<Buffer> {
+  const width = Math.min(asset.width, Math.max(...IMAGE_WIDTHS));
+  const height = Math.max(1, Math.round((asset.height * width) / asset.width));
+  return sharp({
+    create: { width, height, channels: 3, background: STAND_IN_COLOUR },
+  })
+    .png()
+    .toBuffer();
 }
 
 /**
@@ -190,7 +242,7 @@ interface Prepared {
  */
 async function prepareImage(
   asset: Extract<MediaAsset, { kind: "image" }>,
-  file: string,
+  file: string | Buffer,
 ): Promise<{ readonly image: ResolvedImage; readonly files: OutputFile[] }> {
   let source: { width: number; height: number };
   try {
@@ -202,6 +254,7 @@ async function prepareImage(
   } catch {
     throw new BuildError(
       `Media "${asset.id}": ${JSON.stringify(asset.storage_key)} is not an image this build can read.`,
+      { code: "media.invalid", media: asset.id },
     );
   }
 
@@ -210,6 +263,7 @@ async function prepareImage(
   if (Math.abs(actual - declared) / declared > SHAPE_TOLERANCE) {
     throw new BuildError(
       `Media "${asset.id}": the file is ${String(source.width)}×${String(source.height)}, but the site file says ${String(asset.width)}×${String(asset.height)}. Correct the site file's width and height.`,
+      { code: "media.invalid", media: asset.id },
     );
   }
 
@@ -227,6 +281,7 @@ async function prepareImage(
     if (data.byteLength > BUDGETS.image) {
       throw new BuildError(
         `Media "${asset.id}": the ${String(info.width)}px image written from ${JSON.stringify(asset.storage_key)} is ${formatSize(data.byteLength)}; an image may be at most ${formatSize(BUDGETS.image)} at each width. Use a smaller or simpler picture.`,
+        { code: "media.invalid", media: asset.id },
       );
     }
     files.push({ path: `${MEDIA_FOLDER}/${name}`, bytes: data });
@@ -238,7 +293,10 @@ async function prepareImage(
   }
   const last = variants.at(-1);
   if (last === undefined) {
-    throw new BuildError(`Media "${asset.id}": the image has no width.`);
+    throw new BuildError(`Media "${asset.id}": the image has no width.`, {
+      code: "media.invalid",
+      media: asset.id,
+    });
   }
   const image: ResolvedImage = {
     src: last.url,
@@ -258,27 +316,31 @@ async function prepareImage(
  * A video's WebVTT captions, copied under a hashed name, after checking it
  * is a WebVTT file within its budget.
  */
-async function prepareCaptions(
+function prepareCaptions(
   asset: Extract<MediaAsset, { kind: "video" }>,
-  mediaDir: string,
-): Promise<{
+  bytes: Uint8Array,
+): {
   readonly captions: ResolvedCaptions;
   readonly file: OutputFile;
-} | null> {
+} {
   const { captions } = asset;
-  if (captions == null) return null;
-  const bytes = await readFile(
-    await locateMedia(mediaDir, asset, captions.storage_key),
-  );
+  if (captions == null) {
+    throw new BuildError(`Media "${asset.id}" has no captions.`, {
+      code: "build",
+      media: asset.id,
+    });
+  }
   if (bytes.byteLength > BUDGETS.captions) {
     throw new BuildError(
       `Media "${asset.id}": the captions file ${JSON.stringify(captions.storage_key)} is ${formatSize(bytes.byteLength)}; a captions file may be at most ${formatSize(BUDGETS.captions)}.`,
+      { code: "media.invalid", media: asset.id },
     );
   }
   const text = new TextDecoder().decode(bytes).replace(/^\uFEFF/, "");
   if (!/^WEBVTT(?:[ \t\r\n]|$)/.test(text)) {
     throw new BuildError(
       `Media "${asset.id}": the captions file ${JSON.stringify(captions.storage_key)} is not WebVTT: it must begin with "WEBVTT".`,
+      { code: "media.invalid", media: asset.id },
     );
   }
   const name = `${asset.id}-captions-${contentHash(bytes)}.vtt`;
@@ -298,22 +360,23 @@ async function prepareCaptions(
  * and height are the site file's: reading them from the file is task 2.5's
  * work.
  */
-async function prepareVideo(
+function prepareVideo(
   asset: Extract<MediaAsset, { kind: "video" }>,
-  file: string,
+  bytes: Uint8Array,
   background: boolean,
-): Promise<{ readonly video: ResolvedVideo; readonly file: OutputFile }> {
-  const bytes = await readFile(file);
+  extension: string = extname(asset.storage_key).toLowerCase(),
+): { readonly video: ResolvedVideo; readonly file: OutputFile } {
   const budget = background ? BUDGETS.backgroundVideo : BUDGETS.sectionVideo;
   if (bytes.byteLength > budget) {
     throw new BuildError(
       `Media "${asset.id}": ${JSON.stringify(asset.storage_key)} is ${formatSize(bytes.byteLength)}; ${background ? "a background video" : "a section or gallery video"} may be at most ${formatSize(budget)}.`,
+      { code: "media.invalid", media: asset.id },
     );
   }
-  const extension = extname(asset.storage_key).toLowerCase();
   if (!/^\.[a-z0-9]+$/.test(extension)) {
     throw new BuildError(
       `Media "${asset.id}": the video ${JSON.stringify(asset.storage_key)} has no file extension.`,
+      { code: "media.invalid", media: asset.id },
     );
   }
   const name = `${asset.id}-${contentHash(bytes)}${extension}`;
@@ -328,18 +391,68 @@ async function prepareVideo(
 }
 
 /**
+ * The file a storage key names, or null when there is none: a missing file
+ * may be drawn as a stand-in, or reported together with every other one.
+ *
+ * @throws BuildError for anything else `locateMedia` refuses.
+ */
+async function locateIfThere(
+  mediaDir: string,
+  asset: MediaAsset,
+  key: string,
+): Promise<string | null> {
+  try {
+    return await locateMedia(mediaDir, asset, key);
+  } catch (error) {
+    if (
+      error instanceof BuildError &&
+      error.reasons.length === 1 &&
+      error.reasons[0]?.code === "media.missing"
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export interface PrepareMediaOptions {
+  /** Draw a stand-in for each missing file, instead of stopping. */
+  readonly standIns?: boolean;
+}
+
+/**
  * Prepares the media with the given ids, in that order: every file found
  * safely inside the media folder, images written at several widths, videos
  * copied.
+ *
+ * A missing file stops the build, with every missing file named, unless
+ * `standIns` is set: then a missing image is drawn as a flat grey picture of
+ * its shape, a missing video as a short grey clip (so its poster still
+ * shows), and missing captions are left out. Each is listed in `standIns`.
  */
 export async function prepareMedia(
   site: SiteFile,
   mediaDir: string,
   ids: readonly string[],
+  options: PrepareMediaOptions = {},
 ): Promise<Prepared> {
   const images = new Map<string, ResolvedImage>();
   const videos = new Map<string, ResolvedVideo>();
   const files: OutputFile[] = [];
+  const standIns: StandIn[] = [];
+  const missing: BuildReason[] = [];
+  /** Notes a missing file: as a stand-in, or as a reason to stop. */
+  const absent = (asset: MediaAsset, key: string): void => {
+    if (options.standIns) {
+      standIns.push({ media: asset.id, storageKey: key });
+    } else {
+      missing.push({
+        code: "media.missing",
+        media: asset.id,
+        message: `Media "${asset.id}": no file at ${JSON.stringify(key)} in the media folder.`,
+      });
+    }
+  };
   // A video that is a page's background video meets the stricter budget,
   // wherever else it is used.
   const backgrounds = new Set(
@@ -347,25 +460,56 @@ export async function prepareMedia(
   );
   for (const id of ids) {
     const asset = find(site, id);
-    const file = await locateMedia(mediaDir, asset);
+    const file = await locateIfThere(mediaDir, asset, asset.storage_key);
+    if (file === null) absent(asset, asset.storage_key);
     if (asset.kind === "image") {
-      const prepared = await prepareImage(asset, file);
+      if (file === null && !options.standIns) continue;
+      const prepared = await prepareImage(
+        asset,
+        file ?? (await standInImage(asset)),
+      );
       images.set(id, prepared.image);
       files.push(...prepared.files);
-    } else {
-      const prepared = await prepareVideo(asset, file, backgrounds.has(id));
-      const captions = await prepareCaptions(asset, mediaDir);
-      videos.set(
-        id,
-        captions === null
-          ? prepared.video
-          : { ...prepared.video, captions: captions.captions },
-      );
-      files.push(prepared.file);
-      if (captions !== null) files.push(captions.file);
+      continue;
     }
+
+    const captionsFile =
+      asset.captions == null
+        ? null
+        : await locateIfThere(mediaDir, asset, asset.captions.storage_key);
+    if (asset.captions != null && captionsFile === null) {
+      absent(asset, asset.captions.storage_key);
+    }
+    if (file === null && !options.standIns) continue;
+    const prepared =
+      file === null
+        ? prepareVideo(
+            asset,
+            await readFile(STAND_IN_VIDEO),
+            backgrounds.has(id),
+            ".mp4",
+          )
+        : prepareVideo(asset, await readFile(file), backgrounds.has(id));
+    const captions =
+      captionsFile === null
+        ? null
+        : prepareCaptions(asset, await readFile(captionsFile));
+    videos.set(
+      id,
+      captions === null
+        ? prepared.video
+        : { ...prepared.video, captions: captions.captions },
+    );
+    files.push(prepared.file);
+    if (captions !== null) files.push(captions.file);
   }
-  return { images, videos, files };
+  if (missing.length > 0) {
+    throw new BuildError(
+      missing.map((reason) => reason.message).join("\n"),
+      missing,
+    );
+  }
+  return { images, videos, files, standIns };
 }
 
 /** The resolvers for the real render: lookups into the prepared media. */
@@ -374,7 +518,10 @@ export function resolvers(prepared: Prepared): {
   readonly resolveVideo: VideoResolver;
 } {
   const missing = (id: string): BuildError =>
-    new BuildError(`Media "${id}" was not prepared for this build.`);
+    new BuildError(`Media "${id}" was not prepared for this build.`, {
+      code: "build",
+      media: id,
+    });
   return {
     resolveMedia(id) {
       const image = prepared.images.get(id);

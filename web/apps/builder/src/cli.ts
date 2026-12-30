@@ -3,7 +3,8 @@
  *
  *   node --import @taban/sections/jsx-loader src/cli.ts \
  *     --site <file> --media <folder> --out <folder> \
- *     [--base-url <address>] [--preview] [--year <yyyy>] [--clean]
+ *     [--base-url <address>] [--preview [--stand-ins]] [--year <yyyy>] \
+ *     [--clean] [--report <file>]
  */
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,6 +13,8 @@ import { parseArgs } from "node:util";
 import { buildSite } from "./build.ts";
 import { BuildError } from "./errors.ts";
 import { formatSize } from "./media.ts";
+import { writeReport } from "./report.ts";
+import type { BuildReport } from "./report.ts";
 
 const USAGE = `Usage: build-site --site <file> --media <folder> --out <folder> [options]
 
@@ -22,12 +25,19 @@ const USAGE = `Usage: build-site --site <file> --media <folder> --out <folder> [
                         needed unless --preview
   --preview             show placeholders as badges instead of refusing them,
                         and tell search engines to stay out
+  --stand-ins           with --preview: draw a stand-in for each media file
+                        that is not in the media folder, instead of stopping
   --year <yyyy>         the footer's copyright year (default: this year)
   --clean               replace a non-empty output folder
+  --report <file>       also write what happened to this file, as JSON
 `;
 
 /**
  * Runs a build from command-line arguments.
+ *
+ * With `--report`, the report is written whatever happens once the options
+ * are read: a finished build, a stopped one, or an error the builder did not
+ * expect (which is then thrown on, as without a report).
  *
  * @returns The exit code: 0 for a finished build, 1 for one that stopped,
  *   2 for arguments that make no sense.
@@ -43,8 +53,10 @@ export async function main(argv: readonly string[]): Promise<number> {
         out: { type: "string" },
         "base-url": { type: "string" },
         preview: { type: "boolean", default: false },
+        "stand-ins": { type: "boolean", default: false },
         year: { type: "string" },
         clean: { type: "boolean", default: false },
+        report: { type: "string" },
         help: { type: "boolean", default: false },
       },
       strict: true,
@@ -58,11 +70,14 @@ export async function main(argv: readonly string[]): Promise<number> {
     console.log(USAGE);
     return 0;
   }
+  const report = async (content: BuildReport): Promise<void> => {
+    if (values.report !== undefined) await writeReport(values.report, content);
+  };
   const { site, media, out } = values;
   if (!site || !media || !out) {
-    console.error(
-      `build-site: --site, --media and --out are all needed.\n\n${USAGE}`,
-    );
+    const message = "--site, --media and --out are all needed.";
+    console.error(`build-site: ${message}\n\n${USAGE}`);
+    await report(stopped(new BuildError(message, { code: "arguments" })));
     return 2;
   }
 
@@ -73,27 +88,74 @@ export async function main(argv: readonly string[]): Promise<number> {
       outDir: out,
       mode: values.preview ? "preview" : "publish",
       clean: values.clean,
+      standIns: values["stand-ins"],
       ...(values["base-url"] !== undefined && { baseUrl: values["base-url"] }),
       ...(values.year !== undefined && { year: Number(values.year) }),
     });
+    const sizes = await Promise.all(
+      result.files.map(
+        async (file) => (await stat(join(result.outDir, file))).size,
+      ),
+    );
     console.log(
       `build-site: wrote ${String(result.files.length)} files to ${result.outDir}`,
     );
-    for (const file of result.files) {
+    result.files.forEach((file, index) => {
       // Videos and captions show their size: each has a budget (ADR 0015).
       const sized = /\.(mp4|webm|mov|m4v|vtt)$/.test(file)
-        ? `  (${formatSize((await stat(join(result.outDir, file))).size)})`
+        ? `  (${formatSize(sizes[index] ?? 0)})`
         : "";
       console.log(`  ${file}${sized}`);
+    });
+    for (const standIn of result.standIns) {
+      console.log(
+        `build-site: media "${standIn.media}" has no file at ${JSON.stringify(standIn.storageKey)}; drew a stand-in`,
+      );
     }
+    await report({
+      outcome: "built",
+      reasons: [],
+      stand_ins: result.standIns.map((standIn) => ({
+        media: standIn.media,
+        storage_key: standIn.storageKey,
+      })),
+      files: result.files.map((path, index) => ({
+        path,
+        bytes: sizes[index] ?? 0,
+      })),
+    });
     return 0;
   } catch (error) {
     if (error instanceof BuildError) {
       console.error(`build-site: ${error.message}`);
+      await report(stopped(error));
       return 1;
     }
+    await report({
+      outcome: "error",
+      reasons: [{ code: "internal", message: String(error) }],
+      stand_ins: [],
+      files: [],
+    });
     throw error;
   }
+}
+
+/**
+ * The report of a build that stopped: refused when the site is only not
+ * ready yet (a placeholder, a missing media file), invalid otherwise.
+ */
+function stopped(error: BuildError): BuildReport {
+  const notReady = error.reasons.every(
+    (reason) =>
+      reason.code === "placeholder" || reason.code === "media.missing",
+  );
+  return {
+    outcome: notReady ? "refused" : "invalid",
+    reasons: error.reasons,
+    stand_ins: [],
+    files: [],
+  };
 }
 
 if (import.meta.main) {

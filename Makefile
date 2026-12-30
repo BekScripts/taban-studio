@@ -156,13 +156,14 @@ theme-preview:  ## Write .preview/themes.html: the three themes side by side, fo
 sections-preview:  ## Write .preview/sections.html: every sample page in every theme at 375px and 1280px
 	$(WEB) --filter @taban/sections run sections-preview --out "$(CURDIR)/.preview/sections.html"
 
-build-site:  ## Build a static site: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1] [YEAR=yyyy] [CLEAN=1]
+build-site:  ## Build a static site: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1 [STAND_INS=1]] [YEAR=yyyy] [CLEAN=1] [REPORT=<file>]
 	@test -n "$(SITE)" -a -n "$(MEDIA)" -a -n "$(OUT)" || \
-	  { echo "usage: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1] [YEAR=yyyy] [CLEAN=1]"; exit 2; }
+	  { echo "usage: make build-site SITE=<site file> MEDIA=<media folder> OUT=<output folder> [BASE_URL=https://…] [PREVIEW=1 [STAND_INS=1]] [YEAR=yyyy] [CLEAN=1] [REPORT=<file>]"; exit 2; }
 	@$(WEB) --silent --filter @taban/builder run build \
 	  --site "$(abspath $(SITE))" --media "$(abspath $(MEDIA))" --out "$(abspath $(OUT))" \
 	  $(if $(BASE_URL),--base-url "$(BASE_URL)") $(if $(PREVIEW),--preview) \
-	  $(if $(YEAR),--year "$(YEAR)") $(if $(CLEAN),--clean)
+	  $(if $(STAND_INS),--stand-ins) $(if $(YEAR),--year "$(YEAR)") $(if $(CLEAN),--clean) \
+	  $(if $(REPORT),--report "$(abspath $(REPORT))")
 
 # The fixture sites: fixtures/sites/<slug>/site.json with its media/ beside it.
 FIXTURES := $(patsubst fixtures/sites/%/site.json,%,$(wildcard fixtures/sites/*/site.json))
