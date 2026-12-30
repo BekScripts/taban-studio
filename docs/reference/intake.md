@@ -107,3 +107,23 @@ records which it used.
 | unknown, where the site file takes a `Fillable` | a placeholder whose note says what to ask for |
 | not applicable | the field left out or null: `booking_url`, `social.facebook` |
 | `presence.website`, `other_links`, `notes` | material to read, never copied as fact |
+
+`intake_facts` in `taban_domain` does this mapping with no AI, so no fact
+passes through a model. It returns the site file's `Business`, the services
+(name, description, and a price, a placeholder or none), every placeholder with
+the intake field it stands for, and the unknown facts it left out.
+
+- **Refused** with `MissingFactsError`, listing every gap: an unknown name,
+  trade, kind or `serves`; an address that isn't known when customers come to
+  the business; no service areas when it goes to them. Every other gap maps, so
+  a draft maps too.
+- **Placeholders:** an unknown phone, lead email, hours, booking link, ordering
+  link or price. The note says what to ask the client for, such as "Ask the
+  client for the public phone number". `tagline` and `about` are always
+  placeholders: generation writes them.
+- **Left out:** an unknown social link, since the site file has no placeholder
+  for one, listed in `left_out`. A business that serves `on_site` never
+  carries an address into the site file, even a known one: the intake keeps it
+  for the team.
+- **Never set:** `maps_url` and `social.yelp`. No intake fact is a directions
+  link or a Yelp listing; an `other_links` entry labelled "Yelp" is material.
