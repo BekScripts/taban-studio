@@ -112,7 +112,21 @@ describe("the content editor's form", () => {
       '[value="remove:pages[1].sections[3].items[0]"]',
     );
     expect(remove?.textContent).toBe("Remove");
-    expect(remove?.getAttribute("aria-label")).toMatch(/^Remove FAQ item 1/);
+    expect(remove?.getAttribute("aria-label")).toMatch(/^Remove: FAQ item 1/);
+  });
+
+  it("names each button with its visible words first", () => {
+    const full = site("examples/full.json");
+    const document = new JSDOM(html(full, part(full, "page:contact"))).window
+      .document;
+
+    const buttons = [...document.querySelectorAll("button[aria-label]")];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button.getAttribute("aria-label")).toMatch(
+        new RegExp(`^${button.textContent ?? ""}\\b`),
+      );
+    }
   });
 
   it("is drawn the same after an add, with the new item's fields empty", async () => {

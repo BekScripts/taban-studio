@@ -424,15 +424,18 @@ function renderList(
     const actions: Action[] = [];
     if (!fixed) {
       if (index > 0)
-        actions.push({ intent: `up:${itemPath}`, label: `Move ${name} up` });
+        actions.push({ intent: `up:${itemPath}`, label: `Move up: ${name}` });
       if (index < items.length - 1) {
         actions.push({
           intent: `down:${itemPath}`,
-          label: `Move ${name} down`,
+          label: `Move down: ${name}`,
         });
       }
       if (items.length > node.minItems) {
-        actions.push({ intent: `remove:${itemPath}`, label: `Remove ${name}` });
+        actions.push({
+          intent: `remove:${itemPath}`,
+          label: `Remove: ${name}`,
+        });
       }
     }
     return [
@@ -567,4 +570,63 @@ export function pathsOf(control: Control): Set<string> {
   };
   visit(control);
   return paths;
+}
+
+/** A link in the error summary: the field, what it's called, what's wrong. */
+export interface ErrorLink {
+  readonly id: string;
+  readonly label: string;
+  readonly message: string;
+}
+
+/** Every error a form shows, in the order the form shows them. */
+export function errorLinks(control: Control): ErrorLink[] {
+  const links: ErrorLink[] = [];
+  const visit = (current: Control): void => {
+    const label =
+      current.kind === "group" || current.kind === "list"
+        ? current.legend
+        : current.label;
+    if (current.error !== undefined) {
+      links.push({ id: current.id, label, message: current.error });
+    }
+    if (current.kind === "group") current.children.forEach(visit);
+    if (current.kind === "fillable") {
+      if (current.waiting?.error !== undefined) {
+        links.push({
+          id: current.waiting.id,
+          label,
+          message: current.waiting.error,
+        });
+      }
+      visit(current.inner);
+    }
+    if (current.kind === "list") {
+      for (const entry of current.items) visit(entry.control);
+    }
+  };
+  visit(control);
+  return links;
+}
+
+/** A link in a part's jump list. */
+export interface JumpLink {
+  readonly id: string;
+  readonly label: string;
+}
+
+/**
+ * The jump list for a long part: each item of a list directly in it whose
+ * items are groups, as a page's sections or the photos and videos.
+ */
+export function jumpLinks(tree: GroupControl): JumpLink[] {
+  return tree.children.flatMap((child) =>
+    child.kind === "list"
+      ? child.items.flatMap((entry) =>
+          entry.control.kind === "group"
+            ? [{ id: entry.id, label: entry.control.legend }]
+            : [],
+        )
+      : [],
+  );
 }

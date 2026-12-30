@@ -81,6 +81,9 @@ describe("the preview's addresses", () => {
     expect(sitePreviewHref(SITE, "our work", 768)).toBe(
       `/sites/${SITE}?page=our+work&width=768`,
     );
+    expect(sitePreviewHref(SITE, "", 375, "page:")).toBe(
+      `/sites/${SITE}?part=page%3A&page=&width=375`,
+    );
     expect(previewFrameHref(SITE, VERSION, "", 375)).toBe(
       `/api/sites/${SITE}/frame/${VERSION}?page=&width=375`,
     );

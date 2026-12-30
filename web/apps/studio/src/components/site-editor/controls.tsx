@@ -325,7 +325,7 @@ export function Field({ control }: { readonly control: Control }): ReactNode {
       return <List control={control} />;
     case "readonly":
       return (
-        <div id={control.id} className={editor.saved}>
+        <div id={control.id} className={editor.kept}>
           <p className={styles.label}>{control.label}</p>
           <p className={editor.value}>{control.value}</p>
           <ErrorText id={control.id} error={control.error} />

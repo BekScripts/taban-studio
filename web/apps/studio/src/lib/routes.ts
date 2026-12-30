@@ -46,13 +46,21 @@ export function previewFrameHref(
   return `/api/sites/${encodeURIComponent(siteId)}/frame/${encodeURIComponent(versionId)}?${query.toString()}`;
 }
 
-/** The address of a site's page in the team app, showing one page at one width. */
+/**
+ * The address of a site's page in the team app, showing one page at one
+ * width, and with `part` the content editor open on that part.
+ */
 export function sitePreviewHref(
   siteId: string,
   page: string,
   width: number,
+  part?: string,
 ): string {
-  const query = new URLSearchParams({ page, width: String(width) });
+  const query = new URLSearchParams({
+    ...(part === undefined ? {} : { part }),
+    page,
+    width: String(width),
+  });
   return `/sites/${encodeURIComponent(siteId)}?${query.toString()}`;
 }
 
