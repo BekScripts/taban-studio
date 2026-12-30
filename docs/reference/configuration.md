@@ -82,9 +82,13 @@ containers are given is in `deploy/compose.yaml`.
 
 | Variable | Type | Example | Description |
 | --- | --- | --- | --- |
-| `STUDIO_ORIGIN` | bare URL | `https://<machine>.<tailnet>.ts.net` | Required. The team app's address as the browser sees it, with the port if Tailscale Serve uses another than 443. |
-| `STUDIO_PORT` | port | `3100` | Where the team app listens on `127.0.0.1`, for Tailscale Serve. |
+| `STUDIO_ORIGIN` | https origin | `https://taban.<tailnet>.ts.net` | Required. The team app's address as the browser sees it: `https://`, then `TAILSCALE_HOSTNAME` and the tailnet's name, with no port, path or slash. Anything else is refused. |
+| `TAILSCALE_HOSTNAME` | DNS label | `taban` (default) | The name the team app's own machine asks for on the tailnet. Lower-case letters, digits and hyphens. |
 | `HEALTHCHECK_URL` | https URL, or empty | empty | The healthchecks.io check that is told how each backup went. Empty: nobody is told. |
+
+`STUDIO_PORT` is retired: nothing publishes a port on the server any more
+([ADR 0024](../adr/0024-own-tailnet-machine.md)), and `stack.py` refuses a
+`server.env` that still sets it.
 
 `/etc/taban-studio/backup.env`, copied from `.env.backup.example`, holds the
 keys to the backups. Only the two restic containers get it. Each line is
@@ -99,6 +103,11 @@ keys to the backups. Only the two restic containers get it. Each line is
 
 `stack.py` keeps three records of its own beside them: `lock` (one changing
 command at a time), `last-backup.json` and `previous-version.json`.
+
+The team app's machine on the tailnet keeps its state, which holds its private
+key and its certificate, in `/var/lib/taban-studio/tailscale/`, readable only by
+the `tailscale` container's user. It is not backed up. A stack whose settings
+are elsewhere, such as `make stack-check`'s, keeps it in `state/` beside them.
 
 ## Behaviour
 

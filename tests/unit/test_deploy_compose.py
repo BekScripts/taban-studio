@@ -6,6 +6,7 @@ can't be broken without `make check` saying so.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any, Final
@@ -140,14 +141,13 @@ def test_the_database_keeps_the_log_a_backup_needs_and_logs_no_password() -> Non
 
 
 @pytest.mark.unit
-def test_only_the_team_app_publishes_a_port_and_only_on_loopback() -> None:
-    published = {name: service["ports"] for name, service in SERVICES.items() if "ports" in service}
-
-    assert published == {"studio": ["127.0.0.1:${STUDIO_PORT:-3100}:3000"]}
+def test_nothing_publishes_a_port_on_the_server() -> None:
+    assert [name for name, service in SERVICES.items() if "ports" in service] == []
+    assert stack.published_ports(COMPOSE) == []
 
 
 @pytest.mark.unit
-def test_every_network_is_internal_but_the_ports_and_the_backups() -> None:
+def test_every_network_is_internal_but_the_ways_out_to_the_tailnet_and_the_backups() -> None:
     open_networks = {
         name
         for name, network in COMPOSE["networks"].items()
@@ -156,7 +156,13 @@ def test_every_network_is_internal_but_the_ports_and_the_backups() -> None:
 
     assert open_networks == {"edge", "backup"}
     assert {name for name in SERVICES if "backup" in networks(name)} == set(RESTIC)
-    assert {name for name in SERVICES if "edge" in networks(name)} == {"studio"}
+    assert {name for name in SERVICES if "edge" in networks(name)} == {"tailscale"}
+
+
+@pytest.mark.unit
+def test_only_the_tailnet_machine_reaches_the_team_app_from_outside_the_stack() -> None:
+    assert {name for name in SERVICES if "front" in networks(name)} == {"tailscale", "studio"}
+    assert SERVICES["studio"]["networks"]["front"] == {"aliases": ["studio.taban.internal"]}
 
 
 @pytest.mark.unit
@@ -166,7 +172,8 @@ def test_each_service_reaches_only_what_it_talks_to() -> None:
         "auth": {"db-auth", "auth-admin"},
         "auth-gateway": {"auth-admin", "app"},
         "api": {"db-api", "app"},
-        "studio": {"app", "edge"},
+        "studio": {"app", "front"},
+        "tailscale": {"front", "edge"},
         "migrate": {"db-api"},
         "admin": {"db-api", "auth-admin"},
         "fingerprint": {"app"},
@@ -214,7 +221,7 @@ def test_each_container_gets_only_its_own_secrets_and_stack_py_makes_them_all() 
         if name not in RESTIC
     }
 
-    assert set(files.values()) == set(stack.SECRET_FILES) == set(used)
+    assert set(files.values()) == {*stack.SECRET_FILES, stack.TAILNET_KEY} == set(used)
     assert {path: tuple(path.split("/")) for path in used} == used
 
 
@@ -245,7 +252,12 @@ def test_stack_py_gives_each_secret_to_the_uid_its_container_runs_as() -> None:
 
 @pytest.mark.unit
 def test_no_setting_that_looks_secret_is_in_the_environment() -> None:
-    allowed = {"POSTGRES_PASSWORD_FILE", "GOTRUE_PASSWORD_MIN_LENGTH", "SUPABASE_PUBLISHABLE_KEY"}
+    allowed = {
+        "POSTGRES_PASSWORD_FILE",
+        "GOTRUE_PASSWORD_MIN_LENGTH",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "TS_AUTHKEY",  # a path to the secret, which the next test holds it to
+    }
     found = {
         key
         for service in SERVICES.values()
@@ -254,6 +266,56 @@ def test_no_setting_that_looks_secret_is_in_the_environment() -> None:
     }
 
     assert found == allowed
+
+
+@pytest.mark.unit
+def test_the_tailnet_machine_reads_its_auth_key_from_its_own_secret_file() -> None:
+    service = SERVICES["tailscale"]
+
+    assert service["secrets"] == [{"source": "tailscale_tailnet_key", "target": "tailnet_key"}]
+    assert service["environment"]["TS_AUTHKEY"] == "file:/run/secrets/tailnet_key"
+    assert service["environment"]["TS_AUTH_ONCE"] == "true"
+
+
+@pytest.mark.unit
+def test_the_tailnet_machine_needs_no_device_and_gives_no_way_into_the_tailnet() -> None:
+    environment = SERVICES["tailscale"]["environment"]
+    # Each of these would route, proxy or forward for something else.
+    widening = {
+        "TS_EXTRA_ARGS",
+        "TS_TAILSCALED_EXTRA_ARGS",
+        "TS_ROUTES",
+        "TS_DEST_IP",
+        "TS_SOCKS5_SERVER",
+        "TS_OUTBOUND_HTTP_PROXY_LISTEN",
+        "TS_TAILNET_TARGET_IP",
+        "TS_TAILNET_TARGET_FQDN",
+    }
+
+    assert environment["TS_USERSPACE"] == "true"
+    assert environment["TS_ACCEPT_DNS"] == "false"
+    assert widening & environment.keys() == set()
+    assert "devices" not in SERVICES["tailscale"]
+
+
+@pytest.mark.unit
+def test_the_tailnet_machine_keeps_its_state_in_its_own_folder_and_serves_the_file_here() -> None:
+    service = SERVICES["tailscale"]
+
+    assert service["environment"]["TS_STATE_DIR"] == "/var/lib/tailscale"
+    state = "${TABAN_STATE:-/var/lib/taban-studio}/tailscale:/var/lib/tailscale"
+
+    assert state in service["volumes"]
+    assert service["environment"]["TS_SERVE_CONFIG"] == "/etc/taban/serve.json"
+    assert "./tailscale/serve.json:/etc/taban/serve.json:ro" in service["volumes"]
+    assert service["environment"]["TS_HOSTNAME"] == "${TAILSCALE_HOSTNAME:-taban}"
+
+
+@pytest.mark.unit
+def test_the_serve_config_here_passes_everything_to_the_team_app_on_443_with_funnel_off() -> None:
+    config = json.loads((DEPLOY / "tailscale" / "serve.json").read_text())
+
+    assert stack.serve_problems(config, "${TS_CERT_DOMAIN}") == []
 
 
 @pytest.mark.unit
@@ -299,11 +361,12 @@ def test_each_timer_runs_a_command_of_the_installed_checkout() -> None:
 
 @pytest.mark.unit
 def test_nothing_made_for_tests_is_deployed() -> None:
-    texts = [path.read_text() for path in DEPLOY.rglob("*") if path.suffix in {".yaml", ".sh"}]
+    deployed = {".yaml", ".sh", ".json"}
+    texts = [path.read_text() for path in DEPLOY.rglob("*") if path.suffix in deployed]
     texts += [path.read_text() for path in DEPLOY.glob("*.Dockerfile")]
 
     for text in texts:
-        assert not re.search(r"fake_supabase|serve_test_api|studio-local|next dev", text)
+        assert not re.search(r"fake_supabase|serve_test_api|studio-local|next dev|front-door", text)
 
 
 @pytest.mark.unit

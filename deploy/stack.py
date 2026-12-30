@@ -6,15 +6,17 @@ the Mac, with another project name and throwaway secrets. It uses only Python's
 standard library, so the server needs no packages.
 
 - `secrets` creates every missing secret, each in a file only one container can
-  read, and never prints one. Safe to run again.
+  read, and never prints one. Safe to run again. It asks for the Tailscale
+  auth key if there isn't one: that is the one secret it can't make.
+- `tailnet-key` asks for a new Tailscale auth key, to join the tailnet again.
 - `migrate` starts the database and runs every migration not yet applied, as
   the owner role.
 - `up` builds the images from this checkout and starts everything, waiting
-  until every service is healthy.
+  until every service is healthy. It refuses a stack that would publish a port.
 - `user-add` creates an account and puts it on the team; `user-password` gives
   one a new password.
-- `status` shows each service and the last backup's age, and fails unless all
-  is well.
+- `status` shows each service, the team app's machine on the tailnet and what
+  it serves, and the last backup's age, and fails unless all is well.
 - `down` stops everything. The data stays.
 - `backup-init`, `backup`, `backup-check`, `backups`, `restore` and
   `restore-test` are in `backups.py`; `update`, `rollback` and `timers` in
@@ -53,8 +55,9 @@ if TYPE_CHECKING:
 ROOT: Final = Path(__file__).resolve().parents[1]
 DEPLOY: Final = ROOT / "deploy"
 DEFAULT_CONFIG: Final = Path("/etc/taban-studio")
+DEFAULT_STATE: Final = Path("/var/lib/taban-studio")
 PROJECT: Final = "taban-studio"
-SERVICES: Final = ("db", "auth", "auth-gateway", "api", "studio")
+SERVICES: Final = ("db", "auth", "auth-gateway", "api", "studio", "tailscale")
 HEALTHY_WITHIN_SECONDS: Final = 240
 
 MOUNTED: Final = (
@@ -65,6 +68,7 @@ MOUNTED: Final = (
     "db/passwords.sql",
     "db/backup.sh",
     "restic/run.sh",
+    "tailscale/serve.json",
 )
 """Files the containers read from this checkout. Compose doesn't notice when
 one changes, so their hash is a label: a change recreates the containers."""
@@ -75,6 +79,7 @@ CONSUMERS: Final[Mapping[str, int]] = {
     "api": 10001,
     "migrate": 10001,
     "admin": 10001,
+    "tailscale": 10005,
 }
 """Each container that reads secrets, and the uid it runs as in compose.yaml."""
 
@@ -94,6 +99,16 @@ JWT_KEYS: Final = "auth/jwt_keys"
 ADMIN_KEY: Final = "admin/gotrue_admin_key"
 
 SECRET_FILES: Final = (*(path for paths in PASSWORDS for path in paths), JWT_KEYS, ADMIN_KEY)
+"""The secrets this file makes."""
+
+TAILNET_KEY: Final = "tailscale/tailnet_key"
+"""The Tailscale auth key, made in the admin console and pasted in. It is used
+once, to join the tailnet; after that the machine's own key is in its state."""
+
+AUTH_KEY: Final = re.compile(r"tskey-auth-[A-Za-z0-9]+-[A-Za-z0-9]+")
+TAILSCALE_SOCKET: Final = "--socket=/tmp/tailscaled.sock"
+STUDIO_UPSTREAM: Final = "http://studio.taban.internal:3000"
+"""Where Tailscale Serve sends every request: the team app, and nothing else."""
 
 
 def new_password() -> str:
@@ -237,11 +252,72 @@ def read_settings(path: Path) -> dict[str, str]:
         The settings.
     """
     settings = read_env(path, ".env.server.example")
-    if not settings.get("STUDIO_ORIGIN"):
+    origin = settings.get("STUDIO_ORIGIN", "")
+    if not origin:
         raise StackError(f"set STUDIO_ORIGIN in {path}")
-    if "machine-name.tailnet-name" in settings["STUDIO_ORIGIN"]:
+    if "tailnet-name" in origin:
         raise StackError(f"STUDIO_ORIGIN in {path} is still the example")
+    if "STUDIO_PORT" in settings:
+        raise StackError(f"STUDIO_PORT in {path} is no longer used: remove it")
+    hostname = settings.setdefault("TAILSCALE_HOSTNAME", "taban")
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", hostname):
+        raise StackError(f"TAILSCALE_HOSTNAME in {path} must be one lower-case name, like taban")
+    # Serve answers on 443 only, for the machine's own name.
+    if not re.fullmatch(rf"https://{re.escape(hostname)}(?:\.[a-z0-9-]+)+", origin):
+        raise StackError(
+            f"STUDIO_ORIGIN in {path} must be https://{hostname}.<tailnet>.ts.net, with no port, "
+            "path or slash: the team app's own machine on the tailnet"
+        )
     return settings
+
+
+def origin_host(settings: Mapping[str, str]) -> str:
+    """The team app's host name, from `STUDIO_ORIGIN`: what its machine is called."""
+    return settings["STUDIO_ORIGIN"].removeprefix("https://")
+
+
+def serve_problems(config: Mapping[str, object], host: str) -> list[str]:
+    """Say what is wrong with a Tailscale Serve config, if anything.
+
+    It must answer HTTPS on 443 for the team app's host only, pass every path
+    to the team app, and keep Funnel, the way in from the internet, off.
+
+    Args:
+        config: The config, as `tailscale serve status --json` prints it.
+        host: The host name it must serve.
+
+    Returns:
+        One line for each thing that is wrong; none if it is right.
+    """
+    problems = []
+    if config.get("TCP") != {"443": {"HTTPS": True}}:
+        problems.append(f"it should listen on 443 for HTTPS only, not {config.get('TCP')}")
+    web = {f"{host}:443": {"Handlers": {"/": {"Proxy": STUDIO_UPSTREAM}}}}
+    if config.get("Web") != web:
+        problems.append(f"it should pass / to {STUDIO_UPSTREAM} only, for {host}:443")
+    funnel = config.get("AllowFunnel") or {}
+    if not isinstance(funnel, dict) or any(funnel.values()):
+        problems.append("Funnel is on: the team app is on the internet")
+    others = set(config) - {"TCP", "Web", "AllowFunnel"}
+    if others:
+        problems.append(f"it does more than serve the team app: {', '.join(sorted(others))}")
+    return problems
+
+
+def published_ports(config: Mapping[str, object]) -> list[str]:
+    """Name each service a Compose config publishes a port for.
+
+    Args:
+        config: The project's config, as `docker compose config --format json`
+            prints it.
+
+    Returns:
+        The services, sorted.
+    """
+    services = config.get("services")
+    if not isinstance(services, dict):
+        raise StackError("docker compose config listed no services")
+    return sorted(name for name, service in services.items() if service.get("ports"))
 
 
 def version() -> str:
@@ -295,6 +371,15 @@ class Stack:
         return SecretsFolder(self.config / "secrets", chown=os.geteuid() == 0)
 
     @property
+    def state(self) -> Path:
+        """What a container keeps on the host: the tailnet machine's state.
+
+        The server's is under /var/lib; any other stack keeps it with its
+        settings, so it goes when they do.
+        """
+        return DEFAULT_STATE if self.config == DEFAULT_CONFIG else self.config / "state"
+
+    @property
     def api_image(self) -> str:
         """The API's image, built from this checkout."""
         return f"taban-studio-api:{self.tag}"
@@ -311,6 +396,7 @@ class Stack:
             **read_settings(self.config / "server.env"),
             "TABAN_CONFIG": str(self.config),
             "TABAN_SECRETS": str(self.config / "secrets"),
+            "TABAN_STATE": str(self.state),
             "TABAN_VERSION": self.tag,
             "TABAN_CONFIG_HASH": config_hash(),
         }
@@ -407,8 +493,14 @@ class Stack:
         listed = capture(["docker", "volume", "ls", "--quiet", "--filter", f"name={name}"])
         return name in listed.splitlines()
 
-    def create_secrets(self) -> None:
-        """Create every missing secret, printing only file names."""
+    def create_secrets(self, *, ask_tailnet_key: bool = True) -> None:
+        """Create every missing secret, printing only file names.
+
+        Args:
+            ask_tailnet_key: Ask for the Tailscale auth key if there is none and
+                someone is at the terminal. A stack that never joins the
+                tailnet, such as a restored copy, doesn't need one.
+        """
         folder = self.secrets
         if folder.missing():
             self.compose("build", "--quiet", "api")
@@ -418,6 +510,27 @@ class Stack:
         for name in created:
             print(f"created {folder.root / name}")
         print(f"{len(created)} created, {len(SECRET_FILES) - len(created)} already there.")
+        if ask_tailnet_key and folder.read(TAILNET_KEY) is None:
+            if sys.stdin.isatty():
+                self.set_tailnet_key()
+            else:
+                print("No Tailscale auth key yet: run `sudo make server-tailnet-key`.")
+
+    def set_tailnet_key(self, key: str | None = None) -> None:
+        """Save a Tailscale auth key, replacing the one there was.
+
+        Args:
+            key: The key, for `make stack-check`. None asks for it.
+        """
+        if key is None:
+            print("A Tailscale auth key: one-off, tagged tag:taban (see the checklist).")
+            key = getpass.getpass("Auth key (it won't show): ")
+        key = key.strip()
+        # Never the key itself in the message: it may be a real one, mistyped.
+        if not AUTH_KEY.fullmatch(key):
+            raise StackError("that is not a Tailscale auth key: it starts with tskey-auth-")
+        self.secrets.write(TAILNET_KEY, key)
+        print(f"saved {self.secrets.root / TAILNET_KEY}")
 
     def require_secrets(self) -> None:
         """Stop before Docker does: for a missing file, it would make an empty folder."""
@@ -425,8 +538,37 @@ class Stack:
         if missing:
             raise StackError(f"run `sudo make server-secrets` first; missing: {', '.join(missing)}")
 
+    def require_tailnet_key(self) -> None:
+        """Stop before anything starts that needs the Tailscale auth key."""
+        if self.secrets.read(TAILNET_KEY) is None:
+            raise StackError("there is no Tailscale auth key: run `sudo make server-tailnet-key`")
+
+    def require_nothing_published(self) -> None:
+        """Refuse a stack that publishes a port on the server: nothing may (ADR 0024)."""
+        listed = self.compose("--profile", "*", "config", "--format", "json", capture=True)
+        found = published_ports(json.loads(listed.stdout))
+        if found:
+            raise StackError(
+                f"{', '.join(found)} would publish a port on this server, and nothing may: "
+                "the team app is reached through Tailscale only"
+            )
+
+    def prepare_state(self) -> None:
+        """Make the tailnet machine's folder, for its container's user only.
+
+        Docker would make a missing one for root, and the container couldn't
+        write to it.
+        """
+        folder = self.state / "tailscale"
+        for path in (self.state, folder):
+            path.mkdir(mode=0o700, exist_ok=True)
+            path.chmod(0o700)
+        if os.geteuid() == 0:
+            os.chown(folder, CONSUMERS["tailscale"], CONSUMERS["tailscale"])
+
     def wait_for(self, *services: str) -> None:
         """Start services, or everything, and wait until they are healthy."""
+        self.prepare_state()
         self.compose(
             *("up", "--detach", "--no-build", "--wait"),
             *("--wait-timeout", str(HEALTHY_WITHIN_SECONDS), *services),
@@ -442,6 +584,7 @@ class Stack:
     def up(self) -> None:
         """Build and start everything, and wait until it is healthy."""
         self.require_secrets()
+        self.require_tailnet_key()
         self.build()
         self.wait_for()
 
@@ -474,11 +617,46 @@ class Stack:
             stdin=None if password is None else password + "\n",
         )
 
-    def status(self) -> bool:
-        """Print each service's state, and the last backup's age.
+    def tailnet(self) -> tuple[bool, str]:
+        """Check the team app's machine on the tailnet: its name, and what it serves.
 
         Returns:
-            Whether every service is healthy and the last backup is recent.
+            Whether all is well, and a line that says so or says what isn't.
+        """
+        host = origin_host(read_settings(self.config / "server.env"))
+
+        def ask(*command: str) -> dict[str, object]:
+            asked = ("exec", "--no-TTY", "tailscale", "tailscale", TAILSCALE_SOCKET, *command)
+            found: dict[str, object] = json.loads(
+                self.compose(*asked, "--json", capture=True, stdin="").stdout
+            )
+            return found
+
+        try:
+            node, served = ask("status"), ask("serve", "status")
+        except (subprocess.CalledProcessError, ValueError):
+            return False, "not answering: is the tailscale service running?"
+        me = node.get("Self")
+        name = str(me.get("DNSName", "")).rstrip(".") if isinstance(me, dict) else ""
+        if node.get("BackendState") != "Running":
+            return False, f"not signed in ({node.get('BackendState')})"
+        if name != host:
+            return False, (
+                f"this machine is {name}, but STUDIO_ORIGIN says {host}. Under Machines in "
+                "the admin console, remove any old machine with that name, then give this one "
+                "its name"
+            )
+        problems = serve_problems(served, host)
+        if problems:
+            return False, f"Tailscale Serve is wrong: {'; '.join(problems)}"
+        return True, f"{name}, serving the team app on 443, Funnel off"
+
+    def status(self) -> bool:
+        """Print each service's state, the tailnet machine, and the last backup's age.
+
+        Returns:
+            Whether every service is healthy, the machine serves the team app
+            under its own name, and the last backup is recent.
         """
         listed = self.compose("ps", "--all", "--format", "json", capture=True).stdout
         found = {row["Service"]: row for row in map(json.loads, listed.splitlines())}
@@ -488,9 +666,11 @@ class Stack:
             state, health = row.get("State", "missing"), row.get("Health") or "-"
             healthy = healthy and (state, health) == ("running", "healthy")
             print(f"{service:<13} {state:<10} {health:<10} {row.get('Status', '')}".rstrip())
+        joined, line = self.tailnet()
+        print(f"tailnet       {line}")
         backed_up, line = Backups(self).state()
         print(f"last backup   {line}")
-        return healthy and backed_up
+        return healthy and joined and backed_up
 
     def down(self) -> None:
         """Stop and remove the containers and networks. The volumes stay."""
@@ -515,6 +695,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--locked", action="store_true", help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("secrets", help="create every missing secret")
+    commands.add_parser("tailnet-key", help="save a new Tailscale auth key")
     commands.add_parser("migrate", help="start the database and run the missing migrations")
     commands.add_parser("up", help="build and start everything")
     adding = commands.add_parser("user-add", help="create an account and put it on the team")
@@ -581,6 +762,7 @@ def _run(stack: Stack, arguments: argparse.Namespace) -> int:
     backups, releases = Backups(stack), Releases(stack, ROOT)
     commands: dict[str, Callable[[], object]] = {
         "secrets": stack.create_secrets,
+        "tailnet-key": stack.set_tailnet_key,
         "migrate": stack.migrate,
         "up": stack.up,
         "user-add": lambda: stack.add_user(arguments.email, arguments.role),
@@ -601,12 +783,19 @@ def _run(stack: Stack, arguments: argparse.Namespace) -> int:
     }
     if arguments.command == "status":
         return 0 if stack.status() else 1
+    if arguments.command in STARTS_EVERYTHING:
+        stack.require_nothing_published()
     commands[arguments.command]()
     return 0
 
 
 UNLOCKED: Final = frozenset({"status", "user-add", "user-password", "backups"})
 """Commands that change nothing another one depends on."""
+
+STARTS_EVERYTHING: Final = frozenset({"up", "update", "apply", "restore"})
+"""Commands that start the whole stack, so refuse one that publishes a port.
+`rollback` hands over to `up`, and `update` to `apply`, in the version they
+switch to, so each version checks its own Compose file."""
 
 
 def main(argv: list[str] | None = None) -> int:
