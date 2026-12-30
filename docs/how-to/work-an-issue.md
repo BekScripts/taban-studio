@@ -109,9 +109,9 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
 
 1. Push the branch, then open the pull request. The push runs `make check`, so
    it waits its turn too. Git shows the waiting line only in a terminal; an
-   agent sees nothing until the push ends. The description follows the
-   template, has `Closes #42` on a line of its own, and ends with the
-   end-of-session report from `AGENTS.md`.
+   agent sees nothing until the push ends. The description is a filled-in copy
+   of `.github/PULL_REQUEST_TEMPLATE.md`, kept outside the repository: it starts
+   with `Closes #42` and ends with the report.
 
    ```bash
    git push -u origin HEAD
@@ -119,7 +119,7 @@ If the issue is labelled `needs-plan`, or its text asks for a plan:
    ```
 
 2. Sign off the final commit, then put its full hash and the `make check`
-   summary in the report:
+   summary under the report's **Done** heading:
 
    ```bash
    make signoff

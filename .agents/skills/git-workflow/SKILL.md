@@ -98,24 +98,10 @@ or a file you did not intend to touch.
 
 ## Pull requests
 
-The description explains the change to someone with no context:
-
-```markdown
-## What
-One paragraph on what changed.
-
-## Why
-The problem this solves. For an issue, `Closes #<n>` on a line of its own.
-
-## How
-Notable implementation decisions, and anything rejected along the way.
-
-## Testing
-What you ran, and what a reviewer should check by hand.
-
-## Report
-The end-of-session report, in the format at the end of `AGENTS.md`.
-```
+The description explains the change to someone with no context. Fill in every
+heading of `.github/PULL_REQUEST_TEMPLATE.md`: it starts with `Closes #<n>` and
+ends with the end-of-session report. `gh pr create --body-file` does not add the
+template for you, so start the file from a copy of it.
 
 - Small PRs get real reviews; 2,000-line PRs get rubber-stamped.
 - Self-review the diff before requesting review.
