@@ -35,6 +35,8 @@ const html = await renderPage(site, "", {
 | `src/icons/generated.ts` | GENERATED: the icons' drawing data |
 | `src/catalog.tsx` | `renderCatalog`: the section catalog's pages (`make catalog`) |
 | `scripts/sections-preview.ts` | `make sections-preview` |
+| `src/links.ts` | links to the site's pages and within a page, which the team app's preview frame changes |
+| `src/stand-in-media.ts` | `standInMedia`: labelled stand-ins for media with no file yet, for the team app's preview |
 
 ## Add a section type or a layout
 
@@ -53,6 +55,26 @@ const html = await renderPage(site, "", {
    schema too.
 3. **Test it** (below), and look at it in the preview at both widths and in
    every theme.
+
+## The team app's preview
+
+The team app renders pages into a sandboxed frame (ADR 0028), passing
+`frame` in the render context. A page in the frame opens every link that
+names no target in a new window, which the sandbox refuses, so:
+
+- **A link to one of the site's pages goes through `usePageLink(slug)`**,
+  and the quote button through `useQuoteLink()`. Never write `pageHref` into
+  an `href` in a component.
+- **A link within the page passes `useInPageTarget()`** as its `target`.
+- Any other link needs nothing: in the frame it does nothing, by design.
+- Without `frame` nothing changes; `frame.test.ts` checks every link of every
+  fixture and sample page both ways.
+
+`standInMedia(site)` gives a `resolveMedia` and `resolveVideo` pair for media
+with no file yet: a hatched `data:` SVG at the stored size, never anything
+from the site file in it. `fontFilePath` resolves at run time, so a bundler
+leaves it alone; `faceCss` also takes a whole woff2 file as a base64 `data:`
+URL, and the document writes no preload for one.
 
 ## The rules every section keeps
 
