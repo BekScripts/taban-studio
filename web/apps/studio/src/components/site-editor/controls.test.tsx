@@ -79,6 +79,8 @@ describe("the content editor's form", () => {
         ),
       ).toEqual([]);
     },
+    // axe over a long page takes seconds while the whole suite runs at once.
+    30_000,
   );
 
   it("ties each error to its field", () => {
@@ -141,5 +143,5 @@ describe("the content editor's form", () => {
     if (added.kind !== "changed") throw new Error(added.kind);
 
     expect(await violations(html(full, which, added.draft))).toEqual([]);
-  });
+  }, 30_000);
 });
