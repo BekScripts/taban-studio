@@ -197,7 +197,7 @@ The web side calls the API only through `createApiClient` from
 
 `web/mockups/` is for design mockups and throwaway prototypes. It is not a
 workspace member and is excluded from ESLint, Prettier, the type check, Vitest
-and the path filter of the manual CI workflow, so rough work is fine there.
+and what the hosted CI workflow runs for, so rough work is fine there.
 
 **Belongs:** static HTML, screenshots, exported design files, layout
 experiments that inform a section or theme before it is built.

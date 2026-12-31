@@ -1,7 +1,9 @@
 # 0009. Local git hooks as the gate, hosted CI on demand
 
 - Status: Accepted; what `make check` covers, Python 3.12, and when a hosted run
-  is worth it, superseded by [ADR 0031](0031-the-local-gate-covers-hosted-ci.md)
+  is worth it, superseded by [ADR 0031](0031-the-local-gate-covers-hosted-ci.md);
+  while the repository is public, hosted CI only on demand, superseded by
+  [ADR 0032](0032-hosted-ci-beside-the-local-gate.md)
 - Date: 2026-12-06
 
 ## Context

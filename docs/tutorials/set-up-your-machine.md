@@ -188,9 +188,9 @@ Now that the repository runs, this is how a change gets into it.
    skip a hook with `--no-verify`.
 5. **Open a pull request** that says `Closes #42`, and fill in the template.
    Never commit to `main`.
-   GitHub Actions does not run on its own; the
+   GitHub Actions runs the same checks on it, for comparison only; the
    [`ci-cd` skill](https://github.com/BekScripts/taban-studio/blob/main/.agents/skills/ci-cd/SKILL.md)
-   says when to start it by hand.
+   says what to do if the two differ.
 6. **Sign off the final commit.** When everything is committed and pushed, run:
 
    ```bash

@@ -1,17 +1,26 @@
 name: CI
 
-# Manual only (ADR 0009). The git hooks and `make signoff` are the gate; run
-# this by hand for a dependency or toolchain change, or anything that might
-# behave differently on Linux:
-#   gh workflow run ci.yml --ref <branch>
+# Runs beside the local gate while the repository is public, and blocks nothing
+# (ADR 0032). The git hooks and `make signoff` are still the gate (ADR 0009).
+#
+# It starts by itself on the owner's own pull requests and on main. Every job
+# repeats the same guard, so nothing runs for a fork or for anyone else, and a
+# field missing from the event means no run. Never add `pull_request_target`.
+#
+# Before the repository goes private again, `on:` goes back to
+# `workflow_dispatch` alone: ADR 0032 lists the steps.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
-# Narrowest permissions that work. Widen per-job only if a job needs it.
+# Narrowest permissions that work, for every job. No job may widen them.
 permissions:
   contents: read
 
-# A newer run on the same ref cancels the older one.
+# A newer run on the same ref cancels the older one. Never group by
+# `github.head_ref`: a fork's branch named `main` would cancel our own runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -20,71 +29,80 @@ env:
   UV_FROZEN: "1"
 
 jobs:
-  # Skip the expensive jobs for docs-only changes. A Python change runs
-  # every job, a web change runs every job but `quality`, and a change to the
-  # shared plumbing (Makefile, this workflow) runs them all.
-  #
-  # Splitting further — one matrix entry per package — is worth doing once the
-  # workspace has several packages and the suite gets slow. If you do, the
-  # filters must encode TRANSITIVE dependencies: a change to a package has to
-  # retest everything that imports it, or CI reports green on a break. Add the
-  # dependency to the filter in the same commit that adds it to pyproject.toml.
+  # Says whether a pull request needs every job. It does, unless each file it
+  # changes is on the short list below that no job but `quality` reads. An
+  # unknown file, or a missing answer, means every job. main and a run started by
+  # hand skip nothing: a run cancelled on main would leave its files untested.
   changes:
+    if: >-
+      github.repository == 'BekScripts/taban-studio' && (
+        (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.user.login == github.repository_owner))
     runs-on: ubuntu-latest
-    # On pull requests paths-filter lists the changed files through the GitHub
-    # API, which needs pull-requests: read. On pushes it diffs with git instead,
-    # so a missing grant only shows up on the first PR.
-    permissions:
-      contents: read
-      pull-requests: read
+    timeout-minutes: 5
     outputs:
-      code: ${{ steps.filter.outputs.code }}
-      shared: ${{ steps.filter.outputs.shared }}
-      contracts: ${{ steps.filter.outputs.contracts }}
-      web: ${{ steps.web-filter.outputs.web }}
+      full: >-
+        ${{ github.event_name != 'pull_request' ||
+        steps.other.outputs.other != 'false' || steps.pages.outputs.pages != 'false' }}
     steps:
-      - uses: actions/checkout@v5
+      # GitHub's own merge of the pull request, so that the difference from its
+      # base is the pull request's files.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # With no token, the action compares with git, and needs no permission to
+      # read pull requests. `every`: a file counts only if it matches all the
+      # patterns, so it is on none of the excluded paths.
       - uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
-        id: filter
+        id: other
+        if: github.event_name == 'pull_request'
         with:
-          filters: |
-            code:
-              - 'src/**'
-              - 'packages/**'
-              - 'tests/**'
-              - 'scripts/**'
-              - 'deploy/**'
-              - 'pyproject.toml'
-              - 'uv.lock'
-              - '.python-version'
-              - '.pre-commit-config.yaml'
-            shared:
-              - 'Makefile'
-              - '.github/workflows/ci.yml'
-            # The shared site file samples and generated files: both sides
-            # test against them, and the contracts job checks they are fresh.
-            contracts:
-              - 'contracts/**'
-              - 'docs/reference/site-file.md'
-              - 'docs/reference/themes.md'
-      # A separate step because excluding web/mockups/ needs every pattern to
-      # match, and that quantifier would break the any-of filters above.
-      - uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
-        id: web-filter
-        with:
+          token: ""
           predicate-quantifier: every
           filters: |
-            web:
-              - 'web/**'
+            other:
+              - '**'
+              - '!docs/**'
+              - '!*.md'
+              - '!.agents/**'
+              - '!.claude/**'
+              - '!.codex/**'
               - '!web/mockups/**'
 
+      # The pages under docs/ that a test reads, or that `make contracts` writes.
+      - uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
+        id: pages
+        if: github.event_name == 'pull_request'
+        with:
+          token: ""
+          filters: |
+            pages:
+              - 'docs/reference/site-file.md'
+              - 'docs/reference/themes.md'
+              - 'docs/reference/site-system-roadmap.md'
+
+  # Always runs, so a change to the docs alone still gets the strict docs build.
+  #
+  # This job and the three below check out the pull request's own last commit, not
+  # GitHub's merge of it: that is the commit `make signoff` checks.
   quality:
     name: lint + types
     needs: changes
-    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
+    if: >-
+      github.repository == 'BekScripts/taban-studio' && (
+        (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.user.login == github.repository_owner))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
@@ -105,27 +123,37 @@ jobs:
       - name: import-linter
         run: make imports
 
+      - name: docs, strict
+        run: make docs-build
+
   test:
     name: test (py${{ matrix.python-version }})
     needs: changes
-    # web: some of these tests run the site builder, so a web change can break them.
     if: >-
-      needs.changes.outputs.code == 'true' || needs.changes.outputs.web == 'true' ||
-      needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
+      github.repository == 'BekScripts/taban-studio' && (
+        (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.user.login == github.repository_owner)) &&
+      needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.13"]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # Some tests run the real site builder. The same three steps as the web job's.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.node-version
           cache: pnpm
@@ -162,7 +190,7 @@ jobs:
 
       - name: Upload coverage
         if: matrix.python-version == '3.13'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage
           path: coverage.xml
@@ -171,20 +199,27 @@ jobs:
   web:
     name: web
     needs: changes
-    # code: the web end-to-end tests start the API, so a Python change can break them.
     if: >-
-      needs.changes.outputs.code == 'true' || needs.changes.outputs.web == 'true' ||
-      needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
+      github.repository == 'BekScripts/taban-studio' && (
+        (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.user.login == github.repository_owner)) &&
+      needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # Reads the pnpm version from packageManager in web/package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.node-version
           cache: pnpm
@@ -225,28 +260,40 @@ jobs:
     name: contracts
     needs: changes
     if: >-
-      needs.changes.outputs.code == 'true' || needs.changes.outputs.web == 'true' ||
-      needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
+      github.repository == 'BekScripts/taban-studio' && (
+        (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.user.login == github.repository_owner)) &&
+      needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
 
-      - run: uv sync --all-packages --all-groups
-
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
+
+      # Before either install, as in `make check`.
+      - name: lockfiles are fresh
+        run: make check-locks PNPM=pnpm
+
+      - run: uv sync --all-packages --all-groups
 
       - run: pnpm install --frozen-lockfile
         working-directory: web
@@ -254,19 +301,32 @@ jobs:
       - name: generated files are fresh
         run: make check-contracts PNPM=pnpm
 
-  # Single required status check — branch protection points at this one job, so
-  # adding a matrix entry never means reconfiguring protection rules.
+  # The one result to read. It passes only if `changes` and `quality` passed, and
+  # the other three either all passed, or were all skipped because `changes` said
+  # they could be. A job added above goes in `needs` and in the condition.
   #
-  # `changes` must be in `needs`. When it fails, quality and test are skipped,
-  # not failed, so a gate that only watched those two would pass with nothing
-  # run. Every job added above goes in this list too.
+  # GitHub counts a skipped check as passed, so this job, skipped for a fork,
+  # looks green there. Don't make it a required check without settling that
+  # (ADR 0032).
   ci:
     name: CI
-    if: always()
     needs: [changes, quality, test, web, contracts]
+    if: >-
+      always() && github.repository == 'BekScripts/taban-studio' && (
+        (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.event.pull_request.user.login == github.repository_owner))
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Fail if any job failed
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - name: Fail unless every needed job passed
+        if: >-
+          !(needs.changes.result == 'success' && needs.quality.result == 'success' && (
+            (needs.changes.outputs.full == 'true' && needs.test.result == 'success' &&
+             needs.web.result == 'success' && needs.contracts.result == 'success') ||
+            (needs.changes.outputs.full == 'false' && needs.test.result == 'skipped' &&
+             needs.web.result == 'skipped' && needs.contracts.result == 'skipped')))
         run: exit 1
       - run: echo "All checks passed."
