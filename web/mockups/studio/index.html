@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Studio mockups · Taban Studio</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+  </head>
+  <body>
+    <main id="main" class="page">
+      <h1>Studio mockups</h1>
+      <p class="muted" style="margin-top: var(--space-2); max-width: var(--measure)">
+        Low-fidelity layouts for the studio redesign (#82). Static HTML, no
+        JavaScript, fictional data from <code>fixtures/sites/</code>. Each
+        file reflows from 320px to 1280px. The reasoning is in
+        <code>docs/explanation/studio-design.md</code>.
+      </p>
+
+      <section class="block" style="margin-top: var(--space-6)" aria-labelledby="files-title">
+        <h2 id="files-title">The mockups</h2>
+        <ul class="site-rows">
+          <li><a href="shell.html">The app shell</a><span class="muted small">the top bar, and the home page inside it</span></li>
+          <li><a href="clients.html">The clients list</a><span class="muted small">three clients</span></li>
+          <li><a href="clients-empty.html">The clients list, empty</a><span class="muted small">no clients yet</span></li>
+          <li><a href="clients-error.html">The clients list, failed</a><span class="muted small">the API isn't reachable</span></li>
+          <li><a href="client.html">The client overview</a><span class="muted small">Copperlark Plumbing</span></li>
+          <li><a href="editor.html">The site editor</a><span class="muted small">the business part, just saved</span></li>
+          <li><a href="editor-conflict.html">The site editor, conflict</a><span class="muted small">someone else saved first</span></li>
+        </ul>
+      </section>
+
+      <section class="block" id="not-mocked" aria-labelledby="not-mocked-title">
+        <h2 id="not-mocked-title">Not mocked here</h2>
+        <p style="max-width: var(--measure)">
+          Links in the mockups that lead somewhere with no mockup come here.
+          These screens keep today's content and take the shell, tokens and
+          form styles: sign-in and "not on the team" (#83), the new-client
+          form and the intake view and edit (#84), the other parts of the site
+          editor (#85), including #36's Look, Main button and Sections. Their
+          before screenshots are in
+          <code>docs/explanation/studio-design/before/</code>.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

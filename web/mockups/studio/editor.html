@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Copperlark Plumbing: Business · Taban Studio (mockup)</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="product">Taban Studio</span>
+        <nav aria-label="Main">
+          <ul class="nav-links">
+            <li><a class="nav-link" href="clients.html" aria-current="true">Clients</a></li>
+          </ul>
+        </nav>
+        <div class="account">
+          <span class="account-who">e2e-member@taban.example <span class="muted">(Member)</span></span>
+          <button class="button secondary" type="button">Sign out</button>
+        </div>
+        <details class="account-menu">
+          <summary>Account</summary>
+          <div class="account-panel">
+            <p class="small">e2e-member@taban.example<br /><span class="muted">Member</span></p>
+            <button class="button secondary" type="button">Sign out</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main">
+    <div class="workspace-head">
+      <nav aria-label="Breadcrumb">
+        <ol class="crumbs">
+          <li><a href="clients.html">Clients</a></li>
+          <li><a href="client.html">Copperlark Plumbing</a></li>
+        </ol>
+      </nav>
+      <h1 id="site-title">Copperlark Plumbing</h1>
+      <!-- Today's LiveVersion line, unchanged: only what the API returns. -->
+      <p class="version small muted numbers">
+        Version 8, saved Dec 31, 2026, 3:24 AM UTC by you.
+        <a href="editor.html">Check for a newer version</a>
+      </p>
+    </div>
+
+    <!-- Source order is the visual order on desktop: parts, preview, inspector. -->
+    <div class="workspace">
+      <div class="parts">
+        <nav aria-labelledby="parts-title">
+          <h2 id="parts-title" class="visually-hidden">Parts</h2>
+
+          <!-- 1200px and wider: the list itself. -->
+          <div class="parts-wide">
+            <div class="parts-group">
+              <h2>Content</h2>
+              <ul class="part-links">
+                <li><a class="part-link" href="editor.html" aria-current="page">Business</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Home</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Services</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Contact</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Photos and videos</a></li>
+              </ul>
+            </div>
+            <div class="parts-group">
+              <h2>Structure</h2>
+              <ul class="part-links">
+                <li><a class="part-link" href="index.html#not-mocked">Look</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Main button</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Sections on Home</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Sections on Services</a></li>
+                <li><a class="part-link" href="index.html#not-mocked">Sections on Contact</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Narrower: the same links behind a disclosure. No JavaScript. -->
+          <details class="part-picker">
+            <summary>Part: Business</summary>
+            <div class="parts-list">
+              <div class="parts-group">
+                <h2>Content</h2>
+                <ul class="part-links">
+                  <li><a class="part-link" href="editor.html" aria-current="page">Business</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Home</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Services</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Contact</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Photos and videos</a></li>
+                </ul>
+              </div>
+              <div class="parts-group">
+                <h2>Structure</h2>
+                <ul class="part-links">
+                  <li><a class="part-link" href="index.html#not-mocked">Look</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Main button</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Sections on Home</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Sections on Services</a></li>
+                  <li><a class="part-link" href="index.html#not-mocked">Sections on Contact</a></li>
+                </ul>
+              </div>
+            </div>
+          </details>
+        </nav>
+
+        <!-- Today's stopgap form, kept. Rendered open when the site has no version. -->
+        <details class="file-form">
+          <summary>Save a version from a site file</summary>
+          <form>
+            <p class="hint" style="margin-bottom: var(--space-3)">
+              Until generation and editing arrive, a version can be saved from a site file on your computer.
+            </p>
+            <div class="field">
+              <label class="label" for="site-file">Site file</label>
+              <span class="hint" id="site-file-hint">A <code>.json</code> site file. It's checked before it's saved.</span>
+              <input class="input" id="site-file" name="site_file" type="file" accept=".json,application/json" aria-describedby="site-file-hint" />
+            </div>
+            <div class="field">
+              <label class="label" for="version-note">Note (optional)</label>
+              <input class="input" id="version-note" name="note" />
+            </div>
+            <button class="button secondary" type="button">Save as a new version</button>
+          </form>
+        </details>
+      </div>
+
+      <section class="stage" aria-labelledby="preview-title">
+        <a class="skip-form" href="#inspector">Skip to the form</a>
+        <h2 id="preview-title" class="visually-hidden">Preview</h2>
+        <div class="stage-bar">
+          <nav class="choices" aria-labelledby="pages-label">
+            <span class="choices-label" id="pages-label">Page</span>
+            <a class="choice" href="editor.html" aria-current="true">Home</a>
+            <a class="choice" href="index.html#not-mocked">Services</a>
+            <a class="choice" href="index.html#not-mocked">Contact</a>
+          </nav>
+          <nav class="choices" aria-labelledby="widths-label">
+            <span class="choices-label" id="widths-label">Width</span>
+            <a class="choice" href="editor.html" aria-current="true">Phone (375)</a>
+            <a class="choice" href="index.html#not-mocked">Tablet (768)</a>
+            <a class="choice" href="index.html#not-mocked">Desktop (1280)</a>
+          </nav>
+        </div>
+        <div class="frame-box" tabindex="0" role="group" aria-labelledby="preview-title">
+          <!-- Stand-in for the #35 frame (sandboxed iframe, unchanged). Fixture words only. -->
+          <div class="frame" role="img" aria-label="Preview stand-in: Copperlark Plumbing's home page at 375 pixels wide">
+            <div class="wire-header"><span>Copperlark Plumbing</span><span>Menu</span></div>
+            <div class="wire-hero">
+              <strong>A plumber who turns up when they said they would</strong>
+              <p>Leaks, blocked drains and boiler repairs across Tinwhistle Hollow. You get a price before we pick up a tool.</p>
+              <span class="wire-cta">Call (555) 555-0111</span>
+            </div>
+            <div class="wire-block">
+              <div class="wire-line short"></div>
+              <div class="wire-line"></div>
+              <div class="wire-line"></div>
+            </div>
+            <div class="wire-block">
+              <div class="wire-line short"></div>
+              <div class="wire-line"></div>
+              <div class="wire-line short"></div>
+            </div>
+            <div class="wire-block">
+              <div class="wire-line short"></div>
+              <div class="wire-line"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="inspector" id="inspector" aria-labelledby="inspector-title" tabindex="-1">
+        <form>
+          <div class="inspector-head">
+            <p class="small muted">Edit content</p>
+            <h2 id="inspector-title">Business</h2>
+          </div>
+          <div class="inspector-body">
+            <div class="field">
+              <label class="label" for="business-name">Name</label>
+              <input class="input" id="business-name" value="Copperlark Plumbing" />
+            </div>
+            <div class="field">
+              <label class="label" for="business-trade">Trade</label>
+              <input class="input" id="business-trade" value="plumber" />
+            </div>
+            <div class="field">
+              <label class="label" for="business-kind">Kind</label>
+              <select class="input" id="business-kind">
+                <option selected>Trade</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label" for="business-tagline">Tagline</label>
+              <input class="input" id="business-tagline" value="Leaks, drains and boilers, fixed the same day where we can." />
+            </div>
+            <div class="field">
+              <label class="label" for="business-phone">Phone</label>
+              <input class="input numbers" id="business-phone" value="+15555550111" />
+            </div>
+            <p class="hint">The rest of the business part's fields follow, as today.</p>
+          </div>
+          <div class="save-bar">
+            <p class="save-state saved" role="status">Saved as version 8. The preview shows it.</p>
+            <button class="button" type="button">Save Business</button>
+          </div>
+        </form>
+      </section>
+    </div>
+    </main>
+  </body>
+</html>
