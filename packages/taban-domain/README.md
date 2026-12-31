@@ -22,6 +22,8 @@ being published: placeholders, filler text, poor alt text, contact facts that
 differ from the client's intake, and quote forms. Each check is listed in
 `docs/reference/pre-publish-checks.md`.
 
+`PublishTarget` is the interface a host for client sites implements (`taban-api-clients` has Netlify's), with its results `HostingSite` and `SiteDeploy`, its errors (each a `PublishTargetError`), and `hosting_site_name(slug, suffix)`, which names a client's hosting site.
+
 Themes live here too: `THEMES` is the catalogue, `resolve_theme(site.theme)`
 returns the final tokens with overrides applied, and `check_theme` lists any
 contrast pair a theme fails. `docs/reference/themes.md` lists every token, and
