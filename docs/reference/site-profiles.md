@@ -203,6 +203,83 @@ the page shell writes itself (`SHELL_IDS`: `main`) is never used.
   outline, because the intake holds no facts for one;
 - a page whose slug has no navigation label.
 
+## Word slots
+
+A **slot** is one place in a skeleton the AI may write. `word_slots(site, facts)`
+lists them, and `apply_words(site, facts, words)` puts an answer's words in them
+or refuses the answer. Both are in `taban_domain/words.py`, and neither calls an
+AI.
+
+### What is a slot
+
+A placeholder is a slot only when all three hold:
+
+- it is inside a page's section;
+- its section type and field are in the skeleton's `NOTES`;
+- its note is exactly that entry's note.
+
+A placeholder for a fact the intake doesn't know is never a slot: the phone, the
+lead email, the hours, a booking or ordering link, or a price. Neither are
+`business.tagline` and `business.about`, the navigation labels, the search
+fields, or a placeholder whose note the team wrote.
+
+Each `WordSlot` has its `path`, `section`, `field` and `note`, and two limits read
+from the site file's schema:
+
+| Fields | `max_length` | `lines` |
+| --- | --- | --- |
+| every `heading`, and a question | 120 | `one` |
+| a highlight's `label`, and a price group's `name` | 60 | `one` |
+| the about section's `body`, and an answer | 2000 | `paragraphs` |
+
+### Applying words
+
+`words` is a list of `SlotWords(path, text)`. The result is the new `SiteFile`,
+or a `WordsRefused` that lists every problem.
+
+- Text is written exactly as given: never trimmed, reworded or cut.
+- An answer may leave slots out. They stay placeholders, so the site still can't
+  be published, and a later answer can fill them.
+- One problem refuses the whole answer, and nothing is applied.
+- A slot that has been written is no longer a slot.
+- Both functions raise `WordsError` when the site's business isn't exactly the
+  facts' business, so words are applied before the team edits the business.
+
+| Code | Refused |
+| --- | --- |
+| `slot.unknown` | a path that isn't exactly a slot's |
+| `slot.twice` | a slot given more than once, even with the same text |
+| `text.empty` | no text, or only spaces |
+| `text.too_long` | more characters than `max_length` |
+| `text.control` | a control or invisible character, or a line break where `lines` is `one` |
+| `text.markup` | `<` or `>` |
+| `text.url` | `://`, `www.`, or a dotted name such as `copperlark.example` |
+| `text.email` | an email address |
+| `text.phone` | seven or more digits with only spaces, dots, brackets, hyphens or slashes between them |
+| `text.filler` | text the [filler check](pre-publish-checks.md) refuses |
+
+No problem repeats the answer's text. An unknown path is repeated only when it is
+written like a real one, in at most 120 characters. Otherwise the problem gives
+the entry's position in the answer, such as `words[3]`.
+
+### What the rules don't catch
+
+- **Whether the words are true.** An invented licence, award, guarantee or number
+  passes these rules. Finding those is task 3.2 (#40).
+- **Contact details in disguise:** `1-800-FLOWERS`, "leads at copperlark dot
+  example", or a number written in words.
+
+They also refuse some harmless text, which has to be reworded: "2015-2024" reads
+as a phone number, "We fix it.Call us" as a web address, and an emoji made by
+joining others holds an invisible character.
+
+### Open question: the tagline and the about text
+
+The notes on `business.tagline` and `business.about` say that generation writes
+them, but nothing lets it yet, and the intake has no field for either. Until that
+is decided, the team writes both in the editor. Whether the AI may write them,
+and which check would cover them, is open for #39 and #40.
+
 ## Changing a profile
 
 A profile is one entry in `PROFILES`. The tests in
