@@ -119,9 +119,11 @@ saying a loop iterates. People need to know the retry is not idempotent.
 
 1. Decide the type from what the reader is doing.
 2. Create it in the matching directory with `type:` and `title:` frontmatter.
-3. Add it to `nav:` in `mkdocs.yml` — `mkdocs build --strict` fails on orphans.
+3. Add it to `nav:` in `mkdocs.yml`. Nothing fails if you forget: the strict
+   build only prints the page under "not included in the nav".
 4. Link it from that section's `index.md`.
-5. `make docs-build` to verify strict mode passes.
+5. `make docs-build`, and read what it prints. Strict mode fails on a link to a
+   missing page, but only mentions a link to a missing heading.
 
 ## Checklist
 
@@ -132,4 +134,5 @@ saying a loop iterates. People need to know the retry is not idempotent.
 - [ ] Args, Returns, and Raises documented; no restated signatures
 - [ ] New package README includes a "does not do" section
 - [ ] Changed behaviour reflected in docstring, README, `.env.example`, reference
-- [ ] `make docs-build` and `make lint` pass
+- [ ] `make docs-build` and `make lint` pass, and the docs build prints nothing
+      about `nav` or anchors

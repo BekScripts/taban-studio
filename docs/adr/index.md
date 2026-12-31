@@ -22,7 +22,7 @@ See the `adr` skill for when to write one and the format to use.
 | [0006](0006-solise-package-prefix.md) | Prefix Python packages with solise- | Accepted; its prefix superseded by [0021](0021-rename-to-taban.md) |
 | [0007](0007-site-file-format.md) | The site file format, version 1 | Accepted |
 | [0008](0008-theme-tokens.md) | Theme tokens | Accepted |
-| [0009](0009-local-gate.md) | Local git hooks as the gate, hosted CI on demand | Accepted |
+| [0009](0009-local-gate.md) | Local git hooks as the gate, hosted CI on demand | Accepted; what `make check` covers, Python 3.12, and when a hosted run is worth it, superseded by [0031](0031-the-local-gate-covers-hosted-ci.md) |
 | [0010](0010-static-section-rendering.md) | Static section rendering, styled through theme properties | Accepted |
 | [0011](0011-plain-node-static-builder.md) | A plain Node static builder, not Astro | Accepted |
 | [0012](0012-self-hosted-fonts.md) | Self-hosted web fonts, with metric-matched fallbacks | Accepted |
@@ -43,3 +43,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0027](0027-builds-run-in-the-api-process.md) | Builds run in the API process, one at a time, through the builder's command line | Accepted |
 | [0028](0028-site-preview-frame.md) | The site preview: a sandboxed frame with its own policy | Accepted |
 | [0029](0029-generated-content-forms.md) | Content forms are generated from the site file's schema | Accepted |
+| [0031](0031-the-local-gate-covers-hosted-ci.md) | The local gate covers every hosted check, and a hosted run is a rare backstop | Accepted |

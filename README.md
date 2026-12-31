@@ -75,7 +75,7 @@ Their dependency direction is enforced by import-linter; see
 | Command | What it does |
 | --- | --- |
 | `make setup` | First-time install of both sides |
-| `make check` | The whole gate: `check-python`, `check-web`, then `check-contracts`. The push hook runs it |
+| `make check` | The whole gate: `check-locks`, `check-python`, `check-web`, `check-contracts`, then `docs-build`. The push hook runs it |
 | `make signoff` | Run `make check` on the pushed `HEAD` and post a green `local/make-check` status to the PR |
 | `make check-python` | Ruff, format check, mypy, import-linter, pytest |
 | `make check-web` | ESLint, Prettier check, TypeScript type check, Vitest |

@@ -2,7 +2,7 @@ name: CI
 
 # Manual only (ADR 0009). The git hooks and `make signoff` are the gate; run
 # this by hand for a dependency or toolchain change, or anything that might
-# behave differently on Linux or Python 3.12:
+# behave differently on Linux:
 #   gh workflow run ci.yml --ref <branch>
 on:
   workflow_dispatch:
@@ -20,9 +20,9 @@ env:
   UV_FROZEN: "1"
 
 jobs:
-  # Skip the expensive jobs for docs-only changes. A Python change runs the
-  # Python jobs, a web change runs the web job, and a change to the shared
-  # plumbing (Makefile, this workflow) runs both.
+  # Skip the expensive jobs for docs-only changes. A Python change runs
+  # every job, a web change runs every job but `quality`, and a change to the
+  # shared plumbing (Makefile, this workflow) runs them all.
   #
   # Splitting further — one matrix entry per package — is worth doing once the
   # workspace has several packages and the suite gets slow. If you do, the
@@ -108,14 +108,31 @@ jobs:
   test:
     name: test (py${{ matrix.python-version }})
     needs: changes
-    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
+    # web: some of these tests run the site builder, so a web change can break them.
+    if: >-
+      needs.changes.outputs.code == 'true' || needs.changes.outputs.web == 'true' ||
+      needs.changes.outputs.shared == 'true' || needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.13"]
     steps:
       - uses: actions/checkout@v5
+
+      # Some tests run the real site builder. The same three steps as the web job's.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
 
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:

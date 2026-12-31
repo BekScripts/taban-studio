@@ -103,12 +103,9 @@ its own change with the reason stated.
 
 ## Which Python runs them
 
-The push hook and `make signoff` run the tests on the developer's Python: 3.13,
-from `.python-version`. Python 3.12, the oldest the packages support, is
-checked only in the manual CI matrix (`gh workflow run ci.yml --ref <branch>`,
-see the `ci-cd` skill). Run it when a change uses newer syntax or standard
-library features, or touches the toolchain. Never assume a test passes on 3.12
-because it passed locally.
+Python 3.13, from `.python-version`, everywhere: `make check`, the manual CI
+workflow and the API's image. It is also the oldest version the packages accept,
+so nothing older needs testing (ADR 0031).
 
 ## Coverage
 

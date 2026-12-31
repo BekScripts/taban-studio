@@ -13,8 +13,9 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | --- | --- |
 | `make setup` | `uv sync --all-packages --all-groups`, `pnpm install --frozen-lockfile` in `web/`, the git hooks with `scripts/worktree.py hooks` (`pre-commit install --install-hooks`; in a git worktree, only what this branch's hooks need, since every worktree shares the main checkout's hooks and they must run from its environment), links agent skills, creates `.env`, `.env.owner` and `web/apps/studio/.env.local` from their examples when absent, filling `DATABASE_PASSWORD` and `DATABASE_OWNER_PASSWORD` with random values, and `BUILD_DIR` with `~/.cache/taban-studio/builds/<checkout folder>` (`scripts/worktree.py build-dir`) |
 | `make sync` | `uv sync --all-packages --all-groups`, then `pnpm install --frozen-lockfile` in `web/` |
-| `make check` | `check-python`, `check-web`, then `check-contracts`; fails if any fails. [Queues](#heavy-checks-run-one-at-a-time) |
-| `make signoff` | [Queues](#heavy-checks-run-one-at-a-time), then `scripts/signoff.py`: refuses unless `gh` is installed and signed in, the working tree is clean and `HEAD` is on `origin`; then runs `make check` and, if it passes, posts the commit status `local/make-check` = `success` ("make check passed locally") for `HEAD` with `gh api` |
+| `make check` | `check-locks`, `check-python`, `check-web`, `check-contracts`, then `docs-build`; stops at the first that fails. [Queues](#heavy-checks-run-one-at-a-time) |
+| `make signoff` | [Queues](#heavy-checks-run-one-at-a-time), then `scripts/signoff.py`: refuses unless `gh` is installed and signed in, the working tree is clean and `HEAD` is on `origin`; then runs `make check` and, if it passes, posts the commit status `local/make-check` = `success` ("make check passed locally") for `HEAD` with `gh api`. Posts nothing, and says why, if the working tree is no longer clean or `HEAD` has moved when `make check` ends |
+| `make check-locks` | `uv lock --check`, with `UV_FROZEN` unset, then `pnpm install --frozen-lockfile --lockfile-only` in `web/`: fails if `uv.lock` or `web/pnpm-lock.yaml` doesn't match the manifests. Writes no lockfile and installs nothing. For an up-to-date lockfile uv needs no network; pnpm asks the npm registry about each new version of the file once, for its supply-chain policies, and remembers the answer |
 | `make gh-setup` | `scripts/gh_setup.py`: creates the issue workflow's labels and the milestones for Phases 2 to 6 on GitHub, and puts back one of these labels whose colour or description changed. Leaves every other label and milestone alone, and never deletes. Safe to run again |
 | `make worktree ISSUE=<n> [TYPE=fix]` | `scripts/worktree.py add`: refuses unless the issue is open, `ready` and not `blocked`; creates `../taban-studio-<n>` beside the main checkout, on `<type>/<n>-short-name` from the latest `origin/main` (the type comes from the issue's title, else `feat`), or on the branch the issue already has; runs `make setup` there; gives its `.env` and `.env.local` ports of their own, `20000 + 10 × n` (the last three digits of `n`) for the team app and the next two for the API and the database; prints the folder. Safe to run again. See [Work an issue](../how-to/work-an-issue.md) |
 | `make worktree-remove ISSUE=<n>` | `scripts/worktree.py remove --apply`: deletes that folder, and all that git ignores in it (`.env`, `.local/postgres/`), and its builds, `~/.cache/taban-studio/builds/taban-studio-<n>`. Refuses unless the branch's pull request is merged, nothing is uncommitted, every commit was merged and the git hooks don't run from it. The local branch stays |
@@ -52,13 +53,18 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make test-unit` | `pytest -m unit -q` |
 | `make cov` | `pytest --cov --cov-report=html` |
 | `make docs [DOCS_PORT=8001]` | `mkdocs serve` on 127.0.0.1, on port 8000 unless `DOCS_PORT` says otherwise |
-| `make docs-build` | `mkdocs build --strict` |
+| `make docs-build` | `mkdocs build --strict`, into `site/` (gitignored). Fails on a link to a page that doesn't exist, and on a missing page in `nav:`. Doesn't fail on a page left out of `nav:`, or on a link to a missing heading |
 | `make sync-skills` | Symlinks `.agents/skills/` into `.claude/skills/` |
 | `make check-name NAME=<name>` | Checks a package name against PyPI and the stdlib. Succeeds only if it is free and clashes with nothing; otherwise prints why |
 | `make clean` | Removes caches and build artifacts |
 
 `make check` is the gate: the push hook runs it, and so does `make signoff`.
-Every check in the manual CI workflow is reachable through it.
+`tests/unit/test_gate_parity.py` fails if a hosted workflow runs a check that
+`make check` doesn't, uses another Python version, or can start without a
+person. It also fails if a job in `ci.yml` runs `make test-ci`, `make check-web`
+or `make check-contracts` without installing the web side first, or skips it for
+a change to either side, and if the final `ci` job doesn't wait for every other
+job.
 
 ## On the home server
 

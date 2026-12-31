@@ -1,14 +1,15 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.13"
 # dependencies = []
 # ///
 """Run `make check` and post a green `local/make-check` status to GitHub for HEAD.
 
 The status is the pull request's visible check now that GitHub Actions runs
 only by hand (ADR 0009). It is posted for the exact commit that was checked, so
-the working tree must be clean and HEAD must already be on `origin`. The status
-carries no machine name, username or path.
+the working tree must be clean and HEAD must already be on `origin`, and both
+must still be so when `make check` ends (ADR 0031). The status carries no
+machine name, username or path.
 
 `make signoff` runs this. Needs `gh`, signed in (`gh auth login`).
 
@@ -47,6 +48,22 @@ def _problem() -> str | None:
     return None
 
 
+def _changed_since(sha: str) -> str | None:
+    """Return why `make check` may not have checked `sha`, or None if it did."""
+    status = _run("git", "status", "--porcelain")
+    if status.returncode != 0:
+        return f"git status failed:\n{status.stderr}"
+    if status.stdout:
+        return (
+            "the working tree is no longer clean, so what it checked is not "
+            f"{sha[:12]}. These changed while it ran:\n{status.stdout}"
+        )
+    head = _run("git", "rev-parse", "HEAD").stdout.strip()
+    if head != sha:
+        return f"HEAD moved from {sha[:12]} to {head[:12]} while it ran."
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     """Check, then post the status.
 
@@ -70,6 +87,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"signoff: running make check for {sha[:12]}")
     if subprocess.run(["make", "check"], check=False).returncode != 0:  # noqa: S607
         print("signoff: make check failed; nothing was posted.")
+        return 1
+    if changed := _changed_since(sha):
+        print(f"signoff: nothing was posted. make check passed, but {changed}")
         return 1
 
     if args.dry_run:
