@@ -22,6 +22,10 @@ tab.close();
 await closeChrome(browser);
 ```
 
+`closeChrome` waits for the Chrome it was given to exit, kills it if it is
+still running after 5 seconds, and only then deletes its throwaway profile.
+Chrome's background networking and component updater are turned off.
+
 A check that needs its own measurements subclasses `Tab`, as the builder's
 `ReflowTab` does.
 
