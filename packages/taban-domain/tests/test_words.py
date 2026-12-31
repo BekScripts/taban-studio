@@ -5,6 +5,8 @@ the module's own shows. The expected slots of a site are found without the
 module: a placeholder whose note no fact shares is the skeleton's.
 """
 
+import functools
+import itertools
 import json
 import random
 import re
@@ -18,8 +20,10 @@ from intake_samples import SEEDS, mappable_intake, seeded
 
 from taban_domain import (
     FILLER_PATTERNS,
+    ClaimKind,
     Intake,
     IntakeFacts,
+    MissingFactsError,
     PlaceholderLocation,
     PriceListSection,
     ServicesSection,
@@ -264,7 +268,9 @@ class Filled:
     site: SiteFile
 
 
+@functools.cache
 def _filled(make: MakeIntake) -> Filled:
+    """Made once for each case, because seven tests read it and none changes it."""
     intake = make()
     facts = intake_facts(intake)
     skeleton = site_skeleton(facts)
@@ -396,7 +402,7 @@ def test_a_slot_already_written_is_no_longer_a_slot() -> None:
         (HEADING, "Repairs from $45 to $1,200"),
         (HEADING, "9 a.m. to 5 p.m."),
         (HEADING, "Wait...what?"),
-        (HEADING, "4.5 stars & up, e.g. drains"),
+        (HEADING, "4.5 miles & up, e.g. drains"),
         (HEADING, "Six digits: 555-012"),
         (HEADING, "Toddler-safe taps {limit}"),
     ],
@@ -445,6 +451,9 @@ REFUSED: list[tuple[WordProblemCode, str, str]] = [
     ("text.phone", HEADING, "Call 555\u20130123"),
     ("text.phone", HEADING, "Mending drains 2015-2024"),
     ("text.filler", HEADING, "Coming soon"),
+    ("text.claim", HEADING, "4.5 stars & up, e.g. drains"),
+    ("text.claim", LABEL, "Fully insured"),
+    ("text.claim", BODY, "Drains cleared.\n\nOr your money\nback."),
 ]
 
 
@@ -594,6 +603,216 @@ def test_a_mixed_answer_is_refused_with_every_problem_in_order() -> None:
         (HEADING, "text.empty"),
         (LABEL, "slot.twice"),
     ]
+
+
+# Claims
+
+
+CLAIMS: dict[ClaimKind, tuple[str, str]] = {
+    "review": ("Loved by locals", "a review, a rating or praise from customers"),
+    "statistic": ("500+ jobs done", "a statistic or a count"),
+    "years": ("Trading since 1995", "years in business or of experience"),
+    "licence": ("Fully insured", "a licence, a qualification or insurance"),
+    "award": ("Award-winning", "an award or a ranking"),
+    "guarantee": ("Work guaranteed", "a guarantee or a warranty"),
+}
+"""One claim of each kind, short enough for any slot, and how its message words the kind."""
+
+
+def _kinds(problems: tuple[WordProblem, ...]) -> list[tuple[str, str, str | None]]:
+    return [(problem.path, problem.code, problem.kind) for problem in problems]
+
+
+@pytest.mark.parametrize("kind", get_args(ClaimKind))
+def test_a_claim_is_refused_with_its_path_and_kind_alone(kind: ClaimKind) -> None:
+    text, words = CLAIMS[kind]
+
+    problems = _refused([SlotWords(HEADING, text)])
+
+    message = f"{HEADING} makes a claim the intake can't back: {words}."
+    assert problems == (WordProblem(HEADING, "text.claim", message, kind),)
+
+
+def test_a_problem_that_is_not_a_claim_has_no_kind() -> None:
+    problems = _refused([SlotWords(HEADING, "Coming soon"), SlotWords("business.phone", "x")])
+
+    assert [problem.kind for problem in problems] == [None, None]
+
+
+def test_two_kinds_of_claim_in_one_text_are_two_problems() -> None:
+    problems = _refused([SlotWords(HEADING, "Award-winning, licensed and insured since 1995")])
+
+    assert _kinds(problems) == [
+        (HEADING, "text.claim", "years"),
+        (HEADING, "text.claim", "licence"),
+        (HEADING, "text.claim", "award"),
+    ]
+
+
+def test_a_slot_written_twice_lists_each_kind_of_claim_once() -> None:
+    problems = _refused(
+        [
+            SlotWords(HEADING, "Licensed plumbers"),
+            SlotWords(HEADING, "Award-winning, and insured"),
+            SlotWords(HEADING, "Work guaranteed, and certified"),
+        ]
+    )
+
+    assert _kinds(problems) == [
+        (HEADING, "text.claim", "licence"),
+        (HEADING, "slot.twice", None),
+        (HEADING, "text.claim", "award"),
+        (HEADING, "text.claim", "guarantee"),
+    ]
+
+
+def test_claims_come_after_an_entrys_other_problems_and_entries_keep_their_order() -> None:
+    problems = _refused(
+        [
+            SlotWords(LABEL, "Guaranteed <b>TBD</b>, five-star work: call 555-555-0123 for more"),
+            SlotWords(HEADING, "Fully insured"),
+            SlotWords(BODY, "Loved by locals"),
+        ]
+    )
+
+    assert _kinds(problems) == [
+        (LABEL, "text.too_long", None),
+        (LABEL, "text.markup", None),
+        (LABEL, "text.phone", None),
+        (LABEL, "text.filler", None),
+        (LABEL, "text.claim", "review"),
+        (LABEL, "text.claim", "guarantee"),
+        (HEADING, "text.claim", "licence"),
+        (BODY, "text.claim", "review"),
+    ]
+
+
+@pytest.mark.parametrize("text", ["lic\u200bensed", "insu\u00adred"])
+def test_a_claim_split_by_an_invisible_character_is_refused_for_the_character(text: str) -> None:
+    problems = _refused([SlotWords(HEADING, text)])
+
+    assert _codes(problems) == [(HEADING, "text.control")]
+    shown = repr(problems)
+    assert text not in shown
+    assert repr(text)[1:-1] not in shown
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "kind"),
+    [
+        ("name", "Five Star Plumbing", "review"),
+        ("name", "No. 1 Cleaners", "award"),
+        ("trade", "licensed electrician", "licence"),
+    ],
+)
+def test_a_claim_in_the_intakes_own_words_is_still_refused(
+    field: str, value: str, kind: ClaimKind
+) -> None:
+    data = _fixture_intake("copperlark-plumbing").model_dump(mode="json")
+    data["business"][field] = {"state": "known", "value": value}
+    facts = intake_facts(Intake.model_validate(data))
+    site = site_skeleton(facts)
+
+    result = apply_words(site, facts, [SlotWords(HEADING, value)])
+
+    assert isinstance(result, WordsRefused)
+    assert _kinds(result.problems) == [(HEADING, "text.claim", kind)]
+    assert getattr(site.business, field) == value
+
+
+OPTIONAL_FACTS = [
+    "contact.phone",
+    "contact.lead_email",
+    "contact.booking_url",
+    "contact.order_url",
+    "hours",
+    "presence.website",
+    "presence.facebook",
+    "presence.google_business_profile",
+    "presence.instagram",
+    "package",
+    "prices",
+    "services",
+]
+"""What an intake can lack and still make a skeleton. The fixture intakes lack none of it."""
+
+
+def _without(slug: str, facts: list[str]) -> Intake:
+    """A fixture intake with those facts not known, or with no services listed."""
+    data = _fixture_intake(slug).model_dump(mode="json")
+    unknown = {"state": "unknown"}
+    for fact in facts:
+        if fact == "services":
+            data["services"] = []
+        elif fact == "prices":
+            data["services"] = [{**service, "price": unknown} for service in data["services"]]
+        elif "." in fact:
+            group, name = fact.split(".")
+            data[group][name] = unknown
+        else:
+            data[fact] = unknown
+    return Intake.model_validate(data)
+
+
+GAPS = [
+    *(
+        pytest.param(lambda slug=slug, fact=fact: _without(slug, [fact]), id=f"{slug}-{fact}")
+        for slug in FIXTURES
+        for fact in OPTIONAL_FACTS
+    ),
+    *(
+        pytest.param(lambda slug=slug: _without(slug, OPTIONAL_FACTS[:-1]), id=f"{slug}-all")
+        for slug in FIXTURES
+    ),
+    *(pytest.param(lambda seed=seed: mappable_intake(seed), id=f"seed-{seed}") for seed in SEEDS),
+]
+"""Every fixture without each optional fact, then without all of them but the services,
+and the 500 seeded intakes, all but one of which has a gap."""
+
+
+@pytest.mark.parametrize("make", GAPS)
+def test_a_claim_in_every_slot_of_an_intake_with_gaps_is_refused_in_every_slot(
+    make: MakeIntake,
+) -> None:
+    facts = intake_facts(make())
+    site = site_skeleton(facts)
+    before = site.model_dump_json()
+    kinds = itertools.cycle(CLAIMS)
+    claims = [(slot.path, next(kinds)) for slot in word_slots(site, facts)]
+
+    result = apply_words(site, facts, [SlotWords(path, CLAIMS[kind][0]) for path, kind in claims])
+
+    assert isinstance(result, WordsRefused)
+    assert _kinds(result.problems) == [(path, "text.claim", kind) for path, kind in claims]
+    assert site.model_dump_json() == before
+
+
+@pytest.mark.parametrize("make", GAPS)
+def test_one_claim_refuses_the_answer_and_its_slot_stays_a_placeholder(make: MakeIntake) -> None:
+    facts = intake_facts(make())
+    site = site_skeleton(facts)
+    paths = [slot.path for slot in word_slots(site, facts)]
+    claimed = paths[len(paths) // 2]
+    kind = list(CLAIMS)[len(paths) % len(CLAIMS)]
+    clean = [SlotWords(path, "Taps mended") for path in paths if path != claimed]
+
+    refused = apply_words(site, facts, [*clean, SlotWords(claimed, CLAIMS[kind][0])])
+    retried = _applied(site, facts, clean)
+
+    assert isinstance(refused, WordsRefused)
+    assert _kinds(refused.problems) == [(claimed, "text.claim", kind)]
+    assert not any(text in retried.model_dump_json() for text, _ in CLAIMS.values())
+    assert [slot.path for slot in word_slots(retried, facts)] == [claimed]
+    assert claimed in {found.path for found in find_placeholders(retried)}
+
+
+@pytest.mark.parametrize("fact", ["name", "trade", "kind", "serves"])
+def test_an_intake_without_a_required_fact_has_no_slots_to_claim_in(fact: str) -> None:
+    data = _fixture_intake("copperlark-plumbing").model_dump(mode="json")
+    data["business"][fact] = {"state": "unknown"}
+
+    with pytest.raises(MissingFactsError, match=f"business.{fact}"):
+        intake_facts(Intake.model_validate(data))
 
 
 # Nothing repeats what an answer holds
