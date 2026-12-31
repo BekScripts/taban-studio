@@ -4,11 +4,16 @@ Most tests use a stand-in builder, so each way a build ends can be forced.
 The tests marked `slow` run the real builder, Node and all, on fictional
 sites: the same version built twice gives the same bytes, and a site that is
 not ready is refused with the builder's reasons.
+
+The pre-publish checks run against one fictional intake: Copperlark
+Plumbing's (#72), which only travels to its customers and knows a street
+address, with its phone unknown and no booking link.
 """
 
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import shutil
 from collections.abc import Awaitable, Callable
@@ -16,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -28,16 +33,24 @@ from taban_domain import (
     BuilderResult,
     BuildNotFoundError,
     BuildReason,
+    ClientNotFoundError,
+    Intake,
     NewClient,
     SiteNotFoundError,
     SiteVersionNotFoundError,
     StandIn,
+    UnreadableIntakeVersionError,
+    intake_facts,
 )
 from taban_services import (
+    NO_CLIENT,
+    NO_INTAKE,
+    UNREADABLE_INTAKE,
     BaseUrlError,
     BuildsBusyError,
     BuildService,
     ClientService,
+    IntakeService,
     SiteService,
 )
 
@@ -45,12 +58,21 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncEngine
 
     from taban_data_access import PostgresStore
-    from taban_domain import BuilderRun, BuilderStatus, Site, SiteVersion
+    from taban_domain import (
+        BuilderRun,
+        BuilderStatus,
+        IntakeVersion,
+        NewBuildResult,
+        Site,
+        SiteVersion,
+    )
+    from taban_services import BuildView
 
 pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT / "fixtures/sites/copperlark-plumbing"
+FIXTURE_INTAKE = ROOT / "packages/taban-domain/tests/data/intakes/copperlark-plumbing.json"
 NOW = datetime(2026, 12, 30, 12, 0, tzinfo=UTC)
 BASE_URL = "https://copperlark-plumbing.example"
 
@@ -105,6 +127,7 @@ def make(store: PostgresStore, tmp_path: Path) -> Make:
         published: Callable[[], Awaitable[frozenset[UUID]]] | None = None,
         lock: Path | None = None,
         root: Path | None = None,
+        intakes: object = None,
     ) -> BuildService:
         return BuildService(
             store,
@@ -112,6 +135,7 @@ def make(store: PostgresStore, tmp_path: Path) -> Make:
             media=LocalMediaFiles(media),
             outputs=LocalBuildOutputs(root or tmp_path / "builds"),
             lock=FileBuildLock(lock or tmp_path / "build.lock", poll_seconds=0.01),
+            intakes=intakes if intakes is not None else IntakeService(store),  # type: ignore[arg-type]  # fakes
             queue_limit=queue_limit,
             clock=clock,
             published=published,
@@ -129,17 +153,21 @@ async def site(store: PostgresStore, member: UUID) -> Site:
     return await SiteService(store).create(client.id, "Main site", by=member)
 
 
-SaveFile = Callable[[Path], Awaitable["SiteVersion"]]
+SaveFile = Callable[[Path | dict[str, Any]], Awaitable["SiteVersion"]]
 
 
 @pytest.fixture
 def save(store: PostgresStore, site: Site, member: UUID) -> SaveFile:
-    """Save a site file from disk as the site's next version."""
+    """Save a site file, from disk or as data, as the site's next version."""
 
-    async def saving(path: Path) -> SiteVersion:
+    async def saving(source: Path | dict[str, Any]) -> SiteVersion:
         sites = SiteService(store)
         current = (await sites.get(site.id)).site.current_version_id
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = (
+            json.loads(source.read_text(encoding="utf-8"))
+            if isinstance(source, Path)
+            else copy.deepcopy(source)
+        )
         return await sites.save_version(
             site.id, base_version_id=current, site_file=data, note=None, by=member
         )
@@ -157,6 +185,63 @@ async def minimal(save: SaveFile) -> SiteVersion:
 async def full(save: SaveFile) -> SiteVersion:
     """A version with media, captions and placeholders."""
     return await save(ROOT / "contracts/examples/valid/full.json")
+
+
+def _fixture_intake_data() -> dict[str, Any]:
+    """Copperlark Plumbing's fictional intake (#72): it matches the fixture site's facts."""
+    data: dict[str, Any] = json.loads(FIXTURE_INTAKE.read_text(encoding="utf-8"))
+    return data
+
+
+def _passing_data() -> dict[str, Any]:
+    """The Copperlark Plumbing fixture without its quote form: it may be published."""
+    data: dict[str, Any] = json.loads((FIXTURE / "site.json").read_text(encoding="utf-8"))
+    contact = data["pages"][2]
+    contact["sections"] = [s for s in contact["sections"] if s["type"] != "quote_form"]
+    return data
+
+
+SaveIntake = Callable[[Intake], Awaitable["IntakeVersion"]]
+
+
+@pytest.fixture
+def save_intake(store: PostgresStore, site: Site, member: UUID) -> SaveIntake:
+    """Save an intake as the site's client's current intake."""
+
+    async def saving(intake: Intake) -> IntakeVersion:
+        intakes = IntakeService(store)
+        current = (await intakes.get_current(site.client_id)).current
+        saved = await intakes.save(
+            site.client_id,
+            base_version_id=None if current is None else current.id,
+            intake=intake,
+            by=member,
+        )
+        assert saved.current is not None
+        return saved.current
+
+    return saving
+
+
+@pytest.fixture
+async def intake(save_intake: SaveIntake) -> IntakeVersion:
+    """The client's current intake: Copperlark Plumbing's, matching `passing`."""
+    return await save_intake(Intake.model_validate(_fixture_intake_data()))
+
+
+@pytest.fixture
+async def passing(save: SaveFile, intake: IntakeVersion) -> SiteVersion:
+    """A version that passes every pre-publish check against `intake`."""
+    return await save(_passing_data())
+
+
+@pytest.fixture
+async def placeholders(save: SaveFile, intake: IntakeVersion) -> SiteVersion:
+    """`passing`, with two placeholders and no other problem."""
+    data = _passing_data()
+    data["business"]["tagline"] = {"placeholder": True, "note": "Ask for a tagline"}
+    data["business"]["service_areas"][2] = {"placeholder": True, "note": "Ask for a third area"}
+    return await save(data)
 
 
 async def _count(engine: AsyncEngine, table: str) -> int:
@@ -275,18 +360,18 @@ async def test_a_finished_build_succeeds_with_its_output_kept(
 
 
 async def test_the_builder_gets_the_parsed_site_file_and_the_build_inputs(
-    make: Make, site: Site, minimal: SiteVersion, member: UUID
+    make: Make, site: Site, passing: SiteVersion, member: UUID
 ) -> None:
     builder = FakeBuilder(gate=asyncio.Event())
     service = make(builder)
-    await service.start(site.id, minimal.id, mode="publish", base_url=BASE_URL, by=member)
+    await service.start(site.id, passing.id, mode="publish", base_url=BASE_URL, by=member)
     running = asyncio.create_task(_run_next(service))
     while not builder.runs:
         await asyncio.sleep(0.01)
 
     run = builder.runs[0]
     written = json.loads(run.site_file.read_text(encoding="utf-8"))
-    assert written == minimal.site_file.model_dump(mode="json")
+    assert written == passing.site_file.model_dump(mode="json")
     assert (run.mode, run.base_url, run.year, run.stand_ins) == ("publish", BASE_URL, 2026, False)
     assert run.media_dir.is_dir()
     assert builder.gate is not None
@@ -314,11 +399,13 @@ async def test_a_running_build_says_so_and_the_next_waits(
 
 
 async def test_a_publish_build_with_placeholders_is_refused_with_every_one_before_node(
-    make: Make, site: Site, full: SiteVersion, member: UUID
+    make: Make, site: Site, placeholders: SiteVersion, member: UUID
 ) -> None:
     builder = FakeBuilder()
     service = make(builder)
-    started = await service.start(site.id, full.id, mode="publish", base_url=BASE_URL, by=member)
+    started = await service.start(
+        site.id, placeholders.id, mode="publish", base_url=BASE_URL, by=member
+    )
 
     await _run_next(service)
 
@@ -353,11 +440,11 @@ async def test_a_storage_key_through_a_link_fails_the_build_before_node(
 
 
 async def test_a_preview_asks_for_stand_ins_and_lists_each_one(
-    make: Make, site: Site, full: SiteVersion, member: UUID
+    make: Make, site: Site, passing: SiteVersion, member: UUID
 ) -> None:
     builder = FakeBuilder(stand_ins=(StandIn(media="van-photo", storage_key="van.jpg"),))
     service = make(builder)
-    started = await service.start(site.id, full.id, mode="preview", base_url=None, by=member)
+    started = await service.start(site.id, passing.id, mode="preview", base_url=None, by=member)
 
     await _run_next(service)
 
@@ -525,9 +612,9 @@ def real_builder() -> NodeSiteBuilder:
 
 @pytest.mark.slow
 async def test_building_one_version_twice_gives_byte_identical_output(
-    make: Make, save: SaveFile, site: Site, member: UUID, tmp_path: Path
+    make: Make, passing: SiteVersion, site: Site, member: UUID, tmp_path: Path
 ) -> None:
-    version = await save(FIXTURE / "site.json")
+    version = passing
     service = make(real_builder(), media=FIXTURE / "media")
     views = []
     for _ in range(2):
@@ -553,9 +640,9 @@ async def test_building_one_version_twice_gives_byte_identical_output(
 
 @pytest.mark.slow
 async def test_the_real_builder_refuses_a_publish_build_whose_media_is_missing(
-    make: Make, save: SaveFile, site: Site, member: UUID
+    make: Make, passing: SiteVersion, site: Site, member: UUID
 ) -> None:
-    version = await save(FIXTURE / "site.json")
+    version = passing
     service = make(real_builder(), media=None)
     started = await service.start(site.id, version.id, mode="publish", base_url=BASE_URL, by=member)
 
@@ -570,9 +657,9 @@ async def test_the_real_builder_refuses_a_publish_build_whose_media_is_missing(
 
 @pytest.mark.slow
 async def test_the_real_builder_draws_stand_ins_in_a_preview_with_no_media(
-    make: Make, save: SaveFile, site: Site, member: UUID
+    make: Make, passing: SiteVersion, site: Site, member: UUID
 ) -> None:
-    version = await save(FIXTURE / "site.json")
+    version = passing
     service = make(real_builder(), media=None)
     started = await service.start(site.id, version.id, mode="preview", base_url=None, by=member)
 
@@ -583,3 +670,296 @@ async def test_the_real_builder_draws_stand_ins_in_a_preview_with_no_media(
     assert view.status == "succeeded", view.record.result.log
     assert {reason.code for reason in view.record.result.reasons} == {"media.stand_in"}
     assert view.output_kept
+
+
+# Pre-publish checks, against one fictional intake
+
+
+def _shared_intake_data() -> dict[str, Any]:
+    """Copperlark Plumbing's intake with its phone unknown: it travels, knows an address."""
+    data = _fixture_intake_data()
+    data["contact"]["phone"] = {"state": "unknown"}
+    return data
+
+
+def _site_from(intake: Intake) -> dict[str, Any]:
+    """A site file made as generation will: facts from `intake_facts`, the rest from the fixture."""
+    fixture: dict[str, Any] = json.loads((FIXTURE / "site.json").read_text(encoding="utf-8"))
+    business = intake_facts(intake).business.model_dump(mode="json", exclude_none=True)
+    business["tagline"] = fixture["business"]["tagline"]
+    business["about"] = fixture["business"]["about"]
+    return fixture | {"business": business}
+
+
+def _without_quote_form(data: dict[str, Any]) -> dict[str, Any]:
+    contact = data["pages"][2]
+    contact["sections"] = [s for s in contact["sections"] if s["type"] != "quote_form"]
+    return data
+
+
+def _output_text(folder: Path) -> dict[str, str]:
+    """Every file in an output folder, as text whatever its bytes."""
+    return {
+        str(path.relative_to(folder)): path.read_bytes().decode("latin-1")
+        for path in sorted(folder.rglob("*"))
+        if path.is_file()
+    }
+
+
+Codes = list[tuple[str, str | None]]
+
+
+def _codes(reasons: tuple[BuildReason, ...]) -> Codes:
+    return [(reason.code, reason.location) for reason in reasons]
+
+
+@dataclass(frozen=True)
+class Shared:
+    """The shared intake's site, saved, and the intake version it is checked against."""
+
+    version: SiteVersion
+    intake: IntakeVersion
+
+
+@pytest.fixture
+async def shared(save: SaveFile, save_intake: SaveIntake) -> Shared:
+    """The shared intake, saved, and a site made from it with the fixture's pages."""
+    intake = Intake.model_validate(_shared_intake_data())
+    stored = await save_intake(intake)
+    return Shared(await save(_site_from(intake)), stored)
+
+
+@pytest.fixture
+async def ready(save: SaveFile, save_intake: SaveIntake) -> Shared:
+    """The same site with the intake's phone known, the site matching, and no quote form."""
+    intake = Intake.model_validate(_fixture_intake_data())
+    stored = await save_intake(intake)
+    return Shared(await save(_without_quote_form(_site_from(intake))), stored)
+
+
+async def _result_of(
+    service: BuildService, site: Site, version: SiteVersion, member: UUID, *, publish: bool
+) -> tuple[BuildView, NewBuildResult]:
+    started = await service.start(
+        site.id,
+        version.id,
+        mode="publish" if publish else "preview",
+        base_url=BASE_URL if publish else None,
+        by=member,
+    )
+    await _run_next(service)
+    view = await service.get(started.record.build.id)
+    assert view.record.result is not None
+    return view, view.record.result
+
+
+@pytest.mark.slow
+async def test_a_preview_of_the_shared_intakes_site_shows_its_facts_honestly(
+    make: Make, site: Site, shared: Shared, member: UUID, tmp_path: Path
+) -> None:
+    service = make(real_builder(), media=FIXTURE / "media")
+
+    view, result = await _result_of(service, site, shared.version, member, publish=False)
+
+    assert view.status == "succeeded", result.log
+    assert _codes(result.reasons) == [
+        ("check.placeholder", "business.phone"),
+        ("check.form.no_submission", "pages[2].sections[1]"),
+    ]
+    assert result.log.startswith(f"checked against intake version {shared.intake.id}\n")
+    files = _output_text(tmp_path / "builds/outputs" / str(view.record.build.id))
+    pages = {name: page for name, page in files.items() if name.endswith(".html")}
+    assert "Needs:</strong> Ask the client for the public phone number" in pages["index.html"]
+    address = _fixture_intake_data()["business"]["address"]["value"]
+    for name, content in files.items():
+        for fact in (address["street"], "Bellows", address["postal_code"]):
+            assert fact not in content, (name, fact)
+    site_file = shared.version.site_file
+    assert site_file.business.address is None
+    assert site_file.business.booking_url is None
+    assert all(s.type != "booking" for page in site_file.pages for s in page.sections)
+    assert not any("srcDoc" in page for page in pages.values())
+
+
+@pytest.mark.slow
+async def test_a_previews_notes_reach_no_output_file_and_not_the_log(
+    make: Make, site: Site, shared: Shared, member: UUID, tmp_path: Path
+) -> None:
+    service = make(real_builder(), media=FIXTURE / "media")
+
+    view, result = await _result_of(service, site, shared.version, member, publish=False)
+
+    assert result.reasons
+    files = _output_text(tmp_path / "builds/outputs" / str(view.record.build.id))
+    for note in result.reasons:
+        assert note.message not in result.log, note.code
+        assert note.code not in result.log
+        for name, content in files.items():
+            assert note.message not in content, (name, note.code)
+            assert note.code not in content, (name, note.code)
+    assert not any("check." in content for content in files.values())
+
+
+async def test_a_publish_build_of_the_shared_intakes_site_is_refused_before_the_builder(
+    make: Make, site: Site, shared: Shared, member: UUID
+) -> None:
+    builder = FakeBuilder()
+
+    _, result = await _result_of(make(builder), site, shared.version, member, publish=True)
+
+    assert (result.outcome, result.started_at, builder.runs) == ("refused", None, [])
+    assert _codes(result.reasons) == [
+        ("placeholder", "business.phone"),
+        ("form.no_submission", "pages[2].sections[1]"),
+    ]
+    assert result.log == f"checked against intake version {shared.intake.id}\n"
+
+
+@pytest.mark.slow
+async def test_the_site_with_its_phone_known_and_no_quote_form_publishes(
+    make: Make, site: Site, ready: Shared, member: UUID
+) -> None:
+    service = make(real_builder(), media=FIXTURE / "media")
+
+    view, result = await _result_of(service, site, ready.version, member, publish=True)
+
+    assert view.status == "succeeded", result.log
+    assert result.reasons == ()
+    assert result.log.startswith(f"checked against intake version {ready.intake.id}\n")
+
+
+def _heading(data: dict[str, Any]) -> None:
+    data["pages"][0]["sections"][0]["heading"] = "Plumbing help, coming soon"
+
+
+def _alt(data: dict[str, Any]) -> None:
+    data["media"][0]["alt"] = "photo"
+
+
+def _phone(data: dict[str, Any]) -> None:
+    data["business"]["phone"] = "+15555550199"
+
+
+def _address(data: dict[str, Any]) -> None:
+    data["business"]["address"] = _fixture_intake_data()["business"]["address"]["value"]
+
+
+def _quote_form(data: dict[str, Any]) -> None:
+    fixture = json.loads((FIXTURE / "site.json").read_text(encoding="utf-8"))
+    data["pages"][2]["sections"] = fixture["pages"][2]["sections"]
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "location"),
+    [
+        (_heading, "content.filler", "pages[0].sections[0].heading"),
+        (_alt, "media.alt", "media[0].alt"),
+        (_phone, "intake.mismatch", "business.phone"),
+        (_address, "intake.mismatch", "business.address"),
+        (_quote_form, "form.no_submission", "pages[2].sections[1]"),
+    ],
+)
+async def test_each_problem_alone_refuses_publishing_with_exactly_its_reason(
+    make: Make,
+    save: SaveFile,
+    site: Site,
+    ready: Shared,
+    member: UUID,
+    change: Callable[[dict[str, Any]], None],
+    code: str,
+    location: str,
+) -> None:
+    data = ready.version.site_file.model_dump(mode="json")
+    change(data)
+    version = await save(data)
+    builder = FakeBuilder()
+
+    _, result = await _result_of(make(builder), site, version, member, publish=True)
+
+    assert (result.outcome, builder.runs) == ("refused", [])
+    assert _codes(result.reasons) == [(code, location)]
+
+
+@pytest.mark.slow
+async def test_a_missing_fragment_alone_refuses_publishing_in_the_builder(
+    make: Make, save: SaveFile, site: Site, ready: Shared, member: UUID
+) -> None:
+    # Asking for quotes with no quote form: the buttons lead to "#quote".
+    data = ready.version.site_file.model_dump(mode="json") | {"primary_action": "quote"}
+    version = await save(data)
+    service = make(real_builder(), media=FIXTURE / "media")
+
+    _, result = await _result_of(service, site, version, member, publish=True)
+
+    assert (result.outcome, result.exit_code) == ("refused", 1), result.log
+    assert _codes(result.reasons) == [("link.broken", "pages[0]")]
+    assert '"#quote"' in result.reasons[0].message
+    assert '"#quote"' not in result.log
+
+
+@pytest.mark.slow
+async def test_a_preview_lists_a_broken_link_as_a_note(
+    make: Make, save: SaveFile, site: Site, ready: Shared, member: UUID
+) -> None:
+    data = ready.version.site_file.model_dump(mode="json") | {"primary_action": "quote"}
+    version = await save(data)
+    service = make(real_builder(), media=FIXTURE / "media")
+
+    view, result = await _result_of(service, site, version, member, publish=False)
+
+    assert view.status == "succeeded", result.log
+    assert _codes(result.reasons) == [("check.link.broken", "pages[0]")]
+
+
+async def test_a_client_with_no_intake_is_refused_saying_so(
+    make: Make, save: SaveFile, site: Site, member: UUID
+) -> None:
+    version = await save(_passing_data())
+    builder = FakeBuilder()
+
+    _, result = await _result_of(make(builder), site, version, member, publish=True)
+
+    assert (result.outcome, builder.runs, result.log) == ("refused", [], "")
+    assert [(r.code, r.location, r.message) for r in result.reasons] == [
+        ("intake.missing", None, NO_INTAKE)
+    ]
+
+
+@dataclass(frozen=True)
+class FailingIntakes:
+    """An intake service whose read fails the way it is told."""
+
+    error: Exception
+
+    async def get_current(self, client_id: UUID) -> object:
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (UnreadableIntakeVersionError("intake version x could not be read"), UNREADABLE_INTAKE),
+        (ClientNotFoundError("no client"), NO_CLIENT),
+    ],
+)
+async def test_an_intake_that_cannot_be_read_is_refused_saying_which_case(
+    make: Make, site: Site, passing: SiteVersion, member: UUID, error: Exception, message: str
+) -> None:
+    builder = FakeBuilder()
+    service = make(builder, intakes=FailingIntakes(error))
+
+    _, result = await _result_of(service, site, passing, member, publish=True)
+
+    assert (result.outcome, builder.runs) == ("refused", [])
+    assert [(r.code, r.message) for r in result.reasons] == [("intake.missing", message)]
+
+
+async def test_a_preview_with_no_intake_lists_it_as_a_note_and_builds(
+    make: Make, save: SaveFile, site: Site, member: UUID
+) -> None:
+    version = await save(_passing_data())
+
+    view, result = await _result_of(make(), site, version, member, publish=False)
+
+    assert view.status == "succeeded"
+    assert [(r.code, r.message) for r in result.reasons] == [("check.intake.missing", NO_INTAKE)]

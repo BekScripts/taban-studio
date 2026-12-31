@@ -80,6 +80,46 @@ A placeholder is left out in preview and publish mode alike; its note never
 reaches the head. In publish mode the page still refuses any placeholder it
 shows.
 
+## Preview links
+
+Written only when the caller passes `previewLink: true` in the render
+context, for a page shared on a preview link. It is off by default, and
+nothing passes it yet: preview-link builds will (#47). The team app's
+preview frame never does.
+
+`renderPage` throws when `previewLink` is set with `mode: "publish"`, before
+it renders anything: a published page never carries either of these.
+
+In the head, once, right after `<meta name="description">`:
+
+```html
+<meta name="robots" content="noindex, nofollow">
+```
+
+At the start of the body, before the skip link and the header, a banner:
+
+```html
+<aside aria-label="Preview notice" data-preview-banner="" class="bg-primary text-on-primary">
+  <p class="mx-auto max-w-content px-4 py-2 text-center text-small">Preview by Taban Digital</p>
+</aside>
+```
+
+| Property | Value |
+| --- | --- |
+| Text | exactly "Preview by Taban Digital": nothing from the site file |
+| Element | a top-level `<aside>` (a complementary landmark), named "Preview notice". No live region, so a screen reader reads it once, in place |
+| Focus | nothing in it is focusable; the skip link stays the first stop |
+| Colours | `on_primary` on `primary`, a pair every theme and accepted colour override passes |
+| Position | normal flow, `position: static`: it scrolls away, and never covers the header, the sticky header or the action bar |
+
+Without the option, no page has a robots meta tag or the banner, and every
+page is byte for byte what it was. With it, the page's CSS also holds the
+rules for any of the banner's classes the page did not already use.
+`make check-reflow` opens every fixture page in every theme with the option
+on in headless Chrome, at 320 and 375px, and fails if a page scrolls
+sideways or the banner overflows, leaves normal flow or overlaps the header.
+The builder's `robots.txt` is unchanged.
+
 ## Not yet written
 
 `<link rel="canonical">`, `og:url`, `og:image` and the structured data's

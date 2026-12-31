@@ -56,6 +56,12 @@ def main(behaviour: str, arguments: list[str]) -> int:
                 files=[{"path": "index.html", "bytes": 25}],
             )
             return 0
+        case "built-with-notes":
+            _site(arguments)
+            message = f'The address "#quote" on / leads nowhere ({_option(arguments, "--site")})'
+            note = {"code": "link.broken", "message": message, "location": "pages[0]"}
+            _report(arguments, "built", reasons=[note])
+            return 0
         case "refused":
             site = _option(arguments, "--site")
             message = f"Cannot publish: business.phone is a placeholder ({site})"

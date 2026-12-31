@@ -1717,6 +1717,303 @@ describe("sites", () => {
   });
 });
 
+/** The site file of a site's current version, read straight from the API. */
+async function currentFile(siteId: string): Promise<unknown> {
+  const response = await fetch(`${stack.base_url}/v1/sites/${siteId}`, {
+    headers: { authorization: `Bearer ${await apiToken(stack.users.admin)}` },
+  });
+  const body = (await response.json()) as {
+    current_version: { site_file: unknown } | null;
+  };
+  return body.current_version?.site_file;
+}
+
+/** A site's page with the content editor open on a part. */
+function editing(site: string, part: string): string {
+  return `${site}?${new URLSearchParams({ part }).toString()}`;
+}
+
+/** The parts of a site file the editor offers: the business, each page, the media. */
+function partsOf(file: { pages: { slug: string }[] }): string[] {
+  return [
+    "business",
+    ...file.pages.map((page) => `page:${page.slug}`),
+    "media",
+  ];
+}
+
+/** The fixture sites, all six. */
+const FIXTURES = [
+  "clovermint-lawn-co",
+  "copperlark-plumbing",
+  "fern-and-fade-studio",
+  "ironquill-barbers",
+  "lumenpetal-nail-studio",
+  "quillfeather-kitchen",
+].map((name) => `fixtures/sites/${name}/site.json`);
+
+describe("content editing", () => {
+  it("saves every part of every fixture unchanged as the same site file", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    for (const fixture of [...FIXTURES, SAMPLE]) {
+      const site = await addSite(jar);
+      const id = site.slice("/sites/".length);
+      await saveThroughApi(id, fixture, null);
+      const before = await currentFile(id);
+      const parts = partsOf(
+        JSON.parse(await readFile(join(ROOT, fixture), "utf8")) as {
+          pages: { slug: string }[];
+        },
+      );
+
+      for (const [index, part] of parts.entries()) {
+        const html = await (await submit(editing(site, part), jar, {})).text();
+        expect([fixture, part, html]).toEqual([
+          fixture,
+          part,
+          expect.stringContaining(`Saved as version ${String(index + 2)}.`),
+        ]);
+        expect([fixture, part, await currentFile(id)]).toEqual([
+          fixture,
+          part,
+          before,
+        ]);
+      }
+    }
+  }, 180_000);
+
+  it("saves an edit as a new version, and the preview shows it", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    await saveThroughApi(site.slice("/sites/".length), FIXTURE, null);
+
+    const html = await (
+      await submit(editing(site, "page:"), jar, {
+        "pages[0].sections[0].heading": "Lawns cut on the day we say",
+      })
+    ).text();
+    const frame = await (await call(frameOf(html) ?? "/", { jar })).text();
+
+    expect(html).toContain("Saved as version 2.");
+    expect(html).toContain("Version 2, saved");
+    expect(frame).toContain("Lawns cut on the day we say");
+  });
+
+  it("comes back as typed, with each error on its field, when refused", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const id = site.slice("/sites/".length);
+    await saveThroughApi(id, FIXTURE, null);
+    const before = await currentFile(id);
+
+    // Refused by the form: a required field left empty.
+    const local = new JSDOM(
+      await (
+        await submit(editing(site, "business"), jar, {
+          "business.tagline": "",
+          "business.trade": "lawn people",
+        })
+      ).text(),
+    ).window.document;
+    // Refused by the API: an email address that isn't one.
+    const remote = new JSDOM(
+      await (
+        await submit(editing(site, "business"), jar, {
+          "business.lead_email": "not an email",
+        })
+      ).text(),
+    ).window.document;
+
+    const tagline = local.querySelector('[name="business.tagline"]');
+    expect(local.querySelector("[role=alert]")?.textContent).toContain(
+      "Fill this in, or mark it as still to fill in.",
+    );
+    expect(tagline?.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      local.querySelector<HTMLInputElement>('[name="business.trade"]')?.value,
+    ).toBe("lawn people");
+    const email = remote.querySelector<HTMLInputElement>(
+      '[name="business.lead_email"]',
+    );
+    expect(email?.value).toBe("not an email");
+    expect(email?.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      remote.getElementById(`${email?.id ?? ""}-error`)?.textContent,
+    ).toMatch(/email/i);
+    expect(await currentFile(id)).toEqual(before);
+  });
+
+  it("refuses a stale save, keeps everything typed, and saves it as the newest version only when asked", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const id = site.slice("/sites/".length);
+    const first = await saveThroughApi(id, FIXTURE, null);
+    const older = await (await call(editing(site, "business"), { jar })).text();
+    await saveThroughApi(id, FIXTURE, first.id);
+
+    const stale = await submit(
+      editing(site, "business"),
+      jar,
+      { "business.trade": "lawn and hedge care" },
+      { origin },
+      older,
+    );
+    const html = await stale.text();
+    const trade = new JSDOM(
+      html,
+    ).window.document.querySelector<HTMLInputElement>(
+      '[name="business.trade"]',
+    );
+
+    expect(html).toContain("Someone else saved this site");
+    expect(html).toContain("Version 2 was saved");
+    expect(trade?.value).toBe("lawn and hedge care");
+    expect(
+      ((await currentFile(id)) as { business: { trade: string } }).business
+        .trade,
+    ).not.toBe("lawn and hedge care");
+
+    const plain = await submit(
+      editing(site, "business"),
+      jar,
+      {},
+      { origin },
+      html,
+    );
+    const mine = await submit(
+      editing(site, "business"),
+      jar,
+      { intent: "overwrite" },
+      { origin },
+      html,
+    );
+
+    expect(await plain.text()).toContain("Someone else saved this site");
+    expect(await mine.text()).toContain("Saved as version 3.");
+    expect(
+      ((await currentFile(id)) as { business: { trade: string } }).business
+        .trade,
+    ).toBe("lawn and hedge care");
+  });
+
+  it("adds and removes a list's items with JavaScript off, saving only on Save", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const id = site.slice("/sites/".length);
+    await saveThroughApi(id, FIXTURE, null);
+    const faq = "pages[1].sections[2].items";
+    const count =
+      (
+        (await currentFile(id)) as {
+          pages: { sections: { items?: unknown[] }[] }[];
+        }
+      ).pages[1]?.sections[2]?.items?.length ?? 0;
+    const at = `${faq}[${String(count)}]`;
+
+    const added = await (
+      await submit(editing(site, "page:quote"), jar, { intent: `add:${faq}` })
+    ).text();
+    expect(added).toContain("Nothing is saved until you press Save.");
+    expect(added).toContain(`name="${at}.question"`);
+    expect(added).toContain("Version 1, saved");
+
+    const saved = await (
+      await submit(
+        editing(site, "page:quote"),
+        jar,
+        {
+          [`${at}.question`]: "Do you mow in the rain?",
+          [`${at}.answer`]:
+            "Not in heavy rain: we move the visit to the next dry day.",
+        },
+        { origin },
+        added,
+      )
+    ).text();
+    const after = (await currentFile(id)) as {
+      pages: { sections: { items: { question: string }[] }[] }[];
+    };
+
+    expect(saved).toContain("Saved as version 2.");
+    expect(after.pages[1]?.sections[2]?.items.at(-1)?.question).toBe(
+      "Do you mow in the rain?",
+    );
+
+    const removed = await (
+      await submit(editing(site, "page:quote"), jar, {
+        intent: `remove:${at}`,
+      })
+    ).text();
+    expect(removed).not.toContain(`name="${at}.question"`);
+  });
+
+  it("never changes a saved review, and shows it as it is", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const id = site.slice("/sites/".length);
+    await saveThroughApi(id, FIXTURE, null);
+    const before = (await currentFile(id)) as {
+      pages: { sections: { type: string; items?: unknown[] }[] }[];
+    };
+    const index =
+      before.pages[0]?.sections.findIndex(
+        (section) => section.type === "reviews",
+      ) ?? -1;
+    const review = `pages[0].sections[${String(index)}].items[0]`;
+
+    const html = await (
+      await submit(editing(site, "page:"), jar, {
+        [`${review}.text`]: "Words nobody wrote.",
+        [`${review}.reviewer_name`]: "Someone else",
+      })
+    ).text();
+
+    expect(index).toBeGreaterThan(-1);
+    expect(html).toContain("Saved as version 2.");
+    expect(html).not.toContain(`name="${review}.text"`);
+    expect(await currentFile(id)).toEqual(before);
+  });
+
+  it("offers no address for a business that only travels, and shows placeholders as still to fill in", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const travelling = await addSite(jar);
+    await saveThroughApi(travelling.slice("/sites/".length), FIXTURE, null);
+    const sample = await addSite(jar);
+    await saveThroughApi(sample.slice("/sites/".length), SAMPLE, null);
+
+    const business = await (
+      await call(editing(travelling, "business"), { jar })
+    ).text();
+    const contact = await (
+      await call(editing(sample, "page:contact"), { jar })
+    ).text();
+
+    expect(business).not.toContain('name="business.address');
+    expect(business).toContain(
+      "No address: the business goes to its customers",
+    );
+    expect(contact).toContain("Still to fill in");
+    expect(contact).toContain("Owner to confirm years in business");
+  });
+
+  it("answers not found for an unknown part, and opens none until asked", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const empty = await (await call(site, { jar })).text();
+    await saveThroughApi(site.slice("/sites/".length), FIXTURE, null);
+
+    const unknown = await call(editing(site, "page:gone"), { jar });
+    const proto = await call(editing(site, "__proto__"), { jar });
+    const none = await (await call(site, { jar })).text();
+
+    expect(empty).not.toContain("Edit content");
+    expect(unknown.status).toBe(404);
+    expect(proto.status).toBe(404);
+    expect(none).toContain("Choose a part to edit");
+  });
+});
+
 describe("the current version", () => {
   it("is none before the first save, then the newest, whoever saved it", async () => {
     const { jar } = await signIn(stack.users.member);
@@ -1954,6 +2251,32 @@ describe("accessibility", () => {
     expect(await violations(site, jar)).toEqual([]);
   });
 
+  it("finds nothing wrong in the content editor, open, refused and stale", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const id = site.slice("/sites/".length);
+    const first = await saveThroughApi(id, SAMPLE, null);
+
+    for (const part of ["business", "page:", "page:contact", "media"]) {
+      const path = editing(site, part);
+      expect([path, await violations(path, jar)]).toEqual([path, []]);
+    }
+    const older = await (await call(editing(site, "business"), { jar })).text();
+    const refused = await (
+      await submit(editing(site, "business"), jar, {
+        "business.tagline": "",
+        "business.lead_email": "not an email",
+      })
+    ).text();
+    expect(await violationsIn(refused)).toEqual([]);
+    await saveThroughApi(id, SAMPLE, first.id);
+    const stale = await (
+      await submit(editing(site, "business"), jar, {}, { origin }, older)
+    ).text();
+    expect(stale).toContain("Someone else saved this site");
+    expect(await violationsIn(stale)).toEqual([]);
+  }, 60_000);
+
   it("finds nothing wrong on a refused form", async () => {
     const { jar } = await signIn(stack.users.member);
     const html = await (
@@ -2006,6 +2329,27 @@ describe("secrets", () => {
     const logs = output.join("");
 
     for (const text of ["Clovermint", "first cut", "Main site"])
+      expect(logs).not.toContain(text);
+  });
+
+  it("never put what is typed in the content editor in a log", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    await saveThroughApi(site.slice("/sites/".length), FIXTURE, null);
+    await submit(editing(site, "business"), jar, {
+      "business.tagline": "Typed-words-only-the-form-sees",
+    });
+    await submit(editing(site, "business"), jar, {
+      "business.lead_email": "refused-typed-address",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const logs = output.join("");
+
+    for (const text of [
+      "Typed-words-only-the-form-sees",
+      "refused-typed-address",
+      "Clovermint",
+    ])
       expect(logs).not.toContain(text);
   });
 });

@@ -12,7 +12,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildCatalog } from "./catalog.ts";
 import { main } from "./catalog-cli.ts";
+import { domScan } from "./dom-links.ts";
 import { BuildError } from "./errors.ts";
+import { scanPage } from "./links.ts";
 
 // These tests build whole sites: Python validation, image encoding and
 // dozens of pages. On a loaded or two-core machine one build can pass
@@ -51,6 +53,19 @@ describe("the built catalog", () => {
     expect(await readFile(join(out, "robots.txt"), "utf8")).toBe(
       "User-agent: *\nDisallow: /\n",
     );
+  });
+
+  it("has every address and id the link check reads, as a full HTML parser reads them", async () => {
+    const pages = files.filter((name) => name.endsWith(".html"));
+    for (const file of pages) {
+      const html = await readFile(join(out, file), "utf8");
+      const ours = scanPage(html);
+      const parser = domScan(html);
+
+      expect(ours.addresses, file).toEqual(parser.addresses);
+      expect([...ours.ids].sort(), file).toEqual([...parser.ids].sort());
+    }
+    expect(pages.length).toBeGreaterThan(80);
   });
 
   it("holds every media file its pages name", async () => {

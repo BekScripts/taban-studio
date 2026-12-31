@@ -197,6 +197,7 @@ check-reflow:  ## Build the fixtures and the catalog, then fail if any page scro
 check-reflow-now: build-fixtures catalog
 	@$(WEB) --silent --filter @taban/builder run check-reflow \
 	  --root "$(CURDIR)/build/fixtures" --site "$(CURDIR)/build/catalog"
+	@$(WEB) --silent --filter @taban/sections run check-browser
 
 studio:  ## Run the API and the team app against your Supabase project, on 127.0.0.1 only; Ctrl-C stops both. Reads .env and web/apps/studio/.env.local
 	@$(WEB) --silent --filter @taban/studio run studio

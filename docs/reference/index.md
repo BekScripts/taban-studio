@@ -21,6 +21,7 @@ reference page, that sentence belongs in
 - [Site profiles and outlines](site-profiles.md) — what each kind of business's site holds, and the outline an intake gives, without AI
 - [Site file](site-file.md) — every field of the site file, generated from the models
 - [Page head](page-head.md) — the link-preview tags and structured data every page's head carries
+- [Pre-publish checks](pre-publish-checks.md) — what refuses a publish build, each check's code and how to fix it
 - [Site preview](site-preview.md) — the team app's preview of a site: its routes, frame, headers and live updates
 - [Themes](themes.md) — every theme token, its CSS custom property and each theme's values, generated from the catalogue
 - [Licences of shipped assets](licences.md) — the fonts and icons copied onto client sites, and what each licence allows

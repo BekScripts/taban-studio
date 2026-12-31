@@ -436,6 +436,63 @@ describe("a publish build", () => {
   });
 });
 
+describe("broken links", () => {
+  // The minimal sample asking for quotes with no quote form: its buttons
+  // lead to "#quote", which no page has.
+  const validate = siteFrom(MINIMAL, (site) => {
+    site.primary_action = "quote";
+  });
+  const reason = {
+    code: "link.broken",
+    location: "pages[0]",
+    message:
+      'The address "#quote" on / names "#quote", but no element on its own page has that id.',
+  };
+
+  it("refuse a publish build, each listed, and write nothing", async () => {
+    const outDir = freshOut();
+
+    const error = await buildSite({
+      sitePath: MINIMAL,
+      mediaDir: media,
+      outDir,
+      baseUrl: BASE_URL,
+      validate,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).reasons).toEqual([reason]);
+    // The message only counts them: the reasons quote the site.
+    expect((error as BuildError).message).toBe(
+      "Cannot publish: 1 broken link on the pages; the build report lists each. Fix them, or pass --preview to build with them listed as notes.",
+    );
+    await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+  });
+
+  it("are a preview's notes, and no file it writes holds one", async () => {
+    const result = await buildSite(preview({ sitePath: MINIMAL, validate }));
+
+    expect(result.notes).toEqual([reason]);
+    for (const file of result.files) {
+      const text = await readFile(join(result.outDir, file), "latin1");
+      expect(text, file).not.toContain(reason.message);
+      expect(text, file).not.toContain("link.broken");
+    }
+  });
+
+  it("leave a publish build that has none with no notes", async () => {
+    const result = await buildSite({
+      sitePath: MINIMAL,
+      mediaDir: media,
+      outDir: freshOut(),
+      baseUrl: BASE_URL,
+      validate: readAsIs,
+    });
+
+    expect(result.notes).toEqual([]);
+  });
+});
+
 describe("the copyright year", () => {
   it("comes from the option", async () => {
     const { outDir } = await buildSite(preview({ year: 1999 }));

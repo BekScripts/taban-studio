@@ -16,6 +16,7 @@ does not explain why the design is the way it is; that belongs in
 - [Work an issue](work-an-issue.md) — from a GitHub issue to a merged pull request
 - [Add a shared package](add-a-shared-package.md)
 - [Add a configuration setting](add-a-setting.md)
+- [Edit a site's content](edit-site-content.md) — words, photos and options, in the team app
 - [Build a static site](build-a-site.md)
 - [View the section catalog](view-the-section-catalog.md)
 - [Run Taban Studio on the home server](run-on-the-home-server.md)

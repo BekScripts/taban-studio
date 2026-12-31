@@ -14,6 +14,8 @@ import type { SiteFile } from "@taban/site-types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { buildSite } from "./build.ts";
+import { domScan } from "./dom-links.ts";
+import { scanPage } from "./links.ts";
 
 // These tests build whole sites: Python validation, image encoding and
 // dozens of pages. On a loaded or two-core machine one build can pass
@@ -164,6 +166,18 @@ describe.each(slugs)("%s", (slug) => {
       }
     }
     expect(followed).toBeGreaterThan(10);
+  });
+
+  it("has every address and id the link check reads, as a full HTML parser reads them", () => {
+    for (const file of pages.keys()) {
+      const html = readFileSync(join(out, file), "utf8");
+      const ours = scanPage(html);
+      const parser = domScan(html);
+
+      expect(ours.addresses, file).toEqual(parser.addresses);
+      expect([...ours.ids].sort(), file).toEqual([...parser.ids].sort());
+      expect(ours.addresses.length, file).toBeGreaterThan(5);
+    }
   });
 
   it("loads nothing from another host: every source, poster and track is the site's own", () => {

@@ -13,6 +13,10 @@
  * - `media.invalid`: a media file is not what the site file says it is: the
  *   wrong kind, the wrong shape, unreadable, over its budget, or a video
  *   with no extension, or captions that are not WebVTT.
+ * - `link.broken`: an address on a page leads to no file the build writes,
+ *   or to no `id` on its page, or leaves the site other than by `https:`,
+ *   `tel:` or `mailto:` (`checkLinks`). It refuses a publish build; a
+ *   preview lists it as a note.
  * - `build`: anything else the person running the build can fix.
  * - `internal`: an error the builder did not expect, which is a bug. Only
  *   the build report carries it: a `BuildError` never does.
@@ -25,6 +29,7 @@ export type BuildReasonCode =
   | "media.missing"
   | "media.unsafe_key"
   | "media.invalid"
+  | "link.broken"
   | "build"
   | "internal";
 

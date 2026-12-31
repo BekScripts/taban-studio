@@ -7,12 +7,14 @@ The real builder runs in the service tests.
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import pairwise
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
@@ -27,8 +29,7 @@ from taban_services import QUEUE_LIMIT
 from taban_studio.app import create_app
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-    from pathlib import Path
+    from collections.abc import Callable, Iterator
 
     import httpx2
     from fastapi import FastAPI
@@ -41,6 +42,9 @@ pytestmark = pytest.mark.integration
 ISSUER = Issuer()
 AUTH = bearer(ISSUER.token())
 BASE_URL = "https://fernbrook-gutters.example"
+ROOT = Path(__file__).resolve().parents[2]
+COPPERLARK = ROOT / "fixtures/sites/copperlark-plumbing/site.json"
+COPPERLARK_INTAKE = ROOT / "packages/taban-domain/tests/data/intakes/copperlark-plumbing.json"
 Body = dict[str, Any]
 
 
@@ -120,6 +124,31 @@ def minimal(api: TestClient) -> Ids:
     return _site_with(api, "minimal")
 
 
+def _ready(api: TestClient, change: Callable[[Body], None] = lambda _: None) -> Ids:
+    """Copperlark Plumbing without its quote form, with its fictional intake (#72) saved."""
+    site_file: Body = json.loads(COPPERLARK.read_text(encoding="utf-8"))
+    contact = site_file["pages"][2]
+    contact["sections"] = [s for s in contact["sections"] if s["type"] != "quote_form"]
+    change(site_file)
+    client = api.post(
+        "/v1/clients", headers=AUTH, json={"name": "Copperlark Plumbing", "business_kind": "trade"}
+    ).json()["id"]
+    intake = json.loads(COPPERLARK_INTAKE.read_text(encoding="utf-8"))
+    saved = api.post(
+        f"/v1/clients/{client}/intake/versions",
+        headers=AUTH,
+        json={"base_version_id": None, "intake": intake},
+    )
+    assert saved.status_code == 201, saved.text
+    site = api.post(f"/v1/clients/{client}/sites", headers=AUTH, json={"name": "Main"}).json()
+    version = api.post(
+        f"/v1/sites/{site['id']}/versions",
+        headers=AUTH,
+        json={"base_version_id": None, "site_file": site_file},
+    ).json()["id"]
+    return Ids(client=client, site=site["id"], version=version)
+
+
 def start(api: TestClient, ids: Ids, body: Body) -> httpx2.Response:
     return api.post(f"/v1/sites/{ids.site}/versions/{ids.version}/builds", headers=AUTH, json=body)
 
@@ -142,10 +171,11 @@ def problem(response: httpx2.Response, status: int, code: str) -> Body:
     return body
 
 
-def test_a_publish_build_is_accepted_and_then_succeeds_with_its_output(
-    api: TestClient, minimal: Ids
-) -> None:
-    response = start(api, minimal, {"mode": "publish", "base_url": BASE_URL})
+def test_a_publish_build_is_accepted_and_then_succeeds_with_its_output(api: TestClient) -> None:
+    ready = _ready(api)
+    intake = api.get(f"/v1/clients/{ready.client}/intake", headers=AUTH).json()["current"]
+
+    response = start(api, ready, {"mode": "publish", "base_url": BASE_URL})
 
     assert response.status_code == 202, response.text
     accepted = response.json()
@@ -163,7 +193,10 @@ def test_a_publish_build_is_accepted_and_then_succeeds_with_its_output(
         [],
         0,
     )
-    assert done["log"] == "out build-site: wrote 1 files to <work>/out\n"
+    assert done["log"] == (
+        f"checked against intake version {intake['id']}\n"
+        "out build-site: wrote 1 files to <work>/out\n"
+    )
     assert done["output"]["kept"] is True
     assert len(done["output"]["hash"]) == 64
     assert done["output"]["file_count"] == 1
@@ -181,8 +214,13 @@ def test_a_build_writes_one_activity_entry_naming_it(api: TestClient, minimal: I
     )
 
 
+def _with_placeholders(site_file: Body) -> None:
+    site_file["business"]["tagline"] = {"placeholder": True, "note": "Ask for a tagline"}
+    site_file["business"]["service_areas"][2] = {"placeholder": True, "note": "Ask for an area"}
+
+
 def test_a_publish_build_with_placeholders_is_refused_with_every_one(api: TestClient) -> None:
-    ids = _site_with(api, "full")
+    ids = _ready(api, _with_placeholders)
 
     build_id = start(api, ids, {"mode": "publish", "base_url": BASE_URL}).json()["id"]
 

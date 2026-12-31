@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -100,6 +100,71 @@ describe("the command line", () => {
 
     expect(await main(["--help"])).toBe(0);
     expect(log.mock.calls[0]?.[0]).toContain("--base-url <address>");
+  });
+});
+
+describe("broken links", () => {
+  /** The minimal sample asking for quotes with no quote form: "#quote" leads nowhere. */
+  async function quoteWithNoForm(): Promise<string> {
+    const site = JSON.parse(await readFile(MINIMAL, "utf8")) as {
+      primary_action: string;
+    };
+    site.primary_action = "quote";
+    const path = join(work, "quote-with-no-form.json");
+    await writeFile(path, JSON.stringify(site));
+    return path;
+  }
+  const reason = {
+    code: "link.broken",
+    location: "pages[0]",
+    message:
+      'The address "#quote" on / names "#quote", but no element on its own page has that id.',
+  };
+
+  it("refuse a publish build in the report, and only count them in the output", async () => {
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+
+    const code = await main([
+      ...["--site", await quoteWithNoForm(), "--media", media, "--out", out],
+      ...["--base-url", "https://fictional-falls.example", "--report", report],
+    ]);
+
+    expect(code).toBe(1);
+    const content = await readReport(report);
+    expect(content.outcome).toBe("refused");
+    expect(content.reasons).toEqual([reason]);
+    expect(error.mock.calls).toEqual([
+      [
+        "build-site: Cannot publish: 1 broken link on the pages; the build report lists each. Fix them, or pass --preview to build with them listed as notes.",
+      ],
+    ]);
+  });
+
+  it("are a finished preview's notes in the report, never in the output folder or the output", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+
+    const code = await main([
+      ...["--site", await quoteWithNoForm(), "--media", media, "--out", out],
+      ...["--preview", "--report", report],
+    ]);
+
+    expect(code).toBe(0);
+    const content = await readReport(report);
+    expect(content.outcome).toBe("built");
+    expect(content.reasons).toEqual([reason]);
+    const printed = log.mock.calls.map((call) => String(call[0])).join("\n");
+    expect(printed).toContain(
+      "build-site: 1 broken link would refuse a publish build; the report lists them",
+    );
+    expect(printed).not.toContain("#quote");
+    for (const file of await readdir(out, { recursive: true })) {
+      const text = await readFile(join(out, file)).catch(() => Buffer.from(""));
+      expect(text.toString("latin1"), file).not.toContain(reason.message);
+    }
   });
 });
 

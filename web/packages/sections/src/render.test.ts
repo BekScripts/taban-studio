@@ -9,12 +9,17 @@ import {
   undefinedProperties,
   loadSample,
   render,
+  renderCase,
   renderCases,
   scriptProblems,
   socialTags,
 } from "./testing.tsx";
 
 const HEX = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i;
+
+/** Everything a keyboard can reach, in document order. */
+const FOCUSABLE =
+  "a[href], button, input, select, textarea, summary, iframe, video[controls], [tabindex]:not([tabindex='-1'])";
 
 function parse(html: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
@@ -32,10 +37,7 @@ const documents = new Map<string, Document>();
 
 beforeAll(async () => {
   for (const testCase of cases) {
-    rendered.set(
-      testCase.name,
-      await render(testCase.site, testCase.slug, testCase.mode),
-    );
+    rendered.set(testCase.name, await renderCase(testCase));
   }
 });
 
@@ -71,7 +73,12 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
       for (const landmark of ["header", "nav", "main", "footer"]) {
         expect(doc.querySelector(landmark), landmark).not.toBeNull();
       }
-      expect(doc.body.firstElementChild?.getAttribute("href")).toBe("#main");
+      // A preview link's banner comes first; the skip link right after it.
+      const skip =
+        testCase.previewLink === true
+          ? doc.body.firstElementChild?.nextElementSibling
+          : doc.body.firstElementChild;
+      expect(skip?.getAttribute("href")).toBe("#main");
       expect(doc.getElementById("main")?.tagName).toBe("MAIN");
     });
 
@@ -275,6 +282,39 @@ describe.each(cases.map((testCase) => [testCase.name, testCase] as const))(
         ["og:site_name", testCase.site.business.name],
         ["twitter:card", "summary"],
       ]);
+    });
+
+    it("has the preview banner and the robots meta only for a preview link", () => {
+      const doc = page(name);
+      const banners = doc.querySelectorAll("[data-preview-banner]");
+      const robots = doc.querySelectorAll('meta[name="robots"]');
+
+      if (testCase.previewLink !== true) {
+        expect(banners).toHaveLength(0);
+        expect(robots).toHaveLength(0);
+        return;
+      }
+      const banner = banners[0];
+      const header = doc.querySelector("body > header");
+      expect(banners).toHaveLength(1);
+      expect(banner?.tagName).toBe("ASIDE");
+      expect(banner?.getAttribute("aria-label")).toBe("Preview notice");
+      expect(banner?.getAttribute("role")).toBeNull();
+      expect(banner?.getAttribute("aria-live")).toBeNull();
+      expect(banner?.textContent).toBe("Preview by Taban Digital");
+      expect(doc.body.firstElementChild).toBe(banner);
+      expect(header).not.toBeNull();
+      expect(
+        (banner?.compareDocumentPosition(header as Node) ?? 0) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(banner?.querySelector(FOCUSABLE)).toBeNull();
+      expect(doc.body.querySelector(FOCUSABLE)?.getAttribute("href")).toBe(
+        "#main",
+      );
+      expect(robots).toHaveLength(1);
+      expect(robots[0]?.parentElement?.tagName).toBe("HEAD");
+      expect(robots[0]?.getAttribute("content")).toBe("noindex, nofollow");
     });
   },
 );
