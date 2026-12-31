@@ -8,11 +8,23 @@ import { fontCss } from "./fonts.ts";
 import { HERO_VIDEO_SCRIPT, HERO_VIDEO_SLOT } from "./hero-video-script.ts";
 import { indexPlaceholders } from "./placeholders.ts";
 import { CSS_SLOT, Document, THEME_SLOT } from "./shell/document.tsx";
+import { siteOrigin } from "./site-url.ts";
 import {
   STRUCTURED_DATA_SLOT,
   structuredDataScript,
 } from "./structured-data.ts";
 import { themeCss } from "./theme.ts";
+
+/** The caller's context, its `siteUrl` checked and written as an origin. */
+function checkedContext(context: RenderContext): RenderContext {
+  if (context.siteUrl === undefined) return context;
+  if (context.mode !== "publish") {
+    throw new Error(
+      "siteUrl is for publish renders only: a preview never carries the site's address.",
+    );
+  }
+  return { ...context, siteUrl: siteOrigin(context.siteUrl) };
+}
 
 /**
  * Renders one page of a site file as a complete, static HTML document: no
@@ -20,16 +32,19 @@ import { themeCss } from "./theme.ts";
  * (ADR 0015), every style from the theme's custom properties, and the CSS for
  * exactly the classes the page uses inlined in the head. With
  * `structuredData` set, the head also carries the business's structured
- * data, a JSON-LD block that never runs. With `previewLink` set, the page
- * carries the preview banner and a robots meta tag that keeps it out of
- * search engines. The theme's
- * properties are a `:root` rule in the head, after `<meta charset>`.
+ * data, a JSON-LD block that never runs. With `siteUrl` set, the head names
+ * the page's own address and its link-preview image. With `previewLink` set,
+ * the page carries the preview banner and a robots meta tag that keeps it out
+ * of search engines. The theme's properties are a `:root` rule in the head,
+ * after `<meta charset>`.
  *
  * @param site - A site file that has passed validation in taban-domain.
  * @param pageSlug - The page to render: `""` for the home page.
- * @param context - Preview or publish, and how to resolve media ids.
+ * @param options - Preview or publish, and how to resolve media ids.
  * @returns The document, starting with `<!doctype html>`.
  * @throws Error if `previewLink` is set in publish mode.
+ * @throws Error if `siteUrl` is set in preview mode, or is not exactly an
+ *   `https://` origin, or the page's `seo` image is not on it.
  * @throws Error if the site has no page with that slug.
  * @throws UnpublishablePlaceholderError in publish mode, at the first
  *   placeholder the page renders, naming its location in the site file.
@@ -37,8 +52,9 @@ import { themeCss } from "./theme.ts";
 export async function renderPage(
   site: SiteFile,
   pageSlug: string,
-  context: RenderContext,
+  options: RenderContext,
 ): Promise<string> {
+  const context = checkedContext(options);
   if (context.previewLink === true && context.mode === "publish") {
     throw new Error(
       "previewLink is for preview renders only: a published page never carries the preview banner or the noindex tag.",
@@ -79,6 +95,8 @@ export async function renderPage(
     // Present only when the caller asked for it. React has escaped every
     // site file value in the markup, so no text can look like the slot, and
     // jsonForScript leaves no `<` in the data.
-    .replace(STRUCTURED_DATA_SLOT, () => structuredDataScript(site));
+    .replace(STRUCTURED_DATA_SLOT, () =>
+      structuredDataScript(site, context.siteUrl),
+    );
   return `<!doctype html>${document}`;
 }

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { scriptProblems } from "@taban/sections/script-check";
 import type { SiteFile } from "@taban/site-types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -213,7 +214,12 @@ describe.each(slugs)("%s", (slug) => {
             if (entry.trim() !== "") expect(entry.trim(), file).toMatch(/^\//);
           }
         }
-        if (element.tagName === "LINK") {
+        // The canonical link names the page itself: a browser never fetches
+        // it, and the next test checks it.
+        if (
+          element.tagName === "LINK" &&
+          element.getAttribute("rel") !== "canonical"
+        ) {
           // A preload or the icon: an address in the site, or an image
           // preload's srcset (checked above).
           const href = element.getAttribute("href");
@@ -225,6 +231,52 @@ describe.each(slugs)("%s", (slug) => {
     }
   });
 
+  it("names every page's own address, the sitemap's, in its canonical link and og:url", () => {
+    const sitemap = readFileSync(join(out, "sitemap.xml"), "utf8");
+    const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (match) => match[1],
+    );
+    const canonicals = site.pages.map((page) => {
+      const file = page.slug === "" ? "index.html" : `${page.slug}/index.html`;
+      const doc = pages.get(file);
+      const links = doc?.querySelectorAll('link[rel="canonical"]') ?? [];
+      const urls = doc?.querySelectorAll('meta[property="og:url"]') ?? [];
+
+      expect(links, file).toHaveLength(1);
+      expect(urls, file).toHaveLength(1);
+      expect(links[0]?.parentElement?.tagName, file).toBe("HEAD");
+      const href = links[0]?.getAttribute("href");
+      expect(urls[0]?.getAttribute("content"), file).toBe(href);
+      // No fixture names a link-preview image.
+      expect(
+        doc?.querySelectorAll('meta[property="og:image"]'),
+        file,
+      ).toHaveLength(0);
+      return href;
+    });
+
+    expect(canonicals).toEqual(listed);
+    expect(canonicals[0]).toBe(`${baseUrl}/`);
+  });
+
+  it("describes the business to search engines on every page, with nothing it never states", () => {
+    for (const [file, doc] of pages) {
+      const block = doc.head.querySelector("script[data-structured-data]");
+      const text = block?.textContent ?? "null";
+      const data = JSON.parse(text) as Readonly<Record<string, unknown>>;
+
+      expect(data, file).toMatchObject({
+        "@context": "https://schema.org",
+        name: site.business.name,
+        url: `${baseUrl}/`,
+      });
+      expect("address" in data, file).toBe(site.business.serves !== "on_site");
+      expect(text, file).not.toMatch(
+        /"(aggregateRating|review|priceRange|makesOffer|image|logo|award|foundingDate)"/,
+      );
+    }
+  });
+
   it("sends the hero video script only on a page whose cover hero has a background video", () => {
     for (const [file, doc] of pages) {
       const scripts = doc.querySelectorAll("script");
@@ -233,11 +285,20 @@ describe.each(slugs)("%s", (slug) => {
         file,
       ).toBe(scripts.length);
       const background = doc.querySelector("video[data-hero-video]");
-      expect(scripts.length, file).toBe(background === null ? 0 : 1);
+      // Beside it, the one data block in the head, and nothing else.
+      expect(
+        scriptProblems(doc, {
+          heroVideo: background !== null,
+          structuredData: true,
+        }),
+        file,
+      ).toEqual([]);
+      expect(scripts.length, file).toBe(background === null ? 1 : 2);
       if (background !== null) {
-        expect(scripts[0]?.hasAttribute("src"), file).toBe(false);
+        const script = doc.querySelector("script[data-hero-video]");
+        expect(script?.hasAttribute("src"), file).toBe(false);
         expect(
-          new TextEncoder().encode(scripts[0]?.textContent ?? "").byteLength,
+          new TextEncoder().encode(script?.textContent ?? "").byteLength,
           file,
         ).toBeLessThan(1024);
       }

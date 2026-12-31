@@ -91,8 +91,11 @@ export interface MediaRecorder {
   readonly used: () => readonly string[];
 }
 
-/** A stand-in address for the first pass, whose output is thrown away. */
-const NOT_YET = "about:blank";
+/**
+ * A stand-in address for the first pass, whose output is thrown away. A path
+ * on the site, because a page's link-preview image must be on it.
+ */
+const NOT_YET = "/not-yet";
 
 export function recordMedia(site: SiteFile): MediaRecorder {
   const used = new Set<string>();

@@ -5,6 +5,7 @@ import { themeFontFiles } from "../fonts.ts";
 import { useInPageTarget } from "../links.ts";
 import { backgroundVideo } from "../media.ts";
 import { PageSections } from "../sections.tsx";
+import { pageUrl, shareImageUrl } from "../site-url.ts";
 import { Footer } from "./footer.tsx";
 import { Header } from "./header.tsx";
 import { PreviewBanner } from "./preview-banner.tsx";
@@ -39,8 +40,9 @@ export function PageBody(): ReactNode {
  * A whole page: the head, with `<meta charset>` first so it sits inside the
  * first 1024 bytes where browsers look for it, then the theme's custom
  * properties, the page's SEO fields (with the robots meta for a preview
- * link) and link-preview tags, the structured data's slot when the caller
- * asks for it, and the caller's icon, if it has one, then the preview banner
+ * link) and link-preview tags, with the page's own address and image when the
+ * caller gives the site's, the structured data's slot when the caller asks
+ * for it, and the caller's icon, if it has one, then the preview banner
  * when asked for, the skip link, header, sections and footer.
  */
 export function Document(): ReactNode {
@@ -55,6 +57,15 @@ export function Document(): ReactNode {
           const href = context.resolveFont?.(file) ?? "";
           return href.startsWith("data:") ? [] : [{ file, href }];
         });
+  const { siteUrl } = context;
+  const address =
+    siteUrl === undefined ? undefined : pageUrl(siteUrl, page.slug);
+  // Only the image the page's own `seo` names, never one from its sections.
+  const imageId = page.seo.image_id ?? undefined;
+  const shareImage =
+    siteUrl === undefined || imageId === undefined
+      ? undefined
+      : shareImageUrl(siteUrl, context.resolveMedia(imageId).src, imageId);
   return (
     <html lang="en">
       <head>
@@ -79,6 +90,7 @@ export function Document(): ReactNode {
         ))}
         <title>{page.seo.title}</title>
         <meta name="description" content={page.seo.description} />
+        {address === undefined ? null : <link rel="canonical" href={address} />}
         {/* A preview link's pages stay out of search engines. */}
         {context.previewLink === true ? (
           <meta name="robots" content="noindex, nofollow" />
@@ -88,6 +100,12 @@ export function Document(): ReactNode {
         <meta property="og:description" content={page.seo.description} />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content={site.business.name} />
+        {address === undefined ? null : (
+          <meta property="og:url" content={address} />
+        )}
+        {shareImage === undefined ? null : (
+          <meta property="og:image" content={shareImage} />
+        )}
         <meta name="twitter:card" content="summary" />
         {/* The structured data's slot, filled by renderPage. */}
         {context.structuredData === true ? (

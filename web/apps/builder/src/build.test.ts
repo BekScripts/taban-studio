@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { scriptProblems } from "@taban/sections/script-check";
 import type { SiteFile } from "@taban/site-types";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -76,6 +77,17 @@ function siteFrom(
     return site;
   };
 }
+
+/** The full sample with its placeholders filled in, so it can publish. */
+const publishable = (change: (site: SiteFile) => void = () => undefined) =>
+  siteFrom(FULL, (site) => {
+    const text = JSON.stringify(site).replaceAll(
+      /\{"placeholder":true,"note":"[^"]*"\}/g,
+      '"Filled in for the test"',
+    );
+    Object.assign(site, JSON.parse(text) as SiteFile);
+    change(site);
+  });
 
 /** The full sample with van-tour's captions at another key. */
 const withCaptionsKey = (key: string) =>
@@ -360,21 +372,13 @@ describe("a publish build", () => {
   });
 
   it("lists every page in the sitemap, at its address", async () => {
-    // The full sample with its placeholders filled in, so it can publish.
-    const validate = siteFrom(FULL, (site) => {
-      const text = JSON.stringify(site).replaceAll(
-        /\{"placeholder":true,"note":"[^"]*"\}/g,
-        '"Filled in for the test"',
-      );
-      Object.assign(site, JSON.parse(text) as SiteFile);
-    });
     const { outDir, files } = await buildSite({
       sitePath: FULL,
       mediaDir: media,
       outDir: freshOut(),
       baseUrl: BASE_URL,
       year: 2026,
-      validate,
+      validate: publishable(),
     });
 
     expect(files).toContain("contact/index.html");
@@ -423,16 +427,177 @@ describe("a publish build", () => {
     "fictional-falls.example",
     "ftp://fictional-falls.example",
     `${BASE_URL}/?a=1`,
-  ])("refuses the base URL %s", async (baseUrl) => {
-    await expect(
-      buildSite({
-        sitePath: MINIMAL,
-        mediaDir: media,
-        outDir: freshOut(),
-        baseUrl,
-        validate: readAsIs,
-      }),
-    ).rejects.toThrow(BuildError);
+    `${BASE_URL}?`,
+    `${BASE_URL}/#top`,
+    `${BASE_URL}#`,
+    `${BASE_URL}/shop`,
+    `${BASE_URL}:443`,
+    BASE_URL.toUpperCase(),
+    ` ${BASE_URL}`,
+    "http://fictional-falls.example",
+    "https://owner:hunter2@fictional-falls.example",
+  ])("refuses the base URL %j, and never repeats it", async (baseUrl) => {
+    const outDir = freshOut();
+
+    const error = await buildSite({
+      sitePath: MINIMAL,
+      mediaDir: media,
+      outDir,
+      baseUrl,
+      validate: readAsIs,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).reasons).toEqual([
+      {
+        code: "arguments",
+        message:
+          "--base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password.",
+      },
+    ]);
+    await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);
+  });
+});
+
+describe("the page head of a publish build", () => {
+  const publish = (
+    change?: (site: SiteFile) => void,
+  ): ReturnType<typeof buildSite> =>
+    buildSite({
+      sitePath: FULL,
+      mediaDir: media,
+      outDir: freshOut(),
+      baseUrl: BASE_URL,
+      year: 2026,
+      validate: publishable(change),
+    });
+
+  /** The page's `og:image` addresses. */
+  const images = (doc: Document): string[] =>
+    [...doc.querySelectorAll('meta[property="og:image"]')].map(
+      (tag) => tag.getAttribute("content") ?? "",
+    );
+
+  /** One more picture, which no section draws, for the contact page's link. */
+  const withUnused = (key: string) => (site: SiteFile) => {
+    site.media?.push({
+      kind: "image",
+      id: "share-photo",
+      storage_key: key,
+      alt: "A fictional van",
+      width: 1200,
+      height: 800,
+    });
+    const contact = site.pages.find((page) => page.slug === "contact");
+    if (contact !== undefined) contact.seo.image_id = "share-photo";
+  };
+
+  it("names the page's address and its link-preview image, a file the build wrote", async () => {
+    const { outDir, files, notes } = await publish();
+    const home = parse(join(outDir, "index.html"));
+    const contact = parse(join(outDir, "contact/index.html"));
+
+    expect(notes).toEqual([]);
+    expect(images(home)).toEqual([
+      expect.stringMatching(
+        /^https:\/\/fictional-falls\.example\/media\/van-photo-1600-[0-9a-f]{8}\.webp$/,
+      ),
+    ]);
+    expect(files).toContain(images(home)[0]?.slice(`${BASE_URL}/`.length));
+    expect(images(contact)).toEqual([]);
+    expect(
+      contact.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+    ).toBe(`${BASE_URL}/contact/`);
+    for (const doc of [home, contact]) {
+      expect(
+        scriptProblems(doc, { heroVideo: false, structuredData: true }),
+      ).toEqual([]);
+    }
+  });
+
+  it("writes a link-preview image that no section draws, and never the first pass's address", async () => {
+    const before = await publish();
+    const after = await publish(
+      withUnused("examples/fictional-falls/drain.jpg"),
+    );
+    const [address = ""] = images(
+      parse(join(after.outDir, "contact/index.html")),
+    );
+
+    expect(address).toMatch(/\/media\/share-photo-1200-[0-9a-f]{8}\.webp$/);
+    expect(
+      after.files.filter((file) => !before.files.includes(file)),
+    ).toContain(address.slice(`${BASE_URL}/`.length));
+    for (const file of after.files.filter((name) => name.endsWith(".html"))) {
+      expect(await readFile(join(after.outDir, file), "utf8")).not.toContain(
+        "not-yet",
+      );
+    }
+  });
+
+  it("stops the build when that image has no file, naming it", async () => {
+    const error = await publish(withUnused("no/such.jpg")).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).reasons).toEqual([
+      {
+        code: "media.missing",
+        media: "share-photo",
+        message:
+          'Media "share-photo": no file at "no/such.jpg" in the media folder.',
+      },
+    ]);
+  });
+
+  it("stops the build when that image is over the budget, naming it", async () => {
+    // Noise, from a fixed seed: a picture WebP can't make small.
+    const width = 1200;
+    const height = 800;
+    const noise = Buffer.alloc(width * height * 3);
+    let seed = 1;
+    for (let index = 0; index < noise.length; index += 1) {
+      seed = (seed * 16807) % 2147483647;
+      noise[index] = seed & 255;
+    }
+    await mkdir(join(media, "big"), { recursive: true });
+    await sharp(noise, { raw: { width, height, channels: 3 } })
+      .png()
+      .toFile(join(media, "big/noise.png"));
+
+    const error = await publish(withUnused("big/noise.png")).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(BuildError);
+    expect((error as BuildError).reasons).toHaveLength(1);
+    expect((error as BuildError).reasons[0]).toMatchObject({
+      code: "media.invalid",
+      media: "share-photo",
+    });
+    expect((error as BuildError).message).toMatch(
+      /^Media "share-photo": .* an image may be at most 300 KB at each width/,
+    );
+  });
+
+  it("is not a preview's, with or without a base URL, http included", async () => {
+    // The missing picture would stop a build that asked for it.
+    const validate = siteFrom(FULL, withUnused("no/such.jpg"));
+    for (const address of [
+      {},
+      { baseUrl: BASE_URL },
+      { baseUrl: "http://fictional-falls.example/shop/" },
+    ]) {
+      const { outDir, files } = await buildSite(
+        preview({ validate, ...address }),
+      );
+      for (const file of files.filter((name) => name.endsWith(".html"))) {
+        expect(await readFile(join(outDir, file), "utf8"), file).not.toMatch(
+          /rel="canonical"|og:url|og:image|ld\+json|<script/i,
+        );
+      }
+    }
   });
 });
 

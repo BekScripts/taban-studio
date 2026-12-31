@@ -95,7 +95,7 @@ const PARENT: Readonly<Record<string, string | null>> = {
 /**
  * From schema.org: the properties each type expects, limited to those a
  * site file can fill. On `LocalBusiness`, each comes from a type it
- * inherits: `name` and `sameAs` from Thing, `telephone` and `address` from
+ * inherits: `name`, `url` and `sameAs` from Thing, `telephone` and `address` from
  * Organization and Place, `areaServed` from Organization, and
  * `openingHoursSpecification` from Place.
  */
@@ -103,12 +103,15 @@ const LOCAL_BUSINESS: readonly string[] = [
   "@context",
   "@type",
   "name",
+  "url",
   "telephone",
   "openingHoursSpecification",
   "address",
   "areaServed",
   "sameAs",
 ];
+/** The same, for data written without the site's address. */
+const WITHOUT_URL = LOCAL_BUSINESS.filter((key) => key !== "url");
 const POSTAL_ADDRESS: readonly string[] = [
   "@type",
   "streetAddress",
@@ -136,7 +139,6 @@ const NEVER = [
   "employee",
   "founder",
   "slogan",
-  "url",
   "image",
   "logo",
 ];
@@ -160,9 +162,10 @@ function matches(value: unknown, pattern: RegExp): boolean {
 /**
  * Checks structured data, read as plain JSON, against what schema.org
  * expects of each type and the value types the site file guarantees.
+ * `url` must be the home page's address on `siteUrl`, and absent without one.
  * Returns each problem; empty when all is well.
  */
-function shapeProblems(json: unknown): string[] {
+function shapeProblems(json: unknown, siteUrl?: string): string[] {
   if (!isObject(json)) return ["not an object"];
   const problems: string[] = [];
   const type = json["@type"];
@@ -180,6 +183,9 @@ function shapeProblems(json: unknown): string[] {
     if (!LOCAL_BUSINESS.includes(key)) problems.push(`LocalBusiness.${key}`);
   }
   if (typeof json["name"] !== "string") problems.push("name");
+  if (json["url"] !== (siteUrl === undefined ? undefined : `${siteUrl}/`)) {
+    problems.push("url");
+  }
   if (
     json["telephone"] !== undefined &&
     !matches(json["telephone"], /^\+[1-9][0-9]{6,14}$/)
@@ -245,13 +251,14 @@ function businessStrings(site: SiteFile): Set<string> {
 
 /**
  * Strings in the structured data that are not the site file's own: every
- * value but the fixed `@context`, the type names and the days must be a
- * value from the business, unchanged.
+ * value but the fixed `@context`, the type names, the days and the site's
+ * address (which `shapeProblems` checks) must be a value from the business,
+ * unchanged.
  */
 function invented(data: StructuredData, site: SiteFile): string[] {
   const own = businessStrings(site);
   return stringsIn(data)
-    .filter(([key]) => !["@context", "@type", "dayOfWeek"].includes(key))
+    .filter(([key]) => !["@context", "@type", "dayOfWeek", "url"].includes(key))
     .filter(([, value]) => !own.has(value))
     .map(([key, value]) => `${key}: ${value}`);
 }
@@ -337,7 +344,20 @@ describe("structuredData", () => {
         "https://maps.example/fictional-falls-plumbing",
       ],
     });
-    expect(Object.keys(structuredData(site))).toEqual(LOCAL_BUSINESS);
+    expect(Object.keys(structuredData(site))).toEqual(WITHOUT_URL);
+  });
+
+  it("writes the home page's address right after the name, only when given the site's", () => {
+    const site = loadSample("full");
+    const without = structuredData(site);
+    const { url, ...rest } = structuredData(site, "https://fictional.example");
+
+    expect(url).toBe("https://fictional.example/");
+    expect(rest).toEqual(without);
+    expect(without).not.toHaveProperty("url");
+    expect(
+      Object.keys(structuredData(site, "https://fictional.example")),
+    ).toEqual(LOCAL_BUSINESS);
   });
 
   it("matches the properties schema.org expects, for every kind and both samples", () => {
@@ -347,6 +367,13 @@ describe("structuredData", () => {
         site.business.kind = kind;
 
         expect(shapeProblems(structuredData(site)), kind).toEqual([]);
+        expect(
+          shapeProblems(
+            structuredData(site, "https://fictional.example"),
+            "https://fictional.example",
+          ),
+          kind,
+        ).toEqual([]);
       }
     }
   });
@@ -357,6 +384,8 @@ describe("structuredData", () => {
         "@context": "https://schema.org",
         "@type": "Plumber",
         name: "Fictional",
+        url: "https://elsewhere.example/",
+        image: "https://fictional.example/van.webp",
         telephone: "555-0142",
         aggregateRating: { ratingValue: 5 },
         openingHoursSpecification: [
@@ -371,11 +400,14 @@ describe("structuredData", () => {
       }),
     ).toEqual([
       "Plumber is no LocalBusiness",
+      "LocalBusiness.image",
       "LocalBusiness.aggregateRating",
+      "url",
       "telephone",
       "dayOfWeek",
       "time",
       "sameAs",
+      "never: image",
       "never: aggregateRating",
     ]);
   });
@@ -461,7 +493,7 @@ describe("structuredData", () => {
 
       expect(data).not.toHaveProperty(property);
       expect(Object.keys(data)).toEqual(
-        LOCAL_BUSINESS.filter((key) => key !== property),
+        WITHOUT_URL.filter((key) => key !== property),
       );
       expect(JSON.stringify(data)).not.toContain("Owner to confirm");
     },

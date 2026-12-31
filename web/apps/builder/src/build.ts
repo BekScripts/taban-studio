@@ -38,7 +38,11 @@ export interface BuildOptions {
    * a badge and tells search engines to stay out.
    */
   readonly mode?: RenderMode;
-  /** The site's address, such as `https://example.com`. Needed to publish. */
+  /**
+   * The site's address, such as `https://example.com`. Needed to publish,
+   * where it must be exactly an `https://` origin: every address the build
+   * writes starts at the site's root, so it can't have a path.
+   */
   readonly baseUrl?: string;
   /** The footer's copyright year. Defaults to the current year. */
   readonly year?: number;
@@ -67,6 +71,18 @@ export interface BuildResult {
   readonly notes: readonly BuildReason[];
 }
 
+/**
+ * Whether the text is exactly an `https://` origin, with or without one
+ * closing slash: the rule `renderPage` keeps for its `siteUrl`.
+ */
+function isHttpsOrigin(baseUrl: string): boolean {
+  if (!URL.canParse(baseUrl)) return false;
+  const { protocol, origin } = new URL(baseUrl);
+  return (
+    protocol === "https:" && (baseUrl === origin || baseUrl === `${origin}/`)
+  );
+}
+
 /** The base URL without a trailing slash, or null when none was given. */
 function checkBaseUrl(
   mode: RenderMode,
@@ -80,6 +96,13 @@ function checkBaseUrl(
       );
     }
     return null;
+  }
+  if (mode === "publish" && !isHttpsOrigin(baseUrl)) {
+    // Never quoted: it could hold a password.
+    throw new BuildError(
+      "--base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password.",
+      { code: "arguments" },
+    );
   }
   let url: URL;
   try {
@@ -163,13 +186,21 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     resolve(options.sitePath),
   );
 
+  // Only a published page names the site's address and describes the
+  // business to search engines. Both passes ask for the same, so the first
+  // also finds a link-preview image that no section draws.
+  const published =
+    mode === "publish" && baseUrl !== null
+      ? { structuredData: true, siteUrl: baseUrl }
+      : {};
+
   let files: OutputFile[];
   let prepared: Awaited<ReturnType<typeof prepareMedia>>;
   try {
     // First pass: which media do the pages draw? In a publish build this is
     // also where a placeholder stops the build, before any image work.
     const recorder = recordMedia(site);
-    await renderAll(site, { mode, year, ...recorder });
+    await renderAll(site, { mode, year, ...published, ...recorder });
 
     const fonts = await prepareFonts(themeFontFiles(site.theme.id));
 
@@ -182,6 +213,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     const pages = await renderAll(site, {
       mode,
       year,
+      ...published,
       faviconHref: FAVICON_HREF,
       resolveFont: fonts.resolveFont,
       ...resolvers(prepared),
