@@ -12,10 +12,14 @@ import type { SiteFile, Section } from "@taban/site-types";
 `scripts/generate.ts` here, which writes:
 
 - `src/generated/site-file.ts`: the types, made by `json-schema-to-typescript`;
+- `src/generated/site-file-schema.ts`: the schema itself, as `siteFileSchema`,
+  for code that reads it when it runs: the team app's content editor builds
+  its forms from it (ADR 0029). The team app's image holds `web/` only, so it
+  can't read `contracts/`;
 - `src/generated/full-example.ts`: `contracts/examples/valid/full.json` as a typed
   constant, so `tsc` proves the sample fits the types.
 
-`make check` fails if either file is stale. To change the site file, follow
+`make check` fails if any of them is stale. To change the site file, follow
 the `site-schema-change` skill.
 
 The tests check every sample in `contracts/examples/` against the JSON Schema

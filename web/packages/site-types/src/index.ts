@@ -69,6 +69,8 @@ export type Motion = NonNullable<SiteFile["theme"]["motion"]>;
 /** Any media asset, told apart by its `kind`. Derived from the generated types. */
 export type MediaAsset = NonNullable<SiteFile["media"]>[number];
 
+export { siteFileSchema } from "./generated/site-file-schema.ts";
+export type { SchemaValue } from "./generated/site-file-schema.ts";
 export { themeContrast, themes } from "./generated/themes.ts";
 export { palettes } from "./generated/palettes.ts";
 export type {

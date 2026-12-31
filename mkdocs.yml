@@ -50,6 +50,7 @@ nav:
       - Work an issue: how-to/work-an-issue.md
       - Add a shared package: how-to/add-a-shared-package.md
       - Add a configuration setting: how-to/add-a-setting.md
+      - Edit a site's content: how-to/edit-site-content.md
       - Build a static site: how-to/build-a-site.md
       - View the section catalog: how-to/view-the-section-catalog.md
       - Run it on the home server: how-to/run-on-the-home-server.md
@@ -101,3 +102,4 @@ nav:
       - 0026 Server action forms: adr/0026-server-action-forms.md
       - 0027 Builds run in the API process: adr/0027-builds-run-in-the-api-process.md
       - 0028 Site preview frame: adr/0028-site-preview-frame.md
+      - 0029 Generated content forms: adr/0029-generated-content-forms.md

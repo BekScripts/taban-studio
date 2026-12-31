@@ -137,6 +137,35 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
   off. Text and a value side by side render with `<!-- -->` between them:
   build a sentence a test looks for as one string.
 
+## Generated forms: the content editor
+
+The site page's content editor (`?part=business`, `?part=page:<slug>`,
+`?part=media`) is built from the site file's JSON Schema, never written per
+section (ADR 0029). The schema comes from `siteFileSchema` in
+`@taban/site-types`, which `make contracts` writes: the team app's image
+holds `web/` only, so nothing at runtime reads `contracts/`.
+
+- **A new field or section type** made of known shapes appears with no
+  editor code. A new kind of shape fails `lib/site-editor/schema.test.ts`:
+  give it a field kind in `schema.ts`, `render.ts`, `read.ts` and
+  `components/site-editor/controls.tsx`.
+- **A new structure field** (something #36's structure controls or #34's
+  uploads own) goes in `STRUCTURE` in `lib/site-editor/parts.ts`, with its
+  reason, or the editor offers it. `form.test.ts` fails if a structure path
+  has a field, or a content value has none.
+- **Names are paths** in the API's location format
+  (`pages[0].sections[2].heading`), so a 422 lands on its field. Companions
+  use `~`: `~placeholder`, `~mark`, `~note`, `~count`, `~from`.
+- **A post is read on top of the version the form was opened from**, through
+  names made from the compiled schema only (`readPost`). A field not posted
+  keeps the version's value. Never assign by a posted name.
+- **Rules that aren't shapes** live in `parts.ts`: `READ_ONLY_ONCE_SAVED`
+  (reviews), `CONDITIONS` (no address for a business that only travels),
+  `FIXED_LISTS`. Each says why.
+- **Test it** over every part of every fixture and valid sample
+  (`form.test.ts`: every value shown, no structure, saved unchanged gives the
+  same file) and with axe (`controls.test.tsx`).
+
 ## Rules every screen keeps
 
 - **Server components by default.** A client component is a small widget

@@ -19,6 +19,9 @@
  *   on, and its view tells known, not known and not applicable apart; with
  *   JavaScript off, a save made stale by someone else's is refused, keeps
  *   what was typed, and is saved as the newest version only when asked;
+ * - the content editor (`check-editor.ts`), on a phone-sized window: saves
+ *   with JavaScript on and off, a refused save, a stale save, an FAQ item
+ *   added, a part saved unchanged, keyboard, 44px targets and axe;
  * - the site preview, with every fixture site (`check-preview.ts`): each
  *   width, JavaScript on and off; every link in the frame; live updates;
  *   and the sandbox, with script run inside the frame;
@@ -53,6 +56,7 @@ import {
   launchChrome,
 } from "@taban/headless-chrome";
 
+import { checkEditor } from "./check-editor.ts";
 import { checkPreview } from "./check-preview.ts";
 import { APP_DIR, NEXT, startTestStack } from "./test-stack.ts";
 import type { FakeAccount, Stack } from "./test-stack.ts";
@@ -590,8 +594,19 @@ async function main(argv: readonly string[]): Promise<number> {
         `axe on a site's page with its preview: ${siteAxe.length === 0 ? "nothing wrong" : siteAxe.join("; ")}`,
       );
 
+      const editorTab = tab;
+      const { editPaths } = await checkEditor({
+        tab: editorTab,
+        stack,
+        origin,
+        token,
+        report,
+        axe: () => axeViolations(editorTab, axeSource, false),
+      });
+
       const wide: string[] = [];
       for (const path of [
+        ...editPaths,
         ...[375, 768, 1280].map(
           (width) => `${sitePath}?width=${String(width)}`,
         ),

@@ -1,6 +1,12 @@
 /**
- * `/sites/[siteId]`: a site's preview and, until generation and editing
- * arrive, the form that saves a site file from disk as its next version.
+ * `/sites/[siteId]`: a site's content editor, its preview and, until
+ * generation arrives, the form that saves a site file from disk as its next
+ * version.
+ *
+ * The editor works on one part of the site at a time (`?part=business`,
+ * `?part=page:<slug>`, `?part=media`), with a form built from the site
+ * file's schema (ADR 0029). Opening a page's part shows that page in the
+ * preview. An unknown part is not found.
  *
  * The preview is the current version, rendered by the frame's route in a
  * sandboxed `<iframe>`: the rendered site is untrusted content in the team
@@ -14,6 +20,7 @@ import { notFound } from "next/navigation";
 
 import { LiveVersion } from "../../../../components/live-version.tsx";
 import { Problem } from "../../../../components/problem.tsx";
+import { SiteEditorForm } from "../../../../components/site-editor/site-editor-form.tsx";
 import { SiteVersionForm } from "../../../../components/site-version-form.tsx";
 import { PREVIEW_SANDBOX } from "../../../../lib/headers.ts";
 import { isUuid } from "../../../../lib/ids.ts";
@@ -27,9 +34,15 @@ import {
 } from "../../../../lib/preview.ts";
 import { previewFrameHref, sitePreviewHref } from "../../../../lib/routes.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
+import {
+  openState,
+  partFor,
+  partsFor,
+  siteFileOf,
+} from "../../../../lib/site-editor/state.ts";
 import styles from "../sites.module.css";
 
-import { saveVersion } from "./actions.ts";
+import { saveContent, saveVersion } from "./actions.ts";
 
 export const metadata = { title: "Site" };
 
@@ -38,6 +51,11 @@ const WHEN = new Intl.DateTimeFormat("en-US", {
   timeStyle: "short",
   timeZone: "UTC",
 });
+
+/** The page a part shows, if it is one of the site's pages. */
+function pageOfPart(key: string | undefined): string | undefined {
+  return key?.startsWith("page:") ? key.slice("page:".length) : undefined;
+}
 
 /** A query value, or undefined if it is missing, repeated or too long. */
 function one(value: string | string[] | undefined): string | undefined {
@@ -81,9 +99,22 @@ export default async function SitePage({
   const client = owner.data;
   const version = site.current_version;
   const width = previewWidth(one(query.width));
+  const siteFile = version === null ? undefined : siteFileOf(version.site_file);
+  const parts = siteFile === undefined ? [] : partsFor(siteFile);
+  const partKey = one(query.part);
+  const part =
+    siteFile === undefined || partKey === undefined
+      ? undefined
+      : partFor(siteFile, partKey);
+  if (partKey !== undefined && part === undefined) notFound();
   const pages = version === null ? [] : previewPages(version.site_file);
-  const { page, found: named } = previewPage(pages, one(query.page));
-  const here = sitePreviewHref(siteId, page?.slug ?? "", width.pixels);
+  const { page, found: named } = previewPage(
+    pages,
+    one(query.page) ?? pageOfPart(part?.key),
+  );
+  const href = (slug: string, pixels: number, key = part?.key) =>
+    sitePreviewHref(siteId, slug, pixels, key);
+  const here = href(page?.slug ?? "", width.pixels);
 
   return (
     <section aria-labelledby="site-title">
@@ -103,6 +134,52 @@ export default async function SitePage({
           page to see a newer version.
         </p>
       </noscript>
+
+      {version === null || siteFile === undefined ? null : (
+        <section aria-labelledby="edit-title" className={styles.section}>
+          <h2 id="edit-title">Edit content</h2>
+          <p className={styles.label} id="parts-label">
+            Part
+          </p>
+          <nav aria-labelledby="parts-label">
+            <ul className={styles.switcher}>
+              {parts.map((candidate) => (
+                <li key={candidate.key}>
+                  <a
+                    href={href(
+                      pageOfPart(candidate.key) ?? page?.slug ?? "",
+                      width.pixels,
+                      candidate.key,
+                    )}
+                    className={styles.choice}
+                    aria-current={
+                      candidate.key === part?.key ? "page" : undefined
+                    }
+                  >
+                    {candidate.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <p className={styles.note}>
+            Switching part or page leaves this form: save first.
+          </p>
+          {part === undefined ? (
+            <p>Choose a part to edit its words, photos and options.</p>
+          ) : client.status === "archived" ? (
+            <p>This site&apos;s client is archived: nothing can be saved.</p>
+          ) : (
+            <SiteEditorForm
+              key={part.key}
+              action={saveContent}
+              initial={openState(siteFile, part, version.id)}
+              siteId={siteId}
+              newestHref={here}
+            />
+          )}
+        </section>
+      )}
 
       {version === null || page === undefined ? (
         <p>
@@ -129,7 +206,7 @@ export default async function SitePage({
               {pages.map((candidate) => (
                 <li key={candidate.slug}>
                   <a
-                    href={sitePreviewHref(siteId, candidate.slug, width.pixels)}
+                    href={href(candidate.slug, width.pixels)}
                     className={styles.choice}
                     aria-current={
                       candidate.slug === page.slug ? "page" : undefined
@@ -149,7 +226,7 @@ export default async function SitePage({
               {PREVIEW_WIDTHS.map((candidate) => (
                 <li key={candidate.pixels}>
                   <a
-                    href={sitePreviewHref(siteId, page.slug, candidate.pixels)}
+                    href={href(page.slug, candidate.pixels)}
                     className={styles.choice}
                     aria-current={
                       candidate.pixels === width.pixels ? "page" : undefined
