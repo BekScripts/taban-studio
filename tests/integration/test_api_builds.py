@@ -363,3 +363,38 @@ def test_a_build_unfinished_at_shutdown_is_interrupted_at_the_next_start(
 
     assert (done["status"], done["failure"]) == ("failed", "interrupted")
     assert not (tmp_path / "builds/work" / build_id).exists()
+
+
+def test_a_quote_site_left_without_a_quote_form_opens_and_is_refused_publishing(
+    database: Database, tmp_path: Path
+) -> None:
+    # The site file has no rule tying `quote` to a quote form, so an older
+    # version without one is saved and read. The team app refuses to make one
+    # (#36); publishing refuses it in the builder, since its buttons lead to
+    # "#quote" and nothing on the page has that id (#53).
+    seed_team(database.app)
+    settings = app_settings(
+        database.app,
+        build_dir=tmp_path / "builds",
+        build_lock_path=tmp_path / "build.lock",
+        media_dir=COPPERLARK.parent / "media",
+    )
+    with TestClient(create_app(settings, jwks=FakeKeySource(ISSUER.key_set()))) as api:
+        ids = _ready(api, lambda site_file: site_file.update(primary_action="quote"))
+        opened = api.get(f"/v1/sites/{ids.site}/versions/{ids.version}", headers=AUTH)
+        build = start(api, ids, {"mode": "publish", "base_url": BASE_URL})
+        assert build.status_code == 202, build.text
+        done: Body = {}
+        for _ in range(1200):
+            done = api.get(f"/v1/builds/{build.json()['id']}", headers=AUTH).json()
+            if done["status"] not in ("queued", "running"):
+                break
+            time.sleep(0.1)
+
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["site_file"]["primary_action"] == "quote"
+    assert done["status"] == "refused", done
+    assert [(reason["code"], reason["location"]) for reason in done["reasons"]] == [
+        ("link.broken", "pages[0]")
+    ]
+    assert '"#quote"' in done["reasons"][0]["message"]
