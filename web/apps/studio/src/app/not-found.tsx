@@ -1,6 +1,8 @@
 /**
- * Unknown paths. A signed-out visitor never sees this: the proxy sends them
- * to sign in for any path it doesn't know, so nobody can probe which exist.
+ * Paths that match no route. A signed-out visitor never sees this: the proxy
+ * sends them to sign in for any path it doesn't know, so nobody can probe
+ * which exist. An unknown client or site has `(team)/not-found.tsx` instead,
+ * inside the team shell.
  */
 import styles from "./page-shell.module.css";
 
