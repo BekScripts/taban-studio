@@ -1,61 +1,81 @@
-/* A site's page: its preview and the stopgap form. */
-.crumb {
-  margin: 0 0 0.5rem;
-}
+/* A site's page: its version line, and the preview's choices and frame. */
 
-.section {
-  margin-top: 2rem;
+/* For screen readers only. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .switcher {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   list-style: none;
-  margin: 0 0 0.75rem;
+  margin: 0;
   padding: 0;
 }
 
 .choice {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 var(--space-3);
+  border: var(--border) solid var(--line-control);
+  border-radius: var(--radius-control);
   background: var(--surface);
-  color: var(--text);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+.choice:hover {
+  background: var(--surface-sunken);
+}
+
+/* The heavier edge is drawn inside, so choosing one moves nothing. */
 .choice[aria-current] {
-  border: 2px solid var(--accent);
-  font-weight: 600;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 var(--border) var(--accent);
+  background: var(--accent-subtle);
+  font-weight: var(--weight-strong);
 }
 
 .label {
-  margin: 0.75rem 0 0.35rem;
-  font-weight: 600;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 /*
- * The frame at its width: the page never scrolls sideways; a frame wider
- * than the screen scrolls inside this box instead.
+ * The frame at its real width, never scaled: the page never scrolls sideways;
+ * a frame wider than this box scrolls inside it instead.
  */
 .box {
   position: relative;
   max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  overflow: auto;
+  background: var(--surface-sunken);
 }
 
+/* The ring is drawn inside, where the box's neighbours can't cover it. */
+.box:focus-visible {
+  outline-offset: calc(-1 * var(--border-strong) - var(--border));
+}
+
+/* On a phone the site scrolls in the frame, and nothing around it does. */
 .frame {
   display: block;
-  height: 75vh;
-  height: 75dvh;
-  min-height: 480px;
+  height: 70vh;
+  height: 70dvh;
+  margin: 0 auto;
   border: 0;
 }
 
@@ -65,12 +85,40 @@
 }
 
 .note {
-  color: var(--muted);
+  margin: 0;
+  color: var(--ink-muted);
 }
 
 /* The live-update widget's line: empty until it has something to say. */
 .live {
   margin: 0;
-  min-height: 1.5em;
-  color: var(--muted);
+  min-height: var(--leading-sm);
+}
+
+@media (min-width: 768px) {
+  .choice {
+    min-height: var(--target-desktop);
+    min-width: 0;
+  }
+
+  .box {
+    padding: var(--space-4);
+  }
+
+  .frame {
+    height: 75vh;
+    height: 75dvh;
+    min-height: 480px;
+  }
+
+  /* Never narrower than its name says: the box scrolls instead. */
+  .phone {
+    width: 375px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .box {
+    padding: var(--space-5);
+  }
 }

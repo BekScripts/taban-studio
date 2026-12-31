@@ -36,8 +36,8 @@ with 404.
 | 768 (Tablet) | 768px; the box scrolls sideways when the screen is narrower, never the page |
 | 1280 (Desktop) | 1280px, the same |
 
-The frame is a fixed height (75% of the screen, at least 480px) and scrolls
-inside.
+The frame is a fixed height (75% of the screen, at least 480px; 70% on
+one under 768px wide) and scrolls inside.
 
 ### Inside the frame
 

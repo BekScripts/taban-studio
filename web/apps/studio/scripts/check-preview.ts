@@ -6,6 +6,8 @@
  * - each width (375, 768, 1280) shows the frame at that width, with the
  *   theme's fonts loaded and every stand-in image drawn, with JavaScript on
  *   and off, and every page of the site is reachable from the switcher;
+ * - in windows of 320 to 1280px each width stays exact and unscaled, and a
+ *   frame wider than its box scrolls in the box, never the page;
  * - every link on every page of every fixture, clicked with the mouse inside
  *   the frame at 1280 and at 375 (with the phone menu open), asks no other
  *   host for anything, and only the site's own page links move the top page,
@@ -521,6 +523,58 @@ export async function checkPreview(options: {
     );
   }
   await tab.send("Emulation.setScriptExecutionDisabled", { value: false });
+
+  // --- each preview width in each window, scrolled in its box, never scaled ----
+  const misdrawn: string[] = [];
+  for (const window of [320, 375, 768, 1024, 1280]) {
+    await tab.width(window);
+    for (const width of WIDTHS) {
+      await tab.navigate(`${origin}${sitePath}?page=&width=${String(width)}`);
+      const got = (await tab.evaluate(`(() => {
+        const frame = document.querySelector("main iframe"), box = frame.parentElement;
+        const style = getComputedStyle(frame), root = document.documentElement;
+        box.scrollLeft = 1e6;
+        const edge = frame.getBoundingClientRect().right <= box.getBoundingClientRect().right + 0.5;
+        return {
+          drawn: frame.getBoundingClientRect().width,
+          laid: frame.offsetWidth,
+          inside: frame.clientWidth,
+          untouched: [style.transform, style.zoom, style.scale].join(" "),
+          scrolls: box.scrollWidth > box.clientWidth,
+          edge,
+          page: root.scrollWidth <= root.clientWidth,
+        };
+      })()`)) as {
+        drawn: number;
+        laid: number;
+        inside: number;
+        untouched: string;
+        scrolls: boolean;
+        edge: boolean;
+        page: boolean;
+      };
+      // Only the phone view narrows, on a window narrower than it.
+      const wanted = width === 375 ? Math.min(width, window) : width;
+      if (
+        got.drawn !== wanted ||
+        got.laid !== wanted ||
+        got.inside !== wanted ||
+        got.untouched !== "none 1 none" ||
+        (width >= window && width > 375 && !got.scrolls) ||
+        (width === 375 && got.scrolls) ||
+        !got.edge ||
+        !got.page
+      )
+        misdrawn.push(
+          `${String(width)} in ${String(window)}: ${JSON.stringify(got)}`,
+        );
+    }
+  }
+  report(
+    misdrawn.length === 0,
+    `each preview width is exact and unscaled in windows of 320 to 1280px, a wide one scrolling in its own box and never the page${misdrawn.length === 0 ? "" : `: ${misdrawn.slice(0, 4).join("; ")}`}`,
+  );
+  await tab.width(1280);
 
   // --- every link, on every page of every fixture -----------------------------
   // Clicked as a visitor does, with the mouse, at 1280 and at 375 with the

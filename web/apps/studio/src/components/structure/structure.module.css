@@ -1,19 +1,18 @@
 /* The structure controls' layout, on top of form.module.css and
-   site-editor.module.css. Only the app's existing tokens. */
+   site-editor.module.css. */
 
 /* A colour choice that can't be saved yet, and the ways out. */
 .panel {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border: 2px solid var(--alert);
-  border-radius: 6px;
-  background: var(--alert-surface);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-strong) solid var(--danger);
+  border-radius: var(--radius-panel);
+  background: var(--danger-subtle);
   min-width: 0;
 }
 
 .panel h3 {
-  font-size: 1.1rem;
   margin: 0;
 }
 
@@ -23,7 +22,7 @@
 
 .choices {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -31,19 +30,19 @@
 
 .choices li {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .choices button {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .colour {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -54,68 +53,68 @@
 }
 
 .swatch rect {
-  stroke: var(--line-strong);
+  stroke: var(--line-control);
 }
 
 /* A radio with a line saying what it does. */
 .option {
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
-  min-height: 44px;
-  padding: 0.35rem 0;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-1) 0;
 }
 
 .option input {
   width: 1.25rem;
   height: 1.25rem;
-  margin: 0.15rem 0 0;
+  margin: 2px 0 0;
   flex: none;
 }
 
 .option > span {
   display: grid;
-  gap: 0.1rem;
+  gap: 0;
   min-width: 0;
 }
 
 .optionHint {
-  color: var(--muted);
-  font-size: 0.95rem;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .notes {
   margin: 0;
-  padding-left: 1.25rem;
-  color: var(--muted);
+  padding-left: var(--space-5);
+  color: var(--ink-muted);
 }
 
 .list {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .list h3 {
-  font-size: 1.1rem;
   margin: 0;
 }
 
 .facts {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
   margin: 0;
 }
 
 .facts div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.5rem;
+  gap: 0 var(--space-2);
   min-width: 0;
 }
 
 .facts dt {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 .facts dd {
@@ -126,19 +125,19 @@
 /* A new section's fields the team gives before it can be saved. */
 .needs {
   display: grid;
-  gap: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line);
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border) solid var(--line);
   min-width: 0;
 }
 
 .confirm {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 2px solid var(--alert);
-  border-radius: 6px;
-  background: var(--alert-surface);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-strong) solid var(--danger);
+  border-radius: var(--radius-panel);
+  background: var(--danger-subtle);
 }
 
 .confirm p,
@@ -149,14 +148,25 @@
 .next a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  font-weight: 600;
+  min-height: var(--target);
+  font-weight: var(--weight-strong);
 }
 
 .unavailable summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--target);
   cursor: pointer;
   color: var(--accent);
+}
+
+@media (min-width: 768px) {
+  .option {
+    min-height: 40px;
+  }
+
+  .next a,
+  .unavailable summary {
+    min-height: var(--target-desktop);
+  }
 }
