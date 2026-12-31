@@ -57,6 +57,8 @@ export interface RenderCase {
   readonly site: SiteFile;
   readonly slug: string;
   readonly mode: RenderMode;
+  /** Rendered for a preview link: with the banner and the robots meta. */
+  readonly previewLink?: boolean;
 }
 
 /**
@@ -87,7 +89,10 @@ function samples(): (readonly [string, SiteFile, readonly RenderMode[]])[] {
 /**
  * Every page of every sample in every theme in preview, and the minimal
  * sample and the fixtures in every theme in publish. The full sample holds placeholders,
- * so it cannot render in publish.
+ * so it cannot render in publish. Then every fixture page again, in its
+ * own theme, in preview for a preview link, with the banner and the robots
+ * meta. One theme each keeps the suite's time and memory down;
+ * `preview-link.test.ts` checks the banner itself in every theme.
  */
 export function renderCases(): RenderCase[] {
   const cases: RenderCase[] = [];
@@ -107,18 +112,32 @@ export function renderCases(): RenderCase[] {
       }
     }
   }
+  for (const fixture of fixtureSlugs()) {
+    const site = loadFixture(fixture);
+    for (const page of site.pages) {
+      cases.push({
+        name: `fixture ${fixture} /${page.slug || "home"} in ${site.theme.id}, preview link`,
+        site,
+        slug: page.slug,
+        mode: "preview",
+        previewLink: true,
+      });
+    }
+  }
   return cases;
 }
 
 /**
  * Renders a page with the fake media resolver and a fixed year, and with
- * the structured data when `structuredData` is true.
+ * the structured data when `structuredData` is true, and the preview
+ * banner and robots meta when `previewLink` is true.
  */
 export function render(
   site: SiteFile,
   slug = "",
   mode: RenderMode = "preview",
   structuredData = false,
+  previewLink = false,
 ): Promise<string> {
   return renderPage(site, slug, {
     mode,
@@ -126,7 +145,19 @@ export function render(
     resolveVideo: fakeVideoResolver(site),
     year: 2026,
     ...(structuredData && { structuredData }),
+    ...(previewLink && { previewLink }),
   });
+}
+
+/** Renders one of `renderCases()`. */
+export function renderCase(testCase: RenderCase): Promise<string> {
+  return render(
+    testCase.site,
+    testCase.slug,
+    testCase.mode,
+    false,
+    testCase.previewLink === true,
+  );
 }
 
 /** The scripts a page is expected to carry. */

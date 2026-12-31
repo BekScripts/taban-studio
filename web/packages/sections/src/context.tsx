@@ -90,6 +90,14 @@ export interface RenderContext {
    */
   readonly structuredData?: boolean;
   /**
+   * When `true`, the page is for a preview link: every page carries a
+   * visible "Preview by Taban Digital" banner, first in the body, and
+   * `<meta name="robots" content="noindex, nofollow">` in its head. Off
+   * unless asked for, and refused in publish mode: a published page never
+   * carries either.
+   */
+  readonly previewLink?: boolean;
+  /**
    * Set when the page is shown inside the team app's preview frame, a
    * sandbox without popups. Links to the site's own pages then go
    * to the preview's page for them, in the top window; links within the page
