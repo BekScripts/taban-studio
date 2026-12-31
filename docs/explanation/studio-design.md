@@ -193,20 +193,22 @@ finds moves.
 
 ## Before
 
-Every picture below was taken at `main`
-`2f079e2c0d20facf5b62e3cbf9d485e74f518d64` (`2f079e2`), at 1280px and 375px,
-with fictional data only. They are in `studio-design/before/`, as
-`<screen>-<width>.webp`.
+Every picture below was taken at 1280px and 375px, with fictional data only.
+They are in `studio-design/before/`, as `<screen>-<width>.webp`. The last five
+rows, #36's structure controls, were taken at `main`
+`8e54529ee56b0591f8acb7cb11adfa50bacfcba7` (`8e54529`), before #83 restyled
+anything. The rest were taken at `main`
+`2f079e2c0d20facf5b62e3cbf9d485e74f518d64` (`2f079e2`).
 
 **They still match `main` at `17acfea`.** The one merge since `2f079e2`
 (#77) changed `taban-domain` and the docs, and nothing under `web/`, `src/`
 or `contracts/`, so the team app they show is unchanged.
 
-**#36's controls are not shown.** #36 (Look, Main button, Sections) had not
-merged at `2f079e2`. #83 takes their before pictures, by the same steps, before
-it restyles anything.
+**#36's controls have their own pictures.** #36 (Look, Main button, Sections)
+had not merged at `2f079e2`, so the pictures of the site page from that commit
+don't show its **Structure** row. The last five rows do.
 
-| Screen | At `2f079e2` | 1280px | 375px |
+| Screen | What it shows | 1280px | 375px |
 | --- | --- | --- | --- |
 | Sign-in | `/login`, signed out | [login-1280](studio-design/before/login-1280.webp) | [login-375](studio-design/before/login-375.webp) |
 | Sign-in, refused | `/login?error=credentials` | [login-error-1280](studio-design/before/login-error-1280.webp) | [login-error-375](studio-design/before/login-error-375.webp) |
@@ -235,6 +237,11 @@ it restyles anything.
 | Site conflict, close up | the panel alone | [site-conflict-panel-1280](studio-design/before/site-conflict-panel-1280.webp) | [site-conflict-panel-375](studio-design/before/site-conflict-panel-375.webp) |
 | Site, no version | `/sites/[id]`, Fern & Fade's site | [site-no-version-1280](studio-design/before/site-no-version-1280.webp) | [site-no-version-375](studio-design/before/site-no-version-375.webp) |
 | Not found | an unknown client id | [not-found-1280](studio-design/before/not-found-1280.webp) | [not-found-375](studio-design/before/not-found-375.webp) |
+| Site, Look | At `8e54529`: `?part=look`, Copperlark | [site-look-1280](studio-design/before/site-look-1280.webp) | [site-look-375](studio-design/before/site-look-375.webp) |
+| Site, Main button | At `8e54529`: `?part=action`, Copperlark | [site-action-1280](studio-design/before/site-action-1280.webp) | [site-action-375](studio-design/before/site-action-375.webp) |
+| Site, Sections | At `8e54529`: `?part=sections:`, Copperlark's home page | [site-sections-1280](studio-design/before/site-sections-1280.webp) | [site-sections-375](studio-design/before/site-sections-375.webp) |
+| Site, Look, colour refused | At `8e54529`: Clovermint, after saving the primary colour `#ffcc00`, JavaScript off. Not Copperlark: its theme accepts that yellow | [site-look-colour-panel-1280](studio-design/before/site-look-colour-panel-1280.webp) | [site-look-colour-panel-375](studio-design/before/site-look-colour-panel-375.webp) |
+| Site, Sections, removal asked | At `8e54529`: Copperlark, after pressing Remove on the home page's video section, JavaScript off. Nothing is removed yet | [site-sections-remove-1280](studio-design/before/site-sections-remove-1280.webp) | [site-sections-remove-375](studio-design/before/site-sections-remove-375.webp) |
 
 **Reading them:**
 
@@ -246,6 +253,9 @@ it restyles anything.
   250 KB. At 375px it is cut at 16,000px of its 16,582px.
 - **"Photo to come" is real.** The fixture's site file was saved without its
   media, so the frame shows the renderer's own placeholders.
+- **An empty preview box is the capture, not the app.** In a whole-page
+  picture Chrome often leaves the sandboxed frame blank. The app served every
+  frame.
 - **The dev badge is removed.** `next dev` adds a floating "N" badge that the
   product never shows; it was removed from the page before each picture.
 - **`<Problem>` is not pictured.** Reaching it would mean stopping the API
@@ -279,7 +289,8 @@ would be a separate issue. These are its steps, so anyone can take them again.
    - Fern & Fade's intake, a draft: only the trade and the phone;
    - a site for each of the first two;
    - Copperlark's `site.json`, uploaded through "Save a version from a site
-     file" (`DOM.setFileInputFiles`).
+     file" (`DOM.setFileInputFiles`);
+   - for the refused colour alone, a site for Clovermint with its `site.json`.
 5. **Make the conflicts with two tabs.** Open the same form in a second tab
    (`Target.createTarget`), save there, then save the first.
 6. **Capture each screen** at 1280 and then 375px:
