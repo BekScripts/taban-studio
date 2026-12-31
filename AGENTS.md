@@ -207,10 +207,12 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | Command | Purpose |
 | --- | --- |
 | `make setup` | First-time install of both sides, the git hooks, skill links, `.env` and `.env.owner` (with random database passwords) |
-| `make check` | The whole gate, both sides, plus `check-contracts`. The push hook runs it. Waits while another worktree runs a heavy check |
-| `make signoff` | Run `make check` on the pushed, clean `HEAD` and post a green `local/make-check` status to GitHub |
+| `make check` | The whole gate: `check-locks`, both sides, `check-contracts` and `docs-build`. The push hook runs it. Waits while another worktree runs a heavy check |
+| `make signoff` | Run `make check` on the pushed, clean `HEAD` and post a green `local/make-check` status to GitHub. Posts nothing if the run changed a file or `HEAD` moved |
 | `make worktree ISSUE=…` / `make worktree-remove ISSUE=…` | Create and set up `../taban-studio-<n>` for a `ready` issue, on its own branch and ports / delete it once its PR is merged |
 | `make gh-setup` | Create the issue workflow's labels and milestones on GitHub. Safe to run again |
+| `make check-locks` | Fail if `uv.lock` or `web/pnpm-lock.yaml` is stale |
+| `make docs-build` | Build the docs site, and fail on a broken link |
 | `make check-python` | Ruff, mypy, import-linter, pytest |
 | `make check-web` | ESLint, Prettier check, type check, Vitest |
 | `make test` | pytest with coverage (fails under 80%) |

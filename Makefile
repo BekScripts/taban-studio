@@ -2,7 +2,7 @@
 .PHONY: help setup sync check check-python check-web lint format format-check \
         types imports test test-ci test-unit cov docs docs-build sync-skills \
         check-name clean contracts check-contracts theme-preview sections-preview signoff \
-        gh-setup worktree worktree-remove check-now check-reflow-now \
+        gh-setup worktree worktree-remove check-now check-locks check-reflow-now \
         check-studio-local-now check-studio-browser-now \
         build-site build-fixtures fixtures-media check-reflow catalog check-studio-browser studio \
         stack-check stack-check-now stack-digests stack-restore-from-s3 \
@@ -97,9 +97,15 @@ sync:  ## Reinstall the workspace after dependency changes
 check:  ## The whole gate, both sides; the push hook runs it. Waits if another heavy check is running
 	@$(call QUEUE,check) $(NOW) check-now
 
-check-now: check-python check-web check-contracts
+# The lockfiles come first: `uv run` and `pnpm run` rewrite a stale one and carry on.
+check-now: check-locks check-python check-web check-contracts docs-build
 
-signoff:  ## Run make check, then post a green local/make-check status on the pushed HEAD
+# UV_FROZEN, which the CI jobs set, would make uv pass a stale lockfile.
+check-locks:  ## Fail if uv.lock or web/pnpm-lock.yaml is stale (does not touch your files)
+	env -u UV_FROZEN $(UV) lock --check
+	$(WEB) install --frozen-lockfile --lockfile-only
+
+signoff:  ## Run make check, then post a green local/make-check status on the pushed HEAD, if the run changed nothing
 	@$(call QUEUE,signoff) $(UV) run scripts/signoff.py
 
 gh-setup:  ## Create the issue workflow's labels and milestones on GitHub; safe to run again
@@ -347,7 +353,7 @@ cov:  ## Coverage report as HTML
 docs:  ## Serve the docs site locally, on port 8000: make docs [DOCS_PORT=8001]
 	$(UV) run mkdocs serve --dev-addr "127.0.0.1:$(or $(DOCS_PORT),8000)"
 
-docs-build:  ## Build the docs site
+docs-build:  ## Build the docs site, and fail on a broken link
 	$(UV) run mkdocs build --strict
 
 sync-skills:  ## Symlink .agents/skills into .claude/skills for Claude Code

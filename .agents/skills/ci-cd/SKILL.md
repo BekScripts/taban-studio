@@ -11,14 +11,15 @@ else's PR rather than yours.
 
 ## The gate is local
 
-The git hooks and `make signoff` are the gate (ADR 0009). GitHub Actions runs
-only when someone starts it by hand, so it spends no minutes by default.
+The git hooks and `make signoff` are the gate (ADR 0009, ADR 0031). GitHub
+Actions runs only when someone starts it by hand, so it spends no minutes by
+default.
 
 | Stage | Runs | Defined in |
 | --- | --- | --- |
 | commit | Staged files only: file hygiene, `ruff check --fix`, `ruff format`, `uv-lock`, `gitleaks`, and the repo's Prettier under `web/` | `.pre-commit-config.yaml`, `default_stages: [pre-commit]` |
 | push | `make check`, `always_run`, no filenames | `.pre-commit-config.yaml`, `stages: [pre-push]` |
-| sign-off | `make signoff`: on a clean, pushed `HEAD`, runs `make check`, then posts the commit status `local/make-check` = `success` with `gh api` | `scripts/signoff.py` |
+| sign-off | `make signoff`: on a clean, pushed `HEAD`, runs `make check`, then posts the commit status `local/make-check` = `success` with `gh api`, unless the run left the tree dirty or `HEAD` moved | `scripts/signoff.py` |
 
 `make setup` installs both hooks (`pre-commit install --install-hooks`).
 
@@ -35,8 +36,10 @@ only when someone starts it by hand, so it spends no minutes by default.
   skill describes, pin its `rev`, and prefer a `local` hook that runs a tool the
   repo already pins over a second copy of it.
 - The push hook checks the working tree, not exactly the commits being pushed.
-  `make signoff` closes that gap: it refuses a dirty tree, so the status it
-  posts is for the commit it checked.
+  `make signoff` closes that gap: it refuses a dirty tree, before `make check`
+  and again after it, so the status it posts is for the commit it checked.
+- **`check-locks` stays first in `check-now`.** `uv run` and `pnpm run` rewrite a
+  stale lockfile and carry on, so any later place would check the wrong file.
 - `local/make-check` is informational. This private repository's plan has no
   branch protection, so GitHub cannot require it; the reviewer reads it.
 
@@ -48,7 +51,8 @@ gh workflow run docs.yml --ref main       # strict docs build
 gh run watch                               # follow the run you just started
 ```
 
-Worth it when the local gate cannot tell you:
+It spends the account's Actions budget, so it is rare. Worth it only when the
+local gate cannot tell you:
 
 - a dependency or toolchain change: `uv.lock`, `web/pnpm-lock.yaml`, the
   Python, Node or pnpm version, a pinned action;
@@ -82,8 +86,17 @@ you cannot reproduce with one command, you have built a debugging trap — someo
 will spend an hour pushing commits to find out what the runner does differently.
 
 `make check` is the contract. The push hook and `make signoff` call it; the
-manual CI workflow runs the same checks. Adding a check means adding it to the
-Makefile, and so to the push hook, in the same change.
+manual CI workflow runs the same checks. Adding a check means adding it to
+`check-now` in the Makefile, and so to the push hook, in the same change.
+
+`tests/unit/test_gate_parity.py` holds this. It fails if:
+
+- a workflow runs a command that `check-now` doesn't reach. A step that checks
+  nothing goes in its `SETUP` list, with the reason;
+- a workflow has any trigger but `workflow_dispatch`. Nothing may spend Actions
+  minutes without a person starting it.
+
+It doesn't look at actions (`uses:`) or at the Python versions in the matrix.
 
 ## Security rules
 

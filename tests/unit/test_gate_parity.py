@@ -1,0 +1,133 @@
+"""`make check` covers every check the hosted workflows run (ADR 0031).
+
+A hosted run costs money, so it must never be the only way to find a fault, and
+nothing may start one but a person. This reads the workflows and the Makefile:
+a check added to a workflow alone fails here.
+
+Steps that use an action (`uses:`) set things up or upload files, and aren't
+looked at. Neither are the matrix's Python versions: that waits for the
+decision on Python 3.12 in issue #115.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Final
+
+import pytest
+import yaml
+
+pytestmark = pytest.mark.unit
+
+ROOT: Final = Path(__file__).resolve().parents[2]
+WORKFLOWS: Final[dict[str, dict[Any, Any]]] = {
+    path.name: yaml.safe_load(path.read_text())
+    for path in sorted((ROOT / ".github/workflows").glob("*.y*ml"))
+}
+
+SETUP: Final = {
+    "uv sync --all-packages --all-groups": "installs the Python side, as `make setup` does",
+    "uv sync --group docs": "the same, with only what the docs build needs",
+    "PostgreSQL 17, with no cluster of its own": "installs what a developer's machine has already",
+    "Fail if any job failed": "passes on the other jobs' results",
+    'echo "All checks passed."': "says so",
+}
+"""Steps that check nothing, by name or by command, and why each is here."""
+
+SAME_CHECK: Final = {
+    "pnpm install --frozen-lockfile": "check-locks",
+    "make test-ci": "test",
+}
+"""Commands the gate runs in another form, and the target that runs it."""
+
+
+def _rules() -> dict[str, tuple[list[str], list[str]]]:
+    """Return each Makefile target's prerequisites and recipe lines."""
+    rules: dict[str, tuple[list[str], list[str]]] = {}
+    recipe: list[str] | None = None
+    for line in (ROOT / "Makefile").read_text().replace("\\\n", " ").splitlines():
+        if line.startswith("\t"):
+            if recipe is not None:
+                recipe.append(line.strip().lstrip("@"))
+        elif found := re.match(r"([a-z][a-z-]*):(?!=)([^#]*)", line):
+            recipe = []
+            rules[found[1]] = (found[2].split(), recipe)
+        elif line.strip():
+            recipe = None
+    return rules
+
+
+RULES: Final = _rules()
+
+
+def _gate() -> set[str]:
+    """Return every target `make check-now` runs, itself included."""
+    reached: set[str] = set()
+    waiting = ["check-now"]
+    while waiting:
+        target = waiting.pop()
+        if target not in reached:
+            reached.add(target)
+            waiting += RULES[target][0]
+    return reached
+
+
+def _triggers(workflow: dict[Any, Any]) -> set[str]:
+    # YAML 1.1 reads the key `on` as true.
+    on = workflow.get("on", workflow.get(True))
+    return {on} if isinstance(on, str) else set(on or ())
+
+
+def _steps() -> list[tuple[str, str, str]]:
+    """Return each step that runs a command: where it is, its name, the command."""
+    return [
+        (f"{file}, job {job}", step.get("name", ""), " ".join(step["run"].split()))
+        for file, workflow in WORKFLOWS.items()
+        for job, settings in workflow["jobs"].items()
+        for step in settings["steps"]
+        if "run" in step
+    ]
+
+
+def _in_the_gate(command: str) -> bool:
+    if command in SAME_CHECK:
+        return SAME_CHECK[command] in _gate()
+    if found := re.fullmatch(r"make ([a-z-]+)(?: [A-Z_]+=\S+)*", command):
+        return found[1] in _gate()
+    # How GitHub shows a finding, not what is looked for.
+    command = command.replace(" --output-format=github", "")
+    return command in {
+        line.replace("$(UV)", "uv") for target in _gate() for line in RULES[target][1]
+    }
+
+
+def test_every_check_a_workflow_runs_is_in_the_local_gate() -> None:
+    missing = [
+        f"{where}: {command}"
+        for where, name, command in _steps()
+        if name not in SETUP and command not in SETUP and not _in_the_gate(command)
+    ]
+
+    assert missing == [], "add it to check-now in the Makefile, or to SETUP if it checks nothing"
+
+
+def test_the_named_steps_are_all_still_in_a_workflow() -> None:
+    present = {text for _, name, command in _steps() for text in (name, command)}
+
+    assert {*SETUP, *SAME_CHECK} - present == set()
+
+
+def test_the_hosted_test_run_only_adds_a_report_to_the_local_one() -> None:
+    (local,), (hosted,) = RULES["test"][1], RULES["test-ci"][1]
+
+    assert hosted == f"{local} --cov-report=xml"
+
+
+def test_stale_lockfiles_are_looked_for_before_anything_can_rewrite_one() -> None:
+    assert RULES["check-now"][0][0] == "check-locks"
+
+
+@pytest.mark.parametrize("file", WORKFLOWS)
+def test_only_a_person_can_start_a_hosted_run(file: str) -> None:
+    assert _triggers(WORKFLOWS[file]) == {"workflow_dispatch"}
