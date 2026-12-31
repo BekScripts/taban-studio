@@ -29,6 +29,11 @@ ADR 0008 records the design. `site_file_json_schema()` returns the JSON Schema t
 `make contracts` exports to `contracts/`. The format is described field by field
 in `docs/reference/site-file.md`, and the reasoning in ADR 0007.
 
+So do the business-kind profiles: `PROFILES` says what a site for each kind
+of business holds, and `site_outline(intake_facts(intake))` plans one site's
+pages, sections and layouts from its facts alone, with no words and no AI.
+`docs/reference/site-profiles.md` describes both.
+
 To depend on this package, add it in two places in the consuming
 `pyproject.toml`:
 

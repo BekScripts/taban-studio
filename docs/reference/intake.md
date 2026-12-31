@@ -127,3 +127,7 @@ the intake field it stands for, and the unknown facts it left out.
   for the team.
 - **Never set:** `maps_url` and `social.yelp`. No intake fact is a directions
   link or a Yelp listing; an `other_links` entry labelled "Yelp" is material.
+
+`site_outline` in `taban_domain` takes these facts and plans the site: its
+pages, sections and layouts, primary action and looks, with no words. See
+[Site profiles and outlines](site-profiles.md).
