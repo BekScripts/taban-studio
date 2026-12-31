@@ -1,0 +1,1103 @@
+{
+  "scorecards": [
+    {
+      "generator": "skeleton",
+      "passed": false,
+      "rows": [
+        {
+          "id": "copperlark-plumbing",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 16,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[0].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[1].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[2].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[4].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].answer"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[1].heading"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 18,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "clovermint-lawn-co",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 13,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[0].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[1].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[2].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[4].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].answer"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 15,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "voltwhisker-electrical",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 16,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[0].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[1].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[2].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[4].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].answer"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[1].heading"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 19,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "fern-and-fade-studio",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 9,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].items[0].answer"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 11
+          }
+        },
+        {
+          "id": "lumenpetal-nail-studio",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 11,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].groups[0].name"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].answer"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 13
+          }
+        },
+        {
+          "id": "quillfeather-kitchen",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 14,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[0].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[1].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[2].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[4].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].groups[0].name"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].answer"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 16
+          }
+        },
+        {
+          "id": "pocketmoss-pie-cart",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 5,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 7
+          }
+        },
+        {
+          "id": "rattlethorn-garage",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 16,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[0].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[1].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[2].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[4].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].groups[0].name"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].items[0].answer"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[2].heading"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 20,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "owl-and-abacus-tutoring",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 15,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].items[0].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].items[1].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].items[2].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[4].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].groups[0].name"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].answer"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 19,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "thistlepaw-mobile-grooming",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 7,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].answer"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 13
+          }
+        }
+      ]
+    }
+  ]
+}

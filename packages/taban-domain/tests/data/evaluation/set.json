@@ -1,0 +1,88 @@
+{
+  "intakes": [
+    {
+      "id": "copperlark-plumbing",
+      "group": "trade",
+      "file": "../intakes/copperlark-plumbing.json",
+      "gaps": []
+    },
+    {
+      "id": "clovermint-lawn-co",
+      "group": "trade",
+      "file": "../intakes/clovermint-lawn-co.json",
+      "gaps": []
+    },
+    {
+      "id": "voltwhisker-electrical",
+      "group": "trade",
+      "file": "intakes/voltwhisker-electrical.json",
+      "gaps": [
+        "hours",
+        "presence.google_business_profile"
+      ]
+    },
+    {
+      "id": "fern-and-fade-studio",
+      "group": "beauty",
+      "file": "../intakes/fern-and-fade-studio.json",
+      "gaps": []
+    },
+    {
+      "id": "lumenpetal-nail-studio",
+      "group": "beauty",
+      "file": "../intakes/lumenpetal-nail-studio.json",
+      "gaps": []
+    },
+    {
+      "id": "quillfeather-kitchen",
+      "group": "food",
+      "file": "../intakes/quillfeather-kitchen.json",
+      "gaps": []
+    },
+    {
+      "id": "pocketmoss-pie-cart",
+      "group": "food",
+      "file": "intakes/pocketmoss-pie-cart.json",
+      "gaps": [
+        "services"
+      ]
+    },
+    {
+      "id": "rattlethorn-garage",
+      "group": "other",
+      "file": "intakes/rattlethorn-garage.json",
+      "gaps": [
+        "contact.phone",
+        "services.2.price"
+      ]
+    },
+    {
+      "id": "owl-and-abacus-tutoring",
+      "group": "other",
+      "file": "intakes/owl-and-abacus-tutoring.json",
+      "gaps": [
+        "contact.booking_url",
+        "services.1.price"
+      ]
+    },
+    {
+      "id": "thistlepaw-mobile-grooming",
+      "group": "other",
+      "file": "intakes/thistlepaw-mobile-grooming.json",
+      "gaps": [
+        "contact.phone",
+        "contact.lead_email",
+        "hours",
+        "package",
+        "contact.booking_url",
+        "presence.website",
+        "presence.facebook",
+        "presence.google_business_profile",
+        "presence.instagram",
+        "services.0.price",
+        "services.1.price",
+        "services.2.price"
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ reference page, that sentence belongs in
 - [Database](database.md) — PostgreSQL 17, the roles, every table and the rules the database enforces
 - [Builds](builds.md) — how a saved version becomes a static site: modes, statuses, reasons, limits, and how long outputs are kept
 - [Site profiles and outlines](site-profiles.md) — what each kind of business's site holds, and the outline and skeleton an intake gives, without AI
+- [Generator evaluation](evaluation.md) — the ten fictional intakes, the ten checks a generated site is scored by, and the command that prints the scorecard
 - [Site file](site-file.md) — every field of the site file, generated from the models
 - [Page head](page-head.md) — the link-preview tags and structured data every page's head carries
 - [Pre-publish checks](pre-publish-checks.md) — what refuses a publish build, each check's code and how to fix it

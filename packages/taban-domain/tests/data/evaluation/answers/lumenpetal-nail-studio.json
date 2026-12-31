@@ -1,0 +1,54 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Manicures and pedicures in Dewberry Cross"
+    },
+    {
+      "path": "pages[0].sections[1].heading",
+      "text": "Hands and feet"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "Book online"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "Pick a time for your nails"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "Our prices"
+    },
+    {
+      "path": "pages[1].sections[1].groups[0].name",
+      "text": "Nail treatments"
+    },
+    {
+      "path": "pages[2].sections[1].heading",
+      "text": "When we are open"
+    },
+    {
+      "path": "pages[2].sections[2].heading",
+      "text": "Choose your appointment"
+    },
+    {
+      "path": "pages[2].sections[3].heading",
+      "text": "Before you visit"
+    },
+    {
+      "path": "pages[2].sections[3].items[0].question",
+      "text": "When are the last appointments?"
+    },
+    {
+      "path": "pages[2].sections[3].items[0].answer",
+      "text": "They start an hour before closing."
+    }
+  ],
+  "changes": [
+    {
+      "path": "business.phone",
+      "value": "+15555550156"
+    }
+  ]
+}

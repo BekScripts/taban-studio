@@ -20,6 +20,12 @@ version = await sites.save_version(
 | `BuildService` | Starts a build of a saved version (recorded with its activity entry, then queued); runs queued builds one at a time under the machine-wide build lock, refusing a publish build with placeholders before the builder starts; records every ending; marks builds a stopped process left as interrupted; deletes outputs no longer kept. It depends on the `SiteBuilder`, `MediaFiles`, `BuildOutputs` and `BuildLock` protocols, and logs nothing: the app's worker does |
 | `TeamService` | Adds and removes team members, for the command line |
 
+`SiteGenerator` is the interface for anything that makes a site from an intake.
+`evaluate` runs one over a set of intakes and scores each site with ten checks.
+Both generators here work offline: `SkeletonGenerator` writes no words, and
+`CannedWordsGenerator` uses answers written by hand. See
+[Generator evaluation](../../docs/reference/evaluation.md).
+
 Each change and its one activity entry are written in the same transaction.
 The services depend on the protocols in `taban-domain` only; the app passes in
 the PostgreSQL implementations.

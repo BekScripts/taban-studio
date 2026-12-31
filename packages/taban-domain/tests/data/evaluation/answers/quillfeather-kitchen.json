@@ -1,0 +1,57 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Dinner in Larkspur Hollow"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Bread with cultured butter"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Pie under a buttery crust"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Ice cream made here"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "About the kitchen"
+    },
+    {
+      "path": "pages[0].sections[2].body",
+      "text": "Quillfeather Kitchen is a neighbourhood restaurant in Larkspur Hollow. We serve lunch from Friday to Sunday, and dinner from Tuesday to Saturday."
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Order online"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "The menu"
+    },
+    {
+      "path": "pages[1].sections[1].groups[0].name",
+      "text": "Food and drink"
+    },
+    {
+      "path": "pages[2].sections[1].heading",
+      "text": "When the kitchen is open"
+    },
+    {
+      "path": "pages[2].sections[2].heading",
+      "text": "Book a table"
+    },
+    {
+      "path": "pages[2].sections[3].heading",
+      "text": "Before you come"
+    },
+    {
+      "path": "pages[2].sections[3].items[0].question",
+      "text": "When are last orders?"
+    }
+  ],
+  "changes": []
+}

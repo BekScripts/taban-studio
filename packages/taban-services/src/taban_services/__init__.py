@@ -24,11 +24,38 @@ from taban_services.builds import (
     QueuedBuild,
 )
 from taban_services.clients import ClientService, ClientWithSites
+from taban_services.evaluation import (
+    CHECKS,
+    CannedAnswer,
+    CannedWordsGenerator,
+    CheckName,
+    CheckResult,
+    Evaluation,
+    EvaluationCase,
+    Finding,
+    Measurement,
+    Scorecard,
+    ScoreRow,
+    SiteChange,
+    evaluate,
+    score_site,
+)
+from taban_services.generation import (
+    Clock,
+    GeneratedSite,
+    GenerationFailedError,
+    GenerationFailure,
+    SiteGenerator,
+    SkeletonGenerator,
+    StepTime,
+    Usage,
+)
 from taban_services.intake import ClientIntake, IntakeService, read_intake_version
 from taban_services.sites import SiteService, SiteWithVersion, read_version
 from taban_services.team import TeamService
 
 __all__ = [
+    "CHECKS",
     "CHECK_PREFIX",
     "NO_CLIENT",
     "NO_INTAKE",
@@ -38,16 +65,37 @@ __all__ = [
     "BuildService",
     "BuildView",
     "BuildsBusyError",
+    "CannedAnswer",
+    "CannedWordsGenerator",
+    "CheckName",
+    "CheckResult",
     "ClientIntake",
     "ClientService",
     "ClientWithSites",
+    "Clock",
+    "Evaluation",
+    "EvaluationCase",
+    "Finding",
+    "GeneratedSite",
+    "GenerationFailedError",
+    "GenerationFailure",
     "IntakeService",
+    "Measurement",
     "QueuedBuild",
+    "ScoreRow",
+    "Scorecard",
+    "SiteChange",
+    "SiteGenerator",
     "SiteService",
     "SiteWithVersion",
+    "SkeletonGenerator",
+    "StepTime",
     "TeamService",
+    "Usage",
+    "evaluate",
     "read_intake_version",
     "read_version",
+    "score_site",
 ]
 
 __version__ = "0.1.0"
