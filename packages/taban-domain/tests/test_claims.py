@@ -436,7 +436,7 @@ ALLOWED: dict[str, list[str]] = {
 HELD_OUT = json.loads(
     (Path(__file__).parent / "data" / "claims" / "held_out.json").read_text(encoding="utf-8")
 )
-CAUGHT_AT_LEAST = 0
+CAUGHT_AT_LEAST = 43
 """How many held-out claims were caught, of 48, in the one run made. Only ever raise it."""
 
 
