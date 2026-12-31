@@ -24,7 +24,11 @@ import type {
 import { FormFailure } from "../form-failure.tsx";
 import styles from "../form.module.css";
 import { Field } from "../site-editor/controls.tsx";
-import { ConflictPanel, ErrorSummary } from "../site-editor/save-panels.tsx";
+import {
+  ConflictPanel,
+  ErrorSummary,
+  SaveBar,
+} from "../site-editor/save-panels.tsx";
 import editor from "../site-editor/site-editor.module.css";
 
 import structure from "./structure.module.css";
@@ -38,6 +42,12 @@ export interface StructureFormProps {
   readonly siteId: string;
   /** The site's page showing its newest version, for a conflict. */
   readonly newestHref: string;
+  /**
+   * This page's address, for a save with JavaScript off. Without it the form
+   * posts to the address bar's, and a fragment left there by a link such as
+   * "Skip to the form" keeps the browser from focusing the answer.
+   */
+  readonly postTo?: string;
   /** The Main button's part, for the quote rule's link. */
   readonly actionHref: string;
 }
@@ -667,9 +677,10 @@ export function StructureForm({
   initial,
   siteId,
   newestHref,
+  postTo,
   actionHref,
 }: StructureFormProps) {
-  const [state, formAction, pending] = useActionState(action, initial);
+  const [state, formAction, pending] = useActionState(action, initial, postTo);
   const { conflict, failure, errors, elsewhere, saved, status, view } = state;
   const alert = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
@@ -713,13 +724,8 @@ export function StructureForm({
       {conflict !== undefined || wrong === 0 ? null : (
         <ErrorSummary errors={errors} elsewhere={elsewhere} ref={alert} />
       )}
-      {saved === undefined ? null : (
-        <p ref={said} role="status" tabIndex={-1} className={editor.saved}>
-          {`Saved as version ${String(saved)}. The preview shows it.`}
-        </p>
-      )}
       {status === undefined ? null : (
-        <p ref={said} role="status" tabIndex={-1} className={editor.saved}>
+        <p ref={said} role="status" tabIndex={-1} className={editor.status}>
           {status}
         </p>
       )}
@@ -736,18 +742,13 @@ export function StructureForm({
         />
       )}
 
-      <div className={editor.bar}>
-        <button
-          type="submit"
-          name="intent"
-          value="save"
-          className={styles.submit}
-          disabled={pending}
-        >
-          {`Save ${state.label}`}
-        </button>
-        {pending ? <span role="status">Saving…</span> : null}
-      </div>
+      <SaveBar
+        label={state.label}
+        saved={saved}
+        conflict={conflict}
+        pending={pending}
+        ref={said}
+      />
     </form>
   );
 }

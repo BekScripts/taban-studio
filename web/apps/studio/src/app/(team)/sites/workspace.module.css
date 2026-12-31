@@ -1,0 +1,280 @@
+/*
+ * The site editor's workspace: the parts, the preview and the inspector, in
+ * that order in the page at every width. One column on a phone; from 768px
+ * the preview and the inspector side by side under the parts; from 1200px
+ * three columns.
+ */
+
+/*
+ * The shell caps every page at 1120px; this one uses the whole window. A
+ * browser without :has() keeps the cap, and the workspace fits inside it.
+ */
+main:has(> .page) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: none;
+  padding: 0;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+.head {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-bottom: var(--border) solid var(--line);
+  background: var(--surface);
+}
+
+.head h1 {
+  margin: 0;
+}
+
+/* The version shown, then what the live-update widget says. */
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-sm);
+}
+
+.version p {
+  margin: 0;
+}
+
+/* As tall as any target: padding on a link in a line adds no space around it. */
+.version a {
+  padding-block: calc((var(--target) - 1em) / 2);
+}
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+}
+
+.parts {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border) solid var(--line);
+  background: var(--surface-sunken);
+}
+
+/* The stopgap form that saves a site file from disk. */
+.file {
+  margin-top: var(--space-2);
+}
+
+.file summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.file form {
+  margin: var(--space-4) 0;
+}
+
+.file[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+/* Narrower than usual, so its words fit the column on one line. */
+.file button {
+  justify-self: start;
+  padding-inline: var(--space-3);
+}
+
+/* With no version there are no parts above it. */
+.parts > .file:first-child {
+  margin-top: 0;
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+}
+
+/* Out of sight until it has focus. */
+.skip {
+  position: absolute;
+  left: var(--space-4);
+  top: var(--space-2);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  border: var(--border) solid var(--line-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.choices > p {
+  margin: 0;
+}
+
+.choices > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.inspector {
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) 0;
+  border-top: var(--border) solid var(--line);
+  background: var(--surface);
+}
+
+/* The ring is drawn inside: the inspector reaches the window's edge. */
+.inspector:focus-visible {
+  outline-offset: calc(-1 * var(--border-strong) - var(--border));
+}
+
+.inspector h2 {
+  margin: 0 0 var(--space-2);
+}
+
+.inspector > p {
+  margin: 0 0 var(--space-4);
+}
+
+.inspector > .kind {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* The form fills the inspector, whose width is already a form's. */
+.inspector form {
+  max-width: none;
+}
+
+/*
+ * What Tab reaches stops clear of the save bar at the foot of the screen. On
+ * the page rather than the controls: a browser ignores a text area's own
+ * scroll margin, because it brings only the line being typed into view.
+ */
+:root:has(.inspector form) {
+  scroll-padding-block: var(--space-4) 8rem;
+}
+
+@media (min-width: 768px) {
+  .head {
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .version a {
+    padding-block: calc((var(--target-desktop) - 1em) / 2);
+  }
+
+  .file summary {
+    min-height: var(--target-desktop);
+  }
+
+  /* 360px of inspector at 768px, so a 375px frame fits beside it whole. */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 100% - 408px, 400px);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "parts parts"
+      "stage inspector";
+  }
+
+  .parts {
+    grid-area: parts;
+    padding: var(--space-3) var(--space-5);
+  }
+
+  /* The preview stays in view while a long form scrolls beside it. */
+  .stage {
+    grid-area: stage;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    max-height: 100vh;
+    max-height: 100dvh;
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+  }
+
+  .choices > p {
+    flex-basis: 100%;
+  }
+
+  .choices > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .inspector {
+    grid-area: inspector;
+    border-top: 0;
+    border-left: var(--border) solid var(--line);
+  }
+}
+
+@media (min-width: 1200px) {
+  .workspace {
+    grid-template-columns:
+      var(--parts-width) minmax(0, 1fr)
+      var(--inspector-width);
+    grid-template-rows: auto;
+    grid-template-areas: "parts stage inspector";
+  }
+
+  .parts {
+    padding: var(--space-4) var(--space-3);
+    border-right: var(--border) solid var(--line);
+    border-bottom: 0;
+  }
+
+  .file {
+    margin-top: var(--space-5);
+    padding: 0 var(--space-3);
+  }
+
+  .inspector {
+    padding: var(--space-4) var(--space-5) 0;
+  }
+}

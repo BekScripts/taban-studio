@@ -11,12 +11,16 @@
  *   confirmed removal, the main button, and a colour fixed through the panel;
  * - every control is at least 44px tall, and the add form is reached by
  *   keyboard alone;
+ * - a section is added, moved and removed, and each saved, by keyboard alone,
+ *   with JavaScript on and off;
  * - axe finds nothing wrong on each structure part, with the panel and the
- *   question shown, colour contrast included.
+ *   question shown, colour contrast included, on a phone and at 1024 and
+ *   1280px.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Tab } from "@taban/headless-chrome";
 
@@ -30,7 +34,9 @@ type StructureTab = Tab & {
   width(width: number): Promise<void>;
   nextLoad(): Promise<void>;
   text(expression: string): Promise<string>;
-  tabTo(selector: string): Promise<boolean>;
+  press(key: "Tab" | "Enter"): Promise<void>;
+  letter(letter: string): Promise<void>;
+  tabTo(selector: string, limit?: number): Promise<boolean>;
 };
 
 async function api(
@@ -91,7 +97,7 @@ async function fill(
 ): Promise<void> {
   await tab.evaluate(`(() => {
     const fields = ${JSON.stringify(fields)};
-    const form = document.querySelector("main form");
+    const form = document.querySelector("#inspector form");
     for (const [name, value] of Object.entries(fields)) {
       for (const control of form.querySelectorAll('[name="' + name + '"]')) {
         if (control.type === "radio") control.checked = control.value === value;
@@ -330,6 +336,115 @@ export async function checkStructure(options: {
     reached,
     "the add form is reached by keyboard alone, after the last section",
   );
+
+  // --- add, move and remove, each saved, by keyboard alone ----------------------
+  for (const [width, on] of [
+    [1280, true],
+    [375, false],
+  ] as const) {
+    await tab.width(width);
+    await tab.send("Emulation.setScriptExecutionDisabled", { value: !on });
+    const told: string[] = [];
+    const must = (ok: unknown, step: string): void => {
+      if (ok !== true) told.push(step);
+    };
+    /** Goes to a button by Tab, presses Enter and waits for what it says. */
+    const push = async (intent: string, answer: string): Promise<void> => {
+      must(
+        await tab.tabTo(
+          `#inspector button[value=${JSON.stringify(intent)}]:not([tabindex])`,
+          250,
+        ),
+        `reach ${intent}`,
+      );
+      const loaded = on ? undefined : tab.nextLoad();
+      await tab.press("Enter");
+      await loaded;
+      must(
+        await until(
+          tab,
+          // A change to the form, which saves nothing, takes the focus only
+          // where JavaScript can give it.
+          on || !answer.startsWith("Nothing is saved")
+            ? `/^(status|alert)$/.test(document.activeElement.getAttribute("role")) && document.activeElement.textContent.includes(${JSON.stringify(answer)})`
+            : `[...document.querySelectorAll('#inspector [role="status"]')].some((line) => line.textContent.includes(${JSON.stringify(answer)}))`,
+        ),
+        `hear "${answer}" after ${intent}`,
+      );
+    };
+    const types = async () =>
+      ((await now()).site_file.pages[0]?.sections ?? []).map(
+        (section) => section.type,
+      );
+    const before = await types();
+    const end = `pages[0].sections[${String(before.length)}]`;
+    const above = `pages[0].sections[${String(before.length - 1)}]`;
+
+    await tab.navigate(at("sections:"));
+    must(await tab.tabTo('a[href="#inspector"]', 30), "reach the skip link");
+    await tab.press("Enter");
+    must(await tab.tabTo('[name="new_section"]', 250), "reach the choice");
+    // The FAQ is the first choice that starts with F.
+    await tab.letter("f");
+    await push("add-section", "Nothing is saved until you press Save.");
+    await push("save", "Saved as version ");
+    must(
+      isDeepStrictEqual(await types(), [...before, "faq"]),
+      "save the added section",
+    );
+    await push(`up:${end}`, "Nothing is saved until you press Save.");
+    await push("save", "Saved as version ");
+    must(
+      isDeepStrictEqual(await types(), [
+        ...before.slice(0, -1),
+        "faq",
+        ...before.slice(-1),
+      ]),
+      "save the moved section",
+    );
+    await push(`remove:${above}`, "Remove the");
+    must((await types()).length === before.length + 1, "ask before removing");
+    await push(
+      `remove-confirmed:${above}`,
+      "Nothing is saved until you press Save.",
+    );
+    await push("save", "Saved as version ");
+    must(isDeepStrictEqual(await types(), before), "save the removal");
+    report(
+      told.length === 0,
+      `by keyboard alone at ${String(width)}px, JavaScript ${on ? "on" : "off"}: a section is added, moved and removed, and each is saved${told.length === 0 ? "" : `; couldn't: ${told.join("; ")}`}`,
+    );
+  }
+  await tab.send("Emulation.setScriptExecutionDisabled", { value: false });
+
+  // --- axe on the panel and the question beside the preview ----------------------
+  const beside: string[] = [];
+  for (const [part, change, intent] of [
+    ["look", { "theme.primary_colour": "#ffcc00" }, "save"],
+    ["sections:", {}, "remove:pages[0].sections[1]"],
+  ] as const) {
+    await tab.width(1280);
+    await tab.navigate(at(part));
+    await fill(tab, change);
+    await press(tab, intent);
+    if (
+      !(await until(
+        tab,
+        `document.activeElement.getAttribute("role") === "alert"`,
+      ))
+    )
+      beside.push(`${part}: never asked`);
+    for (const width of [1280, 1024]) {
+      await tab.width(width);
+      for (const found of await axe())
+        beside.push(`${part} at ${String(width)}px: ${found}`);
+    }
+  }
+  report(
+    beside.length === 0,
+    `axe on the colour panel and a removal's question at 1280 and 1024px: ${beside.length === 0 ? "nothing wrong" : beside.join("; ")}`,
+  );
+  await tab.width(375);
 
   const structurePaths = ["look", "action", "sections:", "sections:quote"].map(
     (part) => `/sites/${siteId}?${new URLSearchParams({ part }).toString()}`,

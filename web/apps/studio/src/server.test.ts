@@ -416,7 +416,11 @@ function formOf(
   fill: Readonly<Record<string, string | File>>,
 ): { readonly body: FormData; readonly address: URL } {
   const dom = new JSDOM(html);
-  const formElement = dom.window.document.querySelector("main form");
+  // With a part open, the site editor's page has two forms: the part's, in
+  // the inspector, and before it the one that saves a version from a file.
+  const formElement =
+    dom.window.document.querySelector("#inspector form") ??
+    dom.window.document.querySelector("main form");
   if (formElement === null) throw new Error(`${path} has no form`);
   const body = new FormData();
   for (const control of formElement.querySelectorAll<
@@ -2967,6 +2971,323 @@ describe("structure controls", () => {
     expect(
       (await call(editing(site, "sections:__proto__"), { jar })).status,
     ).toBe(404);
+  });
+});
+
+describe("the site editor's workspace", () => {
+  const parse = (html: string): Document => new JSDOM(html).window.document;
+  const link = (a: Element) => [
+    a.textContent,
+    a.getAttribute("href"),
+    a.getAttribute("aria-current"),
+  ];
+  const disclosureOf = (document: Document) =>
+    document.querySelector("#site-file")?.closest("details");
+
+  /** What the save bar says, and in which role, before its Save button. */
+  function saveBar(document: Document) {
+    const button = document.querySelector(
+      '#inspector form button[value="save"]:not([tabindex])',
+    );
+    return {
+      button: button?.textContent,
+      said: [...(button?.parentElement?.children ?? [])]
+        .filter((element) => element !== button)
+        .map((element) => [element.getAttribute("role"), element.textContent]),
+    };
+  }
+
+  it("lays out the parts, the preview and the inspector in that order, with no id repeated", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site } = await siteWith(jar, FIXTURE);
+
+    for (const path of [
+      site,
+      editing(site, "business"),
+      editing(site, "page:"),
+      editing(site, "sections:quote"),
+    ]) {
+      const document = parse(await (await call(path, { jar })).text());
+      const regions = [
+        document.querySelector('nav[aria-labelledby="parts-title"]'),
+        document.querySelector("#site-file"),
+        document.querySelector('a[href="#inspector"]'),
+        document.querySelector('nav[aria-labelledby="pages-label"]'),
+        document.querySelector('nav[aria-labelledby="widths-label"]'),
+        document.querySelector("main iframe"),
+        document.querySelector("section#inspector"),
+      ];
+      const all = [...document.querySelectorAll("*")];
+      const places = regions.map((region) =>
+        region === null ? -1 : all.indexOf(region),
+      );
+      const ids = all.flatMap(({ id }) => (id === "" ? [] : [id]));
+
+      expect([path, places.includes(-1)]).toEqual([path, false]);
+      expect([path, places]).toEqual([path, places.toSorted((a, b) => a - b)]);
+      expect([path, ids.length]).toEqual([path, new Set(ids).size]);
+    }
+  });
+
+  it("offers every part in the column and in the picker alike, marking the open one in both", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site } = await siteWith(jar, FIXTURE);
+    const id = site.slice("/sites/".length);
+    const file = await fixtureFile(FIXTURE);
+    const parts = [...partsOf(file), ...structureOf(file)];
+
+    for (const open of [undefined, ...parts]) {
+      const document = parse(
+        await (
+          await call(open === undefined ? site : editing(site, open), { jar })
+        ).text(),
+      );
+      const nav = document.querySelector('nav[aria-labelledby="parts-title"]');
+      const picker = nav?.querySelector("details");
+      const [column, folded] = [
+        [...(nav?.querySelectorAll("a") ?? [])].filter(
+          (a) => a.closest("details") === null,
+        ),
+        [...(picker?.querySelectorAll("a") ?? [])],
+      ].map((links) => links.map(link));
+      const marked = column?.filter(([, , current]) => current !== null);
+
+      expect([open, folded]).toEqual([open, column]);
+      expect(
+        column?.map(([, href]) =>
+          new URL(href ?? "", origin).searchParams.get("part"),
+        ),
+      ).toEqual(parts);
+      expect(
+        column?.every(([, href]) => href?.startsWith(`/sites/${id}?`)),
+      ).toBe(true);
+      expect(
+        marked?.map(([, href, current]) => [
+          new URL(href ?? "", origin).searchParams.get("part"),
+          current,
+        ]),
+      ).toEqual(open === undefined ? [] : [[open, "page"]]);
+      expect(picker?.hasAttribute("open")).toBe(false);
+      expect(picker?.querySelector("summary")?.textContent).toBe(
+        `Part: ${marked?.[0]?.[0] ?? "none chosen"}`,
+      );
+      expect(nav?.querySelectorAll("ul [id], details[id]").length).toBe(0);
+    }
+  });
+
+  it("opens the form that saves a site file when there is no version or an answer to show, and folds it away otherwise", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    const open = async (response: Response | Promise<Response>) => {
+      const document = parse(await (await response).text());
+      return disclosureOf(document)?.hasAttribute("open");
+    };
+    const file = async () => ({ site_file: await siteFile(FIXTURE) });
+
+    const none = await (await call(site, { jar })).text();
+    const refused = await submit(site, jar, {
+      site_file: new File(["x"], "site.json"),
+    });
+    const first = await submit(site, jar, await file());
+    const loaded = await (await call(site, { jar })).text();
+    const second = await submit(site, jar, await file());
+    const stale = await submit(site, jar, await file(), { origin }, loaded);
+
+    expect(parse(none).querySelector("#inspector")).toBeNull();
+    expect(parse(none).querySelector('a[href="#inspector"]')).toBeNull();
+    expect(disclosureOf(parse(none))?.hasAttribute("open")).toBe(true);
+    expect(await open(refused)).toBe(true);
+    expect(await open(first)).toBe(true);
+    expect(disclosureOf(parse(loaded))?.hasAttribute("open")).toBe(false);
+    expect(await open(second)).toBe(true);
+    expect(await open(stale)).toBe(true);
+    expect(await open(call(editing(site, "look"), { jar }))).toBe(false);
+  });
+
+  it.each([
+    {
+      part: "business",
+      label: "Business",
+      refuse: { "business.tagline": "" },
+      change: { part: "page:quote", intent: "add:pages[1].sections[2].items" },
+    },
+    {
+      part: "sections:quote",
+      label: "Sections on Quote and hours",
+      refuse: { "pages[1].sections[0].layout": "gone" },
+      change: {
+        part: "sections:quote",
+        intent: "down:pages[1].sections[0]",
+      },
+    },
+  ])(
+    "says how a save went in the save bar of $part, and only what the action answered",
+    async ({ part, label, refuse, change }) => {
+      const { jar } = await signIn(stack.users.member);
+      const { site, id, first } = await siteWith(jar, FIXTURE);
+      const path = editing(site, part);
+      const older = await (await call(path, { jar })).text();
+      const button = `Save ${label}`;
+      const post = async (
+        fill: Readonly<Record<string, string>>,
+        loaded?: string,
+        to = path,
+      ) => {
+        const html = await (
+          await submit(to, jar, fill, { origin }, loaded)
+        ).text();
+        return { html, document: parse(html) };
+      };
+
+      const opened = parse(older);
+      const refused = await post(refuse);
+      const changed = await post(
+        { intent: change.intent },
+        undefined,
+        editing(site, change.part),
+      );
+      await saveThroughApi(id, FIXTURE, first);
+      const stale = await post({}, older);
+      const again = await post({}, stale.html);
+      const mine = await post({ intent: "overwrite" }, again.html);
+
+      // With JavaScript off each posts to this page, and names it: an address
+      // left with a fragment would keep the answer from taking the focus.
+      for (const document of [opened, refused.document, stale.document]) {
+        const action = document
+          .querySelector("#inspector form")
+          ?.getAttribute("action");
+        const to = new URL(action ?? "", origin);
+        expect(to.pathname).toBe(site);
+        expect([...to.searchParams]).toEqual([["part", part]]);
+        expect(action).not.toContain("#");
+      }
+      // Opening a part says nothing about saving, and takes no focus.
+      expect(saveBar(opened)).toEqual({ button, said: [] });
+      expect(opened.querySelector("[autofocus]")).toBeNull();
+      // Refused: the summary above the fields says so, and has the focus.
+      expect(saveBar(refused.document)).toEqual({ button, said: [] });
+      expect(
+        refused.document.querySelector("#inspector [autofocus]")?.textContent,
+      ).toContain("Nothing was saved.");
+      // A change to the form isn't a save: its own line says so.
+      expect(saveBar(changed.document).said).toEqual([]);
+      expect(changed.html).toContain("Nothing is saved until you press Save.");
+      // Someone else saved: the panel has the focus and both actions, and a
+      // plain Save is refused again.
+      for (const { document } of [stale, again]) {
+        const panel = document.querySelector('#inspector [role="alert"]');
+        expect(saveBar(document)).toEqual({
+          button,
+          said: [[null, "Not saved: someone else saved a newer version."]],
+        });
+        expect(panel?.hasAttribute("autofocus")).toBe(true);
+        expect(panel?.querySelector("h3")?.textContent).toBe(
+          "Someone else saved this site",
+        );
+        expect(panel?.querySelector("a")?.textContent).toBe(
+          "Open the newest version in a new tab",
+        );
+        expect(panel?.querySelector("button")?.textContent).toBe(
+          "Save mine as the newest version",
+        );
+      }
+      // Saved: said once, in the bar, with the focus.
+      const said = mine.document.querySelectorAll("[autofocus]");
+      expect(saveBar(mine.document)).toEqual({
+        button,
+        said: [["status", "Saved as version 3. The preview shows it."]],
+      });
+      expect(said.length).toBe(1);
+      expect(said[0]?.getAttribute("role")).toBe("status");
+      expect(said[0]?.getAttribute("tabindex")).toBe("-1");
+    },
+  );
+
+  it("keeps what was typed when the page in the address is gone from the newest version", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site, id, first } = await siteWith(jar, FIXTURE);
+    const path = `${editing(site, "business")}&page=quote&width=768`;
+    const loaded = await (await call(path, { jar })).text();
+    // Another site's file, saved as this one's next version: no such page.
+    await saveThroughApi(
+      id,
+      "fixtures/sites/fern-and-fade-studio/site.json",
+      first,
+    );
+
+    const answer = await (
+      await submit(
+        path,
+        jar,
+        { "business.trade": "hedge care" },
+        { origin },
+        loaded,
+      )
+    ).text();
+
+    expect(answer).toContain("Someone else saved this site");
+    expect(
+      parse(answer)
+        .querySelector('[name="business.trade"]')
+        ?.getAttribute("value"),
+    ).toBe("hedge care");
+  });
+
+  it("keeps the parts and the preview for an archived client, with no form to save", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site } = await siteWith(jar, FIXTURE);
+    const before = await documentAt(site, jar);
+    const client = [...before.querySelectorAll("main a")]
+      .map((a) => a.getAttribute("href") ?? "")
+      .find((href) => /^\/clients\/[0-9a-f-]{36}$/.test(href));
+    await archive(client ?? "");
+
+    for (const part of ["business", "look"]) {
+      const document = await documentAt(editing(site, part), jar);
+      const said = "This site's client is archived: nothing can be saved.";
+
+      expect(document.querySelector("main form")).toBeNull();
+      expect(document.querySelector("#inspector")?.textContent).toContain(said);
+      expect(document.querySelector("nav + details")?.textContent).toContain(
+        said,
+      );
+      expect(document.querySelector("main iframe")).not.toBeNull();
+      expect(document.querySelectorAll("nav details a").length).toBeGreaterThan(
+        0,
+      );
+    }
+  });
+
+  it("offers no build and no publishing, and frames each width as it always has", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site, id, first } = await siteWith(jar, FIXTURE);
+
+    for (const width of ["375", "768", "1280"]) {
+      const document = parse(
+        await (
+          await call(`${site}?part=business&page=quote&width=${width}`, { jar })
+        ).text(),
+      );
+      const frame = document.querySelector("main iframe");
+      const pressable = [
+        ...document.querySelectorAll("main a, main button, main summary"),
+      ].map((element) => element.textContent);
+
+      expect(pressable.filter((text) => /build|publish/i.test(text))).toEqual(
+        [],
+      );
+      expect(
+        ["src", "width", "sandbox", "style"].map((name) =>
+          frame?.getAttribute(name),
+        ),
+      ).toEqual([
+        `/api/sites/${id}/frame/${first}?page=quote&width=${width}`,
+        width,
+        PREVIEW_SANDBOX,
+        null,
+      ]);
+    }
   });
 });
 

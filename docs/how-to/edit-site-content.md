@@ -19,7 +19,9 @@ the site's next version. The preview shows each save.
 
 ## Steps
 
-1. Open the site's page, and under **Edit content** choose a part:
+1. Open the site's page, and under **Content** choose a part. The parts are
+   on the left, or on a window under 1200px wide behind **Part**, above the
+   preview:
    - **Business**: the name, what they do, contact details, hours, places
      served and social links;
    - one per page: its name in the navigation, its search listing, and

@@ -1,70 +1,163 @@
-/* The content editor's layout, on top of form.module.css. */
+/* The site editor: the parts to choose from, and what both kinds of form
+   share on top of form.module.css. */
+
+/* The parts, as a column and inside the picker. */
+.partList > div + div {
+  margin-top: var(--space-5);
+}
+
+.partList h2 {
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.partList ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.partList a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: var(--space-1) var(--space-3);
+  border-left: var(--bar-width) solid transparent;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.partList a:hover {
+  background: var(--canvas);
+}
+
+.partList a[aria-current] {
+  border-left-color: var(--accent);
+  background: var(--accent-subtle);
+  font-weight: var(--weight-strong);
+}
+
+.column {
+  display: none;
+}
+
+.picker {
+  max-width: 420px;
+}
+
+.picker > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  border: var(--border) solid var(--line-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  cursor: pointer;
+  list-style: none;
+}
+
+.picker > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The disclosure's arrow: drawn, so there is no icon to load or announce. */
+.picker > summary::after {
+  content: "";
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+}
+
+.picker[open] > summary::after {
+  transform: translateY(25%) rotate(225deg);
+}
+
+.picker > div {
+  margin-top: var(--space-2);
+  padding: var(--space-3) 0;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
 .group {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  padding: var(--space-3);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
   min-width: 0;
 }
 
 .group legend,
 .waiting legend {
-  font-weight: 700;
-  padding: 0 0.25rem;
+  font-weight: var(--weight-strong);
+  padding: 0 var(--space-1);
 }
 
 .group[aria-invalid="true"],
 .waiting[aria-invalid="true"] {
-  border: 2px solid var(--alert);
+  border: var(--border-strong) solid var(--danger);
 }
 
 .tag,
 .badge {
   display: inline-block;
-  margin-left: 0.5rem;
-  padding: 0 0.4rem;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  font-size: 0.9rem;
-  font-weight: 600;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  border: var(--border) solid currentColor;
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-strong);
 }
 
 /* A placeholder: "Still to fill in" in words, not only in colour. */
 .waiting {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
-  padding: 0.75rem;
-  border: 2px dashed var(--line-strong);
-  border-radius: 6px;
+  padding: var(--space-3);
+  border: var(--border-strong) dashed var(--line-control);
+  border-radius: var(--radius-panel);
   background: var(--surface);
   min-width: 0;
 }
 
 .fillable {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .mark {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .mark summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--target);
   cursor: pointer;
   color: var(--accent);
 }
 
 .items {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -72,34 +165,26 @@
 
 .item {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
-  scroll-margin-top: 1rem;
+  scroll-margin-top: var(--space-4);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .action {
-  font: inherit;
-  font-weight: 600;
+  composes: secondary from "../button.module.css";
   justify-self: start;
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--accent);
-  cursor: pointer;
 }
 
 /* A saved review's values, shown and never posted. */
 .kept {
   display: grid;
-  gap: 0.2rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -123,13 +208,18 @@
   padding: 0;
 }
 
-.conflict {
+/*
+ * Someone else's save: a warning, not an error. The attribute outweighs the
+ * danger colours globals.css gives every alert, whichever loads last.
+ */
+.conflict[role="alert"] {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  border-left-color: var(--warning);
+  background: var(--warning-subtle);
 }
 
 .conflict h3 {
-  font-size: 1.1rem;
   margin: 0;
 }
 
@@ -137,17 +227,24 @@
   margin: 0;
 }
 
-.saved {
+.conflict a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+/* A list or a choice was changed, and nothing saved. */
+.status {
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: var(--space-3) var(--space-4);
   border-left: 4px solid var(--accent);
-  background: var(--surface);
+  background: var(--accent-subtle);
 }
 
 .jump ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1rem;
+  gap: 0 var(--space-4);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -156,19 +253,96 @@
 .jump a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--target);
 }
 
-/* The save bar stays at the bottom of the screen. */
+/* The save bar stays at the bottom of the screen, across the inspector. */
 .bar {
   position: sticky;
   bottom: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.25rem;
-  margin: 0 -1rem;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--line-strong);
-  background: var(--page);
+  gap: var(--space-2) var(--space-3);
+  margin: 0 calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border) solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Always at the end, whatever is said before it. */
+.bar button {
+  margin-left: auto;
+}
+
+/* How the last save went: in words, with a dot that says the same. */
+.saved,
+.notSaved {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-sm);
+}
+
+.saved {
+  background: var(--success-subtle);
+}
+
+.notSaved {
+  background: var(--warning-subtle);
+}
+
+.saved::before,
+.notSaved::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.notSaved::before {
+  background: var(--warning);
+}
+
+@media (min-width: 768px) {
+  .picker a {
+    min-height: 36px;
+  }
+
+  .picker > summary {
+    min-height: 40px;
+  }
+
+  .conflict a,
+  .jump a,
+  .mark summary {
+    min-height: var(--target-desktop);
+  }
+}
+
+@media (min-width: 1200px) {
+  .column {
+    display: block;
+  }
+
+  .column a {
+    min-height: 36px;
+  }
+
+  .picker {
+    display: none;
+  }
+
+  .bar {
+    margin: 0 calc(-1 * var(--space-5));
+    padding: var(--space-3) var(--space-5);
+  }
 }

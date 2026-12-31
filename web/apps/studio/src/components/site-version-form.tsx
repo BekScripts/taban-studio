@@ -10,6 +10,10 @@
  * file choice, which a browser never lets a page fill in again. A file the
  * API refuses comes back with what is wrong in it, by place.
  *
+ * It sits in a disclosure that is open when the site has no version yet, and
+ * whenever the form has an answer to show: a closed one would hide the answer
+ * and keep it from taking the focus.
+ *
  * It holds no token and fetches nothing; the action runs on the server.
  */
 import { useActionState, useEffect, useRef } from "react";
@@ -17,6 +21,7 @@ import { useActionState, useEffect, useRef } from "react";
 import type { VersionFormState } from "../lib/site-forms.ts";
 import { EMPTY_VERSION_FORM, NOTE_MAX } from "../lib/site-forms.ts";
 
+import button from "./button.module.css";
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
 
@@ -24,6 +29,7 @@ export function SiteVersionForm({
   siteId,
   base,
   action,
+  className,
 }: {
   readonly siteId: string;
   /** The id of the version the page shows, or null before the first save. */
@@ -32,6 +38,8 @@ export function SiteVersionForm({
     previous: VersionFormState,
     form: FormData,
   ) => Promise<VersionFormState>;
+  /** The disclosure's look: the page it sits in lays it out. */
+  readonly className?: string | undefined;
 }) {
   const [state, formAction, pending] = useActionState(
     action,
@@ -52,116 +60,127 @@ export function SiteVersionForm({
     noteError !== undefined;
 
   return (
-    <form action={formAction} className={styles.form} noValidate>
-      {state.failure === undefined ? null : (
-        <FormFailure failure={state.failure} ref={alert} />
-      )}
-      {!told || state.failure !== undefined ? null : (
-        <div
-          ref={alert}
-          role="alert"
-          tabIndex={-1}
-          autoFocus
-          className={styles.summary}
-        >
-          {state.saved !== undefined ? (
-            <p>
-              <strong>{`Saved as version ${String(state.saved)}.`}</strong> The
-              preview shows it.
-            </p>
-          ) : state.conflict === true ? (
-            <p>
-              <strong>Not saved: a newer version was saved</strong> since this
-              page was opened. The preview now shows it. Choose your file again
-              to save it over that version.
-            </p>
-          ) : (
-            <ul>
-              {fileError === undefined ? null : (
-                <li>
-                  <a href="#site-file">{fileError}</a>
-                </li>
-              )}
-              {noteError === undefined ? null : (
-                <li>
-                  <a href="#version-note">{noteError}</a>
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-      )}
-      <input type="hidden" name="site_id" value={siteId} />
-      <input type="hidden" name="base_version_id" value={base ?? ""} />
-      <div className={styles.field}>
-        <label htmlFor="site-file" className={styles.label}>
-          Site file
-        </label>
-        <p id="site-file-hint" className={styles.hint}>
-          A <code>.json</code> site file. It&apos;s checked before it&apos;s
-          saved.
-        </p>
-        {fileError === undefined ? null : (
-          <p id="site-file-error" className={styles.error}>
-            {fileError}
-          </p>
+    <details open={base === null || told} className={className}>
+      <summary>Save a version from a site file</summary>
+      <p className={styles.hint}>
+        Until generation and editing arrive, a version can be saved from a site
+        file on your computer.
+      </p>
+      <form action={formAction} className={styles.form} noValidate>
+        {state.failure === undefined ? null : (
+          <FormFailure failure={state.failure} ref={alert} />
         )}
-        {state.issues === undefined ? null : (
-          <div id="site-file-issues">
-            <p className={styles.hint}>
-              {state.issueCount === state.issues.length
-                ? "What's wrong:"
-                : `The first ${String(state.issues.length)} of ${String(state.issueCount)} problems:`}
-            </p>
-            <ul className={styles.issues}>
-              {state.issues.map((issue, index) => (
-                <li key={index}>{issue}</li>
-              ))}
-            </ul>
+        {!told || state.failure !== undefined ? null : (
+          <div
+            ref={alert}
+            role="alert"
+            tabIndex={-1}
+            autoFocus
+            className={styles.summary}
+          >
+            {state.saved !== undefined ? (
+              <p>
+                <strong>{`Saved as version ${String(state.saved)}.`}</strong>{" "}
+                The preview shows it.
+              </p>
+            ) : state.conflict === true ? (
+              <p>
+                <strong>Not saved: a newer version was saved</strong> since this
+                page was opened. The preview now shows it. Choose your file
+                again to save it over that version.
+              </p>
+            ) : (
+              <ul>
+                {fileError === undefined ? null : (
+                  <li>
+                    <a href="#site-file">{fileError}</a>
+                  </li>
+                )}
+                {noteError === undefined ? null : (
+                  <li>
+                    <a href="#version-note">{noteError}</a>
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
         )}
-        <input
-          id="site-file"
-          name="site_file"
-          type="file"
-          accept=".json,application/json"
-          className={styles.input}
-          required
-          aria-invalid={fileError === undefined ? undefined : true}
-          aria-describedby={[
-            "site-file-hint",
-            fileError === undefined ? undefined : "site-file-error",
-            state.issues === undefined ? undefined : "site-file-issues",
-          ]
-            .filter((id) => id !== undefined)
-            .join(" ")}
-        />
-      </div>
-      <div className={styles.field}>
-        <label htmlFor="version-note" className={styles.label}>
-          Note (optional)
-        </label>
-        {noteError === undefined ? null : (
-          <p id="version-note-error" className={styles.error}>
-            {noteError}
+        <input type="hidden" name="site_id" value={siteId} />
+        <input type="hidden" name="base_version_id" value={base ?? ""} />
+        <div className={styles.field}>
+          <label htmlFor="site-file" className={styles.label}>
+            Site file
+          </label>
+          <p id="site-file-hint" className={styles.hint}>
+            A <code>.json</code> site file. It&apos;s checked before it&apos;s
+            saved.
           </p>
-        )}
-        <input
-          id="version-note"
-          name="note"
-          className={styles.input}
-          defaultValue={state.note}
-          maxLength={NOTE_MAX}
-          autoComplete="off"
-          aria-invalid={noteError === undefined ? undefined : true}
-          aria-describedby={
-            noteError === undefined ? undefined : "version-note-error"
-          }
-        />
-      </div>
-      <button type="submit" className={styles.submit} disabled={pending}>
-        {pending ? "Saving…" : "Save as a new version"}
-      </button>
-    </form>
+          {fileError === undefined ? null : (
+            <p id="site-file-error" className={styles.error}>
+              {fileError}
+            </p>
+          )}
+          {state.issues === undefined ? null : (
+            <div id="site-file-issues">
+              <p className={styles.hint}>
+                {state.issueCount === state.issues.length
+                  ? "What's wrong:"
+                  : `The first ${String(state.issues.length)} of ${String(state.issueCount)} problems:`}
+              </p>
+              <ul className={styles.issues}>
+                {state.issues.map((issue, index) => (
+                  <li key={index}>{issue}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <input
+            id="site-file"
+            name="site_file"
+            type="file"
+            accept=".json,application/json"
+            className={styles.input}
+            required
+            aria-invalid={fileError === undefined ? undefined : true}
+            aria-describedby={[
+              "site-file-hint",
+              fileError === undefined ? undefined : "site-file-error",
+              state.issues === undefined ? undefined : "site-file-issues",
+            ]
+              .filter((id) => id !== undefined)
+              .join(" ")}
+          />
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="version-note" className={styles.label}>
+            Note (optional)
+          </label>
+          {noteError === undefined ? null : (
+            <p id="version-note-error" className={styles.error}>
+              {noteError}
+            </p>
+          )}
+          <input
+            id="version-note"
+            name="note"
+            className={styles.input}
+            defaultValue={state.note}
+            maxLength={NOTE_MAX}
+            autoComplete="off"
+            aria-invalid={noteError === undefined ? undefined : true}
+            aria-describedby={
+              noteError === undefined ? undefined : "version-note-error"
+            }
+          />
+        </div>
+        <button
+          type="submit"
+          className={base === null ? button.primary : button.secondary}
+          disabled={pending}
+        >
+          {pending ? "Saving…" : "Save as a new version"}
+        </button>
+      </form>
+    </details>
   );
 }
