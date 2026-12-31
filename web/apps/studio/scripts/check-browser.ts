@@ -11,6 +11,12 @@
  *   which shows the member's email and role;
  * - axe finds nothing wrong on the login and home pages, colour contrast
  *   included;
+ * - the shell: the skip link comes first and moves focus past the bar; one
+ *   focus ring on every kind of control; Clients is marked as current after
+ *   a move without a page load; 44px targets on a phone and 32px on a
+ *   desktop; transitions off when less motion is asked for; axe on the
+ *   not-on-team and not-found pages and on the open Account menu; signing
+ *   out by keyboard alone at 1280 and 375px, JavaScript on and off;
  * - on a phone-sized window, a client is added through the form with
  *   JavaScript on and again with it off; a refused form keeps what was
  *   typed, announces its errors and moves focus to them; axe finds nothing
@@ -351,6 +357,209 @@ async function signInByKeyboard(
   return reachedEmail && reachedPassword;
 }
 
+/** An address in the team app that has no client: not found, inside the shell. */
+const NO_CLIENT = "/clients/00000000-0000-4000-8000-000000000000";
+const SIGN_OUT = 'form[action="/auth/sign-out"] button';
+
+/** What the focused element's outline looks like, once its styles settle. */
+function focusRing(tab: StudioTab): Promise<string> {
+  return tab.text(`(() => {
+    const style = getComputedStyle(document.activeElement);
+    return [style.outlineStyle, style.outlineWidth, style.outlineOffset, style.outlineColor].join(" ");
+  })()`);
+}
+
+/** The visible controls whose height isn't from `least` to `most` pixels. */
+async function wrongHeights(
+  tab: StudioTab,
+  selector: string,
+  least: number,
+  most: number,
+): Promise<string[]> {
+  const found =
+    await tab.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})]
+    .filter((element) => element.checkVisibility())
+    .map((element) => [element.textContent || element.id, element.getBoundingClientRect().height])
+    .filter(([, height]) => height < ${String(least)} || height > ${String(most)})
+    .map(([name, height]) => name + " " + height + "px")`);
+  return Array.isArray(found) ? found.map(String) : ["not measured"];
+}
+
+/** The shell every team page sits in, from a signed-in member at 1280px. */
+async function checkShell(
+  tab: StudioTab,
+  origin: string,
+  user: FakeAccount,
+  axe: () => Promise<string[]>,
+): Promise<void> {
+  // --- the skip link, and the focus ring ------------------------------------
+  const ring = "solid 3px 2px rgb(15, 94, 91)";
+  const rings: [string, string][] = [];
+  await tab.navigate(`${origin}/`);
+  await tab.press("Tab");
+  const firstStop = await tab.text(
+    "document.activeElement.getBoundingClientRect().top >= 0 ? document.activeElement.textContent : ''",
+  );
+  rings.push(["a link", await focusRing(tab)]);
+  await tab.press("Enter");
+  const moved = await tab.evaluate(`document.activeElement?.id === "main"`);
+  await tab.press("Tab");
+  const inside = await tab.evaluate(
+    `document.querySelector("main a, main button, main input") === document.activeElement`,
+  );
+  report(
+    firstStop === "Skip to content" && moved === true && inside === true,
+    `the first Tab reaches the skip link, Enter moves focus to main, and Tab goes on inside it ("${firstStop}")`,
+  );
+
+  await tab.navigate(`${origin}/`);
+  await tab.tabTo(SIGN_OUT);
+  rings.push(["a button", await focusRing(tab)]);
+  await tab.width(375);
+  await tab.navigate(`${origin}/`);
+  await tab.tabTo("summary");
+  rings.push(["the Account menu", await focusRing(tab)]);
+  await tab.navigate(`${origin}/login`);
+  await tab.tabTo("#email");
+  rings.push(["a field", await focusRing(tab)]);
+  const odd = rings.filter(([, found]) => found !== ring);
+  report(
+    odd.length === 0,
+    `one focus ring on a link, a button, a field and the Account menu${odd.map(([name, found]) => `; ${name}: ${found}`).join("")}`,
+  );
+
+  // --- sizes -----------------------------------------------------------------
+  const controls =
+    "header a, header button, header summary, main a, main button, main input:not([type=hidden])";
+  const wrong: string[] = [];
+  for (const [width, selector, least, most] of [
+    [375, controls, 44, 56],
+    [1280, controls, 32, 56],
+    [1280, "header button, main button, main input:not([type=hidden])", 32, 40],
+  ] as const) {
+    await tab.width(width);
+    for (const path of ["/", "/login", "/not-on-team"]) {
+      await tab.navigate(`${origin}${path}`);
+      await tab.evaluate(
+        `document.querySelector("header details")?.setAttribute("open", "")`,
+      );
+      wrong.push(...(await wrongHeights(tab, selector, least, most)));
+    }
+  }
+  report(
+    wrong.length === 0,
+    `the shell's, home page's and sign-in's controls are at least 44px tall on a phone, and buttons and fields 32 to 40px on a desktop${wrong.length > 0 ? `: ${wrong.join(", ")}` : ""}`,
+  );
+
+  // --- where you are, after a move with no page load --------------------------
+  await tab.navigate(`${origin}/`);
+  const link = `document.querySelector('nav[aria-label="Main"] a')`;
+  const before = await tab.evaluate(`${link}.getAttribute("aria-current")`);
+  await tab.evaluate(`window.stillHere = true; ${link}.click()`);
+  const marked = await waitFor(
+    tab,
+    `location.pathname === "/clients" && ${link}.getAttribute("aria-current") === "page"`,
+  );
+  const same = await tab.evaluate("window.stillHere === true");
+  report(
+    before === null && marked && same === true,
+    "Clients is marked as the current page after moving there without a page load",
+  );
+
+  // --- less motion -----------------------------------------------------------
+  const motion = `(() => {
+    const style = getComputedStyle(document.querySelector("main a"));
+    return style.transitionProperty + " " + parseFloat(style.transitionDuration);
+  })()`;
+  await tab.navigate(`${origin}/`);
+  const full = await tab.text(motion);
+  await tab.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  const less = await tab.text(motion);
+  await tab.send("Emulation.setEmulatedMedia", { features: [] });
+  report(
+    full.endsWith(" 0.12") && less === "none 0",
+    `transitions are off when less motion is asked for (${full}, then ${less})`,
+  );
+
+  // --- not found, inside the shell and out of it --------------------------------
+  for (const [path, bars] of [
+    [NO_CLIENT, 1],
+    ["/nowhere", 0],
+  ] as const) {
+    await tab.navigate(`${origin}${path}`);
+    const drawn = await waitFor(
+      tab,
+      `document.querySelector("main h1")?.textContent === "Page not found"`,
+    );
+    const counts = await tab.text(
+      `document.querySelectorAll("main").length + " main, " + document.querySelectorAll("header").length + " bar"`,
+    );
+    report(
+      drawn && counts === `1 main, ${String(bars)} bar`,
+      `${path} isn't found, on a page with one main (${counts})`,
+    );
+  }
+
+  // --- axe, contrast included --------------------------------------------------
+  for (const path of ["/not-on-team", NO_CLIENT, "/nowhere"]) {
+    await tab.navigate(`${origin}${path}`);
+    const found = await axe();
+    report(
+      found.length === 0,
+      `axe on ${path}: ${found.length === 0 ? "nothing wrong" : found.join("; ")}`,
+    );
+  }
+  await tab.width(375);
+  await tab.navigate(`${origin}/`);
+  await tab.tabTo("summary");
+  await tab.press("Enter");
+  const open = await tab.evaluate(
+    `document.querySelector("header details").open`,
+  );
+  const menuAxe = await axe();
+  report(
+    open === true && menuAxe.length === 0,
+    `axe on the open Account menu: ${menuAxe.length === 0 ? "nothing wrong" : menuAxe.join("; ")}`,
+  );
+
+  // --- signing out by keyboard alone ---------------------------------------------
+  for (const scripts of [true, false]) {
+    await tab.send("Emulation.setScriptExecutionDisabled", { value: !scripts });
+    for (const width of [1280, 375]) {
+      await tab.width(width);
+      await signInByKeyboard(tab, origin, user);
+      const phone = width < 768;
+      if (phone) {
+        await tab.tabTo("summary");
+        await tab.press("Enter");
+      }
+      const reached = await tab.tabTo(SIGN_OUT);
+      const offered = await tab.evaluate(
+        `[...document.querySelectorAll('${SIGN_OUT}')].filter((button) => button.checkVisibility()).length`,
+      );
+      const inMenu = await tab.evaluate(
+        `document.activeElement.closest("details") !== null`,
+      );
+      const loaded = tab.nextLoad();
+      await tab.press("Enter");
+      await loaded;
+      const landed = await tab.text("location.pathname + location.search");
+      report(
+        reached &&
+          offered === 1 &&
+          inMenu === phone &&
+          landed === "/login?signed-out=1",
+        `signs out by keyboard alone at ${String(width)}px${phone ? " through Account" : ""}, JavaScript ${scripts ? "on" : "off"} (${landed})`,
+      );
+    }
+  }
+  await tab.send("Emulation.setScriptExecutionDisabled", { value: false });
+  await tab.width(1280);
+  await signInByKeyboard(tab, origin, user);
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
@@ -468,6 +677,11 @@ async function main(argv: readonly string[]): Promise<number> {
       report(
         homeAxe.length === 0,
         `axe on the home page: ${homeAxe.length === 0 ? "nothing wrong" : homeAxe.join("; ")}`,
+      );
+
+      const shellTab = tab;
+      await checkShell(tab, origin, stack.users.member, () =>
+        axeViolations(shellTab, axeSource),
       );
 
       await tab.width(375);
@@ -626,7 +840,10 @@ async function main(argv: readonly string[]): Promise<number> {
         ),
         "/",
         "/login",
+        "/login?error=credentials",
         "/not-on-team",
+        NO_CLIENT,
+        "/nowhere",
         "/clients",
         "/clients/new",
         clientPath,
@@ -641,6 +858,18 @@ async function main(argv: readonly string[]): Promise<number> {
           );
           if (fits !== true) wide.push(`${path} at ${String(width)}px`);
         }
+      }
+      for (const width of [320, 375]) {
+        await tab.width(width);
+        await tab.navigate(`${origin}/`);
+        const fits = await tab.evaluate(`(() => {
+          document.querySelector("header details").open = true;
+          const panel = document.querySelector("header details > div").getBoundingClientRect();
+          const page = document.documentElement;
+          return panel.width > 0 && panel.left >= 0 && panel.right <= page.clientWidth && page.scrollWidth <= page.clientWidth;
+        })()`);
+        if (fits !== true)
+          wide.push(`the open Account menu at ${String(width)}px`);
       }
       await tab.width(1280);
       report(

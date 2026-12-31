@@ -1,0 +1,78 @@
+/*
+ * The team app's buttons, for a <button> or a link that looks like one.
+ * 44px tall for a finger, 40px from 768px up. Use one class, or take it into
+ * another CSS module with `composes`.
+ */
+.primary,
+.secondary,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  /* A line of text and this stay under 40px, so min-height sets the size. */
+  padding: var(--space-1) var(--space-4);
+  border: var(--border) solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.primary:active {
+  border-color: var(--accent-pressed);
+  background: var(--accent-pressed);
+}
+
+.secondary {
+  border-color: var(--line-control);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.secondary:hover {
+  background: var(--surface-sunken);
+}
+
+.quiet {
+  padding-inline: var(--space-2);
+  background: transparent;
+  color: var(--accent);
+}
+
+.quiet:hover {
+  background: var(--surface-sunken);
+}
+
+.primary:disabled,
+.secondary:disabled,
+.quiet:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+@media (min-width: 768px) {
+  .primary,
+  .secondary,
+  .quiet {
+    min-height: 40px;
+  }
+}

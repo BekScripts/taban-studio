@@ -1,3 +1,5 @@
+import axe from "axe-core";
+import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -48,5 +50,30 @@ describe("Problem", () => {
 
     expect(html).toContain('href="/"');
     expect(html).not.toContain("javascript:");
+  });
+
+  it("gives axe nothing to find, with and without a reference", async () => {
+    for (const failure of [
+      { kind: "internal", requestId: "c71d90ab" },
+      { kind: "api-unreachable" },
+    ] as const) {
+      const html = renderToStaticMarkup(
+        <main>
+          <Problem failure={failure} retry="/clients" />
+        </main>,
+      );
+      const dom = new JSDOM(
+        `<!doctype html><html lang="en"><head><title>Problem</title></head><body>${html}</body></html>`,
+        { runScripts: "outside-only" },
+      );
+      dom.window.eval(axe.source);
+      const runner = (dom.window as unknown as { axe: typeof axe }).axe;
+      const result = await runner.run(dom.window.document, {
+        // jsdom has no layout: contrast is checked in the real browser.
+        rules: { "color-contrast": { enabled: false } },
+      });
+
+      expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    }
   });
 });
