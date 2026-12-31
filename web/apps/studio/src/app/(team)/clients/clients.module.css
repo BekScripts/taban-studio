@@ -1,111 +1,174 @@
+/*
+ * The clients list, and what the pages under it share: the breadcrumb, the
+ * introduction above a form, and text for screen readers only.
+ */
 .heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  margin-bottom: 1rem;
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .heading h1 {
   margin: 0;
 }
 
-.action {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  text-decoration: none;
+/* Read out, never drawn. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.secondary {
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.crumbs li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.crumbs li + li::before {
+  content: "/";
+  margin-right: var(--space-2);
+  color: var(--ink-muted);
+}
+
+.crumbs a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  font-weight: 600;
-  text-decoration: none;
+  min-width: 0;
+  min-height: var(--target);
+}
+
+/* As wide as the form below it (form.module.css). */
+.intro {
+  max-width: 36rem;
+  margin: 0;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-5);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+/* The table and the list hold the same clients: exactly one is ever shown. */
+.table {
+  display: none;
 }
 
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--line);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
 }
 
-.item {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--line);
+.list li {
+  display: grid;
+  justify-items: start;
+  padding: var(--space-2) var(--space-4);
+}
+
+.list li + li {
+  border-top: var(--border) solid var(--line);
+}
+
+.list p {
+  margin: 0;
+  color: var(--ink-muted);
 }
 
 .name {
-  display: inline-block;
-  min-height: 44px;
-  padding: 0.6rem 0;
-  font-weight: 600;
-  font-size: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  font-weight: var(--weight-strong);
 }
 
-.meta {
-  margin: 0;
-  color: var(--muted);
+.intake {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  white-space: nowrap;
 }
 
-.section {
-  margin-top: 2rem;
-}
-
-.section h2 {
-  font-size: 1.2rem;
-  margin: 0 0 0.75rem;
-}
-
-.details {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.5rem 1.5rem;
-  margin: 0;
-}
-
-.details dt {
-  font-weight: 600;
-}
-
-.details dd {
-  margin: 0;
-}
-
-.notes {
-  white-space: pre-wrap;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.gaps {
-  margin: 0.5rem 0 0;
-  padding-left: 1.25rem;
-}
-
-@media (max-width: 30rem) {
-  .details {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.15rem;
+@media (min-width: 768px) {
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
-  .details dd {
-    margin-bottom: 0.6rem;
+  .crumbs a {
+    min-height: var(--target-desktop);
+  }
+
+  .list {
+    display: none;
+  }
+
+  .table {
+    display: table;
+    width: 100%;
+    border: var(--border) solid var(--line);
+    border-spacing: 0;
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .table th,
+  .table td {
+    padding: var(--space-2) var(--space-4);
+    text-align: left;
+    /* Only a name may break anywhere: the other columns are a word or two. */
+    white-space: nowrap;
+  }
+
+  .table tbody th {
+    width: 100%;
+    font-weight: var(--weight-strong);
+    white-space: normal;
+  }
+
+  .table tbody th,
+  .table tbody td {
+    border-top: var(--border) solid var(--line);
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .table tbody tr:hover > * {
+    background: var(--surface-sunken);
+  }
+
+  .table thead th {
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    font-weight: var(--weight-strong);
+  }
+
+  .table tbody a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-desktop);
   }
 }

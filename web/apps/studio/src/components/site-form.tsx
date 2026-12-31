@@ -13,18 +13,22 @@ import { useActionState, useEffect, useRef } from "react";
 import type { SiteFormState } from "../lib/site-forms.ts";
 import { EMPTY_SITE_FORM, SITE_NAME_MAX } from "../lib/site-forms.ts";
 
+import button from "./button.module.css";
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
 
 export function SiteForm({
   clientId,
   action,
+  className,
 }: {
   readonly clientId: string;
   readonly action: (
     previous: SiteFormState,
     form: FormData,
   ) => Promise<SiteFormState>;
+  /** The page's own layout for the field and its button. */
+  readonly className: string | undefined;
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY_SITE_FORM);
   const alert = useRef<HTMLDivElement>(null);
@@ -33,7 +37,7 @@ export function SiteForm({
   }, [state]);
 
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form action={formAction} className={className} noValidate>
       {state.failure === undefined ? null : (
         <FormFailure failure={state.failure} ref={alert} />
       )}
@@ -73,7 +77,7 @@ export function SiteForm({
           }
         />
       </div>
-      <button type="submit" className={styles.submit} disabled={pending}>
+      <button type="submit" className={button.secondary} disabled={pending}>
         {pending ? "Adding…" : "Add site"}
       </button>
     </form>

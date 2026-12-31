@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import button from "../../../../../../components/button.module.css";
 import { IntakeForm } from "../../../../../../components/intake-form.tsx";
 import { Problem } from "../../../../../../components/problem.tsx";
 import { isUuid } from "../../../../../../lib/ids.ts";
@@ -19,6 +20,8 @@ import {
 } from "../../../../../../lib/intake-form.ts";
 import { requireMember } from "../../../../../../lib/member.ts";
 import { shown, teamServices } from "../../../../../../lib/services.ts";
+
+import shared from "../../../clients.module.css";
 
 import { saveIntake } from "./actions.ts";
 
@@ -56,13 +59,32 @@ export default async function EditIntakePage({
   const client = found.data;
   const current = detail.data.current;
 
+  const crumbs = (
+    <nav aria-label="Breadcrumb">
+      <ol className={shared.crumbs}>
+        <li>
+          <Link href="/clients">Clients</Link>
+        </li>
+        <li>
+          <Link href={`/clients/${clientId}`}>{client.name}</Link>
+        </li>
+      </ol>
+    </nav>
+  );
+
   if (client.status === "archived") {
     return (
       <section aria-labelledby="intake-title">
+        {crumbs}
         <h1 id="intake-title">Intake: {client.name}</h1>
         <p>This client is archived, so its intake can&apos;t change.</p>
         <p>
-          <Link href={`/clients/${clientId}/intake`}>View the intake</Link>
+          <Link
+            href={`/clients/${clientId}/intake`}
+            className={button.secondary}
+          >
+            View the intake
+          </Link>
         </p>
       </section>
     );
@@ -70,8 +92,9 @@ export default async function EditIntakePage({
 
   return (
     <section aria-labelledby="intake-title">
+      {crumbs}
       <h1 id="intake-title">Intake: {client.name}</h1>
-      <p>
+      <p className={shared.intro}>
         Save as often as you like: a half-finished intake is a draft.{" "}
         {current === null
           ? "Nothing is saved yet."
