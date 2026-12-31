@@ -13,6 +13,7 @@ Explanation is where the *why* lives. If a how-to or reference page starts
 justifying itself, the justification belongs here instead.
 
 - [Architecture](architecture.md) — the shape of the codebase and its boundaries
+- [Studio design direction](studio-design.md) — the team app's routes today, its tokens and layouts, and the redesign's file split
 
 For decisions with a date and a status attached, see the
 [decision records](../adr/index.md).

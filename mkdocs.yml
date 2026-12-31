@@ -76,6 +76,7 @@ nav:
   - Explanation:
       - explanation/index.md
       - Architecture: explanation/architecture.md
+      - Studio design direction: explanation/studio-design.md
   - Decisions:
       - adr/index.md
       - 0001 Record architecture decisions: adr/0001-record-architecture-decisions.md
