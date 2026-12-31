@@ -7,6 +7,7 @@ photo. And nothing the facts support is left out.
 """
 
 import copy
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any, get_args
@@ -14,20 +15,27 @@ from typing import Any, get_args
 import pytest
 from intake_samples import NA, SEEDS, UNKNOWN, known, mappable_intake
 
+import taban_domain.profiles.outline as outline_module
 from taban_domain import (
     ACTION_NEEDS,
     ACTION_SECTIONS,
     IMAGE_LED,
     PROFILES,
     SECTION_NEEDS,
+    Business,
     BusinessKind,
     Intake,
+    IntakeFacts,
     Known,
     KnownAddress,
     KnownServes,
     LeftOut,
     Needs,
     OutlineFact,
+    PageSlot,
+    PostalAddress,
+    Profile,
+    SectionSlot,
     Serves,
     SiteOutline,
     intake_facts,
@@ -297,6 +305,104 @@ def test_the_outline_copies_the_profiles_looks() -> None:
     assert outline.kind == "trade"
     assert outline.themes == PROFILES["trade"].themes
     assert outline.palettes == PROFILES["trade"].palettes
+
+
+# The outline's own guards, for facts intake_facts never hands it
+
+
+def _travelling_with_an_address(kind: BusinessKind) -> IntakeFacts:
+    """Facts made by hand: a business that only travels, still holding a known address.
+
+    `intake_facts` always drops such an address, so only hand-made facts reach
+    the outline's own check. The site file's `Business` model accepts them.
+    """
+    facts = intake_facts(_intake(kind, "both"))
+    business = Business.model_validate(
+        facts.business.model_dump(mode="json") | {"serves": "on_site"}
+    )
+    assert isinstance(business.address, PostalAddress)
+    return dataclasses.replace(facts, business=business)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_travelling_business_holding_an_address_still_gets_no_location(
+    kind: BusinessKind,
+) -> None:
+    facts = _travelling_with_an_address(kind)
+
+    outline = site_outline(facts)
+
+    assert "location" not in _types(outline)
+    location = [entry for entry in outline.left_out if entry.section == "location"]
+    assert location
+    for entry in location:
+        assert entry.missing == ("address",)
+        assert entry.reason == (
+            "The business only travels to its customers, so no address is published."
+        )
+
+
+def _profile_with_unreachable(action_section: str) -> Profile:
+    """A trade profile whose quote form or booking needs a price it can't have, preferred first."""
+    unmet = Needs(all_of=("prices",))
+    home = PageSlot(
+        "",
+        "A home page for the test.",
+        (
+            SectionSlot("hero", ("centered",)),
+            SectionSlot(
+                "quote_form", ("split",), unmet if action_section == "quote_form" else Needs()
+            ),
+            SectionSlot("booking", ("button",), unmet if action_section == "booking" else Needs()),
+            SectionSlot("cta_band", ("inset",)),
+        ),
+    )
+    # The unreachable action comes first, so choosing it anyway would show.
+    first, second = ("quote", "booking") if action_section == "quote_form" else ("booking", "quote")
+    return dataclasses.replace(PROFILES["trade"], pages=(home,), actions=(first, second, "call"))
+
+
+@pytest.mark.parametrize(
+    ("section", "expected"),
+    [("quote_form", "booking"), ("booking", "quote")],
+)
+def test_a_known_contact_whose_section_is_left_out_falls_to_the_next_action(
+    section: str, expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profile = _profile_with_unreachable(section)
+    monkeypatch.setattr(outline_module, "PROFILES", {"trade": profile})
+    services = [{"name": "First service", "price": NA}]
+    intake = _intake("trade", "both", services=services)
+
+    outline = _outline(intake)
+
+    assert section not in _types(outline)
+    assert outline.primary_action == expected
+    assert outline.action_waits_for is None
+
+
+@pytest.mark.parametrize("known_phone", [True, False], ids=["phone_known", "phone_unknown"])
+def test_with_both_sections_left_out_the_action_falls_through_to_call(
+    known_phone: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unmet = Needs(all_of=("prices",))
+    profile = _profile_with_unreachable("quote_form")
+    home = profile.pages[0]
+    sections = tuple(
+        dataclasses.replace(slot, needs=unmet) if slot.type == "booking" else slot
+        for slot in home.sections
+    )
+    profile = dataclasses.replace(profile, pages=(dataclasses.replace(home, sections=sections),))
+    monkeypatch.setattr(outline_module, "PROFILES", {"trade": profile})
+    phone = known("+15555550123") if known_phone else UNKNOWN
+    services = [{"name": "First service", "price": NA}]
+    intake = _intake("trade", "both", services=services, contact__phone=phone)
+
+    outline = _outline(intake)
+
+    assert not {"quote_form", "booking"} & set(_types(outline))
+    assert outline.primary_action == "call"
+    assert outline.action_waits_for == (None if known_phone else "phone")
 
 
 # Property tests: the shared seeded intakes, through intake_facts and site_outline
