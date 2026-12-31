@@ -176,6 +176,7 @@ async def test_a_failed_activity_entry_leaves_no_build(
         media=LocalMediaFiles(None),
         outputs=LocalBuildOutputs(tmp_path / "builds"),
         lock=FileBuildLock(tmp_path / "build.lock"),
+        intakes=IntakeService(store),
     )
 
     with pytest.raises(RuntimeError, match="the activity log failed"):

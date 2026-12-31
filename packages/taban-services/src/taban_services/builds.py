@@ -8,9 +8,14 @@ end becomes its result record: nothing a build does raises out of `run`
 except a bug, which the worker records with `fail`.
 
 Python stays the authority on the site file: the version is read through
-`read_version` (so `parse_site_file`) before it is queued, and a publish
-build with a placeholder is refused here, with every placeholder listed,
-before the builder is ever started.
+`read_version` (so `parse_site_file`) before it is queued. When its turn
+comes, the site file is checked against the client's current intake with
+`publish_problems`, and a publish build with any problem is refused here,
+with every problem listed, before the builder is ever started; the builder
+then refuses one whose output has a broken link. A preview is never refused
+by these checks: it lists the same problems as notes, each code prefixed
+`check.`. The notes quote the site file and the intake, so they are stored
+with the result and never logged.
 
 The queue lives in this process. Builds still queued or running when the
 process stops are recorded as interrupted by `recover` when it starts again,
@@ -28,21 +33,25 @@ from typing import TYPE_CHECKING
 from taban_domain import (
     KEEP_LATEST_OUTPUTS,
     KEEP_OUTPUTS_DAYS,
+    LOG_LIMIT,
     MESSAGE_LIMIT,
     REASON_LIMIT,
     BuilderRun,
     BuildNotFoundError,
     BuildReason,
     BuildRecord,
+    ClientNotFoundError,
+    MissingIntake,
     NewBuild,
     NewBuildResult,
     OutputExistsError,
     SiteNotFoundError,
     SiteVersionNotFoundError,
+    UnreadableIntakeVersionError,
     VideoAsset,
     base_url_problem,
-    find_placeholders,
     outputs_to_remove,
+    publish_problems,
     site_version_build_started,
 )
 from taban_services.sites import read_version
@@ -60,14 +69,33 @@ if TYPE_CHECKING:
         BuildMode,
         BuildOutputs,
         BuildStatus,
+        Intake,
         MediaFiles,
         SiteBuilder,
         SiteFile,
         Store,
     )
+    from taban_services.intake import IntakeService
 
 QUEUE_LIMIT = 20
 """The most builds that may wait their turn at once."""
+
+CHECK_PREFIX = "check."
+"""Put in front of a pre-publish problem's code when a preview lists it as a note."""
+
+NO_INTAKE = (
+    "Cannot publish: the client has no intake yet, so the site's contact details can't be "
+    "checked. Fill in the client's intake first."
+)
+NO_CLIENT = (
+    "Cannot publish: the site's client could not be found, so the site's contact details "
+    "can't be checked against an intake."
+)
+UNREADABLE_INTAKE = (
+    "Cannot publish: the client's current intake can't be read, so the site's contact "
+    "details can't be checked against it. Save the intake again, or ask whoever looks after "
+    "Taban Studio."
+)
 
 
 class BuildsBusyError(Exception):
@@ -99,10 +127,12 @@ class QueuedBuild:
 
     Attributes:
         build: The build as recorded.
+        client_id: The client whose site it is: its intake is the one checked.
         site_file: The version's site file, read by `parse_site_file`.
     """
 
     build: Build
+    client_id: UUID
     site_file: SiteFile
 
 
@@ -119,6 +149,8 @@ class BuildService:
         media: Where the files the site files' storage keys name are.
         outputs: Where builds work and their outputs are kept.
         lock: Lets one build at a time run on this machine.
+        intakes: Reads the client's current intake, which a site's contact
+            details are checked against.
         queue_limit: The most builds that may wait at once.
         clock: The current time; the build's copyright year comes from it.
         published: The builds whose output is published, which are never
@@ -133,6 +165,7 @@ class BuildService:
         media: MediaFiles,
         outputs: BuildOutputs,
         lock: BuildLock,
+        intakes: IntakeService,
         queue_limit: int = QUEUE_LIMIT,
         clock: Callable[[], datetime] = _now,
         published: Callable[[], Awaitable[frozenset[UUID]]] | None = None,
@@ -142,6 +175,7 @@ class BuildService:
         self._media = media
         self._outputs = outputs
         self._lock = lock
+        self._intakes = intakes
         self._limit = queue_limit
         self._clock = clock
         self._published = published
@@ -219,7 +253,9 @@ class BuildService:
         except BaseException:
             self._waiting -= 1
             raise
-        self._queue.put_nowait(QueuedBuild(build=build, site_file=version.site_file))
+        self._queue.put_nowait(
+            QueuedBuild(build=build, client_id=site.client_id, site_file=version.site_file)
+        )
         return BuildView(BuildRecord(build=build, result=None), "queued", output_kept=False)
 
     async def get(self, build_id: UUID) -> BuildView:
@@ -350,23 +386,17 @@ class BuildService:
     async def _build(self, work: Path, queued: QueuedBuild) -> NewBuildResult:
         """Build in the work folder, and say how it ended; never raises for a failed build."""
         build, site_file = queued.build, queued.site_file
-        if build.mode == "publish":
-            placeholders = find_placeholders(site_file)
-            if placeholders:
-                return NewBuildResult(
-                    build_id=build.id,
-                    outcome="refused",
-                    reasons=tuple(
-                        BuildReason(
-                            code="placeholder",
-                            location=found.path,
-                            message=(
-                                f"Cannot publish: {found.path} is a placeholder ({found.note})."
-                            ),
-                        )
-                        for found in placeholders[:REASON_LIMIT]
-                    ),
-                )
+        intake, checked = await self._intake(queued.client_id)
+        problems = publish_problems(site_file, intake)
+        log = "" if checked is None else f"checked against intake version {checked}\n"
+        if build.mode == "publish" and problems:
+            return NewBuildResult(
+                build_id=build.id,
+                outcome="refused",
+                reasons=tuple(problems[:REASON_LIMIT]),
+                log=log,
+            )
+        notes = tuple(_note(problem) for problem in problems) if build.mode == "preview" else ()
 
         run = BuilderRun(
             work_dir=work,
@@ -385,6 +415,7 @@ class BuildService:
                 build_id=build.id,
                 outcome="failed",
                 failure="builder_error",
+                log=log,
                 reasons=tuple(
                     BuildReason(
                         code="media.unsafe_key",
@@ -399,19 +430,46 @@ class BuildService:
             )
 
         ran = await self._builder.build(run)
-        return await self._result(build, run, ran)
+        return await self._result(build, run, ran, notes=notes, log=log)
 
-    async def _result(self, build: Build, run: BuilderRun, ran: BuilderResult) -> NewBuildResult:
-        """Turn how the builder ended into the build's result, keeping the output if it built."""
+    async def _intake(self, client_id: UUID) -> tuple[Intake | MissingIntake, UUID | None]:
+        """The client's current intake and its version's id, or why there is none to check."""
+        try:
+            current = (await self._intakes.get_current(client_id)).current
+        except ClientNotFoundError:
+            return MissingIntake(NO_CLIENT), None
+        except UnreadableIntakeVersionError:
+            return MissingIntake(UNREADABLE_INTAKE), None
+        if current is None:
+            return MissingIntake(NO_INTAKE), None
+        return current.intake, current.id
+
+    async def _result(
+        self,
+        build: Build,
+        run: BuilderRun,
+        ran: BuilderResult,
+        *,
+        notes: tuple[BuildReason, ...],
+        log: str,
+    ) -> NewBuildResult:
+        """Turn how the builder ended into the build's result, keeping the output if it built.
+
+        A finished preview lists, in this order, the site file's pre-publish
+        problems (`notes`), the builder's own (its broken links), each as a
+        `check.` note, and the media it stood in for.
+        """
         common: dict[str, object] = {
             "build_id": build.id,
-            "log": ran.log,
+            "log": _joined(log, ran.log),
             "exit_code": ran.exit_code,
             "started_at": ran.started_at,
         }
         failure: BuildFailure
         match ran.status:
             case "built":
+                if build.mode == "preview":
+                    notes += tuple(_note(reason) for reason in ran.reasons)
                 stand_ins = tuple(
                     BuildReason(
                         code="media.stand_in",
@@ -435,7 +493,12 @@ class BuildService:
                         | {"outcome": "failed", "failure": "output_error", "reasons": (reason,)}
                     )
                 return NewBuildResult.model_validate(
-                    common | {"outcome": "succeeded", "reasons": stand_ins, "output": output}
+                    common
+                    | {
+                        "outcome": "succeeded",
+                        "reasons": (notes + stand_ins)[:REASON_LIMIT],
+                        "output": output,
+                    }
                 )
             case "refused":
                 return NewBuildResult.model_validate(
@@ -450,6 +513,17 @@ class BuildService:
         return NewBuildResult.model_validate(
             common | {"outcome": "failed", "failure": failure, "reasons": ran.reasons}
         )
+
+
+def _note(problem: BuildReason) -> BuildReason:
+    """A pre-publish problem as a preview's note: the same, with its code prefixed `check.`."""
+    return problem.model_copy(update={"code": f"{CHECK_PREFIX}{problem.code}"})
+
+
+def _joined(line: str, log: str) -> str:
+    """The service's line before the builder's log, cutting the log's start to fit `LOG_LIMIT`."""
+    over = len(line) + len(log) - LOG_LIMIT
+    return line + (log[over:] if over > 0 else log)
 
 
 def _media_keys(site_file: SiteFile) -> dict[str, str]:

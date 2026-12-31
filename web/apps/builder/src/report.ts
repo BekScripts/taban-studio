@@ -11,11 +11,15 @@ import type { BuildReason } from "./errors.ts";
  * What a build did.
  *
  * - `outcome`: `built` (the output folder is written), `refused` (the site is
- *   not ready yet: a placeholder in a publish build, or a media file that is
- *   not there), `invalid` (anything else that stopped it: an option, the site
- *   file, a media file that is not what the site file says) or `error` (the
- *   builder failed in a way it did not expect: a bug).
- * - `reasons`: why it stopped; empty for a finished build.
+ *   not ready yet: a placeholder or a broken link in a publish build, or a
+ *   media file that is not there), `invalid` (anything else that stopped it:
+ *   an option, the site file, a media file that is not what the site file
+ *   says) or `error` (the builder failed in a way it did not expect: a bug).
+ * - `reasons`: why it stopped. For a finished build, its notes: in a
+ *   preview, each broken link (`link.broken`) that would refuse a publish
+ *   build; otherwise empty. They quote the site's addresses, so the report
+ *   is the only place they are written: never the output folder, never
+ *   the command's output.
  * - `stand_ins`: each media file drawn as a stand-in (`--stand-ins`).
  * - `files`: every file written, with its size in bytes, sorted by path.
  */

@@ -13,10 +13,10 @@ it ([API](api.md#builds)). How builds run is recorded in
 
 ## Modes
 
-| Mode | Placeholders | A missing media file | `robots.txt`, `sitemap.xml` | `base_url` |
-| --- | --- | --- | --- | --- |
-| `publish` | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: `https://`, a host, no credentials, query or fragment |
-| `preview` | shown as "Needs: …" badges | drawn as a stand-in (`media.stand_in`) | tells crawlers to stay out; no sitemap | optional; `http` or `https` |
+| Mode | [Pre-publish checks](pre-publish-checks.md) | Placeholders | A missing media file | `robots.txt`, `sitemap.xml` | `base_url` |
+| --- | --- | --- | --- | --- | --- |
+| `publish` | any problem refuses it, listing every one; the site file's before the builder starts | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: `https://`, a host, no credentials, query or fragment |
+| `preview` | each problem listed as a note, code prefixed `check.` | shown as "Needs: …" badges | drawn as a stand-in (`media.stand_in`) | tells crawlers to stay out; no sitemap | optional; `http` or `https` |
 
 A stand-in image is a flat grey picture of the image's shape; a stand-in
 video is a one-second grey clip, so its poster still shows; missing captions
@@ -51,6 +51,9 @@ site file and a `media` id.
 | `code` | From | Means |
 | --- | --- | --- |
 | `placeholder` | Python, then the builder | a placeholder in a publish build |
+| `content.filler`, `media.alt`, `intake.missing`, `intake.mismatch`, `form.no_submission` | Python | a [pre-publish check](pre-publish-checks.md) failed in a publish build |
+| `link.broken` | builder | an address on a page leads nowhere a published site may link to, in a publish build |
+| `check.<code>` | Python, or the builder | a preview's note: a pre-publish problem that would refuse a publish build |
 | `media.missing` | builder | a media file the pages use is not in the media storage |
 | `media.stand_in` | builder | a preview drew a stand-in for a missing media file |
 | `media.invalid` | builder | a media file is the wrong kind or shape, unreadable, over its budget, a video with no extension, or captions that are not WebVTT |
@@ -86,8 +89,8 @@ from another platform's libvips may differ.
 | Time limit | `BUILD_TIMEOUT_SECONDS`; then SIGTERM to the builder's process group, SIGKILL 5 seconds later |
 | Memory | the JavaScript heap is capped by `BUILD_NODE_HEAP_MB`; image work is limited to two threads |
 | One at a time | an exclusive `flock` on `BUILD_LOCK_PATH`, shared by every API on the machine; at most 20 builds wait in one API's queue |
-| Log | stdout and stderr, each line marked `out` or `err`, at most 65,536 characters (head and tail kept), with the work folder shown as `<work>` |
-| Report | `--report` JSON: `outcome` (`built`, `refused`, `invalid`, `error`), `reasons`, `stand_ins`, `files` |
+| Log | `checked against intake version <id>` first, when the site was checked against an intake; then stdout and stderr, each line marked `out` or `err`, at most 65,536 characters (head and tail kept), with the work folder shown as `<work>` |
+| Report | `--report` JSON: `outcome` (`built`, `refused`, `invalid`, `error`), `reasons` (for a finished preview, its broken links), `stand_ins`, `files` |
 
 The log and the reasons can quote the site file. They are stored with the
 build and shown to the team, and never written to the API's logs, which

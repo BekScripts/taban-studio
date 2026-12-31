@@ -66,6 +66,19 @@ async def test_a_finished_build_is_built_with_its_stand_ins(run: BuilderRun) -> 
 
 
 @pytest.mark.integration
+async def test_a_finished_preview_keeps_its_notes_with_paths_hidden(run: BuilderRun) -> None:
+    result = await builder("built-with-notes").build(run)
+
+    assert (result.status, result.exit_code) == ("built", 0)
+    assert [(reason.code, reason.location) for reason in result.reasons] == [
+        ("link.broken", "pages[0]")
+    ]
+    assert result.reasons[0].message == (
+        'The address "#quote" on / leads nowhere (<work>/site.json)'
+    )
+
+
+@pytest.mark.integration
 async def test_the_log_names_the_work_folder_without_its_path(run: BuilderRun) -> None:
     result = await builder("built").build(run)
 

@@ -112,9 +112,22 @@ export async function main(argv: readonly string[]): Promise<number> {
         `build-site: media "${standIn.media}" has no file at ${JSON.stringify(standIn.storageKey)}; drew a stand-in`,
       );
     }
+    // Only counted here: a note quotes the site, so it goes in the report.
+    if (result.notes.length > 0) {
+      const count = result.notes.length;
+      const links =
+        count === 1 ? "1 broken link" : `${String(count)} broken links`;
+      const where =
+        values.report === undefined
+          ? "pass --report to list them"
+          : "the report lists them";
+      console.log(
+        `build-site: ${links} would refuse a publish build; ${where}`,
+      );
+    }
     await report({
       outcome: "built",
-      reasons: [],
+      reasons: result.notes,
       stand_ins: result.standIns.map((standIn) => ({
         media: standIn.media,
         storage_key: standIn.storageKey,
@@ -143,12 +156,15 @@ export async function main(argv: readonly string[]): Promise<number> {
 
 /**
  * The report of a build that stopped: refused when the site is only not
- * ready yet (a placeholder, a missing media file), invalid otherwise.
+ * ready yet (a placeholder, a missing media file, a broken link), invalid
+ * otherwise.
  */
 function stopped(error: BuildError): BuildReport {
   const notReady = error.reasons.every(
     (reason) =>
-      reason.code === "placeholder" || reason.code === "media.missing",
+      reason.code === "placeholder" ||
+      reason.code === "media.missing" ||
+      reason.code === "link.broken",
   );
   return {
     outcome: notReady ? "refused" : "invalid",

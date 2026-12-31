@@ -71,6 +71,14 @@ names no target in a new window, which the sandbox refuses, so:
 - Any other link needs nothing: in the frame it does nothing, by design.
 - Without `frame` nothing changes; `frame.test.ts` checks every link of every
   fixture and sample page both ways.
+- **Every link a section renders must lead somewhere real.** A publish build
+  checks every `href`, `src`, `srcset`, `poster` and CSS `url()` on every page
+  (`link.broken`, in `web/apps/builder/src/links.ts`): a path or `#fragment`
+  must reach a file the build writes and an `id` on its page, and an address
+  that leaves the site must be `https:`, or `tel:` or `mailto:` in a link.
+  Never render `http:`, a protocol-relative `//…`, or a `data:` address
+  outside a preview's stand-in images. See
+  [Pre-publish checks](../../../docs/reference/pre-publish-checks.md#links).
 
 `standInMedia(site)` gives a `resolveMedia` and `resolveVideo` pair for media
 with no file yet: a hatched `data:` SVG at the stored size, never anything

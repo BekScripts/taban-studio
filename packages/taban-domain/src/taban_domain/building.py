@@ -21,8 +21,8 @@ BuilderStatus = Literal["built", "refused", "invalid", "crashed", "timed_out"]
 """How the builder ended.
 
 - `built`: it wrote the output folder.
-- `refused`: the site is not ready (a placeholder in a publish build, a
-  missing media file).
+- `refused`: the site is not ready (a placeholder or a broken link in a
+  publish build, a missing media file).
 - `invalid`: it stopped on its input: an option, the site file, a media file
   that is not what the site file says.
 - `crashed`: it failed in a way it did not expect, or left no report.
@@ -93,7 +93,9 @@ class BuilderResult:
 
     Attributes:
         status: How it ended.
-        reasons: Why it stopped; empty when it built.
+        reasons: Why it stopped. When it built, its notes: in a preview,
+            each broken link (`link.broken`) that would refuse a publish
+            build; otherwise empty.
         stand_ins: The media files it stood in for.
         exit_code: Its exit code; None when it was killed.
         log: What it printed, cut to `LOG_LIMIT` characters, with the work

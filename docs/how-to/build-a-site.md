@@ -41,7 +41,13 @@ can serve.
    ```
 
    This build refuses a site file that still holds a placeholder, and names
-   where it is.
+   where it is. It also refuses a page with a broken link (`link.broken`).
+
+   It is **not the publish gate**. The build service runs every
+   [pre-publish check](../reference/pre-publish-checks.md) (filler text, alt
+   text, contact details against the intake, quote forms) before it starts
+   the builder; this command runs only the builder's own checks. Only a
+   publish build through the build service may be published.
 
 ## Options
 
@@ -83,6 +89,7 @@ only the first.
 | --- | --- |
 | `The site file is invalid:` | Fix each listed issue. The list comes from the Python parser. |
 | `Cannot publish: … is a placeholder` | Fill in the named field, or build with `PREVIEW=1`. |
+| `Cannot publish: N broken links on the pages` | Run again with `REPORT=<file>`: the report names each address, the pages it is on and what is wrong. Fix the address, or build with `PREVIEW=1`. |
 | `Media "<id>": no file at …` | Put the file in the media folder, or correct the asset's `storage_key`. |
 | `Media "<id>": the storage key …` | The key points outside the media folder. Keys must be relative paths inside it, and may not pass through a link that leads out. |
 | `Media "<id>": the file is W×H, but the site file says …` | Correct the asset's `width` and `height` in the site file. |
@@ -96,13 +103,26 @@ has to parse the messages above:
 
 | Field | Holds |
 | --- | --- |
-| `outcome` | `built`; `refused` when the site is only not ready (a placeholder in a publish build, or a missing media file); `invalid` for anything else that stopped it; `error` for a failure the builder did not expect, which is a bug. |
-| `reasons` | Why it stopped, one entry per problem: `code`, `message`, and where known `location` (in the site file) and `media` (the media id). Codes: `arguments`, `environment`, `site_file.invalid`, `placeholder`, `media.missing`, `media.unsafe_key`, `media.invalid`, `build`, `internal`. |
+| `outcome` | `built`; `refused` when the site is only not ready (a placeholder or a broken link in a publish build, or a missing media file); `invalid` for anything else that stopped it; `error` for a failure the builder did not expect, which is a bug. |
+| `reasons` | Why it stopped, one entry per problem: `code`, `message`, and where known `location` (in the site file) and `media` (the media id). Codes: `arguments`, `environment`, `site_file.invalid`, `placeholder`, `media.missing`, `media.unsafe_key`, `media.invalid`, `link.broken`, `build`, `internal`. For a finished preview, its notes: each broken link that would refuse a publish build. |
 | `stand_ins` | Each `media` id and `storage_key` drawn as a stand-in. |
 | `files` | Every file written, with its size in `bytes`, sorted by `path`. |
 
 A publish build stops at the first placeholder it meets, so `reasons` names
 one. To list every placeholder, use `find_placeholders` from `taban_domain`.
+
+A broken link's message quotes its address, so it is written only to the
+report: what the build prints only counts them, and nothing is written into
+the output folder.
+
+## What the link check reads
+
+Every `href`, `src`, `srcset`, `poster`, CSS `url()` and `og:url`,
+`og:image` and `twitter:image` meta tag on every page. An address inside the
+site must lead to a file the build writes, and its `#fragment` to an `id` on
+that page. An address that leaves the site must be `https:`, or `tel:` or
+`mailto:` in a link; it is never fetched. The rules, in full, are in
+[Pre-publish checks](../reference/pre-publish-checks.md#links).
 
 ## See also
 

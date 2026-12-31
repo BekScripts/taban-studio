@@ -1,7 +1,8 @@
 /**
  * The build: a site file and a media folder in, a folder of static files
  * out. Validate, render once to learn which media the pages use, prepare
- * that media, render for real, then move the finished folder into place.
+ * that media, render for real, check every link the pages hold, then move
+ * the finished folder into place.
  */
 import { resolve } from "node:path";
 
@@ -14,8 +15,10 @@ import type { RenderMode } from "@taban/sections";
 import type { SiteFile } from "@taban/site-types";
 
 import { BuildError } from "./errors.ts";
+import type { BuildReason } from "./errors.ts";
 import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";
 import { prepareFonts } from "./fonts.ts";
+import { checkLinks } from "./links.ts";
 import { prepareMedia, recordMedia, resolvers } from "./media.ts";
 import type { OutputFile, StandIn } from "./media.ts";
 import { isEmptyOrAbsent, writeOutput } from "./output.ts";
@@ -57,6 +60,11 @@ export interface BuildResult {
   readonly files: readonly string[];
   /** Each media file drawn as a stand-in, in order of first use. */
   readonly standIns: readonly StandIn[];
+  /**
+   * In a preview, each broken link (`link.broken`), which would refuse a
+   * publish build. Always empty in a publish build, which they refuse.
+   */
+  readonly notes: readonly BuildReason[];
 }
 
 /** The base URL without a trailing slash, or null when none was given. */
@@ -121,8 +129,10 @@ async function renderAll(
  * failed build leaves the output folder as it was.
  *
  * @throws BuildError for anything the person running the build can fix: an
- *   invalid site file, a placeholder in a publish build, a missing or unsafe
- *   media file, a bad option, or an output folder that is not empty.
+ *   invalid site file, a placeholder or a broken link in a publish build, a
+ *   missing or unsafe media file, a bad option, or an output folder that is
+ *   not empty. A broken link's error message only counts them: each one,
+ *   quoting the address, is in the error's reasons.
  */
 export async function buildSite(options: BuildOptions): Promise<BuildResult> {
   const mode = options.mode ?? "publish";
@@ -205,10 +215,23 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
+  const broken = checkLinks(files, { site, mode, baseUrl });
+  if (mode === "publish" && broken.length > 0) {
+    const count =
+      broken.length === 1
+        ? "1 broken link"
+        : `${String(broken.length)} broken links`;
+    throw new BuildError(
+      `Cannot publish: ${count} on the pages; the build report lists each. Fix them, or pass --preview to build with them listed as notes.`,
+      broken,
+    );
+  }
+
   await writeOutput(outDir, files);
   return {
     outDir,
     files: files.map((file) => file.path),
     standIns: prepared.standIns,
+    notes: mode === "preview" ? broken : [],
   };
 }
