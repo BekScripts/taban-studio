@@ -197,6 +197,15 @@ class LocalBuildOutputs:
         target = self._outputs / str(build_id)
         return target if await asyncio.to_thread(target.is_dir) else None
 
+    async def describe(self, build_id: UUID) -> BuildOutput | None:
+        """Read the build's kept output again and describe it, or return None if there is none.
+
+        Raises:
+            OSError: The folder can't be read, or holds a link or no file.
+        """
+        target = await self.path(build_id)
+        return None if target is None else await asyncio.to_thread(_describe, target)
+
     async def kept(self) -> frozenset[UUID]:
         """Return the id of every build whose output is kept."""
         return await asyncio.to_thread(self._kept)
