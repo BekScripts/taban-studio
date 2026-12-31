@@ -31,6 +31,7 @@ builds run.
 | `GET /v1/sites/{site_id}/versions` | needed | `items`, `has_more`: the versions without their files, newest first. `limit` 1–200 (50); `before`: a version number, for the next page |
 | `GET /v1/sites/{site_id}/versions/{version_id}` | needed | one version, with its `site_file` |
 | `POST /v1/sites/{site_id}/versions/{version_id}/builds` | needed | 202, the build, `queued`, with `Location: /v1/builds/{id}`. Body: `mode` (`publish` or `preview`), `base_url` (needed to publish: `https://`, a host, no credentials, query or fragment; optional in a preview) |
+| `POST /v1/themes/contrast` | needed | whether a theme choice can be saved: see [Theme contrast](#theme-contrast). Body: `id`, and optionally `palette`, `primary_colour`, `accent_colour` |
 | `GET /v1/builds/{build_id}` | needed | the build: what was asked for, `status` (`queued`, `running`, `succeeded`, `refused`, `failed`), `failure`, `reasons`, the builder's `log`, `exit_code`, `started_at`, `finished_at`, and `output` (`hash`, `file_count`, `bytes`, `kept`) once it succeeded |
 
 Every route except `/health` needs sign-in. FastAPI's own `/docs`, `/redoc`
@@ -64,6 +65,29 @@ machine. Starting one answers at once; read it until its `status` is no
 longer `queued` or `running`. A refused or failed build is not an HTTP error:
 the build's record says how it ended. [Builds](builds.md) describes the
 records, every reason code, the limits and how long outputs are kept.
+
+### Theme contrast
+
+`POST /v1/themes/contrast` answers with the site file's own rules, the ones
+`parse_site_file` applies on save, for a theme `id`, a `palette` (or null for
+the theme's own colours), and a `primary_colour` and `accent_colour` override
+(`#rrggbb` in either case, or null). It reads and stores nothing, and logs
+none of what is sent. An unknown theme or palette, a colour in another form,
+or any other field is 422 `request.invalid` at its path.
+
+| Field | Value |
+| --- | --- |
+| `theme`, `palette` | as sent |
+| `palette_allowed` | whether the palette is made for the theme; true when it is null |
+| `allowed_palettes` | every palette made for the theme, in the catalogue's order |
+| `primary` | null when there is no primary override, or the palette isn't made for the theme (the save reports only that, then); otherwise the fields below |
+| `primary.colour` | the override, lowercased |
+| `primary.passes` | whether the site file accepts it as the primary colour |
+| `primary.checks` | each pair the primary is drawn in: `against` (`background` or `surface`), `against_colour`, `ratio` (rounded down to two places), `minimum`, `passes` |
+| `primary.passing_primary_shade` | the nearest shade of the same hue that passes, as `passing_primary_shade` gives it: the colour itself when it passes, or null when none does |
+| `primary.may_use_as_accent` | whether the site file accepts the colour as the accent override instead |
+
+[Themes](themes.md) lists the contrast pairs and the palettes.
 
 ### Saving over someone else
 

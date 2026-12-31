@@ -12,9 +12,10 @@ the site's next version. The preview shows each save.
 
 - The site needs a version: generated, or saved from a site file on the
   site's page.
-- The editor changes content only. Adding, removing, ordering, hiding or
-  laying out pages and sections, and the theme, are the structure controls
-  (#36). Uploading photos and videos is #34.
+- The editor changes content only. The theme, the main button, and adding,
+  removing, ordering, hiding or laying out sections are in
+  [Change a site's structure](change-site-structure.md). Uploading photos
+  and videos is #34.
 
 ## Steps
 
@@ -88,6 +89,7 @@ the address fields then appear.
 
 ## Related
 
+- [Change a site's structure](change-site-structure.md)
 - [ADR 0029](../adr/0029-generated-content-forms.md): why the forms are
   generated from the site file's schema
 - [Site file](../reference/site-file.md): every field, and what it means

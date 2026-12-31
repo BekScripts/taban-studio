@@ -17,6 +17,7 @@ does not explain why the design is the way it is; that belongs in
 - [Add a shared package](add-a-shared-package.md)
 - [Add a configuration setting](add-a-setting.md)
 - [Edit a site's content](edit-site-content.md) — words, photos and options, in the team app
+- [Change a site's structure](change-site-structure.md) — the look, the main button, and each page's sections
 - [Build a static site](build-a-site.md)
 - [View the section catalog](view-the-section-catalog.md)
 - [Run Taban Studio on the home server](run-on-the-home-server.md)

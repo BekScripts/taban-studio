@@ -187,6 +187,31 @@ holds `web/` only, so nothing at runtime reads `contracts/`.
   itself; no font, script, image or analytics from anywhere else.
 - **Never log** a token, a password or an email address.
 
+## Structure controls
+
+The look (`?part=look`), the main button (`?part=action`) and each page's
+section list (`?part=sections:<slug>`) are parts too, built by hand in
+`lib/structure/` around the content editor's pieces, and saved by
+`saveStructure`.
+
+- **Values come from the catalogue**, never a second copy: themes, palettes
+  and layouts from `@taban/site-types` and the compiled schema
+  (`catalogue.ts`). A choice the catalogue doesn't hold is refused.
+- **Contrast is Python's.** A look is checked with `checkThemeContrast`
+  (`POST /v1/themes/contrast`) before it is saved; one that fails is a
+  choice for the team in the form, never a save, and never changed quietly.
+- **A section list posts its shape only**: `~count`, each row's `~from`
+  (or `new` with its `~type`), layout and hidden. A saved section's content is
+  copied from the version by `from`; a new one is rebuilt from its type
+  (`startSection`), and only what can't be a placeholder is read, through
+  `readPart`. Every other button changes the form only; Save writes one
+  version, with a note naming types and the page's address, never site text.
+- **A rule Python doesn't have** (the quote form the main button needs) is
+  the team app's own, in `sections.ts`, with its reason. Say so beside it.
+- **Test it** in `lib/structure/*.test.ts` over every fixture, with axe in
+  `components/structure/structure-form.test.tsx`, in `server.test.ts`
+  (`structure controls`) and in `scripts/check-structure.ts`.
+
 ## The site preview's frame
 
 A rendered site file is untrusted content in the team app (ADR 0028).
