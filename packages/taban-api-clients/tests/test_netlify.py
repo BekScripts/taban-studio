@@ -1248,15 +1248,34 @@ async def test_a_folder_over_a_limit_is_refused_before_any_request(
 
 @pytest.mark.integration
 async def test_a_folder_swapped_for_a_link_after_the_scan_is_never_read_through(
-    fake: FakeNetlify, client: NetlifyClient, out: Path
+    fake: FakeNetlify, client: NetlifyClient, out: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The outside files are byte-identical to the scanned ones, and the swap
+    # leaves the original folder empty: only refusing the link stops the read.
     outside = out.parent / "outside"
-    (outside / "site.css").write_bytes(OUTSIDE[: len(CSS)])
-    (outside / "copy.css").write_bytes(OUTSIDE[: len(CSS)])
+    (outside / "site.css").write_bytes(CSS)
+    (outside / "copy.css").write_bytes(CSS)
+    behind_link = {
+        (info.st_dev, info.st_ino)
+        for info in (path.stat() for path in [outside, outside / "site.css", outside / "copy.css"])
+    }
+    opened: list[tuple[int, int]] = []
+    real_open = os.open
+
+    def recording_open(*args: Any, **kwargs: Any) -> int:
+        fd = real_open(*args, **kwargs)
+        info = os.fstat(fd)
+        opened.append((info.st_dev, info.st_ino))
+        return fd
+
+    monkeypatch.setattr(os, "open", recording_open)
     fake.required = [sha1(CSS)]
 
     def swap() -> None:
-        (out / "assets").rename(out.parent / "assets-moved")
+        moved = out.parent / "assets-moved"
+        (out / "assets").rename(moved)
+        for file in moved.iterdir():
+            file.unlink()
         (out / "assets").symlink_to(outside, target_is_directory=True)
 
     fake.on_required = swap
@@ -1264,8 +1283,11 @@ async def test_a_folder_swapped_for_a_link_after_the_scan_is_never_read_through(
     with pytest.raises(PublishFailedError, match="output folder changed during deploy"):
         await client.deploy(SITE, out, draft=True)
 
+    assert list((out.parent / "assets-moved").iterdir()) == []
     assert "uploadDeployFile" not in fake.ops()
-    assert not any(OUTSIDE[: len(CSS)] in body for body in request_bodies(fake))
+    assert fake.uploads == {}
+    assert opened
+    assert behind_link.isdisjoint(opened)
 
 
 @pytest.mark.integration
