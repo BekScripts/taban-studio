@@ -305,6 +305,17 @@ from taban_domain.themes.tokens import (
     ThemeTypography,
     TypeScale,
 )
+from taban_domain.words import (
+    SlotLines,
+    SlotWords,
+    WordProblem,
+    WordProblemCode,
+    WordsError,
+    WordSlot,
+    WordsRefused,
+    apply_words,
+    word_slots,
+)
 
 __all__ = [
     "ACTION_NEEDS",
@@ -498,6 +509,8 @@ __all__ = [
     "SiteVersionRepository",
     "SiteVersionSummary",
     "SkeletonError",
+    "SlotLines",
+    "SlotWords",
     "SocialLinks",
     "StandIn",
     "StorageKeyTakenError",
@@ -536,7 +549,13 @@ __all__ = [
     "WebLink",
     "WebLinkFact",
     "Weekday",
+    "WordProblem",
+    "WordProblemCode",
+    "WordSlot",
+    "WordsError",
+    "WordsRefused",
     "apply_overrides",
+    "apply_words",
     "base_tokens",
     "base_url_problem",
     "best_on_colour",
@@ -576,6 +595,7 @@ __all__ = [
     "site_version_build_started",
     "site_version_saved",
     "theme_tokens_json_schema",
+    "word_slots",
 ]
 
 __version__ = "0.1.0"
