@@ -21,6 +21,12 @@ version = await sites.save_version(
 | `PublishService` | Starts a publish of a version's newest publish build, or a rollback to an earlier publish (recorded with its activity entry, then queued), one unsettled one per client; asks the host once and records how it ended, `unknown` unless the answer proves it; reconciles unknown ones; marks those a stopped process left as interrupted. It depends on the `PublishTarget` and `BuildOutputs` protocols, and logs nothing: the app's worker does |
 | `TeamService` | Adds and removes team members, for the command line |
 
+`SiteGenerator` is the interface for anything that makes a site from an intake.
+`evaluate` runs one over a set of intakes and scores each site with ten checks.
+Both generators here work offline: `SkeletonGenerator` writes no words, and
+`CannedWordsGenerator` uses answers written by hand. See
+[Generator evaluation](../../docs/reference/evaluation.md).
+
 Each change and its one activity entry are written in the same transaction.
 The services depend on the protocols in `taban-domain` only; the app passes in
 the PostgreSQL implementations.

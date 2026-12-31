@@ -20,6 +20,7 @@ reference page, that sentence belongs in
 - [Builds](builds.md) — how a saved version becomes a static site: modes, statuses, reasons, limits, and how long outputs are kept
 - [Publishing](publishing.md) — how a build goes live and an earlier one comes back: states, reasons, and settling an unclear ending
 - [Site profiles and outlines](site-profiles.md) — what each kind of business's site holds, and the outline and skeleton an intake gives, without AI
+- [Generator evaluation](evaluation.md) — the ten fictional intakes, the ten checks a generated site is scored by, and the command that prints the scorecard
 - [Site file](site-file.md) — every field of the site file, generated from the models
 - [Page head](page-head.md) — the link-preview tags and structured data every page's head carries
 - [Pre-publish checks](pre-publish-checks.md) — what refuses a publish build, each check's code and how to fix it
