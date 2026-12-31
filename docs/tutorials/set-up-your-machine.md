@@ -24,7 +24,7 @@ You need six tools. Open a terminal and check each one.
 | PostgreSQL 17 | `ls /opt/homebrew/opt/postgresql@17/bin/postgres` (Mac) or `ls /usr/lib/postgresql/17/bin/postgres` (Linux) | version 17 |
 
 You do not install Python yourself: uv reads `.python-version` and installs
-the right Python (3.12 or newer) on its own. You do not install pnpm either:
+the right Python (3.13) on its own. You do not install pnpm either:
 corepack runs the exact version the repository pins.
 
 If a check fails, install the missing tool:

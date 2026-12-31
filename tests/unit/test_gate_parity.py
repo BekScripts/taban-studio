@@ -5,13 +5,13 @@ nothing may start one but a person. This reads the workflows and the Makefile:
 a check added to a workflow alone fails here.
 
 Steps that use an action (`uses:`) set things up or upload files, and aren't
-looked at. Neither are the matrix's Python versions: that waits for the
-decision on Python 3.12 in issue #115.
+looked at.
 """
 
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 from typing import Any, Final
 
@@ -25,6 +25,9 @@ WORKFLOWS: Final[dict[str, dict[Any, Any]]] = {
     path.name: yaml.safe_load(path.read_text())
     for path in sorted((ROOT / ".github/workflows").glob("*.y*ml"))
 }
+
+PYTHON: Final = (ROOT / ".python-version").read_text().strip()
+"""The version uv runs every local check with."""
 
 SETUP: Final = {
     "uv sync --all-packages --all-groups": "installs the Python side, as `make setup` does",
@@ -122,6 +125,28 @@ def test_the_hosted_test_run_only_adds_a_report_to_the_local_one() -> None:
     (local,), (hosted,) = RULES["test"][1], RULES["test-ci"][1]
 
     assert hosted == f"{local} --cov-report=xml"
+
+
+def test_the_hosted_tests_run_on_the_same_python_as_the_local_ones() -> None:
+    hosted = [
+        version
+        for workflow in WORKFLOWS.values()
+        for job in workflow["jobs"].values()
+        for version in job.get("strategy", {}).get("matrix", {}).get("python-version", [])
+    ]
+
+    assert hosted == [PYTHON]
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [ROOT / "pyproject.toml", *sorted(ROOT.glob("packages/*/pyproject.toml"))],
+    ids=lambda path: path.parent.name,
+)
+def test_no_package_accepts_a_python_older_than_the_one_tested(manifest: Path) -> None:
+    project = tomllib.loads(manifest.read_text())["project"]
+
+    assert project["requires-python"] == f">={PYTHON}"
 
 
 def test_stale_lockfiles_are_looked_for_before_anything_can_rewrite_one() -> None:

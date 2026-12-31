@@ -46,7 +46,7 @@ default.
 ## Running CI by hand
 
 ```bash
-gh workflow run ci.yml --ref <branch>     # lint, types, tests on 3.12 and 3.13, web, contracts
+gh workflow run ci.yml --ref <branch>     # lint, types, tests, web, contracts
 gh workflow run docs.yml --ref main       # strict docs build
 gh run watch                               # follow the run you just started
 ```
@@ -57,9 +57,7 @@ local gate cannot tell you:
 - a dependency or toolchain change: `uv.lock`, `web/pnpm-lock.yaml`, the
   Python, Node or pnpm version, a pinned action;
 - something that might differ on Linux: file name case, paths, line endings,
-  shell behaviour in the Makefile;
-- Python 3.12 compatibility. `make check` runs on the developer's Python (3.13,
-  from `.python-version`); only the CI matrix runs 3.12.
+  shell behaviour in the Makefile.
 
 Not worth it for an ordinary change that `make check` already passed.
 
@@ -71,7 +69,7 @@ only the last commit.
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | `workflow_dispatch` only | Python jobs (lint, types, import-linter, tests on 3.12 and 3.13) and the web job (`make check-web`), each when its side changed; the `contracts` job (`make check-contracts`, both runtimes) when either side or `contracts/` changed |
+| `ci.yml` | `workflow_dispatch` only | Python jobs (lint, types, import-linter, tests) and the web job (`make check-web`), each when its side changed; the `contracts` job (`make check-contracts`, both runtimes) when either side or `contracts/` changed |
 | `docs.yml` | `workflow_dispatch` only | build the docs site (deploy is commented out until Pages is enabled) |
 
 Both cancel an older run on the same ref when a newer one starts.
@@ -94,9 +92,11 @@ manual CI workflow runs the same checks. Adding a check means adding it to
 - a workflow runs a command that `check-now` doesn't reach. A step that checks
   nothing goes in its `SETUP` list, with the reason;
 - a workflow has any trigger but `workflow_dispatch`. Nothing may spend Actions
-  minutes without a person starting it.
+  minutes without a person starting it;
+- the matrix, or a `requires-python`, names another Python version than
+  `.python-version`, which is the one `make check` runs.
 
-It doesn't look at actions (`uses:`) or at the Python versions in the matrix.
+It doesn't look at actions (`uses:`).
 
 ## Security rules
 
@@ -159,9 +159,9 @@ keyed on something mutable, and never cache test results.
 1. Read the actual error, not the summary — expand the failing step, or
    scroll up in the hook's output.
 2. Reproduce locally: `make check`. Most failures reproduce immediately.
-3. If it only fails in CI, the difference is environment: Python version
-   (CI also runs 3.12), a missing service, an env var, or filesystem case
-   sensitivity (macOS is case-insensitive, the runner is not).
+3. If it only fails in CI, the difference is environment: a missing service, an
+   env var, or filesystem case sensitivity (macOS is case-insensitive, the
+   runner is not). The Python version is the same, 3.13.
 4. Fix the cause. **Never** disable a check, add `continue-on-error`, or mark a
    test skipped to get a green tick. If a check must be temporarily disabled,
    say so explicitly and open an issue.
