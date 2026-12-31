@@ -700,6 +700,8 @@ async function checkWorkspace(
   const loaded = tab.nextLoad();
   await press(tab, "save");
   await loaded;
+  // The browser gives `autofocus` the focus on its next frame after the load.
+  await until(tab, "document.activeElement !== document.body");
   const where = (await tab.evaluate(`(() => {
     const line = document.activeElement, box = line.getBoundingClientRect();
     const stage = document.querySelector("main iframe").getBoundingClientRect();
@@ -718,7 +720,7 @@ async function checkWorkspace(
       /^Saved as version \d+\. The preview shows it\.$/.test(where.said) &&
       where.top >= Math.max(0, where.under) &&
       where.bottom <= where.high,
-    `after a save on a phone with JavaScript off, the focused line is in view below the preview (${where.said} ${String(Math.round(where.top))} to ${String(Math.round(where.bottom))} of ${String(where.high)}px)`,
+    `after a save on a phone with JavaScript off, the focused line is in view below the preview (${where.said.slice(0, 60)} ${String(Math.round(where.top))} to ${String(Math.round(where.bottom))} of ${String(where.high)}px)`,
   );
 
   // --- every state: axe, target sizes, sideways scroll ----------------------------
