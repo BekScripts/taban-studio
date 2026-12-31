@@ -23,6 +23,7 @@ import type {
 } from "../../lib/structure/state.ts";
 import { FormFailure } from "../form-failure.tsx";
 import styles from "../form.module.css";
+import { Answered, Select } from "../select.tsx";
 import { Field } from "../site-editor/controls.tsx";
 import {
   ConflictPanel,
@@ -200,7 +201,7 @@ function LookBody({
               <label htmlFor="f-pick-palette" className={styles.label}>
                 Or pick another palette
               </label>
-              <select
+              <Select
                 id="f-pick-palette"
                 name="pick_palette"
                 defaultValue=""
@@ -212,7 +213,7 @@ function LookBody({
                     {palette.label}
                   </option>
                 ))}
-              </select>
+              </Select>
               <button
                 type="submit"
                 name="intent"
@@ -255,7 +256,7 @@ function LookBody({
           another theme, show its palettes.
         </p>
         <ErrorText id={ids.palette} error={errors.palette} />
-        <select
+        <Select
           id={ids.palette}
           name={names.palette}
           defaultValue={values.palette}
@@ -273,7 +274,7 @@ function LookBody({
               {palette.label}
             </option>
           ))}
-        </select>
+        </Select>
         <button
           type="submit"
           name="intent"
@@ -422,7 +423,7 @@ function Row({
             </p>
           )}
           <ErrorText id={row.layout.id} error={row.layout.error} />
-          <select
+          <Select
             id={row.layout.id}
             name={row.layout.name}
             defaultValue={row.layout.value}
@@ -438,7 +439,7 @@ function Row({
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className={styles.field}>
@@ -599,7 +600,7 @@ function SectionsBody({
             Section and layout
           </label>
           <ErrorText id={add.id} error={add.error} />
-          <select
+          <Select
             id={add.id}
             name={add.name}
             defaultValue=""
@@ -621,13 +622,13 @@ function SectionsBody({
                   ))}
                 </optgroup>
               ))}
-          </select>
+          </Select>
         </div>
         <div className={styles.field}>
           <label htmlFor={add.atId} className={styles.label}>
             Where
           </label>
-          <select
+          <Select
             id={add.atId}
             name={add.atName}
             defaultValue=""
@@ -638,7 +639,7 @@ function SectionsBody({
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         {hints.length === 0 ? null : (
           <ul className={structure.notes}>
@@ -730,17 +731,19 @@ export function StructureForm({
         </p>
       )}
 
-      {view.kind === "look" ? (
-        <LookBody view={view} alert={shown ? undefined : alert} />
-      ) : view.kind === "action" ? (
-        <ActionBody view={view} />
-      ) : (
-        <SectionsBody
-          view={view}
-          actionHref={actionHref}
-          alert={shown ? undefined : alert}
-        />
-      )}
+      <Answered by={state}>
+        {view.kind === "look" ? (
+          <LookBody view={view} alert={shown ? undefined : alert} />
+        ) : view.kind === "action" ? (
+          <ActionBody view={view} />
+        ) : (
+          <SectionsBody
+            view={view}
+            actionHref={actionHref}
+            alert={shown ? undefined : alert}
+          />
+        )}
+      </Answered>
 
       <SaveBar
         label={state.label}

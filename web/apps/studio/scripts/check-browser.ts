@@ -32,6 +32,9 @@
  *   the look, the main button and a page's sections saved with JavaScript on
  *   and off, the preview following, the colour panel and a removal's
  *   question, keyboard, 44px targets and axe;
+ * - every form's dropdowns (`check-dropdowns.ts`), with JavaScript on and
+ *   off: the choice stays through a refusal, a save, an untouched second
+ *   save and a conflict, and is what the API holds;
  * - the management screens: the empty clients list; then, by keyboard alone
  *   at 1280px with JavaScript on and at 375px with it off, a client added,
  *   its intake refused, fixed and saved, a site added, and both actions of a
@@ -71,6 +74,7 @@ import {
   launchChrome,
 } from "@taban/headless-chrome";
 
+import { checkDropdowns } from "./check-dropdowns.ts";
 import { checkEditor } from "./check-editor.ts";
 import { checkStructure } from "./check-structure.ts";
 import { checkPreview } from "./check-preview.ts";
@@ -1252,6 +1256,14 @@ async function main(argv: readonly string[]): Promise<number> {
         token,
         report,
         axe: () => axeViolations(editorTab, axeSource, false),
+      });
+
+      await checkDropdowns({
+        tab: editorTab,
+        stack,
+        origin,
+        token,
+        report,
       });
 
       const { longPaths } = await checkManagement({

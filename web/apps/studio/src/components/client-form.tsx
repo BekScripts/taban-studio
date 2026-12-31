@@ -18,6 +18,7 @@ import { BUSINESS_KINDS } from "../lib/labels.ts";
 
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
+import { Answered, Select } from "./select.tsx";
 
 const LABELS: Readonly<Record<ClientField, string>> = {
   name: "Business name",
@@ -113,23 +114,25 @@ export function ClientForm({
           {LABELS.business_kind}
         </label>
         {message("business_kind")}
-        <select
-          id="business_kind"
-          name="business_kind"
-          className={styles.input}
-          defaultValue={values.business_kind ?? ""}
-          required
-          {...described("business_kind")}
-        >
-          <option value="" disabled>
-            Choose one
-          </option>
-          {[...BUSINESS_KINDS].map(([kind, label]) => (
-            <option key={kind} value={kind}>
-              {label}
+        <Answered by={state}>
+          <Select
+            id="business_kind"
+            name="business_kind"
+            className={styles.input}
+            defaultValue={values.business_kind ?? ""}
+            required
+            {...described("business_kind")}
+          >
+            <option value="" disabled>
+              Choose one
             </option>
-          ))}
-        </select>
+            {[...BUSINESS_KINDS].map(([kind, label]) => (
+              <option key={kind} value={kind}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Answered>
       </div>
 
       <div className={styles.field}>

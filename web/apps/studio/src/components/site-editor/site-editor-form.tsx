@@ -17,6 +17,7 @@ import { useActionState, useEffect, useRef } from "react";
 import type { EditorState } from "../../lib/site-editor/state.ts";
 import { FormFailure } from "../form-failure.tsx";
 import styles from "../form.module.css";
+import { Answered } from "../select.tsx";
 
 import { Field } from "./controls.tsx";
 import { ConflictPanel, ErrorSummary, SaveBar } from "./save-panels.tsx";
@@ -106,7 +107,9 @@ export function SiteEditorForm({
         </nav>
       )}
 
-      <Field control={state.tree} />
+      <Answered by={state}>
+        <Field control={state.tree} />
+      </Answered>
 
       <SaveBar
         label={state.label}

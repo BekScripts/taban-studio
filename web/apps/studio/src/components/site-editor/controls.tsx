@@ -18,6 +18,7 @@ import type {
   TextControl,
 } from "../../lib/site-editor/tree.ts";
 import styles from "../form.module.css";
+import { Select } from "../select.tsx";
 
 import editor from "./site-editor.module.css";
 
@@ -114,7 +115,7 @@ function SelectField({ control }: { readonly control: SelectControl }) {
       </label>
       <Hint id={id} hint={hint} />
       <ErrorText id={id} error={error} />
-      <select
+      <Select
         id={id}
         name={control.name}
         className={styles.input}
@@ -126,7 +127,7 @@ function SelectField({ control }: { readonly control: SelectControl }) {
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
       {control.chosen === undefined ? null : (
         <p className={styles.hint}>{`Its alt text: ${control.chosen}`}</p>
       )}
