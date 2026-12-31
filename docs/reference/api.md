@@ -30,7 +30,7 @@ builds run.
 | `POST /v1/sites/{site_id}/versions` | needed | 201, the version saved. Body: `base_version_id` (required; null only for the first save), `site_file`, optionally `note` |
 | `GET /v1/sites/{site_id}/versions` | needed | `items`, `has_more`: the versions without their files, newest first. `limit` 1–200 (50); `before`: a version number, for the next page |
 | `GET /v1/sites/{site_id}/versions/{version_id}` | needed | one version, with its `site_file` |
-| `POST /v1/sites/{site_id}/versions/{version_id}/builds` | needed | 202, the build, `queued`, with `Location: /v1/builds/{id}`. Body: `mode` (`publish` or `preview`), `base_url` (needed to publish: `https://`, a host, no credentials, query or fragment; optional in a preview) |
+| `POST /v1/sites/{site_id}/versions/{version_id}/builds` | needed | 202, the build, `queued`, with `Location: /v1/builds/{id}`. Body: `mode` (`publish` or `preview`), `base_url` (needed to publish, as [exactly an `https://` origin](builds.md#the-publish-address); optional in a preview) |
 | `POST /v1/themes/contrast` | needed | whether a theme choice can be saved: see [Theme contrast](#theme-contrast). Body: `id`, and optionally `palette`, `primary_colour`, `accent_colour` |
 | `GET /v1/builds/{build_id}` | needed | the build: what was asked for, `status` (`queued`, `running`, `succeeded`, `refused`, `failed`), `failure`, `reasons`, the builder's `log`, `exit_code`, `started_at`, `finished_at`, and `output` (`hash`, `file_count`, `bytes`, `kept`) once it succeeded |
 

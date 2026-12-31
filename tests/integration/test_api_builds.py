@@ -260,6 +260,31 @@ def test_a_build_request_that_breaks_a_rule_is_invalid(
     assert "secret" not in str(refused)
 
 
+def test_a_publish_address_with_a_path_is_refused_unrepeated_and_unrecorded(
+    api: TestClient, minimal: Ids
+) -> None:
+    address = "https://private-client-name.example/hunter2"
+
+    response = start(api, minimal, {"mode": "publish", "base_url": address})
+
+    refused = problem(response, 422, "request.invalid")
+    assert [error["location"] for error in refused["errors"]] == ["body"]
+    assert "exactly an https:// address and its host" in refused["errors"][0]["message"]
+    assert "private-client-name" not in response.text
+    assert "hunter2" not in response.text
+    activity = api.get(f"/v1/clients/{minimal.client}/activity", headers=AUTH).json()["items"]
+    assert "site_version.build_started" not in [entry["kind"] for entry in activity]
+
+
+def test_a_preview_accepts_an_address_with_a_path(api: TestClient, minimal: Ids) -> None:
+    address = "https://private-client-name.example/hunter2"
+
+    response = start(api, minimal, {"mode": "preview", "base_url": address})
+
+    assert response.status_code == 202, response.text
+    assert response.json()["base_url"] == address
+
+
 def test_an_unknown_site_or_version_is_not_found(api: TestClient, minimal: Ids) -> None:
     other = _site_with(api, "minimal")
 

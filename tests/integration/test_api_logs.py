@@ -238,6 +238,10 @@ def test_no_build_reason_log_or_address_reaches_the_logs(
             json={"base_version_id": None, "site_file": site_file},
         ).json()["id"]
         builds = f"/v1/sites/{site_id}/versions/{version_id}/builds"
+        refused = api.post(
+            builds, headers=AUTH, json={"mode": "publish", "base_url": f"{address}/shop"}
+        )
+        assert refused.status_code == 422
         started = [
             api.post(builds, headers=AUTH, json={"mode": "publish", "base_url": address}),
             api.post(builds, headers=AUTH, json={"mode": "preview", "base_url": address}),
