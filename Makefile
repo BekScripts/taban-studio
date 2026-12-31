@@ -115,10 +115,11 @@ worktree-remove:  ## Delete ../taban-studio-<n> once its pull request is merged:
 
 check-python: lint format-check types imports test  ## Python: Ruff, mypy, import-linter, pytest
 
+# The type check comes first: it writes the Next.js types that ESLint's rules read.
 check-web:  ## Web: ESLint, Prettier check, type check, Vitest
+	$(WEB) --recursive --include-workspace-root --if-present run typecheck
 	$(WEB) run lint
 	$(WEB) run format:check
-	$(WEB) --recursive --include-workspace-root --if-present run typecheck
 	$(WEB) run test
 
 contracts:  ## Regenerate the site file, theme and API contracts, their reference pages, @taban/site-types and @taban/api-client
