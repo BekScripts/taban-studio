@@ -4,8 +4,9 @@ A hosted run costs money, so it must never be the only way to find a fault, and
 nothing may start one but a person. This reads the workflows and the Makefile:
 a check added to a workflow alone fails here.
 
-Steps that use an action (`uses:`) set things up or upload files, and aren't
-looked at.
+Steps that use an action (`uses:`) set things up or upload files. They aren't
+looked at, except those that install the web side, which some checks can't run
+without.
 """
 
 from __future__ import annotations
@@ -43,6 +44,32 @@ SAME_CHECK: Final = {
     "make test-ci": "test",
 }
 """Commands the gate runs in another form, and the target that runs it."""
+
+CI_JOBS: Final[dict[str, dict[str, Any]]] = WORKFLOWS["ci.yml"]["jobs"]
+
+NEEDS_BOTH_SIDES: Final = {
+    "make test-ci": "some Python tests run the real site builder",
+    "make check-web": "some web tests start the API",
+    "make check-contracts": "Python writes the schema, and Node the types",
+}
+"""Checks that need Python and the web side both, and why."""
+
+WEB_INSTALL: Final[list[dict[str, Any]]] = [
+    {
+        "uses": "pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+        "with": {"package_json_file": "web/package.json"},
+    },
+    {
+        "uses": "actions/setup-node@v7",
+        "with": {
+            "node-version-file": "web/.node-version",
+            "cache": "pnpm",
+            "cache-dependency-path": "web/pnpm-lock.yaml",
+        },
+    },
+    {"run": "pnpm install --frozen-lockfile", "working-directory": "web"},
+]
+"""The steps that install the web side, in order."""
 
 
 def _rules() -> dict[str, tuple[list[str], list[str]]]:
@@ -105,6 +132,15 @@ def _in_the_gate(command: str) -> bool:
     }
 
 
+def _jobs_running(check: str) -> list[str]:
+    """Return the `ci.yml` jobs that run a check, whatever variables it is given."""
+    return [
+        job
+        for job, settings in CI_JOBS.items()
+        if any(f"{step.get('run', '')} ".startswith(f"{check} ") for step in settings["steps"])
+    ]
+
+
 def test_every_check_a_workflow_runs_is_in_the_local_gate() -> None:
     missing = [
         f"{where}: {command}"
@@ -119,6 +155,35 @@ def test_the_named_steps_are_all_still_in_a_workflow() -> None:
     present = {text for _, name, command in _steps() for text in (name, command)}
 
     assert {*SETUP, *SAME_CHECK} - present == set()
+
+
+@pytest.mark.parametrize("check", NEEDS_BOTH_SIDES)
+def test_the_web_side_is_installed_before_a_check_that_needs_it(check: str) -> None:
+    jobs = _jobs_running(check)
+
+    installed = {}
+    for job in jobs:
+        steps = CI_JOBS[job]["steps"]
+        runs = [f"{step.get('run', '')} ".startswith(f"{check} ") for step in steps]
+        installed[job] = [step for step in steps[: runs.index(True)] if step in WEB_INSTALL]
+
+    assert jobs
+    assert installed == dict.fromkeys(jobs, WEB_INSTALL)
+
+
+@pytest.mark.parametrize("check", NEEDS_BOTH_SIDES)
+def test_a_change_to_either_side_runs_a_check_that_needs_both(check: str) -> None:
+    jobs = _jobs_running(check)
+    either = {f"needs.changes.outputs.{name} == 'true'" for name in CI_JOBS["changes"]["outputs"]}
+
+    conditions = {job: set(" ".join(CI_JOBS[job]["if"].split()).split(" || ")) for job in jobs}
+
+    assert jobs
+    assert conditions == dict.fromkeys(jobs, either)
+
+
+def test_the_last_job_waits_for_every_other_one() -> None:
+    assert set(CI_JOBS["ci"]["needs"]) == CI_JOBS.keys() - {"ci"}
 
 
 def test_the_hosted_test_run_only_adds_a_report_to_the_local_one() -> None:
