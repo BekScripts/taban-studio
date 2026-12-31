@@ -24,6 +24,7 @@ from taban_domain.building import (
     StandIn,
     output_hash,
 )
+from taban_domain.claims import CLAIM_PATTERNS, ClaimKind, ClaimPattern, claim_kinds
 from taban_domain.intake_facts import (
     FactPlaceholder,
     IntakeFacts,
@@ -320,6 +321,7 @@ from taban_domain.words import (
 __all__ = [
     "ACTION_NEEDS",
     "ACTION_SECTIONS",
+    "CLAIM_PATTERNS",
     "CONTRAST_PAIRS",
     "CURRENT_SCHEMA_VERSION",
     "FILLER_PATTERNS",
@@ -372,6 +374,8 @@ __all__ = [
     "BusinessKindFact",
     "BusinessNameFact",
     "Captions",
+    "ClaimKind",
+    "ClaimPattern",
     "Client",
     "ClientArchivedError",
     "ClientName",
@@ -561,6 +565,7 @@ __all__ = [
     "best_on_colour",
     "blend",
     "check_theme",
+    "claim_kinds",
     "client_archived",
     "client_created",
     "contrast_checks",

@@ -257,21 +257,79 @@ or a `WordsRefused` that lists every problem.
 | `text.email` | an email address |
 | `text.phone` | seven or more digits with only spaces, dots, brackets, hyphens or slashes between them |
 | `text.filler` | text the [filler check](pre-publish-checks.md) refuses |
+| `text.claim` | the wording of a [claim](#claims) no intake fact can back |
 
 No problem repeats the answer's text. An unknown path is repeated only when it is
 written like a real one, in at most 120 characters. Otherwise the problem gives
 the entry's position in the answer, such as `words[3]`.
 
+### Claims
+
+The intake has no field for any of these six kinds, so each is refused outright.
+The patterns are data, `CLAIM_PATTERNS` in `taban_domain/claims.py`.
+
+| `kind` | Refused, for example |
+| --- | --- |
+| `review` | "Read our reviews", "five-star", "4.9/5", "loved by locals", "happy customers", four or more quoted words |
+| `statistic` | any percentage, "500+ jobs", "hundreds of customers", "nine out of ten", "a team of 12", "two vans" |
+| `years` | "20 years of experience", "since 2009", "founded by", "in business", "third-generation" |
+| `licence` | "licensed", "certified", "qualified", "insured", "bonded and insured", "background-checked", "veteran-owned" |
+| `award` | "award-winning", "voted", "the #1 plumber", "best in Riverside", "Riverside's top barbers", "salon of the year" |
+| `guarantee` | "guaranteed", "warranty", "money back", "we promise", "or it's free", "no fix, no fee" |
+
+- A text with two kinds of claim gives two problems. `WordProblem.kind` names the
+  kind, and is `None` for every other code.
+- Case, accents, full-width characters, curly quotes, dashes, `*`, `_` and line
+  breaks make no difference.
+- A denied claim ("we can't guarantee a time") and a question about the business's
+  standing ("Are you insured?") are refused too. A bare "Yes" in the answer could
+  not be checked.
+- A claim typed into the intake's own text is refused as well: a business named
+  "Five Star Plumbing", or a trade of "licensed electrician". The skeleton copies
+  the name, trade, service names and prices itself, and this check never reads them.
+- Allowed: "free quote", "same-day", tone words such as "trusted" and "expert", and
+  ownership words such as "family-run".
+
+### How much the claim check catches
+
+`text.claim` knows the usual wording of a claim, not the facts. Each batch of lines
+was written before the check ran on it.
+
+| Batch | Claims caught at first | After its misses were studied | Ordinary lines refused at first |
+| --- | --- | --- | --- |
+| 1 | 24 of 44 | 42 of 44 | 1 of 60 |
+| 2 | 21 of 33 | 33 of 33 | 0 of 56 |
+| 3, `held_out.json` | 43 of 48 | not studied | 0 of 60 |
+
+Batch 3 was written without sight of the patterns, which have not been changed since.
+`test_claims.py` fails if they catch fewer of its claims, or refuse any of its
+ordinary lines.
+
 ### What the rules don't catch
 
-- **Whether the words are true.** An invented licence, award, guarantee or number
-  passes these rules. Finding those is task 3.2 (#40).
+- **Whether the words are true.** A claim in unusual wording passes, so a person
+  still has to read the site.
+- **Claims with none of the usual words.** Batch 3's five misses were praise with no
+  verb ("kind words from our regulars"), family history ("passed down from father to
+  son"), and three promises: free if late, "the next one is on us", and "backed for"
+  a distance. "Jacksonville's go-to lawn crew" passes too, because "go-to" is not one
+  of the ranking words.
+- **A place name in lower case.** A ranking tied to a place is found by the name's
+  capital letter, so "Riverside's best plumber" is refused, but "riverside's best
+  plumber" passes. Wider coverage is task 3.2's (#40).
+- **Invented facts that aren't one of the six kinds:** "Open 24/7" when the hours are
+  unknown, "No call-out fee", or "family-run". Those are task 3.2's (#40).
+- **Disguises:** another language, look-alike letters, spaced-out letters, or a claim
+  split across two slots.
 - **Contact details in disguise:** `1-800-FLOWERS`, "leads at copperlark dot
   example", or a number written in words.
 
-They also refuse some harmless text, which has to be reworded: "2015-2024" reads
-as a phone number, "We fix it.Call us" as a web address, and an emoji made by
-joining others holds an invisible character.
+They also refuse some harmless text, which has to be reworded:
+
+- "2015-2024" reads as a phone number, "We fix it.Call us" as a web address, and an
+  emoji made by joining others holds an invisible character;
+- a true service name such as "Warranty repairs", a "licensed bar", "20% off", and a
+  question about the customer's own warranty all read as claims.
 
 ### Open question: the tagline and the about text
 

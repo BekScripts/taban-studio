@@ -6,8 +6,9 @@ refuses the whole answer with every problem found. A fact the intake doesn't
 know is a placeholder too, but never a slot: facts come from the intake,
 never from the AI.
 
-These rules fix where words may go and what form they take. They don't judge
-whether the words are true.
+These rules fix where words may go and what form they take, and refuse the
+usual wording of a claim no intake fact can back (`taban_domain.claims`). They
+don't judge whether the words are true.
 
 An answer may hold anything, so nothing here repeats it: no message, `repr` or
 exception holds its text, and an unknown path is repeated only when it is
@@ -23,6 +24,7 @@ from typing import Final, Literal, cast, get_args
 
 from pydantic import BaseModel, StringConstraints
 
+from taban_domain.claims import ClaimKind, claim_kinds
 from taban_domain.intake_facts import IntakeFacts
 from taban_domain.profiles.model import SectionType
 from taban_domain.publish_checks import FILLER_PATTERNS
@@ -46,6 +48,7 @@ WordProblemCode = Literal[
     "text.email",
     "text.phone",
     "text.filler",
+    "text.claim",
 ]
 """Why an answer is refused, in the order one entry's problems are listed."""
 
@@ -63,8 +66,21 @@ _MESSAGES: Final[Mapping[WordProblemCode, str]] = MappingProxyType(
         "text.email": "{path} holds an email address.",
         "text.phone": "{path} holds what reads as a phone number.",
         "text.filler": "{path} holds filler text.",
+        "text.claim": "{path} makes a claim the intake can't back: {claim}.",
     }
 )
+
+_CLAIMS: Final[Mapping[ClaimKind, str]] = MappingProxyType(
+    {
+        "review": "a review, a rating or praise from customers",
+        "statistic": "a statistic or a count",
+        "years": "years in business or of experience",
+        "licence": "a licence, a qualification or insurance",
+        "award": "an award or a ranking",
+        "guarantee": "a guarantee or a warranty",
+    }
+)
+"""Each kind of claim as its message words it."""
 
 _STEP: Final = re.compile(r"([a-z_]+)|\[([0-9]+)\]")
 """One step of a site file path: a field name, or a list position."""
@@ -136,11 +152,13 @@ class WordProblem:
             entry's position in the answer instead: `words[3]`.
         code: The rule it breaks.
         message: The path and the rule in plain words, never the answer's text.
+        kind: The kind of claim, for `text.claim`; `None` for every other code.
     """
 
     path: str
     code: WordProblemCode
     message: str
+    kind: ClaimKind | None = None
 
 
 @dataclass(frozen=True)
@@ -271,22 +289,25 @@ def _text_limits(annotation: object) -> StringConstraints | None:
 
 
 def _problems(slots: Mapping[str, WordSlot], words: Sequence[SlotWords]) -> tuple[WordProblem, ...]:
-    """Every problem, each path and code once, in the answer's order."""
-    found: dict[tuple[str, WordProblemCode], WordProblem] = {}
+    """Every problem in the answer's order: each path, code and kind of claim once."""
+    found: dict[tuple[str, WordProblemCode, ClaimKind | None], WordProblem] = {}
     given: set[str] = set()
     for index, entry in enumerate(words):
         slot = slots.get(entry.path)
-        codes: list[WordProblemCode]
+        broken: list[tuple[WordProblemCode, ClaimKind | None]]
         if slot is None:
-            shown, limit, codes = _shown_path(entry.path, index), None, ["slot.unknown"]
+            shown, limit, broken = _shown_path(entry.path, index), None, [("slot.unknown", None)]
         else:
-            shown, limit, codes = slot.path, slot.max_length, [*_text_problems(slot, entry.text)]
+            shown, limit = slot.path, slot.max_length
+            broken = [(code, None) for code in _text_problems(slot, entry.text)]
+            broken += [("text.claim", kind) for kind in claim_kinds(entry.text)]
             if entry.path in given:
-                codes.insert(0, "slot.twice")
+                broken.insert(0, ("slot.twice", None))
         given.add(entry.path)
-        for code in codes:
-            message = _MESSAGES[code].format(path=shown, limit=limit)
-            found.setdefault((entry.path, code), WordProblem(shown, code, message))
+        for code, kind in broken:
+            claim = _CLAIMS[kind] if kind else None
+            message = _MESSAGES[code].format(path=shown, limit=limit, claim=claim)
+            found.setdefault((entry.path, code, kind), WordProblem(shown, code, message, kind))
     return tuple(found.values())
 
 
