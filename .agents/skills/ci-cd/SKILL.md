@@ -69,7 +69,7 @@ only the last commit.
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | `workflow_dispatch` only | Python jobs (lint, types, import-linter, tests) and the web job (`make check-web`), each when its side changed; the `contracts` job (`make check-contracts`, both runtimes) when either side or `contracts/` changed |
+| `ci.yml` | `workflow_dispatch` only | the `quality` job (lint, types, import-linter) when the Python side or `contracts/` changed; the `test` (`make test-ci`), `web` (`make check-web`) and `contracts` (`make check-contracts`) jobs, which install both sides, when either side or `contracts/` changed |
 | `docs.yml` | `workflow_dispatch` only | build the docs site (deploy is commented out until Pages is enabled) |
 
 Both cancel an older run on the same ref when a newer one starts.
@@ -94,9 +94,17 @@ manual CI workflow runs the same checks. Adding a check means adding it to
 - a workflow has any trigger but `workflow_dispatch`. Nothing may spend Actions
   minutes without a person starting it;
 - the matrix, or a `requires-python`, names another Python version than
-  `.python-version`, which is the one `make check` runs.
+  `.python-version`, which is the one `make check` runs;
+- a `ci.yml` job that runs `make test-ci`, `make check-web` or
+  `make check-contracts` doesn't first install the web side, in the same three
+  steps (pnpm, Node, the frozen install), or doesn't run for a change to either
+  side. Each of those checks uses both sides: some Python tests run the real
+  site builder, and some web tests start the API;
+- the final `ci` job doesn't wait for every other job in `ci.yml`.
 
-It doesn't look at actions (`uses:`).
+It doesn't look at any other action (`uses:`). Changing the pin of
+`pnpm/action-setup` or `actions/setup-node` means changing the test's
+`WEB_INSTALL` too.
 
 ## Security rules
 
@@ -125,9 +133,9 @@ unless you know exactly why you need them.
 ## Monorepo builds
 
 `ci.yml` currently uses coarse `dorny/paths-filter` checks: docs-only changes
-skip the expensive jobs, a Python change runs the full Python suite, a `web/`
-change (outside `web/mockups/`) runs the web job, and a change to the
-`Makefile` or `ci.yml` runs both. A change under `contracts/` (or to the
+skip the expensive jobs, a Python change runs every job, a `web/` change
+(outside `web/mockups/`) runs every job but `quality`, and a change to the
+`Makefile` or `ci.yml` runs them all. A change under `contracts/` (or to the
 generated `docs/reference/site-file.md` or `docs/reference/themes.md`) runs
 every job, because both sides test against the shared samples and
 `check-contracts` covers the generated pages. Excluding a path needs
