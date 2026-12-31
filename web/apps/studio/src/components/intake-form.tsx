@@ -32,6 +32,7 @@ import { BUSINESS_KINDS } from "../lib/labels.ts";
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
 import intake from "./intake-form.module.css";
+import { Answered, Select } from "./select.tsx";
 
 const SECTIONS = [
   ["business", "Business"],
@@ -342,20 +343,22 @@ export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
             {labelFor("business.kind")}
           </label>
           {message("business.kind")}
-          <select
-            id="business-kind"
-            name="business.kind"
-            className={styles.input}
-            defaultValue={value("business.kind")}
-            {...described("business.kind")}
-          >
-            <option value="">Not known yet</option>
-            {[...BUSINESS_KINDS].map(([kind, label]) => (
-              <option key={kind} value={kind}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <Answered by={state}>
+            <Select
+              id="business-kind"
+              name="business.kind"
+              className={styles.input}
+              defaultValue={value("business.kind")}
+              {...described("business.kind")}
+            >
+              <option value="">Not known yet</option>
+              {[...BUSINESS_KINDS].map(([kind, label]) => (
+                <option key={kind} value={kind}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Answered>
         </div>
         {radios("business.serves", SERVES)}
         <fieldset

@@ -4,7 +4,6 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -18,7 +17,8 @@ import { findPart, partsOf } from "./parts.ts";
 import type { CompiledSchema, JsonObject } from "./schema.ts";
 import { compileSchema } from "./schema.ts";
 
-const root = fileURLToPath(new URL("../../../../../../", import.meta.url));
+// Not `new URL(…, import.meta.url)`: Vitest rewrites that in a jsdom test.
+const root = join(import.meta.dirname, "../../../../../..");
 
 function json(path: string): JsonObject {
   return JSON.parse(readFileSync(join(root, path), "utf8")) as JsonObject;
