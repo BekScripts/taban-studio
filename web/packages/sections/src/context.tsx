@@ -90,6 +90,14 @@ export interface RenderContext {
    */
   readonly structuredData?: boolean;
   /**
+   * The published site's address: an `https://` origin, such as
+   * `https://example.com`. When given, every page's head carries its
+   * canonical link, `og:url`, `og:image` when the page's `seo` names an
+   * image, and the structured data's `url`. Off unless given, and refused in
+   * preview mode: a preview never claims the site's address.
+   */
+  readonly siteUrl?: string;
+  /**
    * When `true`, the page is for a preview link: every page carries a
    * visible "Preview by Taban Digital" banner, first in the body, and
    * `<meta name="robots" content="noindex, nofollow">` in its head. Off

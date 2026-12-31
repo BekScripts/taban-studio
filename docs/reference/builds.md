@@ -15,7 +15,7 @@ it ([API](api.md#builds)). How builds run is recorded in
 
 | Mode | [Pre-publish checks](pre-publish-checks.md) | Placeholders | A missing media file | `robots.txt`, `sitemap.xml` | `base_url` |
 | --- | --- | --- | --- | --- | --- |
-| `publish` | any problem refuses it, listing every one; the site file's before the builder starts | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: `https://`, a host, no credentials, query or fragment |
+| `publish` | any problem refuses it, listing every one; the site file's before the builder starts | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: `https://`, a host, no credentials, query or fragment. The builder also stops (`arguments`) on a path, or any form that isn't exactly the origin |
 | `preview` | each problem listed as a note, code prefixed `check.` | shown as "Needs: …" badges | drawn as a stand-in (`media.stand_in`) | tells crawlers to stay out; no sitemap | optional; `http` or `https` |
 
 A stand-in image is a flat grey picture of the image's shape; a stand-in

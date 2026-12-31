@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./jsx-loader": "./scripts/jsx-loader.ts"
+    "./jsx-loader": "./scripts/jsx-loader.ts",
+    "./script-check": "./src/script-check.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

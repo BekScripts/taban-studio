@@ -41,7 +41,10 @@ can serve.
    ```
 
    This build refuses a site file that still holds a placeholder, and names
-   where it is. It also refuses a page with a broken link (`link.broken`).
+   where it is. It also refuses a page with a broken link (`link.broken`), and
+   a page whose link-preview image (`seo.image_id`) has no file or is over
+   300 KB at any width. A preview doesn't look at that image, so it won't
+   warn you.
 
    It is **not the publish gate**. The build service runs every
    [pre-publish check](../reference/pre-publish-checks.md) (filler text, alt
@@ -56,7 +59,7 @@ can serve.
 | `SITE` | The site file, as JSON. Required. |
 | `MEDIA` | The folder storage keys are read from. Required. |
 | `OUT` | The folder to write. Required. It must be absent or empty, unless `CLEAN=1`. |
-| `BASE_URL` | The site's address, such as `https://example.com`. Required unless `PREVIEW=1`; it goes into `sitemap.xml` and `robots.txt`. |
+| `BASE_URL` | The site's address, such as `https://example.com`. Required unless `PREVIEW=1`; it goes into `sitemap.xml`, `robots.txt` and every page's [head](../reference/page-head.md#the-sites-address). To publish it must be exactly `https://` and the host, in lower case: no path, query, fragment, user name or password. One closing `/` is fine. |
 | `PREVIEW=1` | Show placeholders as badges instead of refusing them. `robots.txt` disallows everything and no sitemap is written. |
 | `STAND_INS=1` | With `PREVIEW=1` only: draw a stand-in for each media file that is not in the media folder, instead of stopping. A missing image becomes a flat grey picture of its shape, a missing video a short grey clip (its poster still shows), and missing captions are left out. Each stand-in is named when the build ends. A publish build refuses this option. |
 | `YEAR` | The footer's copyright year. Defaults to the current year. Set it to make a rebuild in a later year byte-identical. |
@@ -66,7 +69,10 @@ can serve.
 ## What is written
 
 - `index.html` for the home page, and `<slug>/index.html` for every other
-  page. Each holds its own CSS and no JavaScript.
+  page. Each holds its own CSS and no JavaScript but the hero video script,
+  where a page has a background video. In a publish build each also names its
+  own address and describes the business to search engines
+  ([Page head](../reference/page-head.md)).
 - `media/`: each image the pages use, as WebP at up to four widths (480,
   800, 1200 and 1600 pixels, never wider than the original), and each video
   the pages use, copied as it is. Media that no visible section uses is left
@@ -94,7 +100,27 @@ only the first.
 | `Media "<id>": the storage key …` | The key points outside the media folder. Keys must be relative paths inside it, and may not pass through a link that leads out. |
 | `Media "<id>": the file is W×H, but the site file says …` | Correct the asset's `width` and `height` in the site file. |
 | `The output folder … is not empty` | Choose another folder, or add `CLEAN=1`. |
+| `Media "<id>": … an image may be at most 300 KB at each width` | Use a smaller or simpler picture. This includes a page's link-preview image. |
 | `A publish build needs --base-url` | Add `BASE_URL=…`, or build with `PREVIEW=1`. |
+| `--base-url must be exactly an https:// address` | Give only `https://` and the host, such as `https://example.com`. Every address on the site starts at its root, so a site can't be published under a path. |
+
+## Check the first published site with Google
+
+Do this once, by hand, after the first real site is published. It needs a
+public address, so it is not part of any build, test or check here.
+
+1. Open Google's
+   [Rich Results Test](https://search.google.com/test/rich-results).
+2. Enter the published site's home page address and run the test.
+3. Check that it finds one local business with no errors. A warning about a
+   missing optional field, such as a price range or an image, is expected:
+   the site never states what its site file doesn't hold.
+4. For a business that only travels to its customers, an error about a
+   missing `address` is expected too. The site leaves the address out on
+   purpose, because it is often someone's home. Never add it to clear the
+   error.
+5. For any other error, open an issue with its text. Don't edit the
+   published pages.
 
 ## Read the report
 

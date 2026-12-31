@@ -22,7 +22,8 @@ const USAGE = `Usage: build-site --site <file> --media <folder> --out <folder> [
   --media <folder>      the folder the site file's storage keys are read from
   --out <folder>        the folder to write; must be absent or empty
   --base-url <address>  the site's address, such as https://example.com;
-                        needed unless --preview
+                        needed unless --preview, and then exactly https://
+                        and the host, with no path
   --preview             show placeholders as badges instead of refusing them,
                         and tell search engines to stay out
   --stand-ins           with --preview: draw a stand-in for each media file

@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { fontFilePath, themeFontFiles } from "@taban/sections";
+import { scriptProblems } from "@taban/sections/script-check";
 import type { SiteFile, ThemeId } from "@taban/site-types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -51,12 +52,13 @@ function parse(html: string): Document {
 /**
  * Every address a page makes the browser fetch by itself: stylesheets,
  * preloads, icons, images, video, and `url()` in its CSS. Links a visitor
- * follows and frames of other sites are not fetched as part of the page.
+ * follows and frames of other sites are not fetched as part of the page,
+ * and nor is the canonical link, which only names the page.
  */
 function fetched(doc: Document): string[] {
   const addresses: string[] = [];
   for (const element of doc.querySelectorAll(
-    "link[href], img[src], video[src], video[poster], source[src], script[src]",
+    'link[href]:not([rel="canonical"]), img[src], video[src], video[poster], source[src], script[src]',
   )) {
     for (const name of ["href", "src", "poster"]) {
       const value = element.getAttribute(name);
@@ -166,7 +168,9 @@ describe.each(SITES)("the %s site, in the %s theme", (slug, theme) => {
         expect(files, address).toContain(address.slice(1));
         checked += 1;
       }
-      expect(doc.querySelector("script")).toBeNull();
+      expect(
+        scriptProblems(doc, { heroVideo: false, structuredData: true }),
+      ).toEqual([]);
     }
     expect(checked).toBeGreaterThan(5);
   });

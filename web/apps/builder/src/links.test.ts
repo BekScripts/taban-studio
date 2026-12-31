@@ -113,6 +113,16 @@ describe("broken addresses", () => {
       'The address "/media/van-1600.webp" on / leads to no file in the build (media/van-1600.webp).',
     ],
     [
+      "a canonical link to a page the build didn't write",
+      `<link rel="canonical" href="${BASE_URL}/about/"/>`,
+      `The address "${BASE_URL}/about/" on / leads to no file in the build (about/index.html).`,
+    ],
+    [
+      "an og:url to a page the build didn't write",
+      `<meta property="og:url" content="${BASE_URL}/about/"/>`,
+      `The address "${BASE_URL}/about/" on / leads to no file in the build (about/index.html).`,
+    ],
+    [
       "a missing id on the page",
       '<a href="#quote">Quote</a>',
       'The address "#quote" on / names "#quote", but no element on its own page has that id.',

@@ -15,6 +15,7 @@ const html = await renderPage(site, "", {
   resolveVideo, // video id → { src, width, height }
   resolveFont, // optional: font file → its address; without it, device fonts
   structuredData, // optional: true writes the head's structured data
+  siteUrl, // optional, publish only: the site's https:// address, for the head
 });
 ```
 
@@ -32,6 +33,8 @@ const html = await renderPage(site, "", {
 | `src/media.ts` | the still image for a media id (a video shows its poster), and the page's background video |
 | `src/hero-video-script.ts` | the one script a site may carry: the background video's pause and play button (ADR 0015) |
 | `src/structured-data.ts` | the page head's structured data: the kind-to-type table, `structuredData` and `jsonForScript` |
+| `src/site-url.ts` | the published site's address: the rule for `siteUrl`, and a page's and its link-preview image's address |
+| `src/script-check.ts` | `scriptProblems`: which scripts a page may carry. Test support, with its own entry, `@taban/sections/script-check`, so the builder's tests use the same rule |
 | `src/layouts.ts` | each type's two layouts, and `withOtherLayouts` for tests and the preview |
 | `src/fonts.ts` | which font files a theme needs, and the `@font-face` rules (ADR 0012) |
 | `src/icons/generated.ts` | GENERATED: the icons' drawing data |
@@ -237,12 +240,20 @@ it. What it holds, field by field, is in `docs/reference/page-head.md`.
   `on_site`; the service areas only for one that travels. A placeholder is
   left out, never written as data or as its note. Never a rating, a review,
   a price or anything the site file doesn't hold.
-- **Scripts are checked by kind.** `scriptProblems` in `src/testing.tsx`
+- **The site's address only on a published page** (`siteUrl` in the render
+  context; a publish build passes its base URL). It adds the canonical link,
+  `og:url`, `og:image` and the structured data's `url`. `renderPage` refuses
+  it in every kind of preview, and refuses anything that isn't exactly an
+  `https://` origin, without repeating it in the message. Build an address
+  only with `pageUrl` and `shareImageUrl` (`src/site-url.ts`).
+- **`og:image` is the image the page's own `seo.image_id` names**, or there
+  is none. Never one picked from the page's sections.
+- **Without `siteUrl`, every page is byte for byte what it was**, and a test
+  checks it. Keep it so when adding to the head.
+- **Scripts are checked by kind.** `scriptProblems` in `src/script-check.ts`
   allows the hero video script where the page has a background video, and
   the data block where asked for, each once; any other script fails,
-  whatever its `type`.
-- `canonical`, `og:url`, `og:image` and the structured data's `url` and
-  `image` wait for the site's absolute address (#52).
+  whatever its `type`. The builder's tests hold every publish page to it.
 
 ### The header and the action bar
 
@@ -913,6 +924,7 @@ compile JSX. The builder runs under the same loader.
 - [ ] Button words from `actionLabel`; no label implies an unstated service
 - [ ] Any address through `AddressWithDirections`; never shown for `on_site`
 - [ ] No script: the hero video script is the only one that runs (ADR 0015); the head's structured data is a data block, written only when asked for
+- [ ] The site's address, and anything built from it, only through `siteUrl`: never in a preview
 - [ ] Videos through `VideoPlayer`: `preload="none"`, never `autoplay`; captions as a track
 - [ ] Nothing loads from another host: a provider video is a plain link
 - [ ] Card lists marked `data-cards`; text never fades; motion checked with `make check-reflow`
