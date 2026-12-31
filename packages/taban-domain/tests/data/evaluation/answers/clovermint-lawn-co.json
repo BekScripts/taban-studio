@@ -1,0 +1,57 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Lawn care in Dapplewood and nearby"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Mowing and edging"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Bare patches seeded and fed"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Autumn leaves cleared"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "Coming soon"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "About our lawn care"
+    },
+    {
+      "path": "pages[0].sections[3].body",
+      "text": "Clovermint Lawn Co. mows, edges and repairs lawns in Dapplewood, Lower Sorrel Bank and Hobnail Green."
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Ask for a quote for your lawn"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "Tell us about your lawn"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "Where and when we mow"
+    },
+    {
+      "path": "pages[1].sections[2].heading",
+      "text": "Before your first visit"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].question",
+      "text": "What happens if it rains?"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].answer",
+      "text": "We mow in light rain. In heavy rain your visit moves to the next dry day."
+    }
+  ],
+  "changes": []
+}

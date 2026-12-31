@@ -64,6 +64,7 @@ nav:
       - Builds: reference/builds.md
       - Intake: reference/intake.md
       - Site profiles and outlines: reference/site-profiles.md
+      - Generator evaluation: reference/evaluation.md
       - Site file: reference/site-file.md
       - Page head: reference/page-head.md
       - Pre-publish checks: reference/pre-publish-checks.md

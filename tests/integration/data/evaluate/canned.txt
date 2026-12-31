@@ -1,0 +1,41 @@
+Scorecard: canned
+
+intake                      site_file  facts   gaps    sections  profile  answer  claims  unwritten  invented  publish
+copperlark-plumbing         ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+clovermint-lawn-co          ok         ok      ok      ok        ok       FAIL 1  ok      FAIL 13    ok        ok
+voltwhisker-electrical      ok         ok      ok      ok        ok       ok      FAIL 2  FAIL 16    ok        ok
+fern-and-fade-studio        ok         ok      ok      ok        ok       FAIL 1  ok      FAIL 9     ok        ok
+lumenpetal-nail-studio      ok         FAIL 1  ok      ok        ok       ok      ok      ok         ok        FAIL 1
+quillfeather-kitchen        ok         ok      ok      ok        ok       ok      ok      FAIL 1     ok        ok
+pocketmoss-pie-cart         ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+rattlethorn-garage          ok         ok      FAIL 1  ok        ok       ok      ok      ok         ok        FAIL 1
+owl-and-abacus-tutoring     ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+thistlepaw-mobile-grooming  ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+
+Findings
+clovermint-lawn-co      answer     text.filler           1   pages[0].sections[2].heading
+clovermint-lawn-co      unwritten  slot.unwritten        13
+voltwhisker-electrical  claims     text.claim (years)    1   pages[0].sections[0].heading
+voltwhisker-electrical  claims     text.claim (licence)  1   pages[0].sections[0].heading
+voltwhisker-electrical  unwritten  slot.unwritten        16
+fern-and-fade-studio    answer     text.email            1   pages[0].sections[2].heading
+fern-and-fade-studio    unwritten  slot.unwritten        9
+lumenpetal-nail-studio  facts      fact.changed          1   business.phone
+lumenpetal-nail-studio  publish    intake.mismatch       1   business.phone
+quillfeather-kitchen    unwritten  slot.unwritten        1   pages[2].sections[3].items[0].answer
+rattlethorn-garage      gaps       gap.filled            1   business.phone
+rattlethorn-garage      publish    intake.mismatch       1   business.phone
+
+Still stops publishing (for information, not a check)
+copperlark-plumbing         placeholder 2, form.no_submission 1
+clovermint-lawn-co          placeholder 15, form.no_submission 1
+voltwhisker-electrical      placeholder 19, form.no_submission 1
+fern-and-fade-studio        placeholder 11
+lumenpetal-nail-studio      placeholder 2, intake.mismatch 1
+quillfeather-kitchen        placeholder 3
+pocketmoss-pie-cart         placeholder 2
+rattlethorn-garage          placeholder 3, intake.mismatch 1, form.no_submission 1
+owl-and-abacus-tutoring     placeholder 4, form.no_submission 1
+thistlepaw-mobile-grooming  placeholder 6
+
+4 of 10 intakes pass every check.
