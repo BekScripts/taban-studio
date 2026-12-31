@@ -80,6 +80,79 @@ def test_base_url_is_refused_with_the_rule_it_breaks(
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "http://fictional-falls.example",
+        "https://fictional-falls.example/",
+        "https://fictional-falls.example/shop",
+        "https://fictional-falls.example:8443/shop/",
+        "https://fictional-falls.example:443",
+        "https://fictional-falls.example.",
+        "HTTPS://Fictional-Falls.example",
+        "https://b\u00fccher.example",
+        "https://127.1",
+    ],
+)
+def test_a_preview_accepts_an_address_that_is_not_an_exact_origin(base_url: str) -> None:
+    assert base_url_problem("preview", base_url) is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("base_url", "problem"),
+    [
+        ("https://fictional-falls.example:http", "The site's address is not a URL."),
+        ("https://fictional-falls.example:65536", "The site's address is not a URL."),
+        ("https://[2001:db8::1", "The site's address is not a URL."),
+        (
+            "ftp://fictional-falls.example",
+            "The site's address must start with http:// or https://.",
+        ),
+        ("fictional-falls.example", "The site's address must start with http:// or https://."),
+        ("", "The site's address must start with http:// or https://."),
+        ("https://", "The site's address has no host."),
+        ("https:///shop", "The site's address has no host."),
+        (
+            "http://owner:hunter2@fictional-falls.example",
+            "The site's address may not hold a user name or password.",
+        ),
+        (
+            "https://@fictional-falls.example",
+            "The site's address may not hold a user name or password.",
+        ),
+        ("https://fictional-falls.example/?page=1", "The site's address may not have a query."),
+        ("https://fictional-falls.example?", "The site's address may not have a query."),
+        ("https://fictional-falls.example/#top", "The site's address may not have a fragment."),
+        ("https://fictional-falls.example#", "The site's address may not have a fragment."),
+        ("https://fictional falls.example", "The site's address may not hold spaces."),
+        ("https://fictional-falls.example ", "The site's address may not hold spaces."),
+    ],
+)
+def test_a_preview_refuses_an_address_with_the_rule_it_breaks(base_url: str, problem: str) -> None:
+    assert base_url_problem("preview", base_url) == problem
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("base_url", "problem"),
+    [
+        ("ftp://owner@fictional falls.example:http/?a#b", "is not a URL"),
+        ("ftp://owner@fictional falls.example/?a#b", "must start with http:// or https://"),
+        ("https://owner@/?a#b c", "has no host"),
+        ("https://owner@fictional falls.example/?a#b", "user name or password"),
+        ("https://fictional falls.example/?a#b", "may not have a query"),
+        ("https://fictional falls.example/#b", "may not have a fragment"),
+    ],
+)
+def test_a_preview_names_the_first_rule_an_address_breaks(base_url: str, problem: str) -> None:
+    found = base_url_problem("preview", base_url)
+
+    assert found is not None
+    assert problem in found
+
+
+@pytest.mark.unit
 def test_base_url_problem_never_quotes_the_address() -> None:
     found = base_url_problem("publish", "http://private-client-name.example")
 
