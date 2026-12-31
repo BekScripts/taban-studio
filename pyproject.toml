@@ -243,10 +243,11 @@ addopts = [
     "-p",
     "postgres_fixtures",
 ]
-# Lets the root suite share helpers such as tests/auth_kit.py (`from auth_kit import ...`)
-# and import test tools from scripts/, such as the fake Supabase Auth, and the
+# Lets the root suite share helpers such as tests/auth_kit.py (`from auth_kit import ...`),
+# taban-domain's tests share packages/taban-domain/tests/intake_samples.py, and the
+# suites import test tools from scripts/, such as the fake Supabase Auth, and the
 # home server's tools from deploy/.
-pythonpath = ["tests", "scripts", "deploy", "deploy/tools"]
+pythonpath = ["tests", "packages/taban-domain/tests", "scripts", "deploy", "deploy/tools"]
 markers = [
     "unit: fast, isolated, no I/O",
     "integration: touches a real dependency (DB, network, filesystem)",
