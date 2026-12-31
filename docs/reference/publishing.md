@@ -35,7 +35,7 @@ an `unknown` ending was settled. Each is written once.
 | `nothing_changed` | `failed` | the host refused it, and the target is certain that nothing changed |
 | `host_failed` | `failed` | the host gave up on the deploy |
 | `output_missing` | `failed` | the build's output folder is gone. The host was not asked to deploy |
-| `output_changed` | `failed` | the output's hash is not the one the build recorded. The host was not asked |
+| `output_changed` | `failed` | the output can't be read, or its hash is not the one the build recorded. The host was not asked to deploy |
 | `hosting_site_unclear` | `unknown` | creating the client's hosting site may or may not have worked. Nothing was deployed |
 | `unclear` | `unknown` | the host failed or refused the request, which may have been carried out |
 | `still_working` | `unknown` | the host had not finished |

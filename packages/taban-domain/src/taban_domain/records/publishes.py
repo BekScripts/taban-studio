@@ -56,8 +56,8 @@ A `failed` one:
 - `nothing_changed`: the host refused it, and the target is certain that
   nothing was changed.
 - `host_failed`: the host gave up on the deploy.
-- `output_missing`, `output_changed`: the build's output folder is gone, or is
-  no longer what the build recorded. The host was never asked.
+- `output_missing`, `output_changed`: the build's output folder is gone, or
+  can't be read as what the build recorded. The host was never asked to deploy.
 
 An `unknown` one:
 
