@@ -542,6 +542,30 @@ async function addSite(jar: Jar): Promise<string> {
   return added;
 }
 
+/** Archives a client through the API: no screen does. */
+async function archive(client: string): Promise<void> {
+  const response = await fetch(`${stack.base_url}/v1${client}/archive`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${await apiToken(stack.users.member)}` },
+  });
+  if (!response.ok)
+    throw new Error(`archiving a client: ${String(response.status)}`);
+}
+
+/** A page of the app, parsed. */
+async function documentAt(path: string, jar: Jar): Promise<Document> {
+  const response = await call(path, { jar });
+  return new JSDOM(await response.text()).window.document;
+}
+
+/** The label and address of a client page's next step, if it has one. */
+function nextStepOf(document: Document): (string | null)[] | undefined {
+  const link = document.querySelector('main a[aria-describedby="next-step"]');
+  return link === null
+    ? undefined
+    : [link.textContent, link.getAttribute("href")];
+}
+
 /** An access token for the API, as another device signed in as `user` has. */
 async function apiToken(user: User): Promise<string> {
   const response = await fetch(
@@ -1540,6 +1564,230 @@ describe("clients", () => {
 
       expect([id, response.status]).toEqual([id, 404]);
     }
+  });
+});
+
+describe("the clients list", () => {
+  it("is a table with a caption, headed columns and each client's name heading its row", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const document = await documentAt("/clients", jar);
+    const table = document.querySelector("main table");
+    const row = table?.querySelector(`a[href="${client}"]`)?.closest("tr");
+    const head = [...(table?.querySelectorAll("thead th") ?? [])];
+
+    expect(table?.querySelector("caption")?.textContent).toBe(
+      "Clients, newest first",
+    );
+    expect(
+      head.map((cell) => [cell.textContent, cell.getAttribute("scope")]),
+    ).toEqual([
+      ["Client", "col"],
+      ["Kind", "col"],
+      ["Status", "col"],
+      ["Intake", "col"],
+      ["Actions", "col"],
+    ]);
+    expect(row?.querySelector("th")?.getAttribute("scope")).toBe("row");
+    expect(row?.querySelector("th a")?.textContent).toBe("Fernbrook Gutters");
+    expect([...(row?.querySelectorAll("td") ?? [])].slice(0, 3)).toMatchObject([
+      { textContent: "Home services" },
+      { textContent: "Lead" },
+      { textContent: "No intake yet" },
+    ]);
+  });
+
+  it("holds the same clients, facts and links as a table and as a plain list, with no id in either", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const started = await addClient(jar);
+    await submit(`${started}/intake/edit`, jar, {});
+    const blank = await addClient(jar);
+    const document = await documentAt("/clients", jar);
+    const links = (item: Element) =>
+      [...item.querySelectorAll("a")].map((link) => [
+        link.textContent,
+        link.getAttribute("href"),
+      ]);
+    const rows = [...document.querySelectorAll("main tbody tr")].map((row) => ({
+      facts: [...row.querySelectorAll("td")]
+        .slice(0, 3)
+        .map((cell) => cell.textContent)
+        .join(" · "),
+      links: links(row),
+    }));
+    const items = [...document.querySelectorAll("main section > ul > li")].map(
+      (item) => ({
+        facts: item.querySelector("p")?.textContent,
+        links: links(item),
+      }),
+    );
+
+    expect(rows.slice(0, 2)).toEqual([
+      {
+        facts: "Home services · Lead · No intake yet",
+        links: [
+          ["Fernbrook Gutters", blank],
+          ["Intake for Fernbrook Gutters→", `${blank}/intake`],
+        ],
+      },
+      {
+        facts: "Home services · Lead · Intake started",
+        links: [
+          ["Fernbrook Gutters", started],
+          ["Intake for Fernbrook Gutters→", `${started}/intake`],
+        ],
+      },
+    ]);
+    expect(items).toEqual(rows);
+    expect(
+      document.querySelectorAll("main table [id], main section > ul [id]")
+        .length,
+    ).toBe(0);
+  });
+});
+
+describe("a client's next step", () => {
+  it("is to fill in the intake when none is saved, even with a site", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const without = nextStepOf(await documentAt(client, jar));
+    await submit(client, jar, { name: "Main site" });
+    const withSite = nextStepOf(await documentAt(client, jar));
+
+    const expected = ["Fill in the intake", `${client}/intake/edit`];
+    expect(without).toEqual(expected);
+    expect(withSite).toEqual(expected);
+  });
+
+  it("is to continue the intake while it's a draft, even with a site", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    await submit(`${client}/intake/edit`, jar, {});
+    const without = nextStepOf(await documentAt(client, jar));
+    await submit(client, jar, { name: "Main site" });
+    const withSite = nextStepOf(await documentAt(client, jar));
+
+    const expected = ["Continue the intake", `${client}/intake/edit`];
+    expect(without).toEqual(expected);
+    expect(withSite).toEqual(expected);
+  });
+
+  it("is to add a site when the intake is complete, by a link to the form's field", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    await submit(`${client}/intake/edit`, jar, INTAKE);
+    const document = await documentAt(client, jar);
+
+    expect(nextStepOf(document)).toEqual(["Add a site", "#site-name"]);
+    expect(document.getElementById("site-name")?.getAttribute("name")).toBe(
+      "name",
+    );
+  });
+
+  it("is to open the first site listed when the intake is complete, with one site or two", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    await submit(`${client}/intake/edit`, jar, INTAKE);
+    const first = target(await submit(client, jar, { name: "Main site" }));
+    const withOne = nextStepOf(await documentAt(client, jar));
+    const second = target(await submit(client, jar, { name: "Booking page" }));
+    const document = await documentAt(client, jar);
+    const listed = [...document.querySelectorAll("main li a")]
+      .map((link) => link.getAttribute("href"))
+      .filter((href) => href?.startsWith("/sites/"));
+
+    expect(withOne).toEqual(["Open Main site", first]);
+    expect(nextStepOf(document)).toEqual(["Open Main site", first]);
+    expect(listed).toEqual([first, second]);
+  });
+
+  it("is none for an archived client, which offers no form and no change", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    await submit(`${client}/intake/edit`, jar, INTAKE);
+    await submit(client, jar, { name: "Main site" });
+    const open = await (await call(client, { jar })).text();
+    await archive(client);
+    const document = await documentAt(client, jar);
+    const hrefs = [...document.querySelectorAll("main a")].map((link) =>
+      link.getAttribute("href"),
+    );
+    const late = await submit(
+      client,
+      jar,
+      { name: "Late site" },
+      { origin },
+      open,
+    );
+    const edit = await documentAt(`${client}/intake/edit`, jar);
+
+    expect(nextStepOf(document)).toBeUndefined();
+    expect(document.body.textContent).not.toContain("Next step");
+    expect(document.body.textContent).toContain("Home services · Archived");
+    expect(document.querySelector("main form")).toBeNull();
+    expect(hrefs).toContain(`${client}/intake`);
+    expect(hrefs).not.toContain(`${client}/intake/edit`);
+    expect(late.headers.get("location")).toBeNull();
+    expect((await documentAt(client, jar)).body.textContent).not.toContain(
+      "Late site",
+    );
+    expect(edit.querySelector("main form")).toBeNull();
+    expect(edit.body.textContent).toContain(
+      "This client is archived, so its intake can't change.",
+    );
+  });
+});
+
+describe("a client's page", () => {
+  it("says kind and status under the name, and keeps every other detail, notes included", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const document = await documentAt(await addClient(jar), jar);
+    const details = document.getElementById("details-title")?.parentElement;
+    const facts = [...(details?.querySelectorAll("dt") ?? [])].map((term) => [
+      term.textContent,
+      term.nextElementSibling?.textContent,
+    ]);
+
+    expect(document.querySelector("h1")?.nextElementSibling?.textContent).toBe(
+      "Home services · Lead",
+    );
+    expect(facts).toEqual([
+      ["Contact", "Rowan Fictional"],
+      ["Contact's email", "rowan@fernbrook.example"],
+      ["Contact's phone", "+15555550123"],
+      ["Notes", "Prefers mornings."],
+    ]);
+  });
+
+  it("and the pages under it lead back by a breadcrumb", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const clients = ["Clients", "/clients"];
+    const own = ["Fernbrook Gutters", client];
+    const found: [string, (string | null)[][]][] = [];
+
+    for (const path of [
+      "/clients/new",
+      client,
+      `${client}/intake`,
+      `${client}/intake/edit`,
+    ]) {
+      const document = await documentAt(path, jar);
+      const crumbs = document.querySelectorAll(
+        'main nav[aria-label="Breadcrumb"] a',
+      );
+      found.push([
+        path,
+        [...crumbs].map((a) => [a.textContent, a.getAttribute("href")]),
+      ]);
+    }
+
+    expect(found).toEqual([
+      ["/clients/new", [clients]],
+      [client, [clients]],
+      [`${client}/intake`, [clients, own]],
+      [`${client}/intake/edit`, [clients, own]],
+    ]);
   });
 });
 
@@ -2917,6 +3165,30 @@ describe("accessibility", () => {
     for (const path of ["/clients", "/clients/new", added]) {
       expect([path, await violations(path, jar)]).toEqual([path, []]);
     }
+  });
+
+  it("finds nothing wrong on a client's page in any state, or on a refused site name", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const found: [string, string[]][] = [];
+    const look = async (state: string) => {
+      found.push([state, await violations(client, jar)]);
+    };
+
+    await look("no intake");
+    await submit(`${client}/intake/edit`, jar, {});
+    await look("a draft");
+    await submit(`${client}/intake/edit`, jar, INTAKE);
+    await look("complete, no site");
+    const refused = await (await submit(client, jar, { name: "" })).text();
+    found.push(["a refused site name", await violationsIn(refused)]);
+    await submit(client, jar, { name: "Main site" });
+    await look("complete, with a site");
+    await archive(client);
+    await look("archived");
+
+    expect(found.filter(([, wrong]) => wrong.length > 0)).toEqual([]);
+    expect(refused).toContain("Give the site a name.");
   });
 
   it("finds nothing wrong on the intake pages, in every state", async () => {

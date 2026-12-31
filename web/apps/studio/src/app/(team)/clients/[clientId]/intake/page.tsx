@@ -11,6 +11,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import button from "../../../../../components/button.module.css";
 import { Problem } from "../../../../../components/problem.tsx";
 import { isUuid } from "../../../../../lib/ids.ts";
 import {
@@ -24,6 +25,8 @@ import {
 import { BUSINESS_KINDS, labelOfText } from "../../../../../lib/labels.ts";
 import { requireMember } from "../../../../../lib/member.ts";
 import { shown, teamServices } from "../../../../../lib/services.ts";
+
+import shared from "../../clients.module.css";
 
 import styles from "./intake.module.css";
 
@@ -91,14 +94,28 @@ export default async function IntakePage({
   const edit = `/clients/${clientId}/intake/edit`;
   const editable = client.status !== "archived";
 
+  const crumbs = (
+    <nav aria-label="Breadcrumb">
+      <ol className={shared.crumbs}>
+        <li>
+          <Link href="/clients">Clients</Link>
+        </li>
+        <li>
+          <Link href={`/clients/${clientId}`}>{client.name}</Link>
+        </li>
+      </ol>
+    </nav>
+  );
+
   if (current === null) {
     return (
-      <section aria-labelledby="intake-title">
+      <section aria-labelledby="intake-title" className={styles.page}>
+        {crumbs}
         <h1 id="intake-title">Intake: {client.name}</h1>
         <p>Nothing has been saved yet.</p>
         {editable ? (
           <p>
-            <Link href={edit} className={styles.action}>
+            <Link href={edit} className={button.primary}>
               Fill in the intake
             </Link>
           </p>
@@ -118,7 +135,8 @@ export default async function IntakePage({
   const hours = intake.hours;
 
   return (
-    <section aria-labelledby="intake-title">
+    <section aria-labelledby="intake-title" className={styles.page}>
+      {crumbs}
       <h1 id="intake-title">Intake: {client.name}</h1>
       <p>
         <strong>{complete ? "Complete" : "Draft"}</strong>. Version{" "}
@@ -126,7 +144,7 @@ export default async function IntakePage({
       </p>
       {editable ? (
         <p>
-          <Link href={edit} className={styles.action}>
+          <Link href={edit} className={button.primary}>
             Change the intake
           </Link>
         </p>
@@ -307,7 +325,7 @@ export default async function IntakePage({
         )}
       </section>
 
-      <p className={styles.section}>
+      <p className={styles.back}>
         <Link href={`/clients/${clientId}`}>Back to {client.name}</Link>
       </p>
     </section>

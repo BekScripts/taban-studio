@@ -1,0 +1,172 @@
+/* A client's page: its header and next step, then intake, sites and details. */
+.head {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.head h1 {
+  margin: 0;
+}
+
+.facts {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+}
+
+.next {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.next p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.section + .section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: var(--border) solid var(--line);
+}
+
+.section h2,
+.details h2 {
+  margin: 0 0 var(--space-3);
+}
+
+.section > p {
+  margin: 0 0 var(--space-3);
+}
+
+.state {
+  font-variant-numeric: tabular-nums;
+}
+
+.gaps {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.sites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.sites li {
+  padding: var(--space-1) var(--space-4);
+}
+
+.sites li + li {
+  border-top: var(--border) solid var(--line);
+}
+
+.sites a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+/* The new-site form: the field, then its button. */
+.newSite {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-4);
+}
+
+.newSite > * {
+  width: 100%;
+  min-width: 0;
+}
+
+.newSite > button {
+  width: auto;
+}
+
+/* The next step links straight to the field: leave its label in view. */
+.newSite input {
+  scroll-margin-top: 6rem;
+}
+
+.details {
+  align-self: start;
+  padding: var(--space-4) var(--space-5);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.details dl {
+  margin: 0;
+}
+
+.details dt {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.details dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.details dd + dt {
+  margin-top: var(--space-3);
+}
+
+.notes {
+  white-space: pre-wrap;
+}
+
+@media (min-width: 768px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    align-items: end;
+  }
+
+  .next {
+    max-width: 24rem;
+    justify-items: end;
+  }
+
+  .sites a {
+    min-height: var(--target-desktop);
+  }
+
+  .newSite {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .newSite > [role="alert"] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .overview {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}

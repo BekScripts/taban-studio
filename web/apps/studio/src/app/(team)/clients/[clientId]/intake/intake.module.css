@@ -1,52 +1,56 @@
-.action {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  text-decoration: none;
+/* A client's intake, read-only. Capped, so a fact stays near its label. */
+.page {
+  max-width: 48rem;
 }
 
-.section {
-  margin-top: 2rem;
+.page > p {
+  margin: 0 0 var(--space-3);
+}
+
+.section,
+.gaps {
+  margin-top: var(--space-5);
 }
 
 .section h2,
 .gaps h2 {
-  font-size: 1.2rem;
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-2);
 }
 
-.gaps {
-  margin-top: 1.5rem;
+.section p {
+  margin: 0;
 }
 
 .gaps ul {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-left: var(--space-5);
 }
 
 .gaps a {
-  display: inline-block;
-  padding: 0.6rem 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
 }
 
+/* Every group has the same label column, so the facts line up down the page. */
 .facts {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.5rem 1.5rem;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: var(--space-2) var(--space-5);
   margin: 0;
 }
 
+.facts + p {
+  margin-top: var(--space-2);
+}
+
 .facts dt {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 .facts dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 /* A dt and dd wrapped together still sit in the grid's two columns. */
@@ -57,32 +61,49 @@
 .unknown,
 .none {
   display: inline-block;
-  padding: 0 0.4rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  font-size: 0.95rem;
+  padding: 0 var(--space-2);
+  border: var(--border) solid var(--line-control);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
 }
 
 .unknown {
   border-style: dashed;
-  color: var(--alert);
+  color: var(--danger);
 }
 
 .none {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .notes {
   white-space: pre-wrap;
 }
 
+.page > .back {
+  margin: var(--space-5) 0 0;
+}
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+@media (min-width: 768px) {
+  .gaps a,
+  .back a {
+    min-height: var(--target-desktop);
+  }
+}
+
 @media (max-width: 30rem) {
   .facts {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.15rem;
+    gap: 0;
   }
 
   .facts dd {
-    margin-bottom: 0.6rem;
+    margin-bottom: var(--space-2);
   }
 }

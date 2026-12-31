@@ -32,11 +32,16 @@
  *   the look, the main button and a page's sections saved with JavaScript on
  *   and off, the preview following, the colour panel and a removal's
  *   question, keyboard, 44px targets and axe;
+ * - the management screens: the empty clients list; then, by keyboard alone
+ *   at 1280px with JavaScript on and at 375px with it off, a client added,
+ *   its intake refused, fixed and saved, a site added, and both actions of a
+ *   stale save; axe, target sizes and field text sizes in every state; and
+ *   the clients as a table from 768px or a list below it, never both;
  * - the site preview, with every fixture site (`check-preview.ts`): each
  *   width, JavaScript on and off; every link in the frame; live updates;
  *   and the sandbox, with script run inside the frame;
  * - no page scrolls sideways at 320, 375, 768, 1024 or 1280px, the site
- *   page at each preview width included;
+ *   page at each preview width and names of 200 letters included;
  * - a session Supabase has revoked ends at the login page with its note;
  * - after signing out, the back button shows nothing protected;
  * - every request the browser made went to the app itself, and the console
@@ -176,9 +181,27 @@ class StudioTab extends Tab {
     await this.send("Input.insertText", { text });
   }
 
-  /** Tabs until the element matching `selector` has focus, by keyboard alone. */
-  async tabTo(selector: string): Promise<boolean> {
-    for (let presses = 0; presses < 20; presses++) {
+  /** Types a letter as a key press: a focused select picks its first match. */
+  async letter(letter: string): Promise<void> {
+    const key = {
+      key: letter,
+      code: `Key${letter.toUpperCase()}`,
+      windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
+    };
+    await this.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      ...key,
+      text: letter,
+    });
+    await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+  }
+
+  /**
+   * Tabs until the element matching `selector` has focus, by keyboard alone,
+   * giving up after `limit` presses.
+   */
+  async tabTo(selector: string, limit = 20): Promise<boolean> {
+    for (let presses = 0; presses < limit; presses++) {
       await this.press("Tab");
       const focused = await this.evaluate(
         `document.activeElement?.matches(${JSON.stringify(selector)}) ?? false`,
@@ -560,6 +583,403 @@ async function checkShell(
   await signInByKeyboard(tab, origin, user);
 }
 
+/** The empty list, which is only there before the first client is added. */
+async function checkEmptyList(
+  tab: StudioTab,
+  origin: string,
+  axe: () => Promise<string[]>,
+): Promise<void> {
+  const wrong: string[] = [];
+  for (const width of [1280, 375]) {
+    await tab.width(width);
+    await tab.navigate(`${origin}/clients`);
+    const seen = await tab.text(
+      `document.querySelector("main").innerText.replace(/\\s+/g, " ")`,
+    );
+    if (seen !== "Clients Add a client No clients yet.") wrong.push(seen);
+    wrong.push(...(await axe()));
+  }
+  report(
+    wrong.length === 0,
+    `with no clients, the list says so and offers Add a client; axe: ${wrong.length === 0 ? "nothing wrong" : wrong.join("; ")}`,
+  );
+}
+
+const NEXT_STEP = 'main a[aria-describedby="next-step"]';
+const SAVE = 'main form button[value="save"]:not([tabindex])';
+const CLIENT_PAGE = `/^\\/clients\\/[0-9a-f-]{36}$/.test(location.pathname)`;
+/** The longest name the API takes, with nowhere to break. */
+const LONG = "W".repeat(200);
+
+/** Its links, but not an error summary's: they are lines of a list. */
+const LINKS = 'main a:not([role="alert"] li a)';
+/** Everything on a management page a finger presses or types in. */
+const PRESSED = [
+  LINKS,
+  "main button:not([tabindex])",
+  "main summary",
+  "main select",
+  "main textarea",
+  "main input:not([type=hidden], [type=checkbox], [type=radio])",
+  "main label:has(input)",
+].join(", ");
+/** The controls with one height on a desktop. */
+const CONTROLS =
+  "main button:not([tabindex]), main select, main input:not([type=hidden], [type=checkbox], [type=radio])";
+
+/**
+ * The management screens: the clients list, a client's page, and the intake,
+ * by keyboard alone with JavaScript on and off, through every state.
+ *
+ * @returns the pages of a client with the longest names, for the reflow check.
+ */
+async function checkManagement({
+  tab,
+  stack,
+  origin,
+  token,
+  axe,
+}: {
+  readonly tab: StudioTab;
+  readonly stack: Stack;
+  readonly origin: string;
+  readonly token: string;
+  readonly axe: () => Promise<string[]>;
+}): Promise<{ readonly longPaths: readonly string[] }> {
+  const api = async (path: string, body?: unknown): Promise<unknown> => {
+    const response = await fetch(`${stack.base_url}/v1${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (!response.ok) throw new Error(`${path}: ${String(response.status)}`);
+    return response.json();
+  };
+  /** Waits for `expression` in a loaded page, through a page load or not. */
+  const arrives = async (expression: string): Promise<boolean> => {
+    for (let tries = 0; tries < 150; tries++) {
+      const there = await tab
+        .evaluate(`document.readyState === "complete" && (${expression})`)
+        .catch(() => false);
+      if (there === true) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+
+  /** What axe and a ruler find wrong with the page as it stands. */
+  const faults: string[] = [];
+  const looked: string[] = [];
+  const look = async (state: string, width: number): Promise<void> => {
+    looked.push(state);
+    for (const [at, selector, least, most] of [
+      [1280, CONTROLS, 32, 40],
+      [1280, LINKS, 32, 9_999],
+      [375, PRESSED, 44, 9_999],
+    ] as const) {
+      await tab.width(at);
+      for (const wrong of await wrongHeights(tab, selector, least, most))
+        faults.push(`${state} at ${String(at)}px: ${wrong}`);
+    }
+    const small = await tab.text(
+      `[...document.querySelectorAll("main input:not([type=hidden]), main select, main textarea")].filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16 && !/checkbox|radio/.test(field.type)).map((field) => field.name).join(" ")`,
+    );
+    if (small !== "") faults.push(`${state}: under 16px: ${small}`);
+    for (const at of [375, 1280]) {
+      await tab.width(at);
+      for (const wrong of await axe())
+        faults.push(`${state} at ${String(at)}px: ${wrong}`);
+    }
+    await tab.width(width);
+  };
+
+  for (const scripts of [true, false]) {
+    const width = scripts ? 1280 : 375;
+    const how = `by keyboard alone at ${String(width)}px, JavaScript ${scripts ? "on" : "off"}`;
+    const steps: string[] = [];
+    const must = (ok: boolean, step: string): void => {
+      if (!ok) steps.push(step);
+    };
+    const seen = async (state: string): Promise<void> => {
+      if (scripts) await look(state, width);
+    };
+    await tab.width(width);
+    await tab.send("Emulation.setScriptExecutionDisabled", { value: !scripts });
+
+    // --- add a client -------------------------------------------------------
+    await tab.navigate(`${origin}/clients`);
+    must(await tab.tabTo('main a[href="/clients/new"]'), "reach Add a client");
+    await tab.press("Enter");
+    must(
+      await arrives(
+        `location.pathname === "/clients/new" && document.getElementById("name") !== null`,
+      ),
+      "open the form",
+    );
+    await seen("new client");
+    await tab.tabTo("#name");
+    await tab.press("Enter");
+    must(
+      await arrives(
+        `document.activeElement?.getAttribute("role") === "alert" && document.activeElement.querySelector('a[href="#name"]') !== null`,
+      ),
+      "refuse an empty client, with the focus on what to fix",
+    );
+    await seen("new client, refused");
+    must(await tab.tabTo('a[href="#name"]'), "reach the error's link");
+    await tab.press("Enter");
+    must(
+      await arrives(`document.activeElement?.id === "name"`),
+      "follow the error to its field",
+    );
+    await tab.type("Juniper Row Bakery");
+    must(await tab.tabTo("#business_kind"), "reach Kind of business");
+    await tab.letter("f");
+    must(
+      await arrives(
+        `document.getElementById("business_kind").value === "food"`,
+      ),
+      "choose a kind",
+    );
+    must(await tab.tabTo("main form button[type=submit]"), "reach Add client");
+    await tab.press("Enter");
+    must(await arrives(CLIENT_PAGE), "land on the client's page");
+    const client = await tab.text("location.pathname");
+    await seen("no intake");
+
+    // --- change and save the intake ------------------------------------------
+    if (scripts) {
+      await tab.navigate(`${origin}${client}/intake`);
+      await seen("intake view, nothing saved");
+      await tab.navigate(`${origin}${client}`);
+    }
+    must(await tab.tabTo(NEXT_STEP), "reach the next step");
+    await tab.press("Enter");
+    must(
+      await arrives(
+        `location.pathname === "${client}/intake/edit" && document.getElementById("business-trade") !== null`,
+      ),
+      "open the intake from the next step",
+    );
+    await tab.tabTo("#business-trade");
+    await tab.type("bakery");
+    await tab.press("Enter");
+    must(
+      await arrives(
+        `document.querySelector('[role="status"]')?.textContent.startsWith("Saved as version 1.") ?? false`,
+      ),
+      "save a draft with Enter",
+    );
+    await seen("intake form, saved draft");
+    if (scripts) {
+      await tab.navigate(`${origin}${client}/intake`);
+      await seen("intake view, draft");
+      await tab.navigate(`${origin}${client}`);
+      await seen("draft");
+      await tab.navigate(`${origin}${client}/intake/edit`);
+    }
+    await fillIntake(tab, { ...INTAKE, "contact.phone": "555-0199" });
+    must(
+      await tab.tabTo("#business-trade", 40),
+      "reach the intake's second field",
+    );
+    must(await tab.tabTo(SAVE, 250), "reach the save bar");
+    await tab.press("Enter");
+    must(
+      await arrives(
+        `document.activeElement?.getAttribute("role") === "alert" && document.activeElement.querySelector('a[href="#contact-phone"]') !== null`,
+      ),
+      "refuse a wrong phone number, with the focus on what to fix",
+    );
+    await seen("intake form, refused");
+    await tab.tabTo('a[href="#contact-phone"]');
+    await tab.press("Enter");
+    await arrives(`document.activeElement?.id === "contact-phone"`);
+    await tab.evaluate(`document.activeElement.select()`);
+    await tab.type("555 555 0199");
+    must(await tab.tabTo(SAVE, 250), "reach the save bar again");
+    await tab.press("Enter");
+    must(
+      await arrives(
+        `document.querySelector('[role="status"]')?.textContent === "Saved as version 2. It has everything it needs."`,
+      ),
+      "save the intake",
+    );
+    const saved = await tab.text(`(() => {
+      const style = getComputedStyle(document.querySelector('main [role="status"]'));
+      return [style.backgroundColor, style.borderLeftColor].join(" ");
+    })()`);
+    must(
+      saved === "rgb(229, 241, 232) rgb(31, 107, 61)",
+      `show the save in the success tint (${saved})`,
+    );
+    if (scripts) {
+      await tab.navigate(`${origin}${client}/intake`);
+      await seen("intake view, complete");
+    }
+
+    // --- add a site ------------------------------------------------------------
+    await tab.navigate(`${origin}${client}`);
+    await seen("complete, no site");
+    await tab.tabTo(NEXT_STEP);
+    await tab.press("Enter");
+    must(
+      await arrives(`document.activeElement?.id === "site-name"`),
+      "go from Add a site to its field",
+    );
+    await tab.press("Enter");
+    // With JavaScript off, the address still ends in #site-name after the
+    // post, and a browser lets that win over autofocus: the focus is then on
+    // the field, which the message describes.
+    must(
+      await arrives(
+        `document.activeElement?.id === ${scripts ? '"site-name-error"' : '"site-name"'} && document.getElementById("site-name").getAttribute("aria-invalid") === "true" && document.getElementById("site-name").getAttribute("aria-describedby").endsWith("site-name-error")`,
+      ),
+      "refuse a site with no name, with the focus on what to fix",
+    );
+    await seen("a refused site name");
+    if (scripts)
+      must(await tab.tabTo("#site-name"), "go from the message to the field");
+    await tab.type("Juniper Row");
+    must(await tab.tabTo("main form button[type=submit]"), "reach Add site");
+    await tab.press("Enter");
+    must(
+      await arrives(
+        `/^\\/sites\\/[0-9a-f-]{36}$/.test(location.pathname) && document.querySelector("h1")?.textContent === "Juniper Row"`,
+      ),
+      "land on the new site",
+    );
+    await tab.navigate(`${origin}${client}`);
+    must(
+      (await tab.text(
+        `document.querySelector('${NEXT_STEP}')?.textContent`,
+      )) === "Open Juniper Row",
+      "offer to open the site next",
+    );
+    await seen("complete, with a site");
+    report(
+      steps.length === 0,
+      `${how}: adds a client, fixes and saves its intake, and adds a site${steps.length > 0 ? `; couldn't: ${steps.join(", ")}` : ""}`,
+    );
+
+    // --- someone else's save ------------------------------------------------------
+    const stuck: string[] = [];
+    await tab.navigate(`${origin}${client}/intake/edit`);
+    await tab.tabTo("#business-trade");
+    await tab.type(" and cafe");
+    await saveElsewhere(stack, token, client.split("/").at(-1) ?? "");
+    await tab.press("Enter");
+    if (
+      !(await arrives(
+        `document.activeElement?.getAttribute("aria-labelledby") === "conflict-title"`,
+      ))
+    )
+      stuck.push("no conflict");
+    const panel = await tab.text(`(() => {
+      const style = getComputedStyle(document.activeElement);
+      return [style.backgroundColor, style.borderLeftWidth, style.borderLeftStyle, style.borderLeftColor].join(" ");
+    })()`);
+    if (panel !== "rgb(251, 240, 219) 4px solid rgb(138, 83, 0)")
+      stuck.push(panel);
+    await seen("intake conflict");
+    if (
+      !(await tab.tabTo(
+        `[role="alert"] a[href="${client}/intake"][target="_blank"]`,
+      ))
+    )
+      stuck.push("can't reach their version");
+    if (!(await tab.tabTo('[role="alert"] button[value="overwrite"]')))
+      stuck.push("can't reach saving over it");
+    await tab.press("Enter");
+    if (
+      !(await arrives(
+        `document.querySelector('[role="status"]')?.textContent.startsWith("Saved as version 4.") ?? false`,
+      ))
+    )
+      stuck.push("not saved over");
+    report(
+      stuck.length === 0,
+      `${how}: a stale intake save shows the warning panel, and both its actions work${stuck.length > 0 ? `: ${stuck.join("; ")}` : ""}`,
+    );
+
+    if (scripts) {
+      await api(`${client}/archive`, {});
+      for (const [state, path] of [
+        ["archived", client],
+        ["archived, intake view", `${client}/intake`],
+        ["archived, intake form", `${client}/intake/edit`],
+      ] as const) {
+        await tab.navigate(`${origin}${path}`);
+        await seen(state);
+      }
+    }
+  }
+  await tab.send("Emulation.setScriptExecutionDisabled", { value: false });
+
+  // --- the longest names, on every page that shows them ----------------------------
+  const rows = (await api("/clients")) as {
+    items: { id: string; name: string }[];
+  };
+  const full = rows.items.find(({ name }) => name === "Juniper Row Bakery");
+  const { current } = (await api(`/clients/${full?.id ?? ""}/intake`)) as {
+    current: { intake: Record<string, unknown> };
+  };
+  const long = (await api("/clients", {
+    name: LONG,
+    business_kind: "home_services",
+    contact_name: LONG,
+    email: `${"w".repeat(60)}@${"w".repeat(60)}.example`,
+    notes: LONG,
+    status: "active",
+  })) as { id: string };
+  await api(`/clients/${long.id}/sites`, { name: LONG });
+  await api(`/clients/${long.id}/intake/versions`, {
+    base_version_id: null,
+    intake: { ...current.intake, notes: LONG },
+  });
+  const longPath = `/clients/${long.id}`;
+  await tab.navigate(`${origin}${longPath}`);
+  const opens = await tab.text(
+    `document.querySelector('${NEXT_STEP}')?.textContent`,
+  );
+  if (opens !== `Open ${LONG}`) faults.push(`the longest name: ${opens}`);
+  await seenLong();
+
+  report(
+    faults.length === 0,
+    `axe with contrast, 44px targets on a phone, 32 to 40px controls on a desktop and 16px fields, in ${String(looked.length)} states of the management screens (${looked.join("; ")})${faults.length > 0 ? `: ${faults.join(" | ")}` : ""}`,
+  );
+
+  // --- the table or the list, never both ------------------------------------------
+  const shown: string[] = [];
+  for (const width of [320, 767, 768, 1280]) {
+    await tab.width(width);
+    await tab.navigate(`${origin}/clients`);
+    shown.push(
+      `${String(width)}: ${await tab.text(
+        `["main table", "main section > ul"].map((selector) => getComputedStyle(document.querySelector(selector)).display).join(" ")`,
+      )}`,
+    );
+  }
+  report(
+    shown.join(", ") ===
+      "320: none block, 767: none block, 768: table none, 1280: table none",
+    `the clients are a list up to 767px and a table from 768px, the other one display: none (${shown.join(", ")})`,
+  );
+  return {
+    longPaths: [longPath, `${longPath}/intake`, `${longPath}/intake/edit`],
+  };
+
+  async function seenLong(): Promise<void> {
+    await look("the longest names", 1280);
+    await tab.navigate(`${origin}/clients`);
+    await look("the clients list", 1280);
+  }
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
@@ -681,6 +1101,9 @@ async function main(argv: readonly string[]): Promise<number> {
 
       const shellTab = tab;
       await checkShell(tab, origin, stack.users.member, () =>
+        axeViolations(shellTab, axeSource),
+      );
+      await checkEmptyList(tab, origin, () =>
         axeViolations(shellTab, axeSource),
       );
 
@@ -831,8 +1254,17 @@ async function main(argv: readonly string[]): Promise<number> {
         axe: () => axeViolations(editorTab, axeSource, false),
       });
 
+      const { longPaths } = await checkManagement({
+        tab: editorTab,
+        stack,
+        origin,
+        token,
+        axe: () => axeViolations(editorTab, axeSource),
+      });
+
       const wide: string[] = [];
       for (const path of [
+        ...longPaths,
         ...editPaths,
         ...structurePaths,
         ...[375, 768, 1280].map(
