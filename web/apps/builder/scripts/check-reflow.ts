@@ -40,7 +40,7 @@
  * command and not a test. It drives the Chrome already on the machine over
  * the DevTools protocol; nothing is installed.
  */
-import { readdir, readFile, rm } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -49,7 +49,12 @@ import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import { Tab, findChrome, launchChrome } from "@taban/headless-chrome";
+import {
+  Tab,
+  closeChrome,
+  findChrome,
+  launchChrome,
+} from "@taban/headless-chrome";
 import type { ChromeProcess } from "@taban/headless-chrome";
 
 const DEFAULT_WIDTHS = [320, 375, 414, 768, 1024];
@@ -1231,15 +1236,9 @@ async function main(argv: readonly string[]): Promise<number> {
       `check-reflow: ${String(jobs.length)} pages of ${String(sites.length)} sites in ${String(count)} browsers, ${((performance.now() - started) / 1000).toFixed(1)}s.`,
     );
   } finally {
-    for (const browser of browsers) {
-      browser.tab?.close();
-      browser.process.kill("SIGTERM");
-    }
+    for (const browser of browsers) browser.tab?.close();
     for (const server of servers) server.close();
-    await sleep(300);
-    for (const browser of browsers) {
-      await rm(browser.profile, { recursive: true, force: true });
-    }
+    await Promise.all(browsers.map((browser) => closeChrome(browser)));
   }
 
   const {

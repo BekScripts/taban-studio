@@ -4,10 +4,11 @@
  * jsdom does not have: the builder's `check-reflow` and the team app's
  * `check-browser`. Nothing is installed.
  *
- * Moved here from the builder's `check-reflow.ts` (task 2.2), unchanged in
- * behaviour, so both checks share one client.
+ * Moved here from the builder's `check-reflow.ts` (task 2.2), so both checks
+ * share one client.
  */
 import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -60,6 +61,10 @@ export interface ChromeProcess {
 /**
  * Starts headless Chrome with a throwaway profile, listening for DevTools on
  * `port` (on 127.0.0.1 only). Open its tab with `Tab.open(port)`.
+ *
+ * Chrome's own background requests and its component updater are off: no check
+ * needs them, and they keep writing to the profile. The caller's `args` come
+ * after the helper's own.
  */
 export async function launchChrome(
   chrome: string,
@@ -80,6 +85,8 @@ export async function launchChrome(
         `--remote-debugging-port=${String(port)}`,
         `--user-data-dir=${profile}`,
         "--hide-scrollbars",
+        "--disable-background-networking",
+        "--disable-component-update",
         ...(options.args ?? []),
         "about:blank",
       ],
@@ -89,11 +96,56 @@ export async function launchChrome(
   };
 }
 
-/** Stops Chrome and deletes its throwaway profile. */
+/** How long Chrome gets to exit after each signal, in milliseconds. */
+const EXIT_TIMEOUT = 5000;
+
+/** Whether `child` exits within `EXIT_TIMEOUT`, or already has. */
+function exits(child: ChildProcess): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return Promise.resolve(true);
+  }
+  return new Promise((done) => {
+    const onExit = () => {
+      clearTimeout(timer);
+      done(true);
+    };
+    const timer = setTimeout(() => {
+      child.off("exit", onExit);
+      done(false);
+    }, EXIT_TIMEOUT);
+    child.once("exit", onExit);
+  });
+}
+
+/** Sends `signal` to `child`, unless it has exited, and waits for it to exit. */
+function stop(child: ChildProcess, signal: NodeJS.Signals): Promise<boolean> {
+  const exited = exits(child);
+  if (child.exitCode === null && child.signalCode === null) child.kill(signal);
+  return exited;
+}
+
+/**
+ * Stops the Chrome that `launchChrome` started, waits for it to exit, and
+ * deletes its throwaway profile. A Chrome still running 5 seconds after
+ * `SIGTERM` is killed. Only that one process is ever signalled.
+ *
+ * @throws Error if it is still running 5 seconds after `SIGKILL`. Its profile
+ *   is then left in place, because Chrome may still be writing to it.
+ */
 export async function closeChrome(chrome: ChromeProcess): Promise<void> {
-  chrome.process.kill("SIGTERM");
-  await sleep(300);
-  await rm(chrome.profile, { recursive: true, force: true });
+  const { process: child, profile } = chrome;
+  if (!(await stop(child, "SIGTERM")) && !(await stop(child, "SIGKILL"))) {
+    throw new Error(
+      `Chrome (process ${String(child.pid)}) did not exit after SIGKILL; its profile was left at ${profile}.`,
+    );
+  }
+  // Chrome's helper processes can outlive it for a moment and still write.
+  await rm(profile, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 }
 
 /** A minimal DevTools protocol session with one browser tab. */
