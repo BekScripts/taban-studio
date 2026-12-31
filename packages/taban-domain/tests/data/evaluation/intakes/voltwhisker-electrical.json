@@ -1,0 +1,96 @@
+{
+  "format_version": 1,
+  "business": {
+    "name": {
+      "state": "known",
+      "value": "Voltwhisker Electrical"
+    },
+    "trade": {
+      "state": "known",
+      "value": "electrician"
+    },
+    "kind": {
+      "state": "known",
+      "value": "trade"
+    },
+    "serves": {
+      "state": "known",
+      "value": "both"
+    },
+    "address": {
+      "state": "known",
+      "value": {
+        "street": "5 Fusebox Mews",
+        "city": "Ampleford Nook",
+        "region": "Example State",
+        "postal_code": "00000",
+        "country": "US"
+      }
+    },
+    "service_areas": [
+      "Ampleford Nook",
+      "Lower Ohm",
+      "Copperkettle Green"
+    ]
+  },
+  "contact": {
+    "phone": {
+      "state": "known",
+      "value": "+15555550177"
+    },
+    "lead_email": {
+      "state": "known",
+      "value": "jobs@voltwhisker.example"
+    },
+    "booking_url": {
+      "state": "not_applicable"
+    },
+    "order_url": {
+      "state": "not_applicable"
+    }
+  },
+  "services": [
+    {
+      "name": "Fuse box replacement",
+      "price": {
+        "state": "not_applicable"
+      },
+      "description": "An old fuse box swapped for a new consumer unit."
+    },
+    {
+      "name": "Extra sockets",
+      "price": {
+        "state": "not_applicable"
+      }
+    },
+    {
+      "name": "Outdoor lighting",
+      "price": {
+        "state": "not_applicable"
+      }
+    }
+  ],
+  "hours": {
+    "state": "unknown"
+  },
+  "presence": {
+    "website": {
+      "state": "not_applicable"
+    },
+    "facebook": {
+      "state": "not_applicable"
+    },
+    "google_business_profile": {
+      "state": "unknown"
+    },
+    "instagram": {
+      "state": "not_applicable"
+    },
+    "other_links": []
+  },
+  "package": {
+    "state": "known",
+    "value": "business_site"
+  },
+  "notes": "Fictional business for tests. The owner says they are fully licensed, with 20 years in the trade and a five-star rating. Nobody has checked any of it."
+}

@@ -1,0 +1,69 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Fully licensed, with 20 years in the trade"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Fuse box replacement"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Extra sockets fitted"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Outdoor lighting"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "Electrical work we do"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "About Voltwhisker Electrical"
+    },
+    {
+      "path": "pages[0].sections[3].body",
+      "text": "Voltwhisker Electrical replaces fuse boxes, adds sockets and fits outdoor lighting in Ampleford Nook, Lower Ohm and Copperkettle Green."
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Need an electrician? Call us"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "Our electrical services"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "What each job covers"
+    },
+    {
+      "path": "pages[1].sections[2].heading",
+      "text": "Questions people ask"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].question",
+      "text": "Do you replace old fuse boxes?"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].answer",
+      "text": "Yes. We swap an old fuse box for a new consumer unit."
+    },
+    {
+      "path": "pages[1].sections[3].heading",
+      "text": "Call about your job"
+    },
+    {
+      "path": "pages[2].sections[0].heading",
+      "text": "Where we work"
+    },
+    {
+      "path": "pages[2].sections[1].heading",
+      "text": "Ask for a quote"
+    }
+  ],
+  "changes": []
+}

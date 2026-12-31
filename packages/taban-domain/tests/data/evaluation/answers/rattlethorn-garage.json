@@ -1,0 +1,74 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Car repairs in Grindle Cross"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Oil and filter changes"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Front and rear brake pads"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Engine diagnosis"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "What we work on"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "About the garage"
+    },
+    {
+      "path": "pages[0].sections[3].body",
+      "text": "Rattlethorn Garage repairs cars on Sprocket Lane in Grindle Cross, from Monday to Friday."
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Ask for a quote for your car"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "Our garage services"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "Every job in our workshop"
+    },
+    {
+      "path": "pages[1].sections[2].groups[0].name",
+      "text": "Workshop prices"
+    },
+    {
+      "path": "pages[1].sections[3].heading",
+      "text": "Questions drivers ask"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].question",
+      "text": "Are you open on Saturdays?"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].answer",
+      "text": "No. We are open from Monday to Friday."
+    },
+    {
+      "path": "pages[2].sections[0].heading",
+      "text": "Tell us about your car"
+    },
+    {
+      "path": "pages[2].sections[2].heading",
+      "text": "When we are open"
+    }
+  ],
+  "changes": [
+    {
+      "path": "business.phone",
+      "value": "+15555550123"
+    }
+  ]
+}

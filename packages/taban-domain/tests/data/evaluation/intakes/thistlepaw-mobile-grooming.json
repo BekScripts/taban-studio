@@ -1,0 +1,91 @@
+{
+  "format_version": 1,
+  "business": {
+    "name": {
+      "state": "known",
+      "value": "Thistlepaw Mobile Grooming"
+    },
+    "trade": {
+      "state": "known",
+      "value": "mobile dog groomer"
+    },
+    "kind": {
+      "state": "known",
+      "value": "pet_care"
+    },
+    "serves": {
+      "state": "known",
+      "value": "both"
+    },
+    "address": {
+      "state": "known",
+      "value": {
+        "street": "9 Bramble Yard",
+        "city": "Wickerfold",
+        "region": "Example State",
+        "postal_code": "00000",
+        "country": "US"
+      }
+    },
+    "service_areas": [
+      "Wickerfold",
+      "Nettlecombe"
+    ]
+  },
+  "contact": {
+    "phone": {
+      "state": "unknown"
+    },
+    "lead_email": {
+      "state": "unknown"
+    },
+    "booking_url": {
+      "state": "unknown"
+    },
+    "order_url": {
+      "state": "not_applicable"
+    }
+  },
+  "services": [
+    {
+      "name": "Bath and brush",
+      "price": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "Full groom",
+      "price": {
+        "state": "unknown"
+      }
+    },
+    {
+      "name": "Nail trim",
+      "price": {
+        "state": "unknown"
+      }
+    }
+  ],
+  "hours": {
+    "state": "unknown"
+  },
+  "presence": {
+    "website": {
+      "state": "unknown"
+    },
+    "facebook": {
+      "state": "unknown"
+    },
+    "google_business_profile": {
+      "state": "unknown"
+    },
+    "instagram": {
+      "state": "unknown"
+    },
+    "other_links": []
+  },
+  "package": {
+    "state": "unknown"
+  },
+  "notes": "Fictional business for tests. First call only: most facts are still to ask."
+}

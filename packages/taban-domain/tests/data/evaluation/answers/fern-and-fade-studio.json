@@ -1,0 +1,41 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Cuts, colour and curls in Brindlemere"
+    },
+    {
+      "path": "pages[0].sections[1].heading",
+      "text": "What we do"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "Book a chair: hello@fern-and-fade.example"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "Book your next cut"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "When we are open"
+    },
+    {
+      "path": "pages[1].sections[2].heading",
+      "text": "Choose a time online"
+    },
+    {
+      "path": "pages[1].sections[3].heading",
+      "text": "Before your appointment"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].question",
+      "text": "Do I need a patch test?"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].answer",
+      "text": "Yes, 48 hours before a first colour appointment."
+    }
+  ],
+  "changes": []
+}
