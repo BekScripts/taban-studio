@@ -88,7 +88,7 @@ make check
 
 This is the gate every change passes: Ruff, mypy, import-linter and pytest on
 the Python side (the database tests start their own PostgreSQL 17 and delete
-it afterwards), then ESLint, Prettier, the TypeScript type check and Vitest on
+it afterwards), then the TypeScript type check, ESLint, Prettier and Vitest on
 the web side, then a check that the generated contract files are up to date.
 It takes under a minute. The last line it prints is:
 
