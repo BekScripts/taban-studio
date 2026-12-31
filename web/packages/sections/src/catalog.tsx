@@ -278,6 +278,22 @@ function sampleFor(
   return sample;
 }
 
+/**
+ * Checks every section type has a sample in every layout, before anything
+ * is rendered, so a missing type fails at once rather than after the pages
+ * before it.
+ *
+ * @throws Error naming the first type in `SECTION_TYPES` order that no
+ *   source has, as `sampleFor` does.
+ */
+function checkSamples(sources: readonly CatalogSource[]): void {
+  for (const type of SECTION_TYPES) {
+    for (const layout of LAYOUTS[type]) {
+      sampleFor(sources, type, layout);
+    }
+  }
+}
+
 /** The sample's site in a theme, with the section given an id of its own. */
 function themedSample(
   sample: Sample,
@@ -659,13 +675,15 @@ function index(sources: readonly CatalogSource[]): Promise<string> {
  * sources give the same pages.
  *
  * @param sources - Complete sites, in the order of preference for samples.
- * @throws Error if no source has a section of some type in the schema.
+ * @throws Error if no source has a section of some type in the schema,
+ *   before any page is rendered.
  * @throws UnpublishablePlaceholderError if a source holds a placeholder.
  */
 export async function renderCatalog(
   sources: readonly CatalogSource[],
   options: CatalogOptions = {},
 ): Promise<CatalogPage[]> {
+  checkSamples(sources);
   const year = options.year ?? new Date().getFullYear();
   fontRules =
     options.resolveFont === undefined
