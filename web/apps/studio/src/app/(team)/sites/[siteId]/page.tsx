@@ -21,6 +21,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Empty } from "../../../../components/empty.tsx";
 import { LiveVersion } from "../../../../components/live-version.tsx";
 import { Problem } from "../../../../components/problem.tsx";
 import {
@@ -243,9 +244,9 @@ export default async function SitePage({
             Preview
           </h2>
           {version === null || page === undefined ? (
-            <p className={workspace.empty}>
-              No version yet. Save one from a site file to see the preview.
-            </p>
+            <div className={workspace.empty}>
+              <Empty words="No version yet. Save one from a site file to see the preview." />
+            </div>
           ) : (
             <>
               <div className={workspace.choices}>

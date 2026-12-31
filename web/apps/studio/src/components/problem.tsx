@@ -6,6 +6,7 @@
 import type { ShownFailure } from "../lib/respond.ts";
 import { safeNext } from "../lib/safe-next.ts";
 
+import link from "./link.module.css";
 import styles from "./problem.module.css";
 
 export function Problem({
@@ -27,7 +28,9 @@ export function Problem({
         </p>
       )}
       <p>
-        <a href={safeNext(retry)}>Try again</a>
+        <a href={safeNext(retry)} className={link.alone}>
+          Try again
+        </a>
       </p>
     </section>
   );

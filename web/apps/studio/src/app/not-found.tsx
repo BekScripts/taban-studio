@@ -4,6 +4,8 @@
  * which exist. An unknown client or site has `(team)/not-found.tsx` instead,
  * inside the team shell.
  */
+import link from "../components/link.module.css";
+
 import styles from "./page-shell.module.css";
 
 export const metadata = { title: "Page not found" };
@@ -14,7 +16,9 @@ export default function NotFound() {
       <h1>Page not found</h1>
       <p>There is nothing at this address.</p>
       <p>
-        <a href="/">Go to the start page</a>
+        <a href="/" className={link.alone}>
+          Go to the start page
+        </a>
       </p>
     </main>
   );

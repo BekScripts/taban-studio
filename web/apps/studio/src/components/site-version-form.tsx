@@ -24,6 +24,8 @@ import { EMPTY_VERSION_FORM, NOTE_MAX } from "../lib/site-forms.ts";
 import button from "./button.module.css";
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
+import { SavedLine, Working } from "./form-status.tsx";
+import editor from "./site-editor/site-editor.module.css";
 
 export function SiteVersionForm({
   siteId,
@@ -47,17 +49,19 @@ export function SiteVersionForm({
   );
   const { errors } = state;
   const alert = useRef<HTMLDivElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    alert.current?.focus();
+    if (alert.current === null) said.current?.focus();
+    else alert.current.focus();
   }, [state]);
   const fileError = errors.site_file;
   const noteError = errors.note;
+  const refused = fileError !== undefined || noteError !== undefined;
   const told =
     state.failure !== undefined ||
     state.saved !== undefined ||
     state.conflict === true ||
-    fileError !== undefined ||
-    noteError !== undefined;
+    refused;
 
   return (
     <details open={base === null || told} className={className}>
@@ -70,7 +74,29 @@ export function SiteVersionForm({
         {state.failure === undefined ? null : (
           <FormFailure failure={state.failure} ref={alert} />
         )}
-        {!told || state.failure !== undefined ? null : (
+        {state.saved === undefined ? null : (
+          <SavedLine ref={said}>
+            {`Saved as version ${String(state.saved)}. The preview shows it.`}
+          </SavedLine>
+        )}
+        {state.conflict === true ? (
+          <div
+            ref={alert}
+            role="alert"
+            tabIndex={-1}
+            autoFocus
+            className={editor.conflict}
+            aria-labelledby="file-conflict-title"
+          >
+            <h3 id="file-conflict-title">Someone else saved this site</h3>
+            <p>
+              <strong>Not saved: a newer version was saved</strong> since this
+              page was opened. The preview now shows it. Choose your file again
+              to save it over that version.
+            </p>
+          </div>
+        ) : null}
+        {refused ? (
           <div
             ref={alert}
             role="alert"
@@ -78,33 +104,20 @@ export function SiteVersionForm({
             autoFocus
             className={styles.summary}
           >
-            {state.saved !== undefined ? (
-              <p>
-                <strong>{`Saved as version ${String(state.saved)}.`}</strong>{" "}
-                The preview shows it.
-              </p>
-            ) : state.conflict === true ? (
-              <p>
-                <strong>Not saved: a newer version was saved</strong> since this
-                page was opened. The preview now shows it. Choose your file
-                again to save it over that version.
-              </p>
-            ) : (
-              <ul>
-                {fileError === undefined ? null : (
-                  <li>
-                    <a href="#site-file">{fileError}</a>
-                  </li>
-                )}
-                {noteError === undefined ? null : (
-                  <li>
-                    <a href="#version-note">{noteError}</a>
-                  </li>
-                )}
-              </ul>
-            )}
+            <ul>
+              {fileError === undefined ? null : (
+                <li>
+                  <a href="#site-file">{fileError}</a>
+                </li>
+              )}
+              {noteError === undefined ? null : (
+                <li>
+                  <a href="#version-note">{noteError}</a>
+                </li>
+              )}
+            </ul>
           </div>
-        )}
+        ) : null}
         <input type="hidden" name="site_id" value={siteId} />
         <input type="hidden" name="base_version_id" value={base ?? ""} />
         <div className={styles.field}>
@@ -180,6 +193,7 @@ export function SiteVersionForm({
         >
           {pending ? "Saving…" : "Save as a new version"}
         </button>
+        <Working pending={pending}>Saving…</Working>
       </form>
     </details>
   );

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import button from "../../../../components/button.module.css";
+import { Empty } from "../../../../components/empty.tsx";
 import { Problem } from "../../../../components/problem.tsx";
 import { SiteForm } from "../../../../components/site-form.tsx";
 import { isUuid } from "../../../../lib/ids.ts";
@@ -158,7 +159,7 @@ export default async function ClientPage({
           <section aria-labelledby="sites-title" className={styles.section}>
             <h2 id="sites-title">Sites</h2>
             {client.sites.length === 0 ? (
-              <p>No sites yet.</p>
+              <Empty words="No sites yet." />
             ) : (
               <ul className={styles.sites}>
                 {client.sites.map((site) => (

@@ -25,7 +25,7 @@ import shared from "../../../clients.module.css";
 
 import { saveIntake } from "./actions.ts";
 
-export const metadata = { title: "Intake" };
+export const metadata = { title: "Edit intake" };
 
 export default async function EditIntakePage({
   params,
@@ -94,12 +94,6 @@ export default async function EditIntakePage({
     <section aria-labelledby="intake-title">
       {crumbs}
       <h1 id="intake-title">Intake: {client.name}</h1>
-      <p className={shared.intro}>
-        Save as often as you like: a half-finished intake is a draft.{" "}
-        {current === null
-          ? "Nothing is saved yet."
-          : `You're changing version ${String(current.number)}.`}
-      </p>
       <IntakeForm
         action={saveIntake}
         initial={{
@@ -112,6 +106,7 @@ export default async function EditIntakePage({
           base: current?.id ?? "",
         }}
         clientId={clientId}
+        version={current?.number ?? null}
       />
     </section>
   );

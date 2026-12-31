@@ -690,6 +690,9 @@ export function StructureForm({
     else alert.current.focus();
   }, [state]);
   const wrong = errors.length + elsewhere.length;
+  // The question by the section says it all: asking twice would read it twice.
+  const asking =
+    view.kind === "sections" && view.rows.some((row) => row.confirming);
   // One alert takes focus: a failure, a conflict, the summary, then a panel.
   const shown = failure !== undefined || conflict !== undefined || wrong > 0;
 
@@ -725,7 +728,7 @@ export function StructureForm({
       {conflict !== undefined || wrong === 0 ? null : (
         <ErrorSummary errors={errors} elsewhere={elsewhere} ref={alert} />
       )}
-      {status === undefined ? null : (
+      {status === undefined || asking ? null : (
         <p ref={said} role="status" tabIndex={-1} className={editor.status}>
           {status}
         </p>

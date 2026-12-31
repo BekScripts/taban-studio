@@ -12,6 +12,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import button from "../../../../../components/button.module.css";
+import { Empty } from "../../../../../components/empty.tsx";
 import { Problem } from "../../../../../components/problem.tsx";
 import { isUuid } from "../../../../../lib/ids.ts";
 import {
@@ -112,14 +113,13 @@ export default async function IntakePage({
       <section aria-labelledby="intake-title" className={styles.page}>
         {crumbs}
         <h1 id="intake-title">Intake: {client.name}</h1>
-        <p>Nothing has been saved yet.</p>
-        {editable ? (
-          <p>
+        <Empty words="Nothing has been saved yet.">
+          {editable ? (
             <Link href={edit} className={button.primary}>
               Fill in the intake
             </Link>
-          </p>
-        ) : null}
+          ) : null}
+        </Empty>
       </section>
     );
   }

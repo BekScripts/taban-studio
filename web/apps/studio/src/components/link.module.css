@@ -1,0 +1,12 @@
+/* A link on a line of its own: as tall as any other target. */
+.alone {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+@media (min-width: 768px) {
+  .alone {
+    min-height: var(--target-desktop);
+  }
+}
