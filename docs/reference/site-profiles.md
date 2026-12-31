@@ -13,14 +13,19 @@ A **profile** says what a site for one kind of business holds:
 
 An **outline** is one profile applied to one intake's facts: the pages and
 sections that site will have, each with a layout, and everything left out with
-the reason. Neither holds any of the site's words. Writing them, and turning the
-outline into a site file, is generation's job (task 3.1, #39).
+the reason. Neither holds any of the site's words.
 
-Both are plain Python in `taban_domain`, with no I/O and no AI:
+A **skeleton** is an outline turned into a complete, valid site file: the
+intake's facts in place, and a placeholder for every piece of writing. Writing
+the words is generation's job (task 3.1, #39).
+
+All three are plain Python in `taban_domain`, with no I/O and no AI:
 - `PROFILES` maps every `BusinessKind` to its `Profile`, in
   `taban_domain/profiles/catalogue.py`;
 - `site_outline(facts)` takes the `IntakeFacts` from
-  [`intake_facts`](intake.md#for-generation) and returns a `SiteOutline`.
+  [`intake_facts`](intake.md#for-generation) and returns a `SiteOutline`;
+- `site_skeleton(facts)` takes the same facts, runs `site_outline`, and returns
+  a `SiteFile` that `parse_site_file` has accepted.
 
 The kind comes only from the intake: the team chooses it, and nothing here
 guesses it.
@@ -115,6 +120,89 @@ refuse to publish a quote form until form delivery exists (#50).
   whatever package was sold. Cutting a Launch Page down to one page is
   generation's job.
 
+## The site skeleton
+
+The same facts always give the same skeleton. It takes:
+
+- **from the facts, unchanged:** the `business`, the service names, and the
+  prices;
+- **from the outline:** the pages, sections, layouts and primary action, and
+  the first of its `themes` and of its `palettes`;
+- **fixed:** `motion` is `subtle`, and `media` is empty.
+
+The team can preview a skeleton. The [pre-publish checks](pre-publish-checks.md)
+refuse to publish it, and list every placeholder in it.
+
+### What each section holds
+
+Each section gets its type, its layout and an id. Every optional field not named
+here is left out.
+
+| Section | Placeholders | Facts |
+| --- | --- | --- |
+| `hero`, `cta_band`, `quote_form`, `booking` | `heading` | |
+| `service_area_hours` | `heading` | drawn from `business` when the page is rendered |
+| `location` | | drawn from `business` when the page is rendered |
+| `about` | `heading`, `body` | |
+| `highlights` | the `label` of three items | |
+| `services` | `heading` | one item per service: its `name` |
+| `faq` | `heading`, and one item's `question` and `answer` | |
+| `price_list` | the `name` of one group | one item per service with a price: its `name` and `price` |
+
+- Each placeholder's note says what to write. The notes are the fixed table
+  `NOTES` in `taban_domain/skeleton.py`.
+- An unknown price keeps the facts' own placeholder. A service that has no
+  published price is in no price list.
+- A service's description is left out: it is the team's note, not site text.
+
+### Navigation labels
+
+| Page slug | `nav_label` |
+| --- | --- |
+| `""` | Home |
+| `services` | Services |
+| `contact`, `quote` | Contact |
+| `prices` | Prices |
+| `menu` | Menu |
+| `visit` | Visit, or Contact when the business serves `on_site` |
+
+### Search fields
+
+`seo.title` and `seo.description` can't be placeholders, so fixed patterns build
+them from facts, copied exactly. The first that fits the limit is used.
+
+- **Home page, `seo.title`** (60 characters): `name | trade in place`, then
+  `name | trade`, then `name`, then the name cut to 60 characters.
+- **Home page, `seo.description`** (160 characters): `name, trade in place`, then
+  `name, trade`, then `name`.
+- **Other pages, `seo.title`** (60 characters): `label | name`, with the name cut
+  to fit.
+- **Other pages, `seo.description`** (160 characters):
+  `label: name, trade in place`, then `label: name, trade`, then `label: name`.
+
+How the facts are used:
+
+- **The place** is the city of a known address. For a business that serves
+  `on_site`, or whose address is a placeholder, it is the first service area
+  that is known. With neither, the patterns with a place are skipped.
+- **A long name** is cut at the last space that fits, with nothing added. A
+  first word longer than the limit is cut inside, never between a letter and its
+  accent.
+
+### Section ids
+
+An id is the section type with `-` for `_`, such as `cta-band`. The next section
+of that type on the site is `cta-band-2`, then `cta-band-3`, in page order. An id
+the page shell writes itself (`SHELL_IDS`: `main`) is never used.
+
+### What it refuses
+
+`SkeletonError` names the section type or the page slug, never intake text:
+
+- a `reviews`, `team`, `before_after`, `gallery` or `video` section in the
+  outline, because the intake holds no facts for one;
+- a page whose slug has no navigation label.
+
 ## Changing a profile
 
 A profile is one entry in `PROFILES`. The tests in
@@ -130,6 +218,9 @@ schema and the catalogues:
 
 `test_site_outline.py` checks the rules above against every kind and every
 `serves` value, the shared 500 seeded intakes, and the fixture intakes.
+
+A new page slug also needs its entry in `NAV_LABELS`
+(`taban_domain/skeleton.py`): `test_site_skeleton.py` fails until it has one.
 
 A new `BusinessKind` is a change to the site file schema
 (the `site-schema-change` skill). Its profile is then one more entry in
