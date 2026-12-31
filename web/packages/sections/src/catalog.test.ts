@@ -354,20 +354,59 @@ describe("a full-page view", () => {
   });
 });
 
+/** The fixture sources with every section of the types given taken out. */
+function sourcesWithout(types: readonly string[]): CatalogSource[] {
+  return sources().map((source) => {
+    const site = structuredClone(source.site);
+    for (const page of site.pages) {
+      page.sections = page.sections.filter(
+        (section) => !types.includes(section.type),
+      ) as SiteFile["pages"][number]["sections"];
+    }
+    return { ...source, site };
+  });
+}
+
 describe("a section type no fixture has", () => {
   it("stops the catalog, naming the type", async () => {
-    const without = sources().map((source) => {
-      const site = structuredClone(source.site);
-      for (const page of site.pages) {
-        page.sections = page.sections.filter(
-          (section) => section.type !== "faq",
-        ) as SiteFile["pages"][number]["sections"];
-      }
-      return { ...source, site };
-    });
+    const without = sourcesWithout(["faq"]);
 
     await expect(renderCatalog(without)).rejects.toThrow(
       /no source site has a faq section/,
     );
+  });
+
+  it("names the first missing type in the schema's order, in its first layout", async () => {
+    const without = sourcesWithout(["video", "faq"]);
+
+    await expect(renderCatalog(without)).rejects.toThrow(
+      new Error(
+        "The catalog has no faq section in the accordion layout: no source site has a faq section. Add one to a fixture.",
+      ),
+    );
+  });
+
+  it("stops before any page is rendered: no image, video or font is asked for", async () => {
+    let asked = 0;
+    const without = sourcesWithout(["faq"]).map((source) => ({
+      ...source,
+      resolveMedia: (id: string) => {
+        asked += 1;
+        return source.resolveMedia(id);
+      },
+      resolveVideo: (id: string) => {
+        asked += 1;
+        return source.resolveVideo(id);
+      },
+    }));
+    const resolveFont = (file: string): string => {
+      asked += 1;
+      return `/fonts/${file}`;
+    };
+
+    await expect(renderCatalog(without, { resolveFont })).rejects.toThrow(
+      /no source site has a faq section/,
+    );
+    expect(asked).toBe(0);
   });
 });
