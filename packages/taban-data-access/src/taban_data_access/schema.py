@@ -210,8 +210,8 @@ builds = Table(
     # The activity log names a build with its version; this is what its key points at.
     UniqueConstraint("version_id", "id"),
     CheckConstraint("mode IN ('publish', 'preview')", name="mode"),
-    # A published site is only ever served over https. The full rule (a host,
-    # no credentials, query or fragment) is taban_domain's base_url_problem.
+    # A published site is only ever served over https. The full rule (exactly
+    # an https:// origin) is taban_domain's base_url_problem, for new builds only.
     CheckConstraint(
         "mode = 'preview' OR coalesce(base_url LIKE 'https://%', false)", name="publish_base_url"
     ),

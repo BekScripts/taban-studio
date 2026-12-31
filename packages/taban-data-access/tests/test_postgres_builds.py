@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import text
 
 from taban_domain import (
     BuildAlreadyFinishedError,
@@ -23,6 +24,8 @@ from taban_domain import (
 )
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
     from taban_data_access import PostgresStore
 
 pytestmark = pytest.mark.integration
@@ -70,6 +73,29 @@ async def test_a_new_build_reads_back_with_no_result(
     assert found is not None
     assert (found.build, found.result) == (added, None)
     assert added.base_url == "https://fictional-falls.example"
+
+
+async def test_a_publish_build_stored_under_the_older_address_rule_still_reads_back(
+    store: PostgresStore, app_engine: AsyncEngine, site: Site, version: UUID, member: UUID
+) -> None:
+    address = "https://fictional-falls.example/shop"
+    # Inserted directly: a new build may no longer have a path in its address.
+    async with app_engine.begin() as connection:
+        build_id = await connection.scalar(
+            text(
+                "INSERT INTO taban.builds (site_id, version_id, mode, base_url, year, requested_by)"
+                " VALUES (:site, :version, 'publish', :address, 2026, :member) RETURNING id"
+            ),
+            {"site": site.id, "version": version, "address": address, "member": member},
+        )
+
+    async with store.transaction() as tx:
+        found = await tx.builds.get(build_id)
+        unfinished = await tx.builds.unfinished()
+
+    assert found is not None
+    assert found.build.base_url == address
+    assert unfinished == [found.build]
 
 
 async def test_an_unknown_build_is_none(store: PostgresStore) -> None:

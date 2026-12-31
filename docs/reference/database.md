@@ -157,7 +157,7 @@ One row per build a team member asks for.
 | `id` | uuid | primary key; unique with `version_id` |
 | `site_id`, `version_id` | uuid | not null; together, a version of that site (`fk_builds_site_id_version_id`) |
 | `mode` | text | not null; `publish` or `preview` |
-| `base_url` | text | 1–2000 characters; in a publish build, not null and starting `https://` (the full rule, with no credentials, query or fragment, is the domain's) |
+| `base_url` | text | 1–2000 characters; in a publish build, not null and starting `https://` (the full rule, [exactly an `https://` origin](builds.md#the-publish-address), is the domain's, and is checked only when a build is started) |
 | `year` | integer | not null; 2000–9999; the footer's copyright year |
 | `requested_by` | uuid | not null; a team member |
 | `requested_at` | timestamptz | not null |

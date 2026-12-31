@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -22,6 +23,21 @@ vi.setConfig({ testTimeout: 60_000 });
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const FULL = join(root, "contracts/examples/valid/full.json");
 const MINIMAL = join(root, "contracts/examples/valid/minimal.json");
+
+/** Shared with the API's rule (`taban_domain`), so the two can't drift apart. */
+const ADDRESSES = JSON.parse(
+  readFileSync(join(root, "fixtures/publish-addresses.json"), "utf8"),
+) as {
+  readonly addresses: readonly {
+    readonly address: string;
+    readonly accepted: boolean;
+  }[];
+  readonly known_differences: readonly {
+    readonly address: string;
+    readonly api: boolean;
+    readonly builder: boolean;
+  }[];
+};
 
 let work: string;
 let count = 0;
@@ -100,6 +116,58 @@ describe("the command line", () => {
 
     expect(await main(["--help"])).toBe(0);
     expect(log.mock.calls[0]?.[0]).toContain("--base-url <address>");
+  });
+});
+
+describe("a publish build's --base-url", () => {
+  it.each([
+    ...ADDRESSES.addresses.map((row) => [row.address, row.accepted] as const),
+    ...ADDRESSES.known_differences.map(
+      (row) => [row.address, row.builder] as const,
+    ),
+  ])("gets the shared table's answer: %j, %s", async (address, accepted) => {
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const { media, out } = paths();
+
+    // The year is checked straight after the address, so a bad one stops an
+    // accepted address before any real work.
+    const code = await main([
+      ...["--site", MINIMAL, "--media", media, "--out", out],
+      ...["--base-url", address, "--year", "1"],
+    ]);
+
+    expect(code).toBe(1);
+    expect(error.mock.calls).toEqual([
+      [
+        accepted
+          ? "build-site: --year 1 is not a four-digit year."
+          : "build-site: --base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password.",
+      ],
+    ]);
+  });
+
+  it.each([
+    "https://fictional-falls.example:8443",
+    "https://fictional-falls.example.",
+    "https://xn--bcher-kva.example",
+  ])("%s builds a whole site at that address", async (address) => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const { media, out } = paths();
+
+    const code = await main([
+      ...["--site", MINIMAL, "--media", media, "--out", out],
+      ...["--base-url", address, "--year", "2026"],
+    ]);
+
+    expect(code).toBe(0);
+    expect(await readFile(join(out, "sitemap.xml"), "utf8")).toContain(
+      `<loc>${address}/</loc>`,
+    );
+    expect(await readFile(join(out, "index.html"), "utf8")).toContain(
+      `<link rel="canonical" href="${address}/"`,
+    );
   });
 });
 

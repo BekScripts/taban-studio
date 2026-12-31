@@ -1,6 +1,8 @@
 """The rules on builds that need no I/O: addresses, results and the output hash."""
 
 import hashlib
+import json
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -8,8 +10,8 @@ import pytest
 from pydantic import ValidationError
 
 from taban_domain import (
+    Build,
     BuilderRun,
-    BuildMode,
     BuildOutput,
     BuildReason,
     NewBuild,
@@ -21,6 +23,15 @@ from taban_domain import (
 )
 
 HASH = "0" * 64
+
+# Shared with the builder's command-line test, so the two rules can't drift apart.
+PUBLISH_ADDRESSES = json.loads(
+    (Path(__file__).resolve().parents[3] / "fixtures" / "publish-addresses.json").read_text("utf-8")
+)
+NOT_AN_ORIGIN = (
+    "A site is published at exactly an https:// address and its host, such as "
+    "https://example.com: no path, query, fragment, user name or password."
+)
 
 
 def new_build(**overrides: object) -> NewBuild:
@@ -37,46 +48,33 @@ def new_build(**overrides: object) -> NewBuild:
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("mode", "base_url"),
+    ("address", "accepted"),
     [
-        ("publish", "https://fictional-falls.example"),
-        ("publish", "https://fictional-falls.example/"),
-        ("publish", "https://www.fictional-falls.example:8443/site"),
-        ("preview", None),
-        ("preview", "http://localhost:8765"),
-        ("preview", "https://fictional-falls.example"),
+        *((row["address"], row["accepted"]) for row in PUBLISH_ADDRESSES["addresses"]),
+        *((row["address"], row["api"]) for row in PUBLISH_ADDRESSES["known_differences"]),
     ],
 )
-def test_base_url_is_accepted_when_it_fits_the_mode(mode: BuildMode, base_url: str | None) -> None:
-    assert base_url_problem(mode, base_url) is None
+def test_a_publish_address_gets_the_shared_tables_answer(address: str, accepted: bool) -> None:
+    # The whole message is compared, so a refusal can't repeat the address.
+    assert base_url_problem("publish", address) == (None if accepted else NOT_AN_ORIGIN)
+
+
+@pytest.mark.unit
+def test_a_publish_build_needs_an_address() -> None:
+    assert base_url_problem("publish", None) == "A publish build needs the site's address."
+
+
+@pytest.mark.unit
+def test_a_publish_address_that_is_not_valid_text_is_refused() -> None:
+    assert base_url_problem("publish", "https://fictional\ud800.example") == NOT_AN_ORIGIN
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("mode", "base_url", "problem"),
-    [
-        ("publish", None, "needs the site's address"),
-        ("publish", "http://fictional-falls.example", "must start with https://"),
-        ("publish", "fictional-falls.example", "must start with https://"),
-        ("preview", "ftp://fictional-falls.example", "must start with http:// or https://"),
-        ("publish", "https://", "has no host"),
-        ("publish", "https://user:secret@fictional-falls.example", "user name or password"),
-        ("publish", "https://user@fictional-falls.example", "user name or password"),
-        ("publish", "https://fictional-falls.example/?page=1", "may not have a query"),
-        ("publish", "https://fictional-falls.example/?", "may not have a query"),
-        ("publish", "https://fictional-falls.example/#top", "may not have a fragment"),
-        ("publish", "https://fictional-falls.example/#", "may not have a fragment"),
-        ("publish", "https://fictional-falls.example:http", "is not a URL"),
-        ("publish", "https://fictional falls.example", "may not hold spaces"),
-    ],
+    "base_url", [None, "http://localhost:8765", "https://fictional-falls.example"]
 )
-def test_base_url_is_refused_with_the_rule_it_breaks(
-    mode: BuildMode, base_url: str | None, problem: str
-) -> None:
-    found = base_url_problem(mode, base_url)
-
-    assert found is not None
-    assert problem in found
+def test_a_preview_may_have_an_http_or_https_address_or_none(base_url: str | None) -> None:
+    assert base_url_problem("preview", base_url) is None
 
 
 @pytest.mark.unit
@@ -161,9 +159,25 @@ def test_base_url_problem_never_quotes_the_address() -> None:
 
 
 @pytest.mark.unit
-def test_new_build_refuses_a_publish_build_over_http() -> None:
-    with pytest.raises(ValidationError, match=r"must start with https://"):
-        new_build(base_url="http://fictional-falls.example")
+@pytest.mark.parametrize(
+    "base_url", ["http://fictional-falls.example", "https://fictional-falls.example/shop"]
+)
+def test_new_build_refuses_a_publish_address_that_is_not_an_exact_origin(base_url: str) -> None:
+    with pytest.raises(ValidationError, match=r"exactly an https:// address and its host"):
+        new_build(base_url=base_url)
+
+
+@pytest.mark.unit
+def test_a_stored_publish_build_loads_with_an_address_a_new_one_may_not_have() -> None:
+    values = new_build().model_dump() | {
+        "id": uuid4(),
+        "requested_at": datetime.now(UTC),
+        "base_url": "https://fictional-falls.example/shop",
+    }
+
+    build = Build.model_validate(values)
+
+    assert build.base_url == "https://fictional-falls.example/shop"
 
 
 @pytest.mark.unit

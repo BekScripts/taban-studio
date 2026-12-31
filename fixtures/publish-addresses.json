@@ -1,0 +1,377 @@
+{
+  "addresses": [
+    {
+      "address": "https://fictional-falls.example",
+      "accepted": true,
+      "because": "the plain address"
+    },
+    {
+      "address": "https://fictional-falls.example/",
+      "accepted": true,
+      "because": "one closing slash"
+    },
+    {
+      "address": "https://www.fictional-falls.example",
+      "accepted": true,
+      "because": "a subdomain"
+    },
+    {
+      "address": "https://shop.north.fictional-falls.example/",
+      "accepted": true,
+      "because": "a deeper subdomain, with the slash"
+    },
+    {
+      "address": "https://fictional-falls.example:8443",
+      "accepted": true,
+      "because": "a port that is not the default"
+    },
+    {
+      "address": "https://fictional-falls.example:8443/",
+      "accepted": true,
+      "because": "the same, with the slash"
+    },
+    {
+      "address": "https://fictional-falls.example:80",
+      "accepted": true,
+      "because": "http's port is not https's default"
+    },
+    {
+      "address": "https://fictional-falls.example:0",
+      "accepted": true,
+      "because": "port 0 is a valid port in a URL"
+    },
+    {
+      "address": "https://fictional-falls.example.",
+      "accepted": true,
+      "because": "a trailing dot is kept in the origin"
+    },
+    {
+      "address": "https://fictional-falls.example./",
+      "accepted": true,
+      "because": "the same, with the slash"
+    },
+    {
+      "address": "https://xn--bcher-kva.example",
+      "accepted": true,
+      "because": "punycode"
+    },
+    {
+      "address": "https://xn--zca.example",
+      "accepted": true,
+      "because": "punycode only newer IDNA rules allow"
+    },
+    {
+      "address": "https://xn--9dbne9b.example",
+      "accepted": true,
+      "because": "right-to-left punycode"
+    },
+    {
+      "address": "https://a_b.example",
+      "accepted": true,
+      "because": "an underscore"
+    },
+    {
+      "address": "https://localhost",
+      "accepted": true,
+      "because": "one label"
+    },
+    {
+      "address": "https://127.0.0.1",
+      "accepted": true,
+      "because": "IPv4 in dotted form"
+    },
+    {
+      "address": "https://[2001:db8::1]",
+      "accepted": true,
+      "because": "IPv6 in its shortest form"
+    },
+    {
+      "address": "https://[::ffff:c000:201]",
+      "accepted": true,
+      "because": "an IPv4-mapped IPv6 address, in hex"
+    },
+    {
+      "address": "http://fictional-falls.example",
+      "accepted": false,
+      "because": "http, not https"
+    },
+    {
+      "address": "ftp://fictional-falls.example",
+      "accepted": false,
+      "because": "another scheme"
+    },
+    {
+      "address": "fictional-falls.example",
+      "accepted": false,
+      "because": "no scheme"
+    },
+    {
+      "address": "//fictional-falls.example",
+      "accepted": false,
+      "because": "no scheme, with slashes"
+    },
+    {
+      "address": "https:fictional-falls.example",
+      "accepted": false,
+      "because": "no slashes"
+    },
+    {
+      "address": "https:///fictional-falls.example",
+      "accepted": false,
+      "because": "three slashes"
+    },
+    {
+      "address": "https:\\\\fictional-falls.example",
+      "accepted": false,
+      "because": "backslashes"
+    },
+    {
+      "address": "blob:https://fictional-falls.example",
+      "accepted": false,
+      "because": "a blob: address, whose origin is the site's"
+    },
+    {
+      "address": "https://",
+      "accepted": false,
+      "because": "no host"
+    },
+    {
+      "address": "HTTPS://fictional-falls.example",
+      "accepted": false,
+      "because": "capitals in the scheme"
+    },
+    {
+      "address": "https://Fictional-falls.example",
+      "accepted": false,
+      "because": "a capital in the host"
+    },
+    {
+      "address": "https://fictional-falls.example/shop",
+      "accepted": false,
+      "because": "a path"
+    },
+    {
+      "address": "https://fictional-falls.example/shop/",
+      "accepted": false,
+      "because": "a path with a slash"
+    },
+    {
+      "address": "https://fictional-falls.example//",
+      "accepted": false,
+      "because": "two slashes"
+    },
+    {
+      "address": "https://fictional-falls.example/.",
+      "accepted": false,
+      "because": "a dot path URL would drop"
+    },
+    {
+      "address": "https://fictional-falls.example\\",
+      "accepted": false,
+      "because": "a closing backslash"
+    },
+    {
+      "address": "https://fictional-falls.example?",
+      "accepted": false,
+      "because": "an empty query"
+    },
+    {
+      "address": "https://fictional-falls.example/?",
+      "accepted": false,
+      "because": "an empty query after the slash"
+    },
+    {
+      "address": "https://fictional-falls.example/?page=1",
+      "accepted": false,
+      "because": "a query"
+    },
+    {
+      "address": "https://fictional-falls.example#",
+      "accepted": false,
+      "because": "an empty fragment"
+    },
+    {
+      "address": "https://fictional-falls.example/#",
+      "accepted": false,
+      "because": "an empty fragment after the slash"
+    },
+    {
+      "address": "https://fictional-falls.example/#top",
+      "accepted": false,
+      "because": "a fragment"
+    },
+    {
+      "address": "https://owner:hunter2@fictional-falls.example",
+      "accepted": false,
+      "because": "a user name and password"
+    },
+    {
+      "address": "https://owner@fictional-falls.example",
+      "accepted": false,
+      "because": "a user name"
+    },
+    {
+      "address": "https://@fictional-falls.example",
+      "accepted": false,
+      "because": "empty credentials"
+    },
+    {
+      "address": "https://:hunter2@fictional-falls.example",
+      "accepted": false,
+      "because": "a password only"
+    },
+    {
+      "address": "https://fictional-falls.example:443",
+      "accepted": false,
+      "because": "the default port"
+    },
+    {
+      "address": "https://fictional-falls.example:443/",
+      "accepted": false,
+      "because": "the default port, with the slash"
+    },
+    {
+      "address": "https://fictional-falls.example:",
+      "accepted": false,
+      "because": "an empty port"
+    },
+    {
+      "address": "https://fictional-falls.example:08443",
+      "accepted": false,
+      "because": "a port with a leading zero"
+    },
+    {
+      "address": "https://fictional-falls.example:65536",
+      "accepted": false,
+      "because": "a port out of range"
+    },
+    {
+      "address": "https://fictional-falls.example:http",
+      "accepted": false,
+      "because": "a port that is not a number"
+    },
+    {
+      "address": "https://b\u00fccher.example",
+      "accepted": false,
+      "because": "non-ASCII, not punycode"
+    },
+    {
+      "address": "https://stra\u00dfe.example",
+      "accepted": false,
+      "because": "a sharp s, not punycode"
+    },
+    {
+      "address": "https://fictional\u3002example",
+      "accepted": false,
+      "because": "an ideographic full stop"
+    },
+    {
+      "address": "https://XN--BCHER-KVA.example",
+      "accepted": false,
+      "because": "punycode in capitals"
+    },
+    {
+      "address": "https://xn--a.example",
+      "accepted": false,
+      "because": "punycode that does not decode"
+    },
+    {
+      "address": "https://fictional%2dfalls.example",
+      "accepted": false,
+      "because": "a percent-encoded host"
+    },
+    {
+      "address": "https://127.1",
+      "accepted": false,
+      "because": "IPv4 shortened"
+    },
+    {
+      "address": "https://127.0.0.1.",
+      "accepted": false,
+      "because": "IPv4 with a trailing dot"
+    },
+    {
+      "address": "https://shop.1",
+      "accepted": false,
+      "because": "a last label that is a number, but no IPv4"
+    },
+    {
+      "address": "https://[2001:DB8::1]",
+      "accepted": false,
+      "because": "IPv6 in capitals"
+    },
+    {
+      "address": "https://[2001:db8:0:0:0:0:0:1]",
+      "accepted": false,
+      "because": "IPv6 written out"
+    },
+    {
+      "address": "https://[::ffff:192.0.2.1]",
+      "accepted": false,
+      "because": "an IPv4-mapped IPv6 address, dotted"
+    },
+    {
+      "address": " https://fictional-falls.example",
+      "accepted": false,
+      "because": "a leading space"
+    },
+    {
+      "address": "https://fictional-falls.example ",
+      "accepted": false,
+      "because": "a trailing space"
+    },
+    {
+      "address": "https://fictional-falls.example\n",
+      "accepted": false,
+      "because": "a trailing line break"
+    },
+    {
+      "address": "https://fictional\t-falls.example",
+      "accepted": false,
+      "because": "a tab in the host"
+    },
+    {
+      "address": "https://fictional falls.example",
+      "accepted": false,
+      "because": "a space in the host"
+    }
+  ],
+  "known_differences": [
+    {
+      "address": "https://xn--bmb03y.example",
+      "api": true,
+      "builder": false,
+      "because": "an Arabic letter with a Telugu mark: the one known name only the API accepts; the builder still refuses it"
+    },
+    {
+      "address": "https://xn--a-0hc.example",
+      "api": false,
+      "builder": true,
+      "because": "a Latin letter with a Hebrew one, which the IDNA rule on text direction forbids"
+    },
+    {
+      "address": "https://xn--a-zmc.example",
+      "api": false,
+      "builder": true,
+      "because": "a Latin letter with an Arabic one, which the same rule forbids"
+    },
+    {
+      "address": "https://xn--a-f3j.example",
+      "api": false,
+      "builder": true,
+      "because": "a Mongolian hyphen whose status changed between Unicode versions"
+    },
+    {
+      "address": "https://xn--a-nnd.example",
+      "api": false,
+      "builder": true,
+      "because": "an Arabic mark added in Unicode 16"
+    },
+    {
+      "address": "https://xn--4u8c.example",
+      "api": false,
+      "builder": true,
+      "because": "a letter of a script added in Unicode 16"
+    }
+  ]
+}

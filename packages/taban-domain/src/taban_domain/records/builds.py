@@ -13,7 +13,14 @@ from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import Field, NonNegativeInt, PositiveInt, StringConstraints, model_validator
+from pydantic import (
+    AnyUrl,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    StringConstraints,
+    model_validator,
+)
 
 from taban_domain.records._base import RecordModel
 
@@ -74,12 +81,33 @@ MESSAGE_LIMIT = 10_000
 _HASH = re.compile(r"^[0-9a-f]{64}$")
 
 
+def _is_https_origin(address: str) -> bool:
+    """Whether the text is exactly an `https://` origin, with or without one closing slash.
+
+    The builder's own rule (`isHttpsOrigin` in `web/apps/builder/src/build.ts`),
+    which wins if the two disagree. pydantic's URL parser follows the same
+    standard as the builder's `URL`; `urllib.parse` does not. They differ only
+    on rare `xn--` names: see `known_differences` in
+    `fixtures/publish-addresses.json`.
+    """
+    try:
+        url = AnyUrl(address)
+    except ValueError:  # Its text repeats the address: never chain or log it.
+        return False
+    port = "" if url.port in (None, 443) else f":{url.port}"
+    origin = f"https://{url.host}{port}"
+    return url.scheme == "https" and address in (origin, f"{origin}/")
+
+
 def base_url_problem(mode: BuildMode, base_url: str | None) -> str | None:
     """Say what is wrong with a build's base URL, or return None when it is fine.
 
-    A publish build needs an `https://` address with a host, and no
-    credentials, query or fragment: a published site is only ever served over
-    https. A preview build may have none, or an `http://` one.
+    A publish build needs exactly an `https://` origin, with or without one
+    closing slash, as the builder does: no path, query, fragment or
+    credentials, and nothing a URL parser would tidy, such as a capital or
+    `:443`. Only the form is checked, not whether the domain exists. A preview
+    build may have no address, or an `http://` or `https://` one with no
+    credentials, query or fragment.
 
     Args:
         mode: The build's mode.
@@ -88,20 +116,24 @@ def base_url_problem(mode: BuildMode, base_url: str | None) -> str | None:
     Returns:
         A sentence for a person, naming the rule broken; never the address.
     """
+    if mode == "publish":
+        if base_url is None:
+            return "A publish build needs the site's address."
+        if not _is_https_origin(base_url):
+            return (
+                "A site is published at exactly an https:// address and its host, such as "
+                "https://example.com: no path, query, fragment, user name or password."
+            )
+        return None
     if base_url is None:
-        return "A publish build needs the site's address." if mode == "publish" else None
+        return None
     try:
         parts = urlsplit(base_url)
         parts.port  # noqa: B018 - reading it checks the port is a number
     except ValueError:
         return "The site's address is not a URL."
-    schemes = ("https",) if mode == "publish" else ("http", "https")
-    if parts.scheme not in schemes:
-        return (
-            "A publish build's address must start with https://."
-            if mode == "publish"
-            else "The site's address must start with http:// or https://."
-        )
+    if parts.scheme not in ("http", "https"):
+        return "The site's address must start with http:// or https://."
     if not parts.hostname:
         return "The site's address has no host."
     if parts.username is not None or parts.password is not None:
@@ -115,15 +147,14 @@ def base_url_problem(mode: BuildMode, base_url: str | None) -> str | None:
     return None
 
 
-class NewBuild(RecordModel):
-    """A build to record, as a team member asked for it.
+class _BuildRequest(RecordModel):
+    """What a build was asked for with: the fields a new and a stored build share.
 
     Attributes:
         site_id: The site.
         version_id: The site's version to build.
         mode: Publish or preview.
-        base_url: The site's address. Needed to publish (https only); optional
-            in a preview.
+        base_url: The site's address. Needed to publish; optional in a preview.
         year: The footer's copyright year: the year the build was asked for.
         requested_by: The team member who asked for it.
     """
@@ -135,6 +166,13 @@ class NewBuild(RecordModel):
     year: BuildYear
     requested_by: UUID
 
+
+class NewBuild(_BuildRequest):
+    """A build to record, as a team member asked for it.
+
+    Its address must fit its mode: see `base_url_problem`.
+    """
+
     @model_validator(mode="after")
     def _base_url_fits_mode(self) -> Self:
         problem = base_url_problem(self.mode, self.base_url)
@@ -143,8 +181,11 @@ class NewBuild(RecordModel):
         return self
 
 
-class Build(NewBuild):
+class Build(_BuildRequest):
     """A stored build request.
+
+    Its address is not checked again: records are kept for good, and one
+    stored under an older rule must still load.
 
     Attributes:
         id: The build's id.

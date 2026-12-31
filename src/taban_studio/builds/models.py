@@ -41,7 +41,10 @@ class NewBuildIn(BaseModel):
         max_length=2000,
         description=(
             "The site's address, such as https://example.com. Needed to publish, and then "
-            "https with a host and no credentials, query or fragment. Optional in a preview."
+            "exactly https:// and the host, with or without one closing slash: no path, query, "
+            "fragment or credentials, in lower case, and in punycode if the host is not ASCII. "
+            "A port other than 443 is allowed. Optional in a preview, and then http or https "
+            "with no credentials, query or fragment."
         ),
     )
 

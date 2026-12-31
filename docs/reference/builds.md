@@ -15,12 +15,42 @@ it ([API](api.md#builds)). How builds run is recorded in
 
 | Mode | [Pre-publish checks](pre-publish-checks.md) | Placeholders | A missing media file | `robots.txt`, `sitemap.xml` | `base_url` |
 | --- | --- | --- | --- | --- | --- |
-| `publish` | any problem refuses it, listing every one; the site file's before the builder starts | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: `https://`, a host, no credentials, query or fragment. The builder also stops (`arguments`) on a path, or any form that isn't exactly the origin |
-| `preview` | each problem listed as a note, code prefixed `check.` | shown as "Needs: …" badges | drawn as a stand-in (`media.stand_in`) | tells crawlers to stay out; no sitemap | optional; `http` or `https` |
+| `publish` | any problem refuses it, listing every one; the site file's before the builder starts | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: exactly an `https://` origin ([The publish address](#the-publish-address)) |
+| `preview` | each problem listed as a note, code prefixed `check.` | shown as "Needs: …" badges | drawn as a stand-in (`media.stand_in`) | tells crawlers to stay out; no sitemap | optional; `http` or `https`, with a host and no credentials, query or fragment |
 
 A stand-in image is a flat grey picture of the image's shape; a stand-in
 video is a one-second grey clip, so its poster still shows; missing captions
 are left out.
+
+## The publish address
+
+A publish build's `base_url` must equal its own `https` origin, with or
+without one closing `/`. Nothing is tidied: an address that would have to be
+changed to match is refused.
+
+| | Accepted | Refused |
+| --- | --- | --- |
+| Scheme | `https://` | any other, or one in capitals |
+| After the host | nothing, or one `/` | a path, a query or a fragment, even an empty `?` or `#` |
+| Credentials | none | a user name or password, even a bare `@` |
+| Port | none, or any but 443, written plainly (`:8443`) | `:443`, an empty port, a leading zero |
+| Name | lower case; punycode (`xn--…`) for a non-ASCII name; `localhost`, underscores and a trailing dot | capitals, non-ASCII letters, percent-encoding, spaces, punycode that does not decode |
+| IP address | in its shortest form: `127.0.0.1`, `[2001:db8::1]` | any other form, such as `127.1` or `[2001:DB8::1]` |
+
+Only the form is checked, not whether the domain is real.
+
+The API checks it when the build is started (422 `request.invalid`, never
+repeating the address), and the builder checks it again (`arguments`). The
+builder's rule is the reference. Both are tested against
+`fixtures/publish-addresses.json`. The two use different URL parsers, which
+differ only on rare punycode names: ones that mix scripts, or that use
+characters whose rules changed between Unicode versions. There the API is
+stricter, except for one recorded name, `xn--bmb03y.example`, which the API
+accepts and the builder refuses, so it is never published. The file's
+`known_differences` hold that name and examples of the others.
+
+A stored build's address is not checked again when it is read, so a build
+recorded under an older rule still loads.
 
 ## Statuses
 

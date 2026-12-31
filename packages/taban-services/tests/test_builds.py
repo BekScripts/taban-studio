@@ -277,8 +277,9 @@ async def test_a_started_build_is_recorded_queued_with_one_activity_entry(
     ("mode", "base_url", "problem"),
     [
         ("publish", None, "needs the site's address"),
-        ("publish", "http://copperlark-plumbing.example", "must start with https://"),
-        ("publish", "https://copperlark-plumbing.example/?page=1", "may not have a query"),
+        ("publish", "http://copperlark-plumbing.example", "exactly an https:// address"),
+        ("publish", "https://copperlark-plumbing.example/?page=1", "exactly an https:// address"),
+        ("publish", "https://copperlark-plumbing.example/shop", "exactly an https:// address"),
     ],
 )
 async def test_a_build_whose_address_does_not_fit_its_mode_is_refused_unrecorded(
