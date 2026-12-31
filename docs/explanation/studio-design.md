@@ -198,6 +198,10 @@ Every picture below was taken at `main`
 with fictional data only. They are in `studio-design/before/`, as
 `<screen>-<width>.webp`.
 
+**They still match `main` at `17acfea`.** The one merge since `2f079e2`
+(#77) changed `taban-domain` and the docs, and nothing under `web/`, `src/`
+or `contracts/`, so the team app they show is unchanged.
+
 **#36's controls are not shown.** #36 (Look, Main button, Sections) had not
 merged at `2f079e2`. #83 takes their before pictures, by the same steps, before
 it restyles anything.
