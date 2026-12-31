@@ -1,0 +1,64 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Maths lessons at our place or yours"
+    },
+    {
+      "path": "pages[0].sections[1].heading",
+      "text": "Lessons we offer"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "About Owl & Abacus Tutoring"
+    },
+    {
+      "path": "pages[0].sections[2].body",
+      "text": "Owl & Abacus Tutoring teaches maths, one to one or in a small group. Lessons are at our place, or at yours in Quillon Bay and Inkpot Hill."
+    },
+    {
+      "path": "pages[0].sections[3].items[0].label",
+      "text": "One-to-one maths lessons"
+    },
+    {
+      "path": "pages[0].sections[3].items[1].label",
+      "text": "Small group lessons"
+    },
+    {
+      "path": "pages[0].sections[3].items[2].label",
+      "text": "Monday to Thursday"
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Tell us what your child is stuck on"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "Lessons and prices"
+    },
+    {
+      "path": "pages[1].sections[1].groups[0].name",
+      "text": "Maths lessons"
+    },
+    {
+      "path": "pages[2].sections[0].heading",
+      "text": "Ask about a lesson"
+    },
+    {
+      "path": "pages[2].sections[2].heading",
+      "text": "Where and when we teach"
+    },
+    {
+      "path": "pages[2].sections[3].heading",
+      "text": "Questions parents ask"
+    },
+    {
+      "path": "pages[2].sections[3].items[0].question",
+      "text": "Do you teach after school?"
+    },
+    {
+      "path": "pages[2].sections[3].items[0].answer",
+      "text": "Yes. Lessons run from 3 PM to 7 PM, Monday to Thursday."
+    }
+  ]
+}

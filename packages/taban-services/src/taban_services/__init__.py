@@ -51,6 +51,7 @@ from taban_services.generation import (
     Usage,
 )
 from taban_services.intake import ClientIntake, IntakeService, read_intake_version
+from taban_services.replay import ReplayGenerator
 from taban_services.sites import SiteService, SiteWithVersion, read_version
 from taban_services.team import TeamService
 
@@ -82,6 +83,7 @@ __all__ = [
     "IntakeService",
     "Measurement",
     "QueuedBuild",
+    "ReplayGenerator",
     "ScoreRow",
     "Scorecard",
     "SiteChange",

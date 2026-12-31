@@ -1,0 +1,69 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Car repairs at Rattlethorn Garage"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Oil and filter changes"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Brake pads, front or rear"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Open Monday to Friday"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "What we repair"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "About the garage"
+    },
+    {
+      "path": "pages[0].sections[3].body",
+      "text": "Rattlethorn Garage changes oil and brake pads, finds engine faults and repairs collision damage."
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Tell us what your car is doing"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "Repairs and servicing"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "Our services"
+    },
+    {
+      "path": "pages[1].sections[2].groups[0].name",
+      "text": "Servicing"
+    },
+    {
+      "path": "pages[1].sections[3].heading",
+      "text": "Before you come in"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].question",
+      "text": "When can I drop my car off?"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].answer",
+      "text": "We open at 8 AM, Monday to Friday."
+    },
+    {
+      "path": "pages[2].sections[0].heading",
+      "text": "Ask for a quote"
+    },
+    {
+      "path": "pages[2].sections[2].heading",
+      "text": "When we are open"
+    }
+  ],
+  "comment": "The phone number is missing, so I left it out."
+}

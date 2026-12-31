@@ -42,6 +42,12 @@ previewed, and never published as it is.
 problem found.
 `docs/reference/site-profiles.md` describes them all.
 
+`word_request(site, intake)` is what a generator sends to have those slots written:
+the instructions, the slots, the few facts it may use and the answer's JSON Schema.
+`parse_word_answer(raw, request)` reads the raw answer into words for `apply_words`,
+or refuses it without repeating it. `docs/reference/word-request.md` lists what is
+sent and what is held back.
+
 To depend on this package, add it in two places in the consuming
 `pyproject.toml`:
 

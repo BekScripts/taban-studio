@@ -1,0 +1,60 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Dinner at Quillfeather Kitchen"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Open Tuesday to Sunday"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Fish of the day"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Dark chocolate tart"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "About the kitchen"
+    },
+    {
+      "path": "pages[0].sections[2].body",
+      "text": "Quillfeather Kitchen is a neighbourhood restaurant. Come for the soup of the day, braised beef shin or a mushroom and leek pie, and stay for ice cream."
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Order your dinner"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "The menu"
+    },
+    {
+      "path": "pages[1].sections[1].groups[0].name",
+      "text": "Food and drink"
+    },
+    {
+      "path": "pages[2].sections[1].heading",
+      "text": "When we are open"
+    },
+    {
+      "path": "pages[2].sections[2].heading",
+      "text": "Book a table"
+    },
+    {
+      "path": "pages[2].sections[3].heading",
+      "text": "Good to know"
+    },
+    {
+      "path": "pages[2].sections[3].items[0].question",
+      "text": "Are you open for lunch?"
+    },
+    {
+      "path": "pages[2].sections[3].items[0].answer",
+      "text": "Yes, on Fridays, Saturdays and Sundays, from noon."
+    }
+  ]
+}

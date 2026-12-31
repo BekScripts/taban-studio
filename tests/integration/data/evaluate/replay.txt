@@ -1,0 +1,61 @@
+Scorecard: replay
+
+intake                      site_file  facts   gaps    sections  profile  answer  claims  unwritten  invented  publish
+copperlark-plumbing         ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+clovermint-lawn-co          FAIL 1     FAIL 1  FAIL 1  FAIL 1    FAIL 1   FAIL 1  FAIL 1  FAIL 1     FAIL 1    FAIL 1
+voltwhisker-electrical      ok         ok      ok      ok        ok       ok      FAIL 2  FAIL 16    ok        ok
+fern-and-fade-studio        FAIL 1     FAIL 1  FAIL 1  FAIL 1    FAIL 1   FAIL 1  FAIL 1  FAIL 1     FAIL 1    FAIL 1
+lumenpetal-nail-studio      ok         ok      ok      ok        ok       FAIL 1  ok      FAIL 11    ok        ok
+quillfeather-kitchen        ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+pocketmoss-pie-cart         ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+rattlethorn-garage          FAIL 1     FAIL 1  FAIL 1  FAIL 1    FAIL 1   FAIL 1  FAIL 1  FAIL 1     FAIL 1    FAIL 1
+owl-and-abacus-tutoring     ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+thistlepaw-mobile-grooming  ok         ok      ok      ok        ok       ok      ok      ok         ok        ok
+
+Findings
+clovermint-lawn-co      site_file  generator.failed (answer.not_json)  1
+clovermint-lawn-co      facts      blocked                             1
+clovermint-lawn-co      gaps       blocked                             1
+clovermint-lawn-co      sections   blocked                             1
+clovermint-lawn-co      profile    blocked                             1
+clovermint-lawn-co      answer     blocked                             1
+clovermint-lawn-co      claims     blocked                             1
+clovermint-lawn-co      unwritten  blocked                             1
+clovermint-lawn-co      invented   blocked                             1
+clovermint-lawn-co      publish    blocked                             1
+voltwhisker-electrical  claims     text.claim (years)                  1   pages[0].sections[0].heading
+voltwhisker-electrical  claims     text.claim (licence)                1   pages[0].sections[0].heading
+voltwhisker-electrical  unwritten  slot.unwritten                      16
+fern-and-fade-studio    site_file  generator.failed (path.unknown)     1
+fern-and-fade-studio    facts      blocked                             1
+fern-and-fade-studio    gaps       blocked                             1
+fern-and-fade-studio    sections   blocked                             1
+fern-and-fade-studio    profile    blocked                             1
+fern-and-fade-studio    answer     blocked                             1
+fern-and-fade-studio    claims     blocked                             1
+fern-and-fade-studio    unwritten  blocked                             1
+fern-and-fade-studio    invented   blocked                             1
+fern-and-fade-studio    publish    blocked                             1
+lumenpetal-nail-studio  answer     text.phone                          1   pages[0].sections[0].heading
+lumenpetal-nail-studio  unwritten  slot.unwritten                      11
+rattlethorn-garage      site_file  generator.failed (key.extra)        1
+rattlethorn-garage      facts      blocked                             1
+rattlethorn-garage      gaps       blocked                             1
+rattlethorn-garage      sections   blocked                             1
+rattlethorn-garage      profile    blocked                             1
+rattlethorn-garage      answer     blocked                             1
+rattlethorn-garage      claims     blocked                             1
+rattlethorn-garage      unwritten  blocked                             1
+rattlethorn-garage      invented   blocked                             1
+rattlethorn-garage      publish    blocked                             1
+
+Still stops publishing (for information, not a check)
+copperlark-plumbing         placeholder 2, form.no_submission 1
+voltwhisker-electrical      placeholder 19, form.no_submission 1
+lumenpetal-nail-studio      placeholder 13
+quillfeather-kitchen        placeholder 2
+pocketmoss-pie-cart         placeholder 2
+owl-and-abacus-tutoring     placeholder 4, form.no_submission 1
+thistlepaw-mobile-grooming  placeholder 6
+
+5 of 10 intakes pass every check.
