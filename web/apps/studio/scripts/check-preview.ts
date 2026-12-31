@@ -64,7 +64,7 @@ interface Request {
 }
 
 /** Every execution context and request in the tab and the frames attached to it. */
-class Watcher {
+export class Watcher {
   readonly #tab: Tab;
   readonly #origin: string;
   readonly contexts = new Map<string, Context>();
@@ -212,7 +212,7 @@ class Watcher {
 }
 
 /** Runs `expression` in a frame's context, as if clicked when `gesture`. */
-function inFrame(
+export function inFrame(
   tab: Tab,
   frame: Context,
   expression: string,
@@ -230,7 +230,7 @@ function inFrame(
  * ready, and returns its context: the one whose document came from the frame
  * route (the booking panel's frame is another).
  */
-async function previewFrame(
+export async function previewFrame(
   tab: Tab,
   watcher: Watcher,
 ): Promise<Context | undefined> {
