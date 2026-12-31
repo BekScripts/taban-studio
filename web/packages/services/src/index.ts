@@ -21,6 +21,8 @@ export type {
   SiteOut,
   SiteVersionOut,
   SiteVersionSummaryOut,
+  ThemeContrastIn,
+  ThemeContrastOut,
   TokenSource,
 } from "./services.ts";
 export { failureOf } from "./outcome.ts";

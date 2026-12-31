@@ -458,3 +458,39 @@ describe("the site calls", () => {
     expect(none).toEqual({ ok: true, data: null });
   });
 });
+
+describe("the theme check", () => {
+  it("posts the theme choice, and hands a refusal back as a problem", async () => {
+    const answer = {
+      theme: "clean",
+      palette: null,
+      palette_allowed: true,
+      allowed_palettes: ["harbour"],
+      primary: null,
+    };
+    const { fetch, seen } = api(
+      () => reply(answer, 200),
+      () => reply(problem("request.invalid", 422), 422),
+    );
+    const services = createServices({
+      apiUrl: "http://api.test",
+      tokens: tokens(),
+      fetch,
+    });
+
+    const checked = await services.checkThemeContrast({ id: "clean" });
+    const refused = await services.checkThemeContrast({
+      id: "clean",
+      primary_colour: "#fff",
+    });
+
+    expect(seen[0]?.method).toBe("POST");
+    expect(seen[0]?.url).toBe("http://api.test/v1/themes/contrast");
+    expect(await seen[0]?.json()).toEqual({ id: "clean" });
+    expect(checked).toEqual({ ok: true, data: answer });
+    expect(refused.ok ? undefined : refused.failure).toMatchObject({
+      kind: "problem",
+      problem: { code: "request.invalid" },
+    });
+  });
+});
