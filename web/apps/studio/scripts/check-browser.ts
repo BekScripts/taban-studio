@@ -22,6 +22,10 @@
  * - the content editor (`check-editor.ts`), on a phone-sized window: saves
  *   with JavaScript on and off, a refused save, a stale save, an FAQ item
  *   added, a part saved unchanged, keyboard, 44px targets and axe;
+ * - the structure controls (`check-structure.ts`), on a phone-sized window:
+ *   the look, the main button and a page's sections saved with JavaScript on
+ *   and off, the preview following, the colour panel and a removal's
+ *   question, keyboard, 44px targets and axe;
  * - the site preview, with every fixture site (`check-preview.ts`): each
  *   width, JavaScript on and off; every link in the frame; live updates;
  *   and the sandbox, with script run inside the frame;
@@ -57,6 +61,7 @@ import {
 } from "@taban/headless-chrome";
 
 import { checkEditor } from "./check-editor.ts";
+import { checkStructure } from "./check-structure.ts";
 import { checkPreview } from "./check-preview.ts";
 import { APP_DIR, NEXT, startTestStack } from "./test-stack.ts";
 import type { FakeAccount, Stack } from "./test-stack.ts";
@@ -603,10 +608,19 @@ async function main(argv: readonly string[]): Promise<number> {
         report,
         axe: () => axeViolations(editorTab, axeSource, false),
       });
+      const { structurePaths } = await checkStructure({
+        tab: editorTab,
+        stack,
+        origin,
+        token,
+        report,
+        axe: () => axeViolations(editorTab, axeSource, false),
+      });
 
       const wide: string[] = [];
       for (const path of [
         ...editPaths,
+        ...structurePaths,
         ...[375, 768, 1280].map(
           (width) => `${sitePath}?width=${String(width)}`,
         ),

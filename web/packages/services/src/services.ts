@@ -34,6 +34,10 @@ export type SiteVersionSummaryOut = Schemas["SiteVersionSummaryOut"];
 export type NewSiteIn = Schemas["NewSiteIn"];
 /** A site file to save as a site's new current version. */
 export type NewVersionIn = Schemas["NewVersionIn"];
+/** A theme choice to check, for `POST /v1/themes/contrast`. */
+export type ThemeContrastIn = Schemas["ThemeContrastIn"];
+/** Whether a theme choice can be saved, and the ways to make it saveable. */
+export type ThemeContrastOut = Schemas["ThemeContrastOut"];
 
 /** The most a call to the API may take, from sending to the last byte. */
 export const API_DEADLINE_MS = 10_000;
@@ -107,6 +111,13 @@ export interface Services {
     siteId: string,
     save: NewVersionIn,
   ) => Promise<Outcome<SiteVersionOut>>;
+  /**
+   * Whether a theme, palette and colour overrides can be saved, by the site
+   * file's own rules, and the ways to make them saveable. Stores nothing.
+   */
+  readonly checkThemeContrast: (
+    theme: ThemeContrastIn,
+  ) => Promise<Outcome<ThemeContrastOut>>;
 }
 
 interface Sent<T> {
@@ -186,6 +197,8 @@ export function createServices(options: ServicesOptions): Services {
           body,
         }),
       ),
+    checkThemeContrast: (body) =>
+      call(tokens, () => client.POST("/v1/themes/contrast", { body })),
   };
 }
 

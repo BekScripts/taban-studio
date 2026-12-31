@@ -48,7 +48,7 @@ from taban_data_access import (
 )
 from taban_domain import StoreUnavailableError
 from taban_services import BuildService, ClientService, IntakeService, SiteService, TeamService
-from taban_studio import __version__, health, me
+from taban_studio import __version__, health, me, themes
 from taban_studio.auth import KeySourceError, KeyStore, TokenVerifier, current_member
 from taban_studio.builds import routes as builds_routes
 from taban_studio.builds.worker import prune_outputs, run_builds
@@ -284,6 +284,7 @@ def create_app(
     v1.include_router(sites.router)
     v1.include_router(intake.router)
     v1.include_router(builds_routes.router)
+    v1.include_router(themes.router)
     app.include_router(v1)
 
     app.openapi = lambda: _openapi(app)  # type: ignore[method-assign]  # FastAPI's documented override

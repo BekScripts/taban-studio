@@ -290,6 +290,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/themes/contrast": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check a theme choice's contrast
+     * @description Whether a theme, palette and colour overrides can be saved in a site file, and the ways to make them saveable: the palettes made for the theme, the primary override's contrast ratios, the nearest passing shade, and whether the colour may be the accent instead. Reads and stores nothing.
+     */
+    post: operations["check_theme_contrast"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 };
 export type webhooks = Record<string, never>;
 export type components = {
@@ -1398,6 +1418,69 @@ export type components = {
       street: string;
     };
     /**
+     * PrimaryCheckOut
+     * @description One contrast pair the primary colour is drawn in.
+     */
+    PrimaryCheckOut: {
+      /**
+       * Against
+       * @description The colour role the primary is drawn on.
+       * @enum {string}
+       */
+      against: "background" | "surface";
+      /**
+       * Against Colour
+       * @description That role's colour, as lowercase #rrggbb.
+       */
+      against_colour: string;
+      /**
+       * Minimum
+       * @description The lowest ratio that passes.
+       */
+      minimum: number;
+      /**
+       * Passes
+       * @description Whether the ratio reaches the minimum.
+       */
+      passes: boolean;
+      /**
+       * Ratio
+       * @description The contrast ratio, rounded down to two decimal places.
+       */
+      ratio: number;
+    };
+    /**
+     * PrimaryOverrideOut
+     * @description What the site file's rules say about a primary override.
+     */
+    PrimaryOverrideOut: {
+      /**
+       * Checks
+       * @description Every pair the primary is drawn in.
+       */
+      checks: components["schemas"]["PrimaryCheckOut"][];
+      /**
+       * Colour
+       * @description The override, as lowercase #rrggbb.
+       */
+      colour: string;
+      /**
+       * May Use As Accent
+       * @description Whether the site file accepts the colour as the accent override instead.
+       */
+      may_use_as_accent: boolean;
+      /**
+       * Passes
+       * @description Whether the site file accepts it as the primary colour.
+       */
+      passes: boolean;
+      /**
+       * Passing Primary Shade
+       * @description The nearest shade of the same hue that passes, as lowercase #rrggbb: the colour itself when it passes, or null when no shade does.
+       */
+      passing_primary_shade: string | null;
+    };
+    /**
      * Problem
      * @description The body of every error response (RFC 9457 problem details).
      */
@@ -1621,6 +1704,105 @@ export type components = {
        * @description The site it belongs to.
        */
       site_id: string;
+    };
+    /**
+     * ThemeContrastIn
+     * @description A theme choice to check: the site file's `theme`, without its motion.
+     */
+    ThemeContrastIn: {
+      /**
+       * Accent Colour
+       * @description The accent override as #rrggbb, or null for none.
+       */
+      accent_colour?: string | null;
+      /**
+       * Id
+       * @description The theme.
+       * @enum {string}
+       */
+      id: "clean" | "warm" | "bold" | "soft" | "rich" | "editorial";
+      /**
+       * Palette
+       * @description A palette, or null for the theme's own colours.
+       */
+      palette?:
+        | (
+            | "harbour"
+            | "sage"
+            | "mint"
+            | "terracotta"
+            | "honey"
+            | "clay"
+            | "moss"
+            | "noir"
+            | "plum"
+            | "signal"
+            | "candy"
+            | "clinic"
+          )
+        | null;
+      /**
+       * Primary Colour
+       * @description The primary override as #rrggbb, or null for none.
+       */
+      primary_colour?: string | null;
+    };
+    /**
+     * ThemeContrastOut
+     * @description Whether a theme choice can be saved, and the ways to make it saveable.
+     */
+    ThemeContrastOut: {
+      /**
+       * Allowed Palettes
+       * @description Every palette made for the theme, in the catalogue's order.
+       */
+      allowed_palettes: (
+        | "harbour"
+        | "sage"
+        | "mint"
+        | "terracotta"
+        | "honey"
+        | "clay"
+        | "moss"
+        | "noir"
+        | "plum"
+        | "signal"
+        | "candy"
+        | "clinic"
+      )[];
+      /**
+       * Palette
+       * @description The palette checked, as sent.
+       */
+      palette:
+        | (
+            | "harbour"
+            | "sage"
+            | "mint"
+            | "terracotta"
+            | "honey"
+            | "clay"
+            | "moss"
+            | "noir"
+            | "plum"
+            | "signal"
+            | "candy"
+            | "clinic"
+          )
+        | null;
+      /**
+       * Palette Allowed
+       * @description Whether the palette is made for the theme; true when there is none.
+       */
+      palette_allowed: boolean;
+      /** @description The primary override's checks; null when there is none, or when the palette isn't made for the theme (the site file reports only that, then). */
+      primary: components["schemas"]["PrimaryOverrideOut"] | null;
+      /**
+       * Theme
+       * @description The theme checked.
+       * @enum {string}
+       */
+      theme: "clean" | "warm" | "bold" | "soft" | "rich" | "editorial";
     };
     /**
      * Unknown
@@ -2802,6 +2984,75 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  check_theme_contrast: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ThemeContrastIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ThemeContrastOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
         headers: {
           [name: string]: unknown;
         };

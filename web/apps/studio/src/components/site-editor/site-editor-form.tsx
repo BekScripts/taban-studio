@@ -19,19 +19,8 @@ import { FormFailure } from "../form-failure.tsx";
 import styles from "../form.module.css";
 
 import { Field } from "./controls.tsx";
+import { ConflictPanel, ErrorSummary } from "./save-panels.tsx";
 import editor from "./site-editor.module.css";
-
-const WHEN = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
-/** One string, so the page's text reads as a sentence without markers. */
-function conflictMessage(conflict: NonNullable<EditorState["conflict"]>) {
-  const when = WHEN.format(new Date(conflict.savedAt));
-  return `Version ${String(conflict.number)} was saved at ${when} UTC, after you opened this form. Nothing you typed has been saved, and it's all still below.`;
-}
 
 export interface SiteEditorFormProps {
   readonly action: (
@@ -82,62 +71,15 @@ export function SiteEditorForm({
         <FormFailure failure={failure} ref={alert} />
       )}
       {conflict === undefined ? null : (
-        <div
+        <ConflictPanel
+          conflict={conflict}
+          newestHref={newestHref}
+          pending={pending}
           ref={alert}
-          role="alert"
-          tabIndex={-1}
-          autoFocus
-          className={editor.conflict}
-          aria-labelledby="conflict-title"
-        >
-          <h3 id="conflict-title">Someone else saved this site</h3>
-          <p>{conflictMessage(conflict)}</p>
-          <p>
-            <a href={newestHref} target="_blank" rel="noopener">
-              Open the newest version in a new tab
-            </a>
-          </p>
-          <input type="hidden" name="overwrite_base" value={conflict.id} />
-          <button
-            type="submit"
-            name="intent"
-            value="overwrite"
-            className={styles.submit}
-            disabled={pending}
-          >
-            Save mine as the newest version
-          </button>
-          <p className={styles.hint}>
-            Yours replaces theirs, including anything they changed elsewhere in
-            the site. Their version stays in the history either way.
-          </p>
-        </div>
+        />
       )}
       {conflict !== undefined || wrong === 0 ? null : (
-        <div
-          ref={alert}
-          role="alert"
-          tabIndex={-1}
-          autoFocus
-          className={styles.summary}
-          aria-labelledby="error-summary-title"
-        >
-          <h3 id="error-summary-title">
-            Nothing was saved. Check {wrong === 1 ? "this" : "these"} first
-          </h3>
-          <ul>
-            {errors.map((error) => (
-              <li key={error.id}>
-                <a href={`#${error.id}`}>
-                  {`${error.label}: ${error.message}`}
-                </a>
-              </li>
-            ))}
-            {elsewhere.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </div>
+        <ErrorSummary errors={errors} elsewhere={elsewhere} ref={alert} />
       )}
       {saved === undefined ? null : (
         <p ref={said} role="status" tabIndex={-1} className={editor.saved}>

@@ -2014,6 +2014,98 @@
         "title": "PostalAddress",
         "type": "object"
       },
+      "PrimaryCheckOut": {
+        "description": "One contrast pair the primary colour is drawn in.",
+        "properties": {
+          "against": {
+            "description": "The colour role the primary is drawn on.",
+            "enum": [
+              "background",
+              "surface"
+            ],
+            "title": "Against",
+            "type": "string"
+          },
+          "against_colour": {
+            "description": "That role's colour, as lowercase #rrggbb.",
+            "title": "Against Colour",
+            "type": "string"
+          },
+          "minimum": {
+            "description": "The lowest ratio that passes.",
+            "title": "Minimum",
+            "type": "number"
+          },
+          "passes": {
+            "description": "Whether the ratio reaches the minimum.",
+            "title": "Passes",
+            "type": "boolean"
+          },
+          "ratio": {
+            "description": "The contrast ratio, rounded down to two decimal places.",
+            "title": "Ratio",
+            "type": "number"
+          }
+        },
+        "required": [
+          "against",
+          "against_colour",
+          "ratio",
+          "minimum",
+          "passes"
+        ],
+        "title": "PrimaryCheckOut",
+        "type": "object"
+      },
+      "PrimaryOverrideOut": {
+        "description": "What the site file's rules say about a primary override.",
+        "properties": {
+          "checks": {
+            "description": "Every pair the primary is drawn in.",
+            "items": {
+              "$ref": "#/components/schemas/PrimaryCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "colour": {
+            "description": "The override, as lowercase #rrggbb.",
+            "title": "Colour",
+            "type": "string"
+          },
+          "may_use_as_accent": {
+            "description": "Whether the site file accepts the colour as the accent override instead.",
+            "title": "May Use As Accent",
+            "type": "boolean"
+          },
+          "passes": {
+            "description": "Whether the site file accepts it as the primary colour.",
+            "title": "Passes",
+            "type": "boolean"
+          },
+          "passing_primary_shade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nearest shade of the same hue that passes, as lowercase #rrggbb: the colour itself when it passes, or null when no shade does.",
+            "title": "Passing Primary Shade"
+          }
+        },
+        "required": [
+          "colour",
+          "passes",
+          "checks",
+          "passing_primary_shade",
+          "may_use_as_accent"
+        ],
+        "title": "PrimaryOverrideOut",
+        "type": "object"
+      },
       "Problem": {
         "description": "The body of every error response (RFC 9457 problem details).",
         "properties": {
@@ -2353,6 +2445,173 @@
           "saved_at"
         ],
         "title": "SiteVersionSummaryOut",
+        "type": "object"
+      },
+      "ThemeContrastIn": {
+        "additionalProperties": false,
+        "description": "A theme choice to check: the site file's `theme`, without its motion.",
+        "properties": {
+          "accent_colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The accent override as #rrggbb, or null for none.",
+            "title": "Accent Colour"
+          },
+          "id": {
+            "description": "The theme.",
+            "enum": [
+              "clean",
+              "warm",
+              "bold",
+              "soft",
+              "rich",
+              "editorial"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "palette": {
+            "anyOf": [
+              {
+                "enum": [
+                  "harbour",
+                  "sage",
+                  "mint",
+                  "terracotta",
+                  "honey",
+                  "clay",
+                  "moss",
+                  "noir",
+                  "plum",
+                  "signal",
+                  "candy",
+                  "clinic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A palette, or null for the theme's own colours.",
+            "title": "Palette"
+          },
+          "primary_colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The primary override as #rrggbb, or null for none.",
+            "title": "Primary Colour"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ThemeContrastIn",
+        "type": "object"
+      },
+      "ThemeContrastOut": {
+        "description": "Whether a theme choice can be saved, and the ways to make it saveable.",
+        "properties": {
+          "allowed_palettes": {
+            "description": "Every palette made for the theme, in the catalogue's order.",
+            "items": {
+              "enum": [
+                "harbour",
+                "sage",
+                "mint",
+                "terracotta",
+                "honey",
+                "clay",
+                "moss",
+                "noir",
+                "plum",
+                "signal",
+                "candy",
+                "clinic"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Palettes",
+            "type": "array"
+          },
+          "palette": {
+            "anyOf": [
+              {
+                "enum": [
+                  "harbour",
+                  "sage",
+                  "mint",
+                  "terracotta",
+                  "honey",
+                  "clay",
+                  "moss",
+                  "noir",
+                  "plum",
+                  "signal",
+                  "candy",
+                  "clinic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The palette checked, as sent.",
+            "title": "Palette"
+          },
+          "palette_allowed": {
+            "description": "Whether the palette is made for the theme; true when there is none.",
+            "title": "Palette Allowed",
+            "type": "boolean"
+          },
+          "primary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrimaryOverrideOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The primary override's checks; null when there is none, or when the palette isn't made for the theme (the site file reports only that, then)."
+          },
+          "theme": {
+            "description": "The theme checked.",
+            "enum": [
+              "clean",
+              "warm",
+              "bold",
+              "soft",
+              "rich",
+              "editorial"
+            ],
+            "title": "Theme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme",
+          "palette",
+          "palette_allowed",
+          "allowed_palettes",
+          "primary"
+        ],
+        "title": "ThemeContrastOut",
         "type": "object"
       },
       "Unknown": {
@@ -4027,6 +4286,93 @@
         "summary": "Start a build of a version",
         "tags": [
           "builds"
+        ]
+      }
+    },
+    "/v1/themes/contrast": {
+      "post": {
+        "description": "Whether a theme, palette and colour overrides can be saved in a site file, and the ways to make them saveable: the palettes made for the theme, the primary override's contrast ratios, the nearest passing shade, and whether the colour may be the accent instead. Reads and stores nothing.",
+        "operationId": "check_theme_contrast",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThemeContrastIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeContrastOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Check a theme choice's contrast",
+        "tags": [
+          "themes"
         ]
       }
     }
