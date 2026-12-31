@@ -76,3 +76,6 @@ committed meanwhile, it posted green for a commit that nothing had checked.
   asks the registry about the packages in it, then remembers the answer.
 - Faults that show only on Linux or in a clean checkout can reach `main`
   unnoticed. That was already so under ADR 0009.
+- The manual workflow's Python test job doesn't install the web side, so the
+  tests that run the real site builder fail there, whatever the code, until
+  [#119](https://github.com/BekScripts/taban-studio/issues/119) is settled.
