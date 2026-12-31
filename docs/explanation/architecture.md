@@ -81,8 +81,9 @@ holds design work that is never shipped, never imported and never checked. The
 the commit hook runs the fast checks on staged files, the push hook runs
 `make check`, and `make signoff` posts the result to the pull request as a
 `local/make-check` status. GitHub Actions runs the same checks only when
-someone starts it by hand, on Linux and with Python 3.12 as well (ADR 0009).
-A check that cannot run locally through `make` does not belong in CI.
+someone starts it by hand, on Linux (ADR 0009). Both use Python 3.13 only.
+A check that cannot run locally through `make` does not belong in CI, and a test
+holds the two together ([ADR 0031](../adr/0031-the-local-gate-covers-hosted-ci.md)).
 
 ## Boundaries that matter
 

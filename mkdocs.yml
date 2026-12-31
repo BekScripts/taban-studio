@@ -111,3 +111,4 @@ nav:
       - 0028 Site preview frame: adr/0028-site-preview-frame.md
       - 0029 Generated content forms: adr/0029-generated-content-forms.md
       - 0030 Publishing records and reconcile: adr/0030-publishing-records-and-reconcile.md
+      - 0031 Local gate covers hosted CI: adr/0031-the-local-gate-covers-hosted-ci.md

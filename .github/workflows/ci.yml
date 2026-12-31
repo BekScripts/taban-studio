@@ -2,7 +2,7 @@ name: CI
 
 # Manual only (ADR 0009). The git hooks and `make signoff` are the gate; run
 # this by hand for a dependency or toolchain change, or anything that might
-# behave differently on Linux or Python 3.12:
+# behave differently on Linux:
 #   gh workflow run ci.yml --ref <branch>
 on:
   workflow_dispatch:
@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.13"]
     steps:
       - uses: actions/checkout@v5
 

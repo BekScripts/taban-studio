@@ -11,7 +11,7 @@ name = "taban-studio"
 version = "0.1.0"
 description = "Internal Taban Digital tool that generates, adjusts, and publishes websites for local service businesses."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 license = "LicenseRef-Proprietary"
 classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "Aziz", email = "azizzbek.io@gmail.com" }]
@@ -102,7 +102,7 @@ module-root = "src"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 src = ["src", "packages/*/src", "tests", "deploy", "deploy/tools"]
 
 [tool.ruff.lint]
@@ -211,7 +211,7 @@ allow_indirect_imports = true
 # ----------------------------------------------------------------------------
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.13"
 strict = true
 warn_unreachable = true
 warn_unused_ignores = true

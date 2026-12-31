@@ -20,7 +20,7 @@ without touching the project environment:
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.13"
 # dependencies = ["httpx>=0.28"]
 # ///
 """One-line summary of what this script does.

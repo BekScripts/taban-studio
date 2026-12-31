@@ -22,7 +22,7 @@ name = "NAME"
 version = "0.1.0"
 description = "DESCRIPTION"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 license = "LicenseRef-Proprietary"
 classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "AUTHOR", email = "EMAIL" }]
