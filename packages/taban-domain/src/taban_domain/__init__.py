@@ -256,6 +256,7 @@ from taban_domain.site_file.sections import (
     VideoSection,
 )
 from taban_domain.site_file.site import Motion, PrimaryAction, SiteFile, Theme
+from taban_domain.skeleton import SkeletonError, site_skeleton
 from taban_domain.team import (
     MemberEmail,
     TeamDirectory,
@@ -496,6 +497,7 @@ __all__ = [
     "SiteVersionNotFoundError",
     "SiteVersionRepository",
     "SiteVersionSummary",
+    "SkeletonError",
     "SocialLinks",
     "StandIn",
     "StorageKeyTakenError",
@@ -570,6 +572,7 @@ __all__ = [
     "site_created",
     "site_file_json_schema",
     "site_outline",
+    "site_skeleton",
     "site_version_build_started",
     "site_version_saved",
     "theme_tokens_json_schema",
