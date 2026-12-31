@@ -1,54 +1,59 @@
-/* The team app's forms: one column, labels above fields, 44px targets. */
+/*
+ * The team app's forms: one column, labels above fields. Controls are 44px
+ * tall for a finger, and 40px from 768px up.
+ */
 .form {
   display: grid;
-  gap: 1.25rem;
-  margin-top: 1.5rem;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
   max-width: 36rem;
 }
 
 .field {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .label {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 .hint {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.95rem;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .error {
   margin: 0;
-  color: var(--alert);
-  font-weight: 600;
+  color: var(--danger);
+  font-weight: var(--weight-strong);
 }
 
 .input {
   font: inherit;
   /* 16px or more, so a phone doesn't zoom in on focus. */
-  font-size: max(1rem, 16px);
-  min-height: 44px;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  font-size: max(var(--text-base), 16px);
+  min-height: var(--target);
+  padding: var(--space-1) var(--space-3);
+  border: var(--border) solid var(--line-control);
+  border-radius: var(--radius-control);
   background: var(--surface);
-  color: var(--text);
+  color: var(--ink);
   width: 100%;
   min-width: 0;
 }
 
 textarea.input {
   min-height: 8rem;
+  padding-block: var(--space-2);
   resize: vertical;
 }
 
 .input[aria-invalid="true"] {
-  border: 2px solid var(--alert);
+  border: var(--border-strong) solid var(--danger);
 }
 
 .choices {
@@ -59,16 +64,16 @@ textarea.input {
 }
 
 .choices legend {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   padding: 0;
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--space-1);
 }
 
 .choice {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  min-height: 44px;
+  gap: var(--space-2);
+  min-height: var(--target);
 }
 
 .choice input {
@@ -84,35 +89,33 @@ textarea.input {
 
 .summary h2,
 .summary h3 {
-  font-size: 1.1rem;
-  margin: 0 0 0.5rem;
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  margin: 0 0 var(--space-2);
 }
 
 .summary ul {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-left: var(--space-5);
 }
 
 .submit {
-  font: inherit;
-  font-weight: 600;
+  composes: primary from "./button.module.css";
   justify-self: start;
-  min-height: 44px;
-  padding: 0.6rem 1.25rem;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  cursor: pointer;
-}
-
-.submit:disabled {
-  opacity: 0.7;
-  cursor: progress;
 }
 
 .issues {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-left: var(--space-5);
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .input:not(textarea) {
+    min-height: 40px;
+  }
+
+  .choice {
+    min-height: 40px;
+  }
 }

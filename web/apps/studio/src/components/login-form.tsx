@@ -7,6 +7,8 @@
  */
 import { useState } from "react";
 
+import button from "./button.module.css";
+import form from "./form.module.css";
 import styles from "./login-form.module.css";
 
 export function LoginForm({ next }: { readonly next: string }) {
@@ -22,25 +24,33 @@ export function LoginForm({ next }: { readonly next: string }) {
       }}
     >
       <input type="hidden" name="next" value={next} />
-      <label htmlFor="email">Email</label>
-      <input
-        id="email"
-        name="email"
-        type="email"
-        autoComplete="username"
-        required
-        className={styles.field}
-      />
-      <label htmlFor="password">Password</label>
-      <input
-        id="password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-        className={styles.field}
-      />
-      <button type="submit" disabled={busy} className={styles.submit}>
+      <div className={form.field}>
+        <label htmlFor="email" className={form.label}>
+          Email
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+          className={form.input}
+        />
+      </div>
+      <div className={form.field}>
+        <label htmlFor="password" className={form.label}>
+          Password
+        </label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          className={form.input}
+        />
+      </div>
+      <button type="submit" disabled={busy} className={button.primary}>
         {busy ? "Signing in…" : "Sign in"}
       </button>
     </form>

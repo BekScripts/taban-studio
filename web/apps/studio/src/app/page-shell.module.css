@@ -1,9 +1,10 @@
+/* A page outside the team shell: one narrow column. */
 .page {
   max-width: 32rem;
   margin: 0 auto;
-  padding: 3rem 1rem;
+  padding: var(--space-7) var(--space-4);
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
