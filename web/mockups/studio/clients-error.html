@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clients unavailable · Taban Studio (mockup)</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="product">Taban Studio</span>
+        <nav aria-label="Main">
+          <ul class="nav-links">
+            <li><a class="nav-link" href="clients.html" aria-current="page">Clients</a></li>
+          </ul>
+        </nav>
+        <div class="account">
+          <span class="account-who">e2e-member@taban.example <span class="muted">(Member)</span></span>
+          <button class="button secondary" type="button">Sign out</button>
+        </div>
+        <details class="account-menu">
+          <summary>Account</summary>
+          <div class="account-panel">
+            <p class="small">e2e-member@taban.example<br /><span class="muted">Member</span></p>
+            <button class="button secondary" type="button">Sign out</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <section aria-labelledby="problem-title">
+        <div class="page-head">
+          <h1 id="problem-title">The Taban Studio API isn't reachable</h1>
+        </div>
+        <div class="state danger" style="max-width: 640px">
+          <p role="alert">Try again in a moment. You're still signed in.</p>
+          <p><a href="clients.html">Try again</a></p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

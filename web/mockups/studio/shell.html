@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Taban Studio (mockup: the app shell)</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="product">Taban Studio</span>
+        <nav aria-label="Main">
+          <ul class="nav-links">
+            <li><a class="nav-link" href="clients.html">Clients</a></li>
+          </ul>
+        </nav>
+        <div class="account">
+          <span class="account-who">e2e-member@taban.example <span class="muted">(Member)</span></span>
+          <button class="button secondary" type="button">Sign out</button>
+        </div>
+        <details class="account-menu">
+          <summary>Account</summary>
+          <div class="account-panel">
+            <p class="small">e2e-member@taban.example<br /><span class="muted">Member</span></p>
+            <button class="button secondary" type="button">Sign out</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <div class="page-head">
+        <h1>You're signed in</h1>
+      </div>
+      <div class="details" style="max-width: 480px">
+        <dl>
+          <div>
+            <dt>Email</dt>
+            <dd>e2e-member@taban.example</dd>
+          </div>
+          <div>
+            <dt>Role</dt>
+            <dd>Member</dd>
+          </div>
+        </dl>
+      </div>
+      <p style="margin-top: var(--space-5)">
+        <a class="button" href="clients.html">Go to clients</a>
+      </p>
+    </main>
+  </body>
+</html>

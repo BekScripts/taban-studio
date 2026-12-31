@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Copperlark Plumbing · Taban Studio (mockup)</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="mockup.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="product">Taban Studio</span>
+        <nav aria-label="Main">
+          <ul class="nav-links">
+            <li><a class="nav-link" href="clients.html" aria-current="true">Clients</a></li>
+          </ul>
+        </nav>
+        <div class="account">
+          <span class="account-who">e2e-member@taban.example <span class="muted">(Member)</span></span>
+          <button class="button secondary" type="button">Sign out</button>
+        </div>
+        <details class="account-menu">
+          <summary>Account</summary>
+          <div class="account-panel">
+            <p class="small">e2e-member@taban.example<br /><span class="muted">Member</span></p>
+            <button class="button secondary" type="button">Sign out</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main id="main" class="page">
+      <nav aria-label="Breadcrumb">
+        <ol class="crumbs">
+          <li><a href="clients.html">Clients</a></li>
+        </ol>
+      </nav>
+      <div class="page-head">
+        <div>
+          <h1 id="client-title">Copperlark Plumbing</h1>
+          <p class="facts muted">Trade · Active</p>
+        </div>
+        <!-- The next step: a label and an existing link, from facts the page already loads. -->
+        <div class="next-step">
+          <span class="small muted">Next step</span>
+          <a class="button" href="editor.html">Open Copperlark Plumbing</a>
+        </div>
+      </div>
+
+      <div class="overview">
+        <div>
+          <section class="block" aria-labelledby="intake-title">
+            <h2 id="intake-title">Intake</h2>
+            <p class="numbers"><strong>Complete</strong>. Version 1, saved Dec 31, 2026, 3:22 AM UTC.</p>
+            <div class="actions">
+              <a class="button secondary" href="index.html#not-mocked">Continue the intake</a>
+              <a class="button quiet" href="index.html#not-mocked">View the intake</a>
+            </div>
+          </section>
+
+          <section class="block" aria-labelledby="sites-title">
+            <h2 id="sites-title">Sites</h2>
+            <ul class="site-rows">
+              <li><a href="editor.html">Copperlark Plumbing</a></li>
+            </ul>
+            <form class="inline-form" id="new-site">
+              <div class="field">
+                <label class="label" for="site-name">New site's name</label>
+                <span class="hint" id="site-name-hint">For the team only: it never appears on the site.</span>
+                <input class="input" id="site-name" name="name" aria-describedby="site-name-hint" />
+              </div>
+              <button class="button secondary" type="button">Add site</button>
+            </form>
+          </section>
+        </div>
+
+        <aside class="details" aria-labelledby="details-title">
+          <h2 id="details-title">Details</h2>
+          <dl>
+            <div>
+              <dt>Contact</dt>
+              <dd>Not given</dd>
+            </div>
+            <div>
+              <dt>Contact's email</dt>
+              <dd>jobs@copperlark-plumbing.example</dd>
+            </div>
+            <div>
+              <dt>Contact's phone</dt>
+              <dd class="numbers">+15555550111</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>
