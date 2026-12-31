@@ -1,8 +1,9 @@
 .problem {
-  max-width: 36rem;
+  max-width: 40rem;
 }
 
 .problem code {
+  font-family: var(--font-mono);
   font-size: 0.95em;
   word-break: break-all;
 }

@@ -1,17 +1,136 @@
-/* The team app's look: plain, calm, light only, system fonts. */
+/*
+ * The team app's look: its design tokens and base styles. Light only, system
+ * fonts. The team app only: client sites get their themes from
+ * contracts/themes.json and @taban/sections. The reasoning, and how every
+ * contrast ratio was computed, is in docs/explanation/studio-design.md.
+ *
+ * Every colour in the app is defined here, and nowhere else.
+ */
+
 :root {
-  --text: #1f2328;
-  --muted: #57606a;
-  --page: #fafaf7;
-  --surface: #ffffff;
-  --surface-hover: #f2f2ee;
-  --line: #d6d6cf;
-  --line-strong: #8c8c84;
-  --accent: #1d4ed8;
-  --on-accent: #ffffff;
-  --alert: #9a2a1b;
-  --alert-surface: #fdf0ed;
   color-scheme: light;
+
+  /* Colour: surfaces */
+  --canvas: #f7f5f0; /* warm off-white page */
+  --surface: #ffffff; /* panels, inputs, the top bar */
+  --surface-sunken: #efebe3; /* row hover, the parts column, the preview stage */
+
+  /* Colour: text */
+  --ink: #1b1f1e; /* 15.28 on canvas, 16.64 on surface, 14.00 on sunken */
+  --ink-muted: #585e5b; /* 6.08 on canvas, 6.63 on surface, 5.57 on sunken */
+
+  /* Colour: edges */
+  --line: #e1dcd2; /* dividers only: decorative, never a control's only edge */
+  --line-control: #7c817e; /* 3.63 on canvas, 3.96 on surface, 3.33 on sunken */
+
+  /* Colour: the one accent, deep teal */
+  --accent: #0f5e5b; /* 6.95 on canvas, 7.57 on surface */
+  --accent-hover: #0b4d4a; /* 8.86 on canvas, 9.65 on surface */
+  --accent-pressed: #083c3a;
+  --accent-subtle: #e2eeec; /* selected part, chosen width */
+  --on-accent: #ffffff; /* 7.57 on accent, 9.65 on hover, 12.22 on pressed */
+
+  /* Colour: states, each with its own tint */
+  --danger: #b3261e; /* 5.99 on canvas, 5.61 on its tint */
+  --danger-subtle: #fbeae7;
+  --warning: #8a5300; /* 5.80 on canvas, 5.32 on sunken, 5.60 on its tint */
+  --warning-subtle: #fbf0db;
+  --success: #1f6b3d; /* 5.96 on canvas, 5.59 on its tint */
+  --success-subtle: #e5f1e8;
+
+  --focus: var(--accent); /* 6.37 to 7.57 against every background */
+
+  /* Type: the system stack, no web font */
+  --font:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --text-sm: 0.875rem;
+  --leading-sm: 1.25rem;
+  --text-base: 1rem;
+  --leading-base: 1.5rem;
+  --text-h3: 1rem;
+  --leading-h3: 1.5rem;
+  --text-h2: 1.125rem;
+  --leading-h2: 1.5rem;
+  --text-h1: 1.375rem;
+  --leading-h1: 1.75rem;
+  --measure: 70ch;
+
+  /* Space: a 4px scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* Shape */
+  --radius-control: 4px;
+  --radius-panel: 6px;
+  --border: 1px;
+  --border-strong: 2px;
+  --bar-width: 3px; /* the selected part's bar, and a state panel's edge is 4px */
+  --target: 44px; /* touch targets below 768px */
+  --target-desktop: 32px;
+
+  /* Focus: one style everywhere */
+  --focus-ring: 3px solid var(--focus);
+  --focus-offset: 2px;
+
+  /* The one shadow: the sticky save bar only */
+  --shadow-raised: 0 1px 3px rgb(27 31 30 / 0.12);
+
+  /* Widths */
+  --content-max: 1120px;
+  --parts-width: 248px;
+  --inspector-width: 400px;
+
+  /* Motion: colour, background and border changes only */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  /*
+   * Today's names, kept as aliases so the screens still to be redesigned keep
+   * working. #84 and #85 move to the names above; #86 removes these.
+   * --surface, --line, --accent and --on-accent kept their names, so they
+   * need no alias.
+   */
+  --page: var(--canvas);
+  --text: var(--ink);
+  --muted: var(--ink-muted);
+  --line-strong: var(--line-control);
+  --alert: var(--danger);
+  --alert-surface: var(--danger-subtle);
+  --surface-hover: var(--surface-sunken);
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --text-h3: 1.0625rem;
+    --text-h2: 1.25rem;
+    --leading-h2: 1.75rem;
+    --text-h1: 1.75rem;
+    --leading-h1: 2.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
 }
 
 *,
@@ -22,44 +141,66 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Ticked boxes and chosen radios, in the app's colour, not the browser's. */
+  accent-color: var(--accent);
 }
 
 body {
   margin: 0;
   min-width: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
-  font-size: 1rem;
-  line-height: 1.5;
-  color: var(--text);
-  background: var(--page);
+  font-family: var(--font);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  color: var(--ink);
+  background: var(--canvas);
   overflow-wrap: anywhere;
 }
 
+h1,
+h2,
+h3 {
+  font-weight: var(--weight-strong);
+}
+
 h1 {
-  font-size: 1.5rem;
-  line-height: 1.25;
-  margin: 0 0 0.75rem;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  margin: 0 0 var(--space-3);
+}
+
+h2 {
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+}
+
+h3 {
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
 }
 
 a {
   color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+/*
+ * :where() adds no weight, so a link styled as a button by one class keeps
+ * its own text colour when hovered.
+ */
+a:where(:hover) {
+  color: var(--accent-hover);
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 [role="alert"] {
-  padding: 0.75rem 1rem;
-  border-left: 4px solid var(--alert);
-  background: var(--alert-surface);
-  color: var(--text);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--danger);
+  background: var(--danger-subtle);
+  color: var(--ink);
 }

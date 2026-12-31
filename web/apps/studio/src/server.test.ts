@@ -1323,6 +1323,123 @@ describe("the session", () => {
   });
 });
 
+// --- the shell ------------------------------------------------------------------------
+
+describe("the shell", () => {
+  async function pageAt(path: string, jar: Jar) {
+    const response = await call(path, { jar });
+    const { document } = new JSDOM(await response.text()).window;
+    return { status: response.status, document };
+  }
+
+  it("gives every page one bar, one main and one main navigation, past which a first link skips", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+
+    for (const path of ["/", "/clients", "/clients/new", client]) {
+      const { document } = await pageAt(path, jar);
+      const first = document.querySelector(
+        "a[href], button, input, select, textarea, summary, [tabindex]",
+      );
+      const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
+
+      expect([path, document.querySelectorAll("header").length]).toEqual([
+        path,
+        1,
+      ]);
+      expect([path, document.querySelectorAll("main").length]).toEqual([
+        path,
+        1,
+      ]);
+      expect(
+        [...document.querySelectorAll('nav[aria-label="Main"] a')].map((a) =>
+          a.getAttribute("href"),
+        ),
+      ).toEqual(["/clients"]);
+      expect(first?.textContent).toBe("Skip to content");
+      expect(first?.getAttribute("href")).toBe("#main");
+      expect(document.getElementById("main")?.tagName).toBe("MAIN");
+      expect(ids.length).toBe(new Set(ids).size);
+    }
+  });
+
+  it("marks Clients as the current page, or as the section a page is in", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const client = await addClient(jar);
+    const site = await addSite(jar);
+    const marked: [string, string | null | undefined][] = [];
+
+    for (const path of ["/", "/clients", "/clients/new", client, site]) {
+      const { document } = await pageAt(path, jar);
+      const link = document.querySelector('nav[aria-label="Main"] a');
+      marked.push([path, link?.getAttribute("aria-current")]);
+    }
+
+    expect(marked).toEqual([
+      ["/", null],
+      ["/clients", "page"],
+      ["/clients/new", "true"],
+      [client, "true"],
+      [site, "true"],
+    ]);
+  });
+
+  it("offers sign-out as a plain form, in the bar and folded away for a phone", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { document } = await pageAt("/", jar);
+    const forms = [
+      ...document.querySelectorAll('header form[action="/auth/sign-out"]'),
+    ];
+
+    expect(forms.map((form) => form.getAttribute("method"))).toEqual([
+      "post",
+      "post",
+    ]);
+    expect(forms.map((form) => form.closest("details") !== null)).toEqual([
+      false,
+      true,
+    ]);
+    expect(forms.map((form) => form.textContent)).toEqual([
+      "Sign out",
+      "Sign out",
+    ]);
+  });
+
+  // An unknown client or site is drawn by the browser, so check-browser.ts
+  // checks that page: the server's answer to it holds no page to look at.
+  it("says a path that matches no route isn't found, on a page with a main of its own", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { status, document } = await pageAt("/nowhere", jar);
+
+    expect(status).toBe(404);
+    expect(document.querySelector("main h1")?.textContent).toBe(
+      "Page not found",
+    );
+    expect(document.querySelectorAll("main").length).toBe(1);
+    expect(document.querySelectorAll("header").length).toBe(0);
+    expect(await axeOn(document.documentElement.outerHTML)).toEqual([]);
+  });
+
+  it("gives axe nothing to find on the not-on-team page", async () => {
+    const { jar } = await signIn(stack.users.stranger);
+    const { document } = await pageAt("/not-on-team", jar);
+
+    expect(document.querySelectorAll("main").length).toBe(1);
+    expect(await axeOn(document.documentElement.outerHTML)).toEqual([]);
+  });
+
+  async function axeOn(html: string): Promise<string[]> {
+    const dom = new JSDOM(html, { runScripts: "outside-only" });
+    dom.window.eval(axe.source);
+    const runner = (dom.window as unknown as { axe: typeof axe }).axe;
+    const result = await runner.run(dom.window.document, {
+      // jsdom has no layout, so contrast is checked in the real-browser run.
+      rules: { "color-contrast": { enabled: false } },
+    });
+    return result.violations.map((v) => `${v.id}: ${v.help}`);
+  }
+});
+
 // --- clients --------------------------------------------------------------------------
 
 describe("clients", () => {
