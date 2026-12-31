@@ -14,6 +14,8 @@ pytestmark = pytest.mark.integration
 
 ROOT = Path(__file__).resolve().parents[2]
 
+OPENER = {"login": "BekScripts"}
+
 MAKEFILE = """\
 setup:
 \t@cp .env.example .env
@@ -41,8 +43,15 @@ class Clone:
     def folder(self, issue: int) -> Path:
         return self.main.parent / f"taban-studio-{issue}"
 
-    def issue(self, *labels: str, title: str = "feat: intake form", state: str = "OPEN") -> None:
+    def issue(
+        self,
+        *labels: str,
+        title: str = "feat: intake form",
+        state: str = "OPEN",
+        author: dict[str, str] | None = OPENER,
+    ) -> None:
         answer = {
+            "author": author,
             "title": title,
             "state": state,
             "labels": [{"name": label} for label in labels],
@@ -165,6 +174,29 @@ def test_refuses_an_issue_that_may_not_start(
     assert main(["add", "42"]) == 1
     assert why in capsys.readouterr().err
     assert not clone.folder(42).exists()
+
+
+@pytest.mark.parametrize(
+    "author",
+    [
+        pytest.param({"login": "someone-else"}, id="another account"),
+        pytest.param({"login": "BekScripts-team"}, id="a name like the owner's"),
+        pytest.param({"login": "someone-else", "name": "BekScripts"}, id="the owner's name"),
+        pytest.param({"login": ""}, id="a deleted account"),
+        pytest.param({}, id="no login"),
+        pytest.param(None, id="no author"),
+    ],
+)
+def test_refuses_an_issue_the_owner_did_not_open_even_if_ready(
+    clone: Clone, capsys: pytest.CaptureFixture[str], author: dict[str, str] | None
+) -> None:
+    clone.issue("ready", "plan-approved", author=author)
+
+    assert main(["add", "42"]) == 1
+
+    assert "not opened by BekScripts" in capsys.readouterr().err
+    assert not clone.folder(42).exists()
+    assert not _git(clone.main, "branch", "--list", "*/42-*")
 
 
 def test_says_when_a_plan_comes_first(clone: Clone, capsys: pytest.CaptureFixture[str]) -> None:

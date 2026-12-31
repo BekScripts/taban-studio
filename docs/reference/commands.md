@@ -61,7 +61,10 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 `make check` is the gate: the push hook runs it, and so does `make signoff`.
 `tests/unit/test_gate_parity.py` fails if a hosted workflow runs a check that
 `make check` doesn't, uses another Python version, or can start without a
-person.
+person. It also fails if a job in `ci.yml` runs `make test-ci`, `make check-web`
+or `make check-contracts` without installing the web side first, or skips it for
+a change to either side, and if the final `ci` job doesn't wait for every other
+job.
 
 ## On the home server
 

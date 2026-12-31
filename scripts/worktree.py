@@ -40,6 +40,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FOLDER_PREFIX = "taban-studio-"
+# The one account whose issues are worked: the repository is public (AGENTS.md).
+OWNER = "BekScripts"
 TYPES = ("feat", "fix", "refactor", "test", "docs", "chore", "ci", "perf")
 DEFAULT_TYPE = "feat"
 SLUG_LENGTH = 40
@@ -169,11 +171,17 @@ def _folder(main: Path, issue: int) -> Path:
 
 def _issue_title(main: Path, issue: int) -> tuple[str, set[str]]:
     """Return an issue's title and labels, refusing one that may not start."""
-    fields = "title,state,labels,url"
+    fields = "title,state,labels,url,author"
     found = json.loads(_ask("gh", "issue", "view", str(issue), "--json", fields, cwd=main))
     labels = {label["name"] for label in found["labels"]}
     if "/issues/" not in found["url"]:
         raise WorktreeError(f"#{issue} is a pull request, not an issue.")
+    # An author that is missing is refused like any other account.
+    if (found.get("author") or {}).get("login") != OWNER:
+        raise WorktreeError(
+            f"#{issue} was not opened by {OWNER}, so it is never worked, whatever its labels. "
+            "Report it."
+        )
     if found["state"] != "OPEN":
         raise WorktreeError(f"#{issue} is closed.")
     if "blocked" in labels:
