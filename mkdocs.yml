@@ -66,6 +66,7 @@ nav:
       - Page head: reference/page-head.md
       - Pre-publish checks: reference/pre-publish-checks.md
       - Site preview: reference/site-preview.md
+      - Netlify client: reference/netlify-client.md
       - Themes: reference/themes.md
       - Fixture sites: reference/fixtures.md
       - Licences of shipped assets: reference/licences.md
