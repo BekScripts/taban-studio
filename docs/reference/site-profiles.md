@@ -312,7 +312,11 @@ ordinary lines.
 - **Claims with none of the usual words.** Batch 3's five misses were praise with no
   verb ("kind words from our regulars"), family history ("passed down from father to
   son"), and three promises: free if late, "the next one is on us", and "backed for"
-  a distance.
+  a distance. "Jacksonville's go-to lawn crew" passes too, because "go-to" is not one
+  of the ranking words.
+- **A place name in lower case.** A ranking tied to a place is found by the name's
+  capital letter, so "Riverside's best plumber" is refused, but "riverside's best
+  plumber" passes. Wider coverage is task 3.2's (#40).
 - **Invented facts that aren't one of the six kinds:** "Open 24/7" when the hours are
   unknown, "No call-out fee", or "family-run". Those are task 3.2's (#40).
 - **Disguises:** another language, look-alike letters, spaced-out letters, or a claim
