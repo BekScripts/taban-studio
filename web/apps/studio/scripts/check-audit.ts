@@ -67,7 +67,16 @@ const RUN_AXE = `axe.run(document, {
 const brief = (rules: AxeResults["violations"]): string[] =>
   rules.map(({ id, at }) => `axe ${id}: ${at.slice(0, 3).join(" | ")}`);
 
+/** Lets every fade end: a colour halfway through one is never the page's own. */
+const SETTLED = `Promise.all(
+  document
+    .getAnimations()
+    .filter((one) => one.effect?.getComputedTiming().endTime !== Infinity)
+    .map((one) => one.finished.catch(() => undefined)),
+).then(() => true)`;
+
 async function runAxe(tab: StudioTab): Promise<AxeResults> {
+  await tab.evaluate(SETTLED);
   const found = await tab.evaluate(RUN_AXE);
   if (found === undefined) throw new Error("axe did not run");
   return found as AxeResults;
