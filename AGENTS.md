@@ -355,8 +355,9 @@ State what you changed, what you ran, and what the result was. If `make check`
 did not pass, say that plainly and show the failure — do not describe work as
 finished when it is not. If you skipped part of a task, say which part and why.
 
-The gate is local (ADR 0009). GitHub Actions runs only when someone starts it
-by hand, so a green CI run is not the bar. **Done** means:
+The gate is local (ADR 0009). While the repository is public, hosted CI also
+runs on Aziz's own pull requests and on `main`, for comparison only (ADR 0032).
+It is not the bar, but report any difference from `make check`. **Done** means:
 
 - the commit and push hooks passed on every commit, without `--no-verify`;
 - the pull request is open, and `make signoff` posted a green
