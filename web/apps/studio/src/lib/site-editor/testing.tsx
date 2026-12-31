@@ -77,7 +77,8 @@ export function dom(markup: string): Document {
 /**
  * A form posted as a browser posts it: every control's value as drawn, with
  * `fill` typed over it, unticked boxes left out, and newlines sent as
- * `\r\n`. A box is ticked by filling it with `"on"`. A name in `fill` the
+ * `\r\n`. A box is ticked by filling it with `"on"`, and a radio group
+ * posts its checked button, or the value filled in for its name. A name in `fill` the
  * form doesn't have is sent too, as a hand-made post would.
  */
 export function post(
@@ -89,6 +90,7 @@ export function post(
   const window = document.defaultView;
   if (window === null) throw new Error("no window");
   const seen = new Set<string>();
+  const radios = new Set<string>();
   for (const control of document.querySelectorAll<
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
   >("input[name], select[name], textarea[name]")) {
@@ -102,6 +104,17 @@ export function post(
     ) {
       if (filled === "on" || (filled === undefined && control.checked)) {
         body.append(control.name, "on");
+      }
+      continue;
+    }
+    // A radio group posts its checked button's value, or what `fill` chose.
+    if (
+      control instanceof window.HTMLInputElement &&
+      control.type === "radio"
+    ) {
+      if (filled === undefined ? control.checked : !radios.has(control.name)) {
+        body.append(control.name, filled ?? control.value);
+        radios.add(control.name);
       }
       continue;
     }
