@@ -34,9 +34,9 @@ interface Rule {
 }
 
 const THEME =
-  "The theme and the main button are switched with the structure controls (#36).";
+  "The theme and the main button are switched in the Look and Main button parts (#36).";
 const SECTIONS =
-  "Pages and sections are added, removed, ordered, hidden and laid out with the structure controls (#36).";
+  "Sections are added, removed, ordered, hidden and laid out in each page's Sections part (#36).";
 const MEDIA =
   "A photo or video's file, size and poster are set when it is uploaded (#34).";
 
@@ -50,7 +50,8 @@ export const STRUCTURE: readonly Rule[] = [
   { pattern: "primary_action", reason: THEME },
   {
     pattern: "pages[*].slug",
-    reason: "A page's address. Changing it changes links (#36).",
+    reason:
+      "A page's address. Changing it changes links, so it is a task of its own.",
   },
   { pattern: "pages[*].sections[*].id", reason: SECTIONS },
   { pattern: "pages[*].sections[*].type", reason: SECTIONS },

@@ -8,6 +8,12 @@
  * and sends the whole site file as the next version. An add, remove or move
  * changes the form only, and saves nothing.
  *
+ * `saveStructure` saves one structure part (#36): the Look, the Main button,
+ * or a page's section list. Like the content editor, a move, add, remove or
+ * a choice in the colour panel changes the form only; Save writes one
+ * version. A new look is checked with the API first, and one that doesn't
+ * read well is shown as a choice, never saved or changed silently.
+ *
  * `saveVersion` saves a JSON file chosen from disk as the site's new
  * version, the stopgap from before the editor.
  *
@@ -34,6 +40,42 @@ import {
   siteFileOf,
 } from "../../../../lib/site-editor/state.ts";
 import type { EditorState } from "../../../../lib/site-editor/state.ts";
+import type { ShownFailure } from "../../../../lib/respond.ts";
+import { ACTIONS } from "../../../../lib/structure/catalogue.ts";
+import {
+  actionOf,
+  readAction,
+  siteWithAction,
+} from "../../../../lib/structure/action.ts";
+import {
+  applyChoice,
+  contrastQuestion,
+  lookNote,
+  lookOf,
+  passes,
+  readLook,
+  siteWithLook,
+} from "../../../../lib/structure/look.ts";
+import {
+  changeRows,
+  checkRows,
+  readListIntent,
+  readRows,
+  sectionsNote,
+  sectionsToSave,
+  withSections,
+} from "../../../../lib/structure/sections.ts";
+import {
+  actionState,
+  lookState,
+  openStructure,
+  sectionsState,
+  structurePartFor,
+} from "../../../../lib/structure/state.ts";
+import type { StructureState } from "../../../../lib/structure/state.ts";
+import type { LocatedError } from "../../../../lib/site-editor/errors.ts";
+import type { JsonObject } from "../../../../lib/site-editor/schema.ts";
+import type { Services } from "@taban/services";
 import { issuesFrom, readVersionForm } from "../../../../lib/site-forms.ts";
 import type { VersionFormState } from "../../../../lib/site-forms.ts";
 
@@ -132,6 +174,243 @@ export async function saveContent(
     };
   }
   return { ...typed([]), failure: await shown(failure, gate.path) };
+}
+
+/** The look intents that change the form, not the file. */
+const LOOK_CHOICES: ReadonlySet<string> = new Set([
+  "use-shade",
+  "use-as-accent",
+  "remove-primary",
+  "keep-old-theme",
+  "pick-palette",
+]);
+
+export async function saveStructure(
+  previous: StructureState,
+  form: FormData,
+): Promise<StructureState> {
+  const gate = await requireMember();
+  if (!gate.ok) return { ...previous, failure: gate.failure };
+  const siteId = readText(form, "site_id", 36).value;
+  const opened = readText(form, "base_version_id", 36).value;
+  const intent = readText(form, "intent", INTENT_MAX).value;
+  const base =
+    intent === "overwrite"
+      ? readText(form, "overwrite_base", 36).value
+      : opened;
+  // Only a tampered form gets these wrong.
+  if (!isUuid(siteId) || !isUuid(opened) || !isUuid(base)) notFound();
+  const services = await teamServices();
+
+  // The form was drawn from the opened version: read it on top of that.
+  const version = await services.getSiteVersion(siteId, opened);
+  if (!version.ok) {
+    const { failure } = version;
+    if (failure.kind === "problem") notFound();
+    return { ...previous, failure: await shown(failure, gate.path) };
+  }
+  const site = siteFileOf(version.data.site_file);
+  const part =
+    site === undefined
+      ? undefined
+      : structurePartFor(site, readText(form, "part", PART_MAX).value);
+  if (site === undefined || part === undefined) notFound();
+
+  /** Saves the file, and draws the outcome with `again` for a refusal. */
+  const save = async (
+    file: JsonObject,
+    note: string,
+    again: (apiErrors?: readonly LocatedError[]) => StructureState,
+  ): Promise<StructureState> => {
+    const outcome = await services.saveSiteVersion(siteId, {
+      base_version_id: base,
+      // Built only from the opened version and the catalogue's values; the
+      // API checks every value in it.
+      site_file: file,
+      note,
+    });
+    if (outcome.ok) {
+      revalidatePath(`/sites/${siteId}`);
+      const saved = siteFileOf(outcome.data.site_file);
+      const next =
+        saved === undefined ? undefined : structurePartFor(saved, part.key);
+      return {
+        ...(saved === undefined || next === undefined
+          ? again()
+          : openStructure(saved, next, outcome.data.id)),
+        saved: outcome.data.number,
+      };
+    }
+    return refused(services, siteId, outcome.failure, gate.path, again);
+  };
+
+  switch (part.kind) {
+    case "look": {
+      const read = readLook(form);
+      const saved = lookOf(site);
+      const known =
+        intent === "" ||
+        intent === "save" ||
+        intent === "overwrite" ||
+        intent === "refresh" ||
+        LOOK_CHOICES.has(intent);
+      if (!known) notFound();
+      const draw = (
+        values = read.values,
+        apiErrors: readonly LocatedError[] = [],
+        answer?: Parameters<typeof lookState>[6],
+      ) =>
+        lookState(site, part, opened, values, read.errors, apiErrors, answer);
+      if (read.errors.size > 0) return draw();
+      if (intent === "refresh") {
+        return {
+          ...draw(),
+          status:
+            "Showing the palettes made for this theme. Nothing is saved until you press Save.",
+        };
+      }
+      const asked = await services.checkThemeContrast(
+        contrastQuestion(read.values),
+      );
+      if (!asked.ok) {
+        return { ...draw(), failure: await shown(asked.failure, gate.path) };
+      }
+      if (LOOK_CHOICES.has(intent)) {
+        const chosen = applyChoice(
+          intent,
+          read.values,
+          asked.data,
+          saved,
+          readText(form, "pick_palette", 32).value,
+        );
+        if (chosen === undefined) notFound();
+        const again = await services.checkThemeContrast(
+          contrastQuestion(chosen.values),
+        );
+        if (!again.ok) {
+          return {
+            ...draw(chosen.values),
+            failure: await shown(again.failure, gate.path),
+          };
+        }
+        return {
+          ...draw(
+            chosen.values,
+            [],
+            passes(again.data) ? undefined : again.data,
+          ),
+          status: `${chosen.status} Nothing is saved until you press Save.`,
+        };
+      }
+      // Nothing is saved, and nothing changed, until the team chooses.
+      if (!passes(asked.data)) return draw(read.values, [], asked.data);
+      return save(
+        siteWithLook(site, read.values),
+        lookNote(site, read.values),
+        (errors) => draw(read.values, errors),
+      );
+    }
+    case "action": {
+      if (intent !== "" && intent !== "save" && intent !== "overwrite")
+        notFound();
+      const read = readAction(site, form);
+      const draw = (apiErrors: readonly LocatedError[] = []) =>
+        actionState(site, part, opened, read.value, read.error, apiErrors);
+      if (read.error !== undefined) return draw();
+      const label = ACTIONS.find((action) => action.id === read.value)?.label;
+      return save(
+        siteWithAction(site, read.value),
+        actionOf(site) === read.value
+          ? "Saved the main button"
+          : `Changed the main button to ${label ?? read.value}`,
+        draw,
+      );
+    }
+    case "sections": {
+      const { page } = part;
+      const read = readRows(site, page, form);
+      if (read === undefined) notFound();
+      const wanted = readListIntent(intent, page, read.rows.length);
+      if (wanted === undefined) notFound();
+      if (wanted.kind !== "save" && wanted.kind !== "overwrite") {
+        const change = changeRows(site, page, read.rows, wanted, form);
+        if (change === undefined) notFound();
+        if ("error" in change) {
+          return sectionsState(
+            site,
+            part,
+            opened,
+            read.rows,
+            new Map([[change.error.path, change.error.message]]),
+          );
+        }
+        return {
+          ...sectionsState(site, part, opened, change.rows, new Map(), [], {
+            ...(change.confirm !== undefined && { confirm: change.confirm }),
+            ...(change.focus !== undefined && { focus: change.focus }),
+          }),
+          status: change.status,
+        };
+      }
+      const errors = new Map([
+        ...read.errors,
+        ...checkRows(site, page, read.rows),
+      ]);
+      const draw = (apiErrors: readonly LocatedError[] = []) =>
+        sectionsState(site, part, opened, read.rows, errors, apiErrors);
+      if (errors.size > 0) return draw();
+      return save(
+        withSections(site, page, sectionsToSave(site, page, read.rows)),
+        sectionsNote(site, page, read.rows),
+        draw,
+      );
+    }
+  }
+}
+
+/**
+ * A structure save the API refused: someone else's save (the conflict
+ * panel), the file's problems on their fields, or a failure to show.
+ */
+async function refused(
+  services: Services,
+  siteId: string,
+  failure: Parameters<typeof shown>[0],
+  path: string,
+  again: (apiErrors?: readonly LocatedError[]) => StructureState,
+): Promise<StructureState> {
+  const problem = failure.kind === "problem" ? failure.problem : undefined;
+  if (problem?.code === "site.not_found") notFound();
+  if (problem?.code === "site_version.conflict") {
+    revalidatePath(`/sites/${siteId}`);
+    const current = await services.getSite(siteId);
+    const newest = current.ok ? current.data.current_version : null;
+    if (newest === null) {
+      return { ...again(), failure: await shown(failure, path) };
+    }
+    return {
+      ...again(),
+      conflict: {
+        id: newest.id,
+        number: newest.number,
+        savedAt: newest.saved_at,
+      },
+    };
+  }
+  if (
+    problem?.code === "site_file.invalid" ||
+    problem?.code === "request.invalid"
+  ) {
+    return again(problem.errors ?? []);
+  }
+  if (problem?.code === "client.archived") {
+    return {
+      ...again(),
+      elsewhere: ["This site's client is archived: nothing can be saved."],
+    };
+  }
+  const failed: ShownFailure = await shown(failure, path);
+  return { ...again(), failure: failed };
 }
 
 export async function saveVersion(

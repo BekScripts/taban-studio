@@ -2014,6 +2014,597 @@ describe("content editing", () => {
   });
 });
 
+/** Saves a site file object as a site's next version straight through the API. */
+async function saveFileThroughApi(
+  siteId: string,
+  file: unknown,
+  base: string | null,
+): Promise<{ readonly id: string; readonly number: number }> {
+  const response = await fetch(
+    `${stack.base_url}/v1/sites/${siteId}/versions`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await apiToken(stack.users.admin)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ base_version_id: base, site_file: file }),
+    },
+  );
+  if (response.status !== 201)
+    throw new Error(`the API saved nothing: ${String(response.status)}`);
+  return (await response.json()) as { id: string; number: number };
+}
+
+/** The API's answer about a theme choice, asked straight. */
+async function contrastThroughApi(theme: Record<string, unknown>): Promise<{
+  readonly primary: {
+    readonly passes: boolean;
+    readonly passing_primary_shade: string | null;
+    readonly checks: readonly {
+      readonly ratio: number;
+      readonly passes: boolean;
+    }[];
+  } | null;
+}> {
+  const response = await fetch(`${stack.base_url}/v1/themes/contrast`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${await apiToken(stack.users.admin)}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(theme),
+  });
+  if (response.status !== 200)
+    throw new Error(`the API answered ${String(response.status)}`);
+  return (await response.json()) as Awaited<
+    ReturnType<typeof contrastThroughApi>
+  >;
+}
+
+/** The note of a site's newest version, read straight from the API. */
+async function latestNote(siteId: string): Promise<string | null> {
+  const response = await fetch(
+    `${stack.base_url}/v1/sites/${siteId}/versions?limit=1`,
+    {
+      headers: {
+        authorization: `Bearer ${await apiToken(stack.users.admin)}`,
+      },
+    },
+  );
+  const body = (await response.json()) as {
+    items: { note: string | null }[];
+  };
+  return body.items[0]?.note ?? null;
+}
+
+/** A fixture's site file, parsed, to change before saving. */
+async function fixtureFile(path: string): Promise<SiteJson> {
+  return JSON.parse(await readFile(join(ROOT, path), "utf8")) as SiteJson;
+}
+
+interface SectionJson {
+  readonly id: string;
+  readonly type: string;
+  readonly layout: string;
+  readonly hidden?: boolean;
+  readonly heading?: unknown;
+  readonly items?: unknown[];
+}
+
+interface SiteJson {
+  primary_action: string;
+  theme: Record<string, unknown>;
+  pages: { slug: string; sections: SectionJson[] }[];
+}
+
+/** A site file's theme, without the fields the API stores as null. */
+async function themeOf(siteId: string): Promise<Record<string, unknown>> {
+  const { theme } = (await currentFile(siteId)) as SiteJson;
+  return Object.fromEntries(
+    Object.entries(theme).filter(([, value]) => value !== null),
+  );
+}
+
+/** The structure parts of a site file: the look, the main button, each page's sections. */
+function structureOf(file: { pages: { slug: string }[] }): string[] {
+  return [
+    "look",
+    "action",
+    ...file.pages.map((page) => `sections:${page.slug}`),
+  ];
+}
+
+/** A site with a fixture saved, and its id. */
+async function siteWith(
+  jar: Jar,
+  file: string | SiteJson,
+): Promise<{
+  readonly site: string;
+  readonly id: string;
+  readonly first: string;
+}> {
+  const site = await addSite(jar);
+  const id = site.slice("/sites/".length);
+  const saved =
+    typeof file === "string"
+      ? await saveThroughApi(id, file, null)
+      : await saveFileThroughApi(id, file, null);
+  return { site, id, first: saved.id };
+}
+
+describe("structure controls", () => {
+  it("saves every structure part of every fixture unchanged as the same site file", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    for (const fixture of [...FIXTURES, SAMPLE]) {
+      const { site, id } = await siteWith(jar, fixture);
+      const before = await currentFile(id);
+      const parts = structureOf(await fixtureFile(fixture));
+
+      for (const [index, part] of parts.entries()) {
+        const html = await (await submit(editing(site, part), jar, {})).text();
+        expect([fixture, part, html]).toEqual([
+          fixture,
+          part,
+          expect.stringContaining(`Saved as version ${String(index + 2)}.`),
+        ]);
+        expect([fixture, part, await currentFile(id)]).toEqual([
+          fixture,
+          part,
+          before,
+        ]);
+      }
+    }
+  }, 180_000);
+
+  it("reorders, lays out, hides, shows, adds and removes sections on every fixture, one version per save", async () => {
+    const { jar } = await signIn(stack.users.member);
+
+    for (const fixture of FIXTURES) {
+      const { site, id } = await siteWith(jar, fixture);
+      const path = editing(site, "sections:");
+      const before = (await currentFile(id)) as SiteJson;
+      const home = () =>
+        currentFile(id).then(
+          (file) => (file as SiteJson).pages[0]?.sections ?? [],
+        );
+      const [first, second] = before.pages[0]?.sections ?? [];
+
+      // Moved with JavaScript off: nothing is saved until Save.
+      const moved = await (
+        await submit(path, jar, { intent: "down:pages[0].sections[0]" })
+      ).text();
+      expect([fixture, moved]).toEqual([
+        fixture,
+        expect.stringContaining("Nothing is saved until you press Save."),
+      ]);
+      expect(await currentFile(id)).toEqual(before);
+      const reordered = await (
+        await submit(path, jar, {}, { origin }, moved)
+      ).text();
+      expect(reordered).toContain("Saved as version 2.");
+      expect((await home()).slice(0, 2)).toEqual([second, first]);
+      expect(await latestNote(id)).toBe("Reordered sections on /");
+
+      // Another of its type's layouts.
+      const layout = new JSDOM(reordered).window.document.querySelector(
+        '[name="pages[0].sections[0].layout"]',
+      );
+      const other = [...(layout?.querySelectorAll("option") ?? [])]
+        .map((option) => option.getAttribute("value") ?? "")
+        .find((value) => value !== second?.layout);
+      await submit(path, jar, {
+        "pages[0].sections[0].layout": other ?? "",
+      });
+      expect((await home())[0]?.layout).toBe(other);
+      const laidOut = await currentFile(id);
+
+      // Hidden, kept in the file, gone from the preview; then shown again.
+      const hidden = await (
+        await submit(path, jar, { "pages[0].sections[1].hidden": "on" })
+      ).text();
+      const frame = await (await call(frameOf(hidden) ?? "/", { jar })).text();
+      expect((await home())[1]).toMatchObject({ id: first?.id, hidden: true });
+      expect(frame).not.toContain(`id="${first?.id ?? ""}"`);
+      await submit(path, jar, { "pages[0].sections[1].hidden": "" });
+      expect(await currentFile(id)).toEqual(laidOut);
+
+      // Added at the end, as placeholders only, then removed after a second press.
+      const count = (await home()).length;
+      const added = await (
+        await submit(path, jar, {
+          intent: "add-section",
+          new_section: "faq:accordion",
+        })
+      ).text();
+      expect(added).toContain("Added an FAQ section.");
+      await submit(path, jar, {}, { origin }, added);
+      const faq = (await home()).at(-1);
+      expect(faq).toMatchObject({
+        type: "faq",
+        layout: "accordion",
+        heading: {
+          placeholder: true,
+          note: "Write the heading for this FAQ section.",
+        },
+      });
+      expect(await latestNote(id)).toBe("Added an FAQ section to /");
+      const last = `pages[0].sections[${String(count)}]`;
+      const asked = await (
+        await submit(path, jar, { intent: `remove:${last}` })
+      ).text();
+      expect(asked).toContain("Yes, remove it");
+      expect((await home()).length).toBe(count + 1);
+      const confirmed = await (
+        await submit(
+          path,
+          jar,
+          { intent: `remove-confirmed:${last}` },
+          { origin },
+          asked,
+        )
+      ).text();
+      await submit(path, jar, {}, { origin }, confirmed);
+      expect(await currentFile(id)).toEqual(laidOut);
+      expect(await latestNote(id)).toBe("Removed an FAQ section from /");
+    }
+  }, 240_000);
+
+  it("switches theme and palette, and refuses a palette not made for the theme until another is picked", async () => {
+    const { jar } = await signIn(stack.users.member);
+    // Copperlark: bold, its own colours, no overrides.
+    const { site, id } = await siteWith(
+      jar,
+      "fixtures/sites/copperlark-plumbing/site.json",
+    );
+    const look = editing(site, "look");
+
+    await submit(look, jar, { "theme.id": "clean" });
+    expect(await themeOf(id)).toEqual({
+      id: "clean",
+      motion: "none",
+    });
+    await submit(look, jar, { "theme.palette": "sage" });
+    expect(await themeOf(id)).toEqual({
+      id: "clean",
+      palette: "sage",
+      motion: "none",
+    });
+    expect(await latestNote(id)).toBe("Changed the look");
+
+    const before = await currentFile(id);
+    const refused = await (
+      await submit(look, jar, { "theme.id": "bold" })
+    ).text();
+    expect(refused).toContain("That palette isn't made for this theme");
+    expect(await currentFile(id)).toEqual(before);
+    const picked = await (
+      await submit(
+        look,
+        jar,
+        { intent: "pick-palette", pick_palette: "mint" },
+        { origin },
+        refused,
+      )
+    ).text();
+    expect(picked).toContain("Nothing is saved until you press Save.");
+    expect(await currentFile(id)).toEqual(before);
+    await submit(look, jar, {}, { origin }, picked);
+    expect(await themeOf(id)).toEqual({
+      id: "bold",
+      palette: "mint",
+      motion: "none",
+    });
+  });
+
+  it("saves nothing when a theme switch makes the primary colour fail, until the team chooses", async () => {
+    const { jar } = await signIn(stack.users.member);
+    // Clovermint: clean with moss and a dark green primary, which passes;
+    // moss is made for rich too, where it doesn't.
+    const answer = await contrastThroughApi({
+      id: "rich",
+      palette: "moss",
+      primary_colour: "#1f6b3a",
+    });
+    const shade = answer.primary?.passing_primary_shade;
+    expect(answer.primary?.passes).toBe(false);
+    expect(shade).toMatch(/^#[0-9a-f]{6}$/);
+
+    const outcomes: Record<string, Record<string, unknown>> = {
+      "use-shade": {
+        id: "rich",
+        palette: "moss",
+        primary_colour: shade,
+        motion: "subtle",
+      },
+      "use-as-accent": {
+        id: "rich",
+        palette: "moss",
+        accent_colour: "#1f6b3a",
+        motion: "subtle",
+      },
+      "remove-primary": { id: "rich", palette: "moss", motion: "subtle" },
+      "keep-old-theme": {
+        id: "clean",
+        palette: "moss",
+        primary_colour: "#1f6b3a",
+        motion: "subtle",
+      },
+    };
+    for (const [intent, theme] of Object.entries(outcomes)) {
+      const { site, id } = await siteWith(jar, FIXTURE);
+      const look = editing(site, "look");
+      const before = await currentFile(id);
+
+      const panel = await (
+        await submit(look, jar, { "theme.id": "rich" })
+      ).text();
+      expect(panel).toContain("That primary colour doesn't read well");
+      for (const check of answer.primary?.checks ?? []) {
+        if (!check.passes) expect(panel).toContain(`${String(check.ratio)}:1`);
+      }
+      expect(panel).toContain(`Use ${shade ?? ""} instead`);
+      expect(panel).toContain("Use #1f6b3a as the accent");
+      expect(await currentFile(id)).toEqual(before);
+
+      const chosen = await (
+        await submit(look, jar, { intent }, { origin }, panel)
+      ).text();
+      expect([intent, chosen]).toEqual([
+        intent,
+        expect.stringContaining("Nothing is saved until you press Save."),
+      ]);
+      expect(await currentFile(id)).toEqual(before);
+
+      const saved = await (
+        await submit(look, jar, {}, { origin }, chosen)
+      ).text();
+      expect([intent, saved]).toEqual([
+        intent,
+        expect.stringContaining("Saved as version 2."),
+      ]);
+      expect([intent, await themeOf(id)]).toEqual([intent, theme]);
+    }
+  }, 120_000);
+
+  it("offers a main button only with what it needs, and shows Python's refusal on it", async () => {
+    const { jar } = await signIn(stack.users.member);
+    // Copperlark: call, with a quote form, and no booking link.
+    const { site, id } = await siteWith(
+      jar,
+      "fixtures/sites/copperlark-plumbing/site.json",
+    );
+    const path = editing(site, "action");
+    const before = await currentFile(id);
+
+    const page = await (await call(path, { jar })).text();
+    const refused = new JSDOM(
+      await (await submit(path, jar, { primary_action: "booking" })).text(),
+    ).window.document;
+    const saved = await (
+      await submit(path, jar, { primary_action: "quote" })
+    ).text();
+
+    expect(page).not.toContain('value="booking"');
+    expect(page).toContain(
+      "Book online: Add the booking link in Business first.",
+    );
+    expect(
+      refused.getElementById("f-primary_action")?.getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(
+      refused.getElementById("f-primary_action-error")?.textContent,
+    ).toContain("booking_url");
+    expect(saved).toContain("Saved as version 2.");
+    expect(((await currentFile(id)) as SiteJson).primary_action).toBe("quote");
+    expect(before).not.toEqual(await currentFile(id));
+    expect(await latestNote(id)).toBe("Changed the main button to Get a quote");
+  });
+
+  it("adds a reviews section only with a real review typed in", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site, id } = await siteWith(jar, FIXTURE);
+    const path = editing(site, "sections:quote");
+    const before = await currentFile(id);
+    const at = "pages[1].sections[3].items[0]";
+
+    const added = await (
+      await submit(path, jar, {
+        intent: "add-section",
+        new_section: "reviews:grid",
+      })
+    ).text();
+    const empty = await (await submit(path, jar, {}, { origin }, added)).text();
+    expect(added).toContain(`name="${at}.reviewer_name"`);
+    expect(empty).toContain("Nothing was saved");
+    expect(await currentFile(id)).toEqual(before);
+
+    const saved = await (
+      await submit(
+        path,
+        jar,
+        {
+          [`${at}.reviewer_name`]: "Ada Fictional",
+          [`${at}.text`]: "They came the same day.",
+          [`${at}.source`]: "google",
+        },
+        { origin },
+        empty,
+      )
+    ).text();
+    const section = ((await currentFile(id)) as SiteJson).pages[1]?.sections[3];
+
+    expect(saved).toContain("Saved as version 2.");
+    expect(section).toMatchObject({
+      id: "reviews-2",
+      type: "reviews",
+      layout: "grid",
+      items: [
+        {
+          reviewer_name: "Ada Fictional",
+          text: "They came the same day.",
+          source: "google",
+        },
+      ],
+    });
+  });
+
+  it("never offers a location to a business that only travels, and Python refuses one posted anyway", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site, id } = await siteWith(jar, FIXTURE);
+    const path = editing(site, "sections:quote");
+    const before = await currentFile(id);
+
+    const page = await (await call(path, { jar })).text();
+    const refused = await (
+      await submit(path, jar, {
+        "pages[1].sections~count": "4",
+        "pages[1].sections[3]~from": "new",
+        "pages[1].sections[3]~type": "location",
+        "pages[1].sections[3].layout": "split",
+      })
+    ).text();
+
+    expect(page).not.toContain('value="location:');
+    expect(page).toContain("The business goes to its customers");
+    expect(refused).toContain("Nothing was saved");
+    expect(refused).toContain("serves &#x27;on_site&#x27;");
+    expect(await currentFile(id)).toEqual(before);
+  });
+
+  it("refuses to remove a page's only section, or the quote form the main button needs", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const minimal = await siteWith(
+      jar,
+      "contracts/examples/valid/minimal.json",
+    );
+    const quote = await siteWith(jar, FIXTURE);
+
+    const only = await (
+      await submit(editing(minimal.site, "sections:"), jar, {
+        intent: "remove-confirmed:pages[0].sections[0]",
+      })
+    ).text();
+    const removed = await (
+      await submit(editing(quote.site, "sections:quote"), jar, {
+        intent: "remove-confirmed:pages[1].sections[0]",
+      })
+    ).text();
+    const hidden = await (
+      await submit(editing(quote.site, "sections:quote"), jar, {
+        "pages[1].sections[0].hidden": "on",
+      })
+    ).text();
+
+    expect(only).toContain("A page needs at least one section.");
+    for (const html of [removed, hidden]) {
+      expect(html).toContain(
+        "The main button asks for a quote. Change the main button first, then remove or hide this form.",
+      );
+      expect(html).toMatch(
+        /href="[^"]*part=action[^"]*">Change the main button</,
+      );
+    }
+    expect(await latestNote(quote.id)).toBeNull();
+  });
+
+  it("opens an older version whose main button asks for a quote with no quote form", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const file = await fixtureFile(
+      "fixtures/sites/copperlark-plumbing/site.json",
+    );
+    file.primary_action = "quote";
+    const contact = file.pages[2];
+    if (contact !== undefined) {
+      contact.sections = contact.sections.filter(
+        (section) => section.type !== "quote_form",
+      );
+    }
+    const { site } = await siteWith(jar, file);
+
+    const action = await call(editing(site, "action"), { jar });
+    const sections = await call(editing(site, "sections:contact"), { jar });
+    const html = await action.text();
+
+    expect(action.status).toBe(200);
+    expect(sections.status).toBe(200);
+    expect(html).not.toContain('value="quote"');
+    expect(html).toContain(
+      "Get a quote: Add a quote form section to a page, or show a hidden one, first.",
+    );
+  });
+
+  it.each([
+    [
+      "look",
+      { "theme.motion": "lively" },
+      '[name="theme.motion"][value="lively"][checked]',
+    ],
+    [
+      "action",
+      { primary_action: "call" },
+      '[name="primary_action"][value="call"][checked]',
+    ],
+    [
+      "sections:quote",
+      { intent: "down:pages[1].sections[0]" },
+      '[name="pages[1].sections[0]~from"][value="1"]',
+    ],
+  ])(
+    "refuses a stale save of %s, keeps every choice, and saves over only when asked",
+    async (part, fill, kept) => {
+      const { jar } = await signIn(stack.users.member);
+      const { site, id, first } = await siteWith(jar, FIXTURE);
+      const older = await (await call(editing(site, part), { jar })).text();
+      await saveThroughApi(id, FIXTURE, first);
+      // A move changes the form only: press it, then Save from the stale form.
+      const changed =
+        "intent" in fill
+          ? await (
+              await submit(editing(site, part), jar, fill, { origin }, older)
+            ).text()
+          : older;
+      const stale = await (
+        await submit(
+          editing(site, part),
+          jar,
+          "intent" in fill ? {} : fill,
+          { origin },
+          changed,
+        )
+      ).text();
+
+      expect(stale).toContain("Someone else saved this site");
+      expect(
+        new JSDOM(stale).window.document.querySelector(`main form ${kept}`),
+      ).not.toBeNull();
+      const mine = await (
+        await submit(
+          editing(site, part),
+          jar,
+          { intent: "overwrite" },
+          { origin },
+          stale,
+        )
+      ).text();
+      expect(mine).toContain("Saved as version 3.");
+    },
+  );
+
+  it("answers not found for an unknown structure part", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site } = await siteWith(jar, FIXTURE);
+
+    expect((await call(editing(site, "sections:gone"), { jar })).status).toBe(
+      404,
+    );
+    expect(
+      (await call(editing(site, "sections:__proto__"), { jar })).status,
+    ).toBe(404);
+  });
+});
+
 describe("the current version", () => {
   it("is none before the first save, then the newest, whoever saved it", async () => {
     const { jar } = await signIn(stack.users.member);
@@ -2277,6 +2868,31 @@ describe("accessibility", () => {
     expect(await violationsIn(stale)).toEqual([]);
   }, 60_000);
 
+  it("finds nothing wrong in the structure controls, open, with the colour panel, and asking to remove", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    await saveThroughApi(site.slice("/sites/".length), SAMPLE, null);
+
+    for (const part of ["look", "action", "sections:", "sections:contact"]) {
+      const path = editing(site, part);
+      expect([path, await violations(path, jar)]).toEqual([path, []]);
+    }
+    const panel = await (
+      await submit(editing(site, "look"), jar, {
+        "theme.primary_colour": "#ffcc00",
+      })
+    ).text();
+    const asked = await (
+      await submit(editing(site, "sections:contact"), jar, {
+        intent: "remove:pages[1].sections[3]",
+      })
+    ).text();
+    expect(panel).toContain("That primary colour doesn't read well");
+    expect(asked).toContain("Yes, remove it");
+    expect(await violationsIn(panel)).toEqual([]);
+    expect(await violationsIn(asked)).toEqual([]);
+  }, 60_000);
+
   it("finds nothing wrong on a refused form", async () => {
     const { jar } = await signIn(stack.users.member);
     const html = await (
@@ -2329,6 +2945,25 @@ describe("secrets", () => {
     const logs = output.join("");
 
     for (const text of ["Clovermint", "first cut", "Main site"])
+      expect(logs).not.toContain(text);
+  });
+
+  it("never put a colour or a choice posted to the structure controls in a log", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const site = await addSite(jar);
+    await saveThroughApi(site.slice("/sites/".length), FIXTURE, null);
+    await submit(editing(site, "look"), jar, {
+      "theme.primary_colour": "#fedc01",
+      "theme.accent_colour": "#0b1c2d",
+    });
+    await submit(editing(site, "sections:quote"), jar, {
+      intent: "add-section",
+      new_section: "reviews:featured",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const logs = output.join("");
+
+    for (const text of ["fedc01", "0b1c2d", "reviews:featured", "Clovermint"])
       expect(logs).not.toContain(text);
   });
 
