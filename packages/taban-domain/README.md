@@ -43,6 +43,8 @@ pages, sections and layouts from its facts alone, with no words and no AI.
 `site_skeleton(facts)` turns that plan into a complete, valid site file: the
 facts copied unchanged, and a placeholder for every piece of writing. It can be
 previewed, and never published as it is.
+`design_variations(facts)` gives that skeleton in up to three looks from the
+profile's own lists, and says why when there are fewer.
 `word_slots(site, facts)` lists the places in it the AI may write, and
 `apply_words(site, facts, words)` puts words there or refuses them with every
 problem found.
