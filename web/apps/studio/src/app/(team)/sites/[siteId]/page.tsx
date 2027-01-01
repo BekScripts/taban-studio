@@ -20,6 +20,7 @@
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { Empty } from "../../../../components/empty.tsx";
 import { LiveVersion } from "../../../../components/live-version.tsx";
@@ -34,6 +35,7 @@ import { StructureForm } from "../../../../components/structure/structure-form.t
 import { PREVIEW_SANDBOX } from "../../../../lib/headers.ts";
 import { isUuid } from "../../../../lib/ids.ts";
 import { requireMember } from "../../../../lib/member.ts";
+import { withOpened } from "../../../../lib/opened.ts";
 import {
   PHONE,
   PREVIEW_WIDTHS,
@@ -41,6 +43,7 @@ import {
   previewPages,
   previewWidth,
 } from "../../../../lib/preview.ts";
+import type { ShownFailure } from "../../../../lib/respond.ts";
 import { previewFrameHref, sitePreviewHref } from "../../../../lib/routes.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
 import {
@@ -81,6 +84,54 @@ function one(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" && value.length <= 200 ? value : undefined;
 }
 
+/**
+ * The page when its data couldn't be loaded: the one form that holds the
+ * answer to this request's post, or the problem alone. Each form is the next
+ * one's stand-in, so at most one is drawn: see `unloaded.tsx`.
+ */
+function AnswerOnly({
+  siteId,
+  postTo,
+  problem,
+}: {
+  readonly siteId: string;
+  readonly postTo: string;
+  readonly problem: ReactNode;
+}) {
+  const title = "Site";
+  const newestHref = sitePreviewHref(siteId, "", PHONE.pixels);
+  const structure = (
+    <StructureForm
+      action={saveStructure}
+      initial={{ kept: false }}
+      siteId={siteId}
+      newestHref={newestHref}
+      postTo={postTo}
+      actionHref={sitePreviewHref(siteId, "", PHONE.pixels, "action")}
+      unloaded={{ title, problem }}
+    />
+  );
+  const content = (
+    <SiteEditorForm
+      action={saveContent}
+      initial={{ kept: false }}
+      siteId={siteId}
+      newestHref={newestHref}
+      postTo={postTo}
+      unloaded={{ title, problem: structure }}
+    />
+  );
+  return (
+    <SiteVersionForm
+      siteId={siteId}
+      base={undefined}
+      action={saveVersion}
+      postTo={postTo}
+      unloaded={{ title, problem: content }}
+    />
+  );
+}
+
 export default async function SitePage({
   params,
   searchParams,
@@ -91,29 +142,40 @@ export default async function SitePage({
   >;
 }) {
   const gate = await requireMember();
-  if (!gate.ok) return <Problem failure={gate.failure} retry={gate.path} />;
   const { siteId } = await params;
-  if (!isUuid(siteId)) notFound();
   const query = await searchParams;
+  // Where a form posts with JavaScript off: this page as it was asked for, so
+  // a page or part gone from the newest version can't change it between the
+  // form and its answer.
+  const asked = new URLSearchParams(
+    ["page", "width", "part"].flatMap((name) => {
+      const value = one(query[name]);
+      return value === undefined ? [] : [[name, value]];
+    }),
+  );
+  const postTo = `/sites/${siteId}?${asked.toString()}`;
+  const unloaded = (failure: ShownFailure) => {
+    const problem = <Problem failure={failure} retry={gate.path} />;
+    return isUuid(siteId) ? (
+      <AnswerOnly siteId={siteId} postTo={postTo} problem={problem} />
+    ) : (
+      problem
+    );
+  };
+  if (!gate.ok) return unloaded(gate.failure);
+  if (!isUuid(siteId)) notFound();
   const services = await teamServices();
   const found = await services.getSite(siteId);
   if (!found.ok) {
     const { failure } = found;
     if (failure.kind === "problem" && failure.problem.code === "site.not_found")
       notFound();
-    return (
-      <Problem failure={await shown(failure, gate.path)} retry={gate.path} />
-    );
+    return unloaded(await shown(failure, gate.path));
   }
   const site = found.data;
   const owner = await services.getClient(site.client_id);
   if (!owner.ok) {
-    return (
-      <Problem
-        failure={await shown(owner.failure, gate.path)}
-        retry={gate.path}
-      />
-    );
+    return unloaded(await shown(owner.failure, gate.path));
   }
   const client = owner.data;
   const version = site.current_version;
@@ -141,16 +203,6 @@ export default async function SitePage({
   const href = (slug: string, pixels: number, key = chosen) =>
     sitePreviewHref(siteId, slug, pixels, key);
   const here = href(page?.slug ?? "", width.pixels);
-  // Where a form posts with JavaScript off: this page as it was asked for, so
-  // a page or part gone from the newest version can't change it between the
-  // form and its answer.
-  const asked = new URLSearchParams(
-    ["page", "width", "part"].flatMap((name) => {
-      const value = one(query[name]);
-      return value === undefined ? [] : [[name, value]];
-    }),
-  );
-  const postTo = `/sites/${siteId}?${asked.toString()}`;
   // One list for the column and for the picker, so they can't differ.
   const link = (candidate: {
     readonly key: string;
@@ -230,6 +282,7 @@ export default async function SitePage({
               base={site.current_version_id}
               action={saveVersion}
               className={workspace.file}
+              postTo={postTo}
             />
           )}
         </div>
@@ -366,7 +419,11 @@ export default async function SitePage({
               <StructureForm
                 key={structure.key}
                 action={saveStructure}
-                initial={openStructure(siteFile, structure, version.id)}
+                initial={withOpened(
+                  openStructure(siteFile, structure, version.id),
+                  siteId,
+                  siteFile,
+                )}
                 siteId={siteId}
                 newestHref={here}
                 postTo={postTo}
@@ -376,7 +433,11 @@ export default async function SitePage({
               <SiteEditorForm
                 key={part.key}
                 action={saveContent}
-                initial={openState(siteFile, part, version.id)}
+                initial={withOpened(
+                  openState(siteFile, part, version.id),
+                  siteId,
+                  siteFile,
+                )}
                 siteId={siteId}
                 newestHref={here}
                 postTo={postTo}

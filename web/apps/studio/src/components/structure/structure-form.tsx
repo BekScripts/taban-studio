@@ -14,6 +14,8 @@
 import { useActionState, useEffect, useRef } from "react";
 import type { Ref } from "react";
 
+import type { Unkept } from "../../lib/forms.ts";
+import { isUnkept } from "../../lib/forms.ts";
 import type {
   ActionView,
   LookView,
@@ -21,7 +23,7 @@ import type {
   SectionsView,
   StructureState,
 } from "../../lib/structure/state.ts";
-import { FormFailure } from "../form-failure.tsx";
+import { FormFailure, NotKept } from "../form-failure.tsx";
 import styles from "../form.module.css";
 import { Answered, Select } from "../select.tsx";
 import { Field } from "../site-editor/controls.tsx";
@@ -31,15 +33,17 @@ import {
   SaveBar,
 } from "../site-editor/save-panels.tsx";
 import editor from "../site-editor/site-editor.module.css";
+import type { Unloaded } from "../unloaded.tsx";
+import { UnloadedPage } from "../unloaded.tsx";
 
 import structure from "./structure.module.css";
 
 export interface StructureFormProps {
   readonly action: (
-    previous: StructureState,
+    previous: StructureState | Unkept,
     form: FormData,
-  ) => Promise<StructureState>;
-  readonly initial: StructureState;
+  ) => Promise<StructureState | Unkept>;
+  readonly initial: StructureState | Unkept;
   readonly siteId: string;
   /** The site's page showing its newest version, for a conflict. */
   readonly newestHref: string;
@@ -51,6 +55,8 @@ export interface StructureFormProps {
   readonly postTo?: string;
   /** The Main button's part, for the quote rule's link. */
   readonly actionHref: string;
+  /** Set when the page couldn't load: see `unloaded.tsx`. */
+  readonly unloaded?: Unloaded | undefined;
 }
 
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
@@ -603,7 +609,7 @@ function SectionsBody({
           <Select
             id={add.id}
             name={add.name}
-            defaultValue=""
+            defaultValue={add.chosen.section}
             className={styles.input}
             {...(add.error !== undefined && {
               "aria-invalid": true,
@@ -631,7 +637,7 @@ function SectionsBody({
           <Select
             id={add.atId}
             name={add.atName}
-            defaultValue=""
+            defaultValue={add.chosen.at}
             className={styles.input}
           >
             {add.at.map((option) => (
@@ -680,15 +686,22 @@ export function StructureForm({
   newestHref,
   postTo,
   actionHref,
+  unloaded,
 }: StructureFormProps) {
   const [state, formAction, pending] = useActionState(action, initial, postTo);
-  const { conflict, failure, errors, elsewhere, saved, status, view } = state;
   const alert = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (alert.current === null) said.current?.focus();
     else alert.current.focus();
   }, [state]);
+  if (isUnkept(state)) {
+    if (unloaded !== undefined) return unloaded.problem;
+    return state.failure === undefined ? null : (
+      <NotKept failure={state.failure} again={postTo} ref={alert} />
+    );
+  }
+  const { conflict, failure, errors, elsewhere, saved, status, view } = state;
   const wrong = errors.length + elsewhere.length;
   // The question by the section says it all: asking twice would read it twice.
   const asking =
@@ -696,7 +709,7 @@ export function StructureForm({
   // One alert takes focus: a failure, a conflict, the summary, then a panel.
   const shown = failure !== undefined || conflict !== undefined || wrong > 0;
 
-  return (
+  const form = (
     <form action={formAction} className={styles.form} noValidate>
       <input type="hidden" name="site_id" value={siteId} />
       <input type="hidden" name="part" value={state.part} />
@@ -756,5 +769,12 @@ export function StructureForm({
         ref={said}
       />
     </form>
+  );
+  return unloaded === undefined ? (
+    form
+  ) : (
+    <UnloadedPage title={unloaded.title} part={state.label}>
+      {form}
+    </UnloadedPage>
   );
 }

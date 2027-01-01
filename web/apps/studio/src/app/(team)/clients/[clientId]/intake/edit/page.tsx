@@ -14,11 +14,13 @@ import { IntakeForm } from "../../../../../../components/intake-form.tsx";
 import { Problem } from "../../../../../../components/problem.tsx";
 import { isUuid } from "../../../../../../lib/ids.ts";
 import {
+  UNOPENED_INTAKE,
   firstValues,
   intakeToValues,
   rowsFor,
 } from "../../../../../../lib/intake-form.ts";
 import { requireMember } from "../../../../../../lib/member.ts";
+import type { ShownFailure } from "../../../../../../lib/respond.ts";
 import { shown, teamServices } from "../../../../../../lib/services.ts";
 
 import shared from "../../../clients.module.css";
@@ -33,8 +35,25 @@ export default async function EditIntakePage({
   readonly params: Promise<{ readonly clientId: string }>;
 }) {
   const gate = await requireMember();
-  if (!gate.ok) return <Problem failure={gate.failure} retry={gate.path} />;
   const { clientId } = await params;
+  const postTo = `/clients/${clientId}/intake/edit`;
+  /** The form only if it holds this post's answer: see `unloaded.tsx`. */
+  const unloaded = (failure: ShownFailure) => {
+    const problem = <Problem failure={failure} retry={gate.path} />;
+    return isUuid(clientId) ? (
+      <IntakeForm
+        action={saveIntake}
+        initial={UNOPENED_INTAKE}
+        clientId={clientId}
+        version={undefined}
+        postTo={postTo}
+        unloaded={{ title: "Intake", problem }}
+      />
+    ) : (
+      problem
+    );
+  };
+  if (!gate.ok) return unloaded(gate.failure);
   if (!isUuid(clientId)) notFound();
 
   const services = await teamServices();
@@ -51,9 +70,7 @@ export default async function EditIntakePage({
     ) {
       notFound();
     }
-    return (
-      <Problem failure={await shown(failure, gate.path)} retry={gate.path} />
-    );
+    return unloaded(await shown(failure, gate.path));
   }
   if (!found.ok || !detail.ok) return null;
   const client = found.data;
@@ -107,6 +124,7 @@ export default async function EditIntakePage({
         }}
         clientId={clientId}
         version={current?.number ?? null}
+        postTo={postTo}
       />
     </section>
   );

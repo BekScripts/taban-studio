@@ -68,6 +68,8 @@ export interface VersionFormState {
   readonly saved?: number;
   /** A newer version was saved since the page was opened: nothing was saved. */
   readonly conflict?: boolean;
+  /** The version the post was based on, for a page that can't load it. */
+  readonly base?: string;
   readonly failure?: ShownFailure;
 }
 

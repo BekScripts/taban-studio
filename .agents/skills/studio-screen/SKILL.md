@@ -112,6 +112,13 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
   per field in the team's words, and a failure that isn't about a field. Keep
   the reading and checking pure, in `lib/<form>.ts`, and test it there.
   `request.invalid` from the API maps by location to the same messages.
+- **A failure answer hands back what was sent**, read from this same post by
+  the form's own reader, and never the previous saved state, even when the
+  membership check itself fails. With JavaScript off the page then has no data,
+  so each form takes `postTo` and `unloaded` (`components/unloaded.tsx`), with
+  the page's `<Problem>` as its stand-in. State the browser sends back only
+  draws the form (`lib/opened.ts`): no save, check or API call may use it. Call
+  `revalidatePath` only once nothing more can fail.
 - **The form** is a client component that holds no token and fetches nothing.
   Fields are uncontrolled, with `defaultValue` from the state. A refused post
   shows an error summary (`role="alert"`, `tabIndex={-1}`, `autoFocus`, and
@@ -138,7 +145,8 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
 - **Test it** in `server.test.ts` with `submit()`, which posts the rendered
   form as a browser with JavaScript off does (pass an earlier page's HTML to
   post from a stale tab), and in `check-browser.ts` with JavaScript on and
-  off. Text and a value side by side render with `<!-- -->` between them:
+  off. Add it to the outage cases in `server.test.ts` and `check-outage.ts`.
+  Text and a value side by side render with `<!-- -->` between them:
   build a sentence a test looks for as one string.
 
 ## Generated forms: the content editor

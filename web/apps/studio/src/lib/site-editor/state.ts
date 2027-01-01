@@ -40,6 +40,11 @@ export interface EditorState {
   readonly label: string;
   /** The version the form is drawn from, and saves on top of. */
   readonly base: string;
+  /**
+   * The version the form is drawn from, as far as it needs it, for drawing it
+   * again when the API is down: see `opened.ts`. Never for a save.
+   */
+  readonly opened?: string;
   readonly tree: GroupControl;
   /** Every error the form shows on a field, for the summary. */
   readonly errors: readonly ErrorLink[];
