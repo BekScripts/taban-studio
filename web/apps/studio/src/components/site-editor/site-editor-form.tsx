@@ -4,16 +4,18 @@
  * The content editor's form: one part of a site, drawn from the form
  * description the server built from the site file's schema (ADR 0029). It
  * posts to a server action through `useActionState`, so it works with
- * JavaScript off, and a refused save comes back with everything typed.
+ * JavaScript off, and a refused save comes back with everything typed. The
+ * description itself is never posted back (`use-part-form.ts`).
  *
- * Its fields come only from the action's state, never from new props after
+ * Its fields come only from the action's answer, never from new props after
  * it mounts: when the page is drawn again for a newer version, what is
  * typed here stays, and saving it is refused as stale rather than mixed in.
  *
  * It holds no token and fetches nothing; the action runs on the server.
  */
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
+import type { PartAction } from "../../lib/answer.ts";
 import type { Unkept } from "../../lib/forms.ts";
 import { isUnkept } from "../../lib/forms.ts";
 import type { EditorState } from "../../lib/site-editor/state.ts";
@@ -23,16 +25,14 @@ import { OpenedField } from "../opened-field.tsx";
 import { Answered } from "../select.tsx";
 import type { Unloaded } from "../unloaded.tsx";
 import { LostPage, UnloadedPage } from "../unloaded.tsx";
+import { usePartForm } from "../use-part-form.ts";
 
 import { Field } from "./controls.tsx";
 import { ConflictPanel, ErrorSummary, SaveBar } from "./save-panels.tsx";
 import editor from "./site-editor.module.css";
 
 export interface SiteEditorFormProps {
-  readonly action: (
-    previous: EditorState | Unkept,
-    form: FormData,
-  ) => Promise<EditorState | Unkept>;
+  readonly action: PartAction;
   readonly initial: EditorState | Unkept;
   readonly siteId: string;
   /** The site's page showing its newest version, for a conflict. */
@@ -58,22 +58,33 @@ export function SiteEditorForm({
   opened,
   unloaded,
 }: SiteEditorFormProps) {
-  const [state, formAction, pending] = useActionState(action, initial, postTo);
+  const { answer, shown, first, formAction, pending } = usePartForm({
+    action,
+    initial,
+    postTo,
+  });
   const alert = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (alert.current === null) said.current?.focus();
     else alert.current.focus();
-  }, [state]);
-  if (isUnkept(state)) {
-    if (state.failure === undefined) return unloaded?.problem ?? null;
-    const lost = <NotKept failure={state.failure} again={postTo} ref={alert} />;
+  }, [answer]);
+  if (shown === undefined || !("tree" in shown)) {
+    const { failure } = answer;
+    const saved = isUnkept(answer) ? undefined : answer.saved;
+    // A page that couldn't load, with no answer for this form.
+    if (isUnkept(answer) && failure === undefined)
+      return unloaded?.problem ?? null;
+    const lost = (
+      <NotKept failure={failure} saved={saved} again={postTo} ref={alert} />
+    );
     return unloaded === undefined ? (
       lost
     ) : (
       <LostPage title={unloaded.title}>{lost}</LostPage>
     );
   }
+  const state: EditorState = shown;
   const { conflict, failure, errors, elsewhere, saved, status } = state;
   const wrong = errors.length + elsewhere.length;
 
@@ -82,7 +93,12 @@ export function SiteEditorForm({
       <input type="hidden" name="site_id" value={siteId} />
       <input type="hidden" name="part" value={state.part} />
       <input type="hidden" name="base_version_id" value={state.base} />
-      <OpenedField siteId={siteId} state={state} opened={opened} />
+      <OpenedField
+        siteId={siteId}
+        state={state}
+        first={first}
+        opened={opened}
+      />
       {/* Enter in a field presses the form's first submit button: make that a
           plain save, never "save mine over theirs", "add" or "remove". */}
       <button
@@ -128,7 +144,7 @@ export function SiteEditorForm({
         </nav>
       )}
 
-      <Answered by={state}>
+      <Answered by={answer}>
         <Field control={state.tree} />
       </Answered>
 

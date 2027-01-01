@@ -173,8 +173,8 @@ export interface StructureState {
   /** The version the form is drawn from, and saves on top of. */
   readonly base: string;
   /**
-   * The version the form is drawn from, in the answer to a failed or refused
-   * save with JavaScript off: see `opened-field.ts`. Never for a save.
+   * The version the form is drawn from, for the form to carry, in an answer
+   * with JavaScript off: see `opened.ts`. Never for a save.
    */
   readonly opened?: string;
   readonly view: LookView | ActionView | SectionsView;

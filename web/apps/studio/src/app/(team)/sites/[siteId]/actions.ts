@@ -21,23 +21,29 @@
  * since, the API refuses it and nothing is saved. Either way the page is
  * drawn again, so its preview shows the site's current version.
  *
+ * The two editors' actions never read the state React posts back to them, and
+ * keep what a form is drawn from out of it: see `lib/answer.ts`.
+ *
  * Like every action: `requireMember()` first, every field bounded before it
  * goes anywhere, and nothing in the file or the note is ever logged.
  */
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 
+import { withScripts } from "../../../../lib/answer.ts";
+import type { PartState, Posted } from "../../../../lib/answer.ts";
 import {
   PART_MAX,
   contentAsSent,
   structureAsSent,
 } from "../../../../lib/as-sent.ts";
-import { readText } from "../../../../lib/forms.ts";
+import { isUnkept, readText } from "../../../../lib/forms.ts";
 import type { Unkept } from "../../../../lib/forms.ts";
 import { isUuid } from "../../../../lib/ids.ts";
 import { requireMember } from "../../../../lib/member.ts";
-import { postedVersion } from "../../../../lib/opened-field.ts";
+import type { Gate } from "../../../../lib/member.ts";
 import { withOpened } from "../../../../lib/opened.ts";
+import { withoutScripts } from "../../../../lib/pack.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
 import { readPost, siteToSave } from "../../../../lib/site-editor/editor.ts";
 import {
@@ -95,12 +101,32 @@ import type { VersionFormState } from "../../../../lib/site-forms.ts";
 /** The longest intent: a verb and a path into the site file. */
 const INTENT_MAX = 200;
 
-export async function saveContent(
-  previous: EditorState | Unkept,
+/**
+ * An answer as it travels (`lib/answer.ts`): whole in the reply to the page's
+ * script, or, with JavaScript off, with only what the next post has room for.
+ */
+function answerTo<State extends PartState>(
   form: FormData,
-): Promise<EditorState | Unkept> {
+  answer: State | Unkept,
+): State | Posted | Unkept {
+  return isUnkept(answer) || withScripts(form)
+    ? answer
+    : withoutScripts(answer);
+}
+
+export async function saveContent(
+  _previous: unknown,
+  form: FormData,
+): Promise<EditorState | Posted | Unkept> {
   const gate = await requireMember();
-  const sent = { previous, form, path: gate.path };
+  return answerTo(form, await contentAnswer(form, gate));
+}
+
+async function contentAnswer(
+  form: FormData,
+  gate: Gate,
+): Promise<EditorState | Unkept> {
+  const sent = { form, path: gate.path };
   if (!gate.ok) return contentAsSent(sent, gate.failure);
   const siteId = readText(form, "site_id", 36).value;
   const opened = readText(form, "base_version_id", 36).value;
@@ -127,9 +153,8 @@ export async function saveContent(
       : partFor(site, readText(form, "part", PART_MAX).value);
   if (site === undefined || part === undefined) notFound();
 
-  /** An answer handing on the version the post carried: see `opened.ts`. */
-  const posted = postedVersion(previous, form);
-  const drawn = (state: EditorState) => withOpened(state, siteId, site, posted);
+  /** An answer with the version its form is to carry: see `opened.ts`. */
+  const drawn = (state: EditorState) => withOpened(state, siteId, site, form);
 
   const post = readPost(part, site, form, intent);
   if (post.kind === "unknown") notFound();
@@ -204,11 +229,18 @@ const LOOK_CHOICES: ReadonlySet<string> = new Set([
 ]);
 
 export async function saveStructure(
-  previous: StructureState | Unkept,
+  _previous: unknown,
   form: FormData,
-): Promise<StructureState | Unkept> {
+): Promise<StructureState | Posted | Unkept> {
   const gate = await requireMember();
-  const sent = { previous, form, path: gate.path };
+  return answerTo(form, await structureAnswer(form, gate));
+}
+
+async function structureAnswer(
+  form: FormData,
+  gate: Gate,
+): Promise<StructureState | Unkept> {
+  const sent = { form, path: gate.path };
   if (!gate.ok) return structureAsSent(sent, gate.failure);
   const siteId = readText(form, "site_id", 36).value;
   const opened = readText(form, "base_version_id", 36).value;
@@ -235,10 +267,9 @@ export async function saveStructure(
       : structurePartFor(site, readText(form, "part", PART_MAX).value);
   if (site === undefined || part === undefined) notFound();
 
-  /** An answer handing on the version the post carried: see `opened.ts`. */
-  const posted = postedVersion(previous, form);
+  /** An answer with the version its form is to carry: see `opened.ts`. */
   const drawn = (state: StructureState) =>
-    withOpened(state, siteId, site, posted);
+    withOpened(state, siteId, site, form);
 
   /** Saves the file, and draws the outcome with `again` for a refusal. */
   const save = async (
