@@ -15,7 +15,7 @@
  */
 import { useEffect, useRef } from "react";
 
-import type { Handed, PartAction } from "../../lib/answer.ts";
+import type { PartAction } from "../../lib/answer.ts";
 import type { Unkept } from "../../lib/forms.ts";
 import { isUnkept } from "../../lib/forms.ts";
 import type { EditorState } from "../../lib/site-editor/state.ts";
@@ -45,8 +45,6 @@ export interface SiteEditorFormProps {
   readonly postTo?: string;
   /** The version the page opened the form from: see `opened-field.tsx`. */
   readonly opened?: string | undefined;
-  /** What this request's action left for the page: see `lib/handed.ts`. */
-  readonly handed?: Handed | undefined;
   /** Set when the page couldn't load: see `unloaded.tsx`. */
   readonly unloaded?: Unloaded | undefined;
 }
@@ -58,14 +56,12 @@ export function SiteEditorForm({
   newestHref,
   postTo,
   opened,
-  handed,
   unloaded,
 }: SiteEditorFormProps) {
-  const { answer, shown, formAction, pending } = usePartForm({
+  const { answer, shown, first, formAction, pending } = usePartForm({
     action,
     initial,
     postTo,
-    handed,
   });
   const alert = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
@@ -97,7 +93,12 @@ export function SiteEditorForm({
       <input type="hidden" name="site_id" value={siteId} />
       <input type="hidden" name="part" value={state.part} />
       <input type="hidden" name="base_version_id" value={state.base} />
-      <OpenedField siteId={siteId} state={state} opened={opened} />
+      <OpenedField
+        siteId={siteId}
+        state={state}
+        first={first}
+        opened={opened}
+      />
       {/* Enter in a field presses the form's first submit button: make that a
           plain save, never "save mine over theirs", "add" or "remove". */}
       <button

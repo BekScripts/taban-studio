@@ -8,21 +8,22 @@
 import { useState } from "react";
 
 import type { PartState } from "../lib/answer.ts";
-import { postedOf } from "../lib/answer.ts";
 import { OPENED_NAME, openedFor } from "../lib/opened-field.ts";
-import { fits, postBytes, stateBytes } from "../lib/post-size.ts";
+import { fits, postBytes } from "../lib/post-size.ts";
 
 export function OpenedField({
   siteId,
   state,
+  first,
   opened,
 }: {
   readonly siteId: string;
   readonly state: PartState;
+  /** The bytes of the state the page was first drawn with. */
+  readonly first: number;
   /** The version the page was drawn from, if it could load one. */
   readonly opened: string | undefined;
 }) {
-  const [first] = useState(() => stateBytes(postedOf(state)));
   // With JavaScript on the form keeps it from then on: no answer repeats it.
   const [held, setHeld] = useState(state.opened ?? opened);
   const whose = openedFor(siteId, state.base, state.part);

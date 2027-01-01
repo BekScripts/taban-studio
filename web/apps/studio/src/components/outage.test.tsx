@@ -14,11 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EMPTY_VERSION_FORM } from "../lib/site-forms.ts";
 import { UNOPENED_INTAKE, firstValues, rowsFor } from "../lib/intake-form.ts";
+import type * as Pack from "../lib/pack.ts";
 import type { PartState } from "../lib/answer.ts";
-import { calledWithScripts } from "../lib/answer.ts";
-import { takeDrawing } from "../lib/handed.ts";
+import { calledWithScripts, drawingOf } from "../lib/answer.ts";
 import { OPENED_NAME } from "../lib/opened-field.ts";
 import { openedText } from "../lib/opened.ts";
+import { pack, unpack } from "../lib/pack.ts";
 import type { JsonObject } from "../lib/site-editor/schema.ts";
 import { openState, partFor } from "../lib/site-editor/state.ts";
 import {
@@ -51,8 +52,6 @@ interface Fake {
   path: string;
   /** The API's answers, by service. */
   services: Partial<Record<string, Call>>;
-  /** This request's headers, which the page after the action shares. */
-  request: Headers;
   readonly calls: {
     readonly name: string;
     readonly args: readonly unknown[];
@@ -64,7 +63,6 @@ const fake = vi.hoisted<Fake>(() => ({
   gate: { ok: true },
   path: "/",
   services: {},
-  request: new Headers(),
   calls: [],
   revalidated: [],
 }));
@@ -72,9 +70,11 @@ const fake = vi.hoisted<Fake>(() => ({
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => fake.revalidated.push(path),
 }));
-vi.mock("next/headers", () => ({
-  headers: () => Promise.resolve(fake.request),
-}));
+/** The decoder, watched: an action must never read a packed drawing. */
+vi.mock("../lib/pack.ts", async (original) => {
+  const real = await original<typeof Pack>();
+  return { ...real, unpack: vi.fn(real.unpack) };
+});
 vi.mock("next/navigation", () => ({
   redirect: (to: string): never => {
     throw new Error(`redirect ${to}`);
@@ -156,7 +156,6 @@ beforeEach(() => {
   fake.path = `/sites/${ID}?part=business`;
   fake.calls.length = 0;
   fake.services = {};
-  fake.request = new Headers({ "content-type": "multipart/form-data" });
   fake.revalidated.length = 0;
   container = document.createElement("div");
   document.body.append(container);
@@ -580,51 +579,64 @@ describe("a version a browser made up", () => {
       );
       const element = container.querySelector("form");
       if (element === null) throw new Error("no form");
-      const hostile = {
+      const other = {
         ...state,
-        site: NEXT_VERSION,
-        site_id: NEXT_VERSION,
         part: "media",
         base: NEXT_VERSION,
         label: "Planted",
+        opened: opened.replaceAll(ID, NEXT_VERSION),
+      };
+      const plant = {
+        ...state,
+        site: NEXT_VERSION,
+        site_id: NEXT_VERSION,
+        part: other.part,
+        base: other.base,
+        label: other.label,
+        opened: other.opened,
         answered: true,
         saved: 99,
         conflict: { id: NEXT_VERSION, number: 9, savedAt: "x" },
-        opened: opened.replaceAll(ID, NEXT_VERSION),
-        drawing: { label: "Planted", tree: {}, view: {} },
         with_scripts: "1",
-        padding: "x".repeat(200_000),
       };
-      const owner = { member: "member-a", site: ID, part: key };
-      /** The answer, what the page is handed, and what the API was asked. */
+      const bare = Object.fromEntries(
+        Object.entries(plant).filter(([name]) => !/^(tree|view)$/.test(name)),
+      );
+      const HOSTILE = [
+        { ...plant, padding: "x".repeat(200_000) },
+        // What an answer of ours about another site, part and version holds.
+        { ...bare, saved: undefined, drawing: pack(drawingOf(other)) },
+        { ...bare, drawing: ["drawing/1", 0, [], [], [-1]] },
+      ];
+      /** The answer, and what the API was asked. */
       const ask = async (previous: unknown, scripts: boolean) => {
         const form = new FormData(element);
         form.set("intent", "save");
         fake.calls.length = 0;
-        fake.request = new Headers({ "content-type": "multipart/form-data" });
         const act = isContent ? saveContent : saveStructure;
         const answer = await (scripts
           ? calledWithScripts((_, sent) => act(previous, sent))(state, form)
           : act(previous, form));
-        const drawing = await takeDrawing(
-          fake.gate.ok ? owner : { ...owner, member: null },
-        );
-        return structuredClone({ answer, drawing, calls: fake.calls });
+        return structuredClone({ answer, calls: fake.calls });
       };
 
+      vi.mocked(unpack).mockClear();
       for (const ok of [true, false]) {
         fake.gate.ok = ok;
         fake.services = { ...LOADED, saveSiteVersion: down };
         for (const scripts of [true, false]) {
           const empty = await ask({}, scripts);
-          expect(await ask(hostile, scripts)).toEqual(empty);
+          for (const hostile of HOSTILE)
+            expect(await ask(hostile, scripts)).toEqual(empty);
           expect(JSON.stringify(empty)).toContain("api-unreachable");
+          expect(JSON.stringify(empty)).not.toContain("Planted");
           expect("tree" in empty.answer || "view" in empty.answer).toBe(
             scripts,
           );
-          expect(empty.drawing === undefined).toBe(scripts);
+          expect("drawing" in empty.answer).toBe(!scripts);
         }
       }
+      expect(unpack).not.toHaveBeenCalled();
     },
   );
 

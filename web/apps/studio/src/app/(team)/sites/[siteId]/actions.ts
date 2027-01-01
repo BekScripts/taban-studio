@@ -30,7 +30,7 @@
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 
-import { drawingOf, postedOf, withScripts } from "../../../../lib/answer.ts";
+import { withScripts } from "../../../../lib/answer.ts";
 import type { PartState, Posted } from "../../../../lib/answer.ts";
 import {
   PART_MAX,
@@ -39,11 +39,11 @@ import {
 } from "../../../../lib/as-sent.ts";
 import { isUnkept, readText } from "../../../../lib/forms.ts";
 import type { Unkept } from "../../../../lib/forms.ts";
-import { handDrawing } from "../../../../lib/handed.ts";
 import { isUuid } from "../../../../lib/ids.ts";
 import { requireMember } from "../../../../lib/member.ts";
 import type { Gate } from "../../../../lib/member.ts";
 import { withOpened } from "../../../../lib/opened.ts";
+import { withoutScripts } from "../../../../lib/pack.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
 import { readPost, siteToSave } from "../../../../lib/site-editor/editor.ts";
 import {
@@ -103,23 +103,15 @@ const INTENT_MAX = 200;
 
 /**
  * An answer as it travels (`lib/answer.ts`): whole in the reply to the page's
- * script, or, with JavaScript off, its short half, with the drawing handed to
- * the page this request draws.
+ * script, or, with JavaScript off, with only what the next post has room for.
  */
-async function answerTo<State extends PartState>(
+function answerTo<State extends PartState>(
   form: FormData,
-  gate: Gate,
   answer: State | Unkept,
-): Promise<State | Posted | Unkept> {
-  if (isUnkept(answer) || withScripts(form)) return answer;
-  await handDrawing({
-    member: gate.ok ? gate.member.user_id : null,
-    site: readText(form, "site_id", 36).value,
-    part: answer.part,
-    base: answer.base,
-    drawing: drawingOf(answer),
-  });
-  return { ...postedOf(answer), answered: true };
+): State | Posted | Unkept {
+  return isUnkept(answer) || withScripts(form)
+    ? answer
+    : withoutScripts(answer);
 }
 
 export async function saveContent(
@@ -127,7 +119,7 @@ export async function saveContent(
   form: FormData,
 ): Promise<EditorState | Posted | Unkept> {
   const gate = await requireMember();
-  return answerTo(form, gate, await contentAnswer(form, gate));
+  return answerTo(form, await contentAnswer(form, gate));
 }
 
 async function contentAnswer(
@@ -241,7 +233,7 @@ export async function saveStructure(
   form: FormData,
 ): Promise<StructureState | Posted | Unkept> {
   const gate = await requireMember();
-  return answerTo(form, gate, await structureAnswer(form, gate));
+  return answerTo(form, await structureAnswer(form, gate));
 }
 
 async function structureAnswer(

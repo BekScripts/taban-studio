@@ -1,34 +1,35 @@
 // @vitest-environment jsdom
 /**
- * How an answer reaches a part's form (`lib/answer.ts`, #140): drawn the same
- * in the action's reply and through the page, never posted back, never
- * swapped for the page's own values. And which version the form carries.
+ * How an answer reaches a part's form (`lib/answer.ts`, #140): in the action's
+ * reply, or in the page itself with JavaScript off, also when its script only
+ * arrives after that. Never posted back from a script, and never swapped for
+ * the page's own values. And which version the form carries.
  */
 import { createRequire } from "node:module";
 
 import type { ReactElement } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { createRoot } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Handed, PartAction, PartState, Posted } from "../lib/answer.ts";
-import { drawingOf, postedOf, shownFor } from "../lib/answer.ts";
-import { openState, partFor, partsFor } from "../lib/site-editor/state.ts";
-import { SITES, site } from "../lib/site-editor/testing.tsx";
+import type { PartAction, PartAnswer, PartState } from "../lib/answer.ts";
+import { drawingOf, postedOf } from "../lib/answer.ts";
 import {
-  openStructure,
-  structurePartFor,
-  structureParts,
-} from "../lib/structure/state.ts";
+  PARTS,
+  SITE_ID as ID,
+  formOf,
+  formStateOf,
+  opening,
+  pageOf,
+} from "../lib/answer-testing.tsx";
+import { pack, withoutScripts } from "../lib/pack.ts";
+import { site } from "../lib/site-editor/testing.tsx";
 import { VERSION } from "../lib/structure/testing.tsx";
 
 import { OpenedField } from "./opened-field.tsx";
-import { SiteEditorForm } from "./site-editor/site-editor-form.tsx";
-import { StructureForm } from "./structure/structure-form.tsx";
+import { shownFor } from "./use-part-form.ts";
 
-const ID = "0b6a2f1e-9c3d-4e5f-8a7b-6c5d4e3f2a1b";
 const OTHER = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const FULL = site("examples/full.json");
 
@@ -36,44 +37,26 @@ const { encodeReply } = createRequire(import.meta.url)(
   "next/dist/compiled/react-server-dom-webpack/client.node",
 ) as { encodeReply: (value: unknown) => Promise<string | FormData> };
 
-const PARTS = SITES.flatMap(([name, file]) =>
-  [...partsFor(file), ...structureParts(file)].map(({ key }) => ({
-    name,
-    key,
-    file,
-  })),
-);
-
-function opened(file: (typeof PARTS)[number]["file"], key: string): PartState {
-  const content = partFor(file, key);
-  if (content !== undefined) return openState(file, content, VERSION);
-  const structure = structurePartFor(file, key);
-  if (structure === undefined) throw new Error(`no part ${key}`);
-  return openStructure(file, structure, VERSION);
-}
+const opened = (file: typeof FULL, key: string) => opening(file, key).state;
+const DOWN = { kind: "api-unreachable" } as const;
 
 function form(
-  initial: PartState | Posted,
-  more: {
-    readonly handed?: Handed | undefined;
-    readonly action?: PartAction;
-    readonly opened?: string;
-  } = {},
+  initial: PartState,
+  action: PartAction = () => Promise.resolve(initial),
+  text?: string,
 ): ReactElement {
-  const props = {
-    action: () => Promise.resolve(initial),
-    siteId: ID,
-    newestHref: "/",
-    postTo: "/sites/x",
-    ...more,
-  };
-  // A page drawn for an answer starts from the answer itself, as React does.
-  const state = initial as never;
-  return /^(look|action|sections:)/.test(initial.part) ? (
-    <StructureForm {...props} initial={state} actionHref="/" />
-  ) : (
-    <SiteEditorForm {...props} initial={state} />
-  );
+  return formOf(initial, text, action);
+}
+
+/** Server code runs without a document, and the form asks which it is. */
+async function onServer<Result>(run: () => Promise<Result>): Promise<Result> {
+  const page = document;
+  vi.stubGlobal("document", undefined);
+  try {
+    return await run();
+  } finally {
+    vi.stubGlobal("document", page);
+  }
 }
 
 let container: HTMLDivElement;
@@ -109,105 +92,141 @@ async function press(): Promise<void> {
   });
 }
 
-/** An answer as the page gets it with JavaScript off. */
-function throughPage(state: PartState): {
-  readonly short: Posted;
-  readonly handed: Handed;
-} {
-  return {
-    short: { ...postedOf(state), answered: true },
-    handed: { base: state.base, drawing: drawingOf(state) },
-  };
+/** The page for an answer with JavaScript off, and its script arriving after. */
+async function hydrate(
+  initial: PartState,
+  answer: PartAnswer,
+  action?: PartAction,
+): Promise<string[]> {
+  act(() => {
+    root.unmount();
+  });
+  const { raw } = await onServer(() => pageOf(initial, undefined, answer));
+  container.innerHTML = raw;
+  const errors: string[] = [];
+  await act(async () => {
+    root = hydrateRoot(container, form(initial, action), {
+      formState: formStateOf(answer),
+      onRecoverableError: (error) => errors.push(String(error)),
+    });
+    await Promise.resolve();
+  });
+  return errors;
 }
 
-describe("an answer", () => {
+const values = () =>
+  [...container.querySelectorAll("input, textarea")]
+    .map((one) => (one as HTMLInputElement).value)
+    .join("\n");
+
+/** A state with other words in it, as typed or as saved by someone else. */
+const worded = (state: PartState, word: string) =>
+  JSON.parse(JSON.stringify(state).replaceAll("Plumbing", word)) as PartState;
+
+describe("what a form shows for an answer", () => {
   it.each(PARTS)(
-    "of every kind draws $key of $name the same in the reply and through the page",
-    ({ file, key }) => {
-      const state = opened(file, key);
-      const wrong = [{ id: "f-x", label: "A field", message: "Is wrong" }];
-      for (const answer of [
-        state,
-        { ...state, saved: 4 },
-        { ...state, status: "Moved it up." },
-        { ...state, errors: wrong, elsewhere: ["Something else is wrong"] },
-        { ...state, failure: { kind: "api-unreachable" } as const },
-        {
-          ...state,
-          conflict: { id: OTHER, number: 3, savedAt: "2026-01-02T03:04:05Z" },
-        },
-      ]) {
-        const { short, handed } = throughPage(answer);
-        const whole = renderToStaticMarkup(form(answer));
-
-        expect(renderToStaticMarkup(form(short, { handed }))).toBe(whole);
-        expect(shownFor(answer, { initial: state, handed: undefined })).toBe(
-          answer,
-        );
-      }
-    },
-  );
-
-  it.each(["business", "sections:"])(
-    "without its drawing, or with another version's, says the typing in %s couldn't be kept and shows no values",
-    (key) => {
-      const state = opened(FULL, key);
-      const { short, handed } = throughPage(state);
-      for (const given of [undefined, { ...handed, base: OTHER }]) {
-        mount(form(short, { handed: given }));
-        expect(container.querySelector("form, input, textarea")).toBeNull();
-        expect(container.querySelector("[role=alert]")?.textContent).toBe(
-          "Nothing was saved, and what you typed couldn't be kept.Open this form again",
-        );
-        act(() => {
-          root.unmount();
-        });
-        root = createRoot(container);
-      }
-    },
-  );
-
-  it.each(PARTS)(
-    "without its own drawing never becomes the page's stored values: $key of $name",
+    "is the answer's own drawing, or nothing, never the page's stored values: $key of $name",
     ({ file, key }) => {
       const initial = opened(file, key);
-      const { short, handed } = throughPage(initial);
+      const answer = { ...initial, label: "Typed", failure: DOWN };
+      const short = withoutScripts(answer);
+      const { drawing, ...lost } = short;
+      if (drawing === undefined) throw new Error("no drawing");
+      const [format, sum, shapes, shared] = drawing;
 
-      expect(shownFor(short, { initial, handed: undefined })).toBeUndefined();
-      expect(
-        shownFor(short, { initial, handed: { ...handed, base: OTHER } }),
-      ).toBeUndefined();
-      expect(shownFor(postedOf(initial), { initial, handed })).toBe(initial);
+      expect(shownFor(answer, initial)).toBe(answer);
+      expect(shownFor(short, initial)).toEqual({ ...answer, answered: true });
+      for (const wrong of [
+        undefined,
+        null,
+        "a drawing",
+        drawingOf(initial),
+        [format, sum, shapes, shared],
+        [format, sum, shapes, shared, [0]],
+        ["another format", ...pack(drawingOf(initial)).slice(1)],
+      ])
+        expect(
+          shownFor({ ...lost, drawing: wrong } as never, initial),
+        ).toBeUndefined();
+      expect(shownFor(lost, initial)).toBeUndefined();
     },
   );
 
-  it("to a save that worked never says nothing was saved", () => {
-    const { short } = throughPage({ ...opened(FULL, "business"), saved: 7 });
-    mount(form(short));
+  it("is the page's new version after a save, or that it can't be shown", () => {
+    const old = opened(FULL, "business");
+    const page = { ...worded(old, "Newest"), base: OTHER };
+    const short = withoutScripts({ ...old, saved: 7 });
 
-    expect(container.querySelector("form")).toBeNull();
-    expect(container.textContent).toContain("Saved as version 7");
-    expect(container.textContent).not.toContain("Nothing was saved");
+    expect(shownFor(short, page)).toEqual({ ...page, saved: 7 });
+    expect(shownFor(short, { kept: false })).toBeUndefined();
   });
 
-  it("stays as it is when the page is drawn again with newer values", () => {
-    const state = opened(FULL, "business");
-    const typed = JSON.parse(
-      JSON.stringify(state).replaceAll("Plumbing", "Typed"),
-    ) as PartState;
-    const newer = opened(
-      JSON.parse(
-        JSON.stringify(FULL).replaceAll("Plumbing", "Newer"),
-      ) as typeof FULL,
-      "business",
-    );
-    const values = () =>
-      [...container.querySelectorAll("input, textarea")]
-        .map((one) => (one as HTMLInputElement).value)
-        .join("\n");
+  it("is what the page opened with when there is no answer", () => {
+    const initial = opened(FULL, "business");
+    const { part, base } = initial;
+    expect(shownFor({ part, base }, initial)).toBe(initial);
+  });
+});
 
-    const { short, handed } = throughPage(typed);
-    mount(form(short, { handed }));
+describe("a page drawn for an answer with JavaScript off", () => {
+  it.each(["business", "sections:"])(
+    "says the typing in %s couldn't be kept if the drawing isn't there, and shows no values",
+    async (key) => {
+      const initial = opened(FULL, key);
+      const lost = { ...postedOf(initial), answered: true } as const;
+      expect(await hydrate(initial, lost)).toEqual([]);
+
+      expect(container.querySelector("form, input, textarea")).toBeNull();
+      expect(container.querySelector("[role=alert]")?.textContent).toBe(
+        "Nothing was saved, and what you typed couldn't be kept.Open this form again",
+      );
+    },
+  );
+
+  it("never says nothing was saved after a save that worked", async () => {
+    const initial = opened(FULL, "business");
+    const short = withoutScripts({ ...worded(initial, "Typed"), saved: 7 });
+    expect(await hydrate(initial, short)).toEqual([]);
+
+    expect(container.textContent).toContain("Saved as version 7");
+    expect(container.textContent).not.toContain("Nothing was saved");
+    expect(values()).toContain("Plumbing");
+    expect(values()).not.toContain("Typed");
+  });
+
+  it("keeps the answer when its script arrives after, and posts none of its drawing from then on but what React holds in the page", async () => {
+    const initial = opened(FULL, "business");
+    const typed = { ...worded(initial, "Typed"), failure: DOWN };
+    const states: unknown[] = [];
+    const errors = await hydrate(
+      initial,
+      withoutScripts(typed),
+      (previous, sent) => {
+        states.push(previous, sent.has("with_scripts"));
+        return Promise.resolve({ ...typed, status: "Second answer" });
+      },
+    );
+    expect(errors).toEqual([]);
+    expect(values()).toContain("Typed");
+    expect(values()).not.toContain("Plumbing");
+    expect(container.textContent).not.toContain("couldn't be kept");
+
+    await press();
+    expect(container.textContent).toContain("Second answer");
+    expect(values()).toContain("Typed");
+    expect(states).toEqual([
+      { part: "business", base: VERSION, answered: true, failure: DOWN },
+      true,
+    ]);
+  });
+});
+
+describe("a form being edited", () => {
+  it("stays as it is when the page is drawn again with newer values", async () => {
+    const state = opened(FULL, "business");
+    const newer = worded(state, "Newer");
+
+    await hydrate(state, withoutScripts(worded(state, "Typed")));
     expect(values()).toContain("Typed");
     mount(form(newer));
     expect(values()).toContain("Typed");
@@ -218,9 +237,10 @@ describe("an answer", () => {
     });
     root = createRoot(container);
     mount(form(state));
-    const before = values();
-    mount(form(newer));
-    expect(values()).toBe(before);
+    // All of the markup: a box keeps its words when only its default changes.
+    const before = container.innerHTML;
+    mount(form({ ...newer, label: "Newer label", base: OTHER }));
+    expect(container.innerHTML).toBe(before);
     expect(before).toContain("Plumbing");
   });
 });
@@ -232,21 +252,19 @@ describe("a post with JavaScript on", () => {
       const state = opened(FULL, key);
       const answer = {
         ...state,
-        failure: { kind: "api-unreachable" } as const,
+        failure: DOWN,
       };
       const posts: string[] = [];
       const states: unknown[] = [];
       mount(
-        form(state, {
-          action: async (previous, sent) => {
-            states.push(previous);
-            // As the browser sends it, without the form's own fields.
-            const body = await encodeReply([previous, new FormData()]);
-            if (typeof body === "string") throw new Error("expected a form");
-            posts.push(await new Response(body).text());
-            expect(sent.get("part")).toBe(key);
-            return answer;
-          },
+        form(state, async (previous, sent) => {
+          states.push(previous);
+          // As the browser sends it, without the form's own fields.
+          const body = await encodeReply([previous, new FormData()]);
+          if (typeof body === "string") throw new Error("expected a form");
+          posts.push(await new Response(body).text());
+          expect(sent.get("part")).toBe(key);
+          return answer;
         }),
       );
       await press();
@@ -282,31 +300,41 @@ describe("the version a form carries", () => {
   ] as const;
 
   it("is its own", () => {
-    mount(<OpenedField siteId={ID} state={state} opened={own} />);
+    mount(<OpenedField siteId={ID} state={state} first={0} opened={own} />);
     expect(field()).toBe(own);
   });
 
   it.each(FOREIGN)("is never another %s's", (_, foreign) => {
-    mount(<OpenedField siteId={ID} state={state} opened={foreign} />);
+    mount(<OpenedField siteId={ID} state={state} first={0} opened={foreign} />);
     expect(field()).toBeUndefined();
   });
 
   it.each(FOREIGN)(
     "isn't replaced by another %s's when the page is drawn again",
     (_, foreign) => {
-      mount(<OpenedField siteId={ID} state={state} opened={own} />);
-      mount(<OpenedField siteId={ID} state={state} opened={foreign} />);
+      mount(<OpenedField siteId={ID} state={state} first={0} opened={own} />);
+      mount(
+        <OpenedField siteId={ID} state={state} first={0} opened={foreign} />,
+      );
       expect(field()).toBe(own);
     },
   );
 
+  it("is left out when the state the page was first drawn with leaves no room", () => {
+    mount(
+      <OpenedField siteId={ID} state={state} first={200_000} opened={own} />,
+    );
+    expect(field()).toBeUndefined();
+  });
+
   it("is the newer one once the form is on that version", () => {
     const newer = text({ version: OTHER });
-    mount(<OpenedField siteId={ID} state={state} opened={own} />);
+    mount(<OpenedField siteId={ID} state={state} first={0} opened={own} />);
     mount(
       <OpenedField
         siteId={ID}
         state={{ ...state, base: OTHER }}
+        first={0}
         opened={newer}
       />,
     );

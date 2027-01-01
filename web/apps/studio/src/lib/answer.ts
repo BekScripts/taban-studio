@@ -9,14 +9,15 @@
  * - **With JavaScript on** it comes back in the action's reply, and the form
  *   takes it out of the state again before the next post: `calledWithScripts`.
  * - **With JavaScript off** React writes the whole answer into the next page,
- *   to be posted back. So the answer is a `Posted` alone, and the action hands
- *   the drawing to that page beside it: `handed.ts`.
+ *   to be posted back once. So the drawing is packed small, and left out if
+ *   the next post might not fit: `pack.ts`.
  *
- * An action never reads the state it gets back. Pure, and free of the schema:
- * the form uses it in the browser too.
+ * An action never reads the state it gets back. Free of the schema: the form
+ * uses it in the browser too.
  */
 import type { Unkept } from "./forms.ts";
 import { isUnkept } from "./forms.ts";
+import type { Packed } from "./pack.ts";
 import type { ShownFailure } from "./respond.ts";
 import type { Conflict, EditorState } from "./site-editor/state.ts";
 import type { StructureState } from "./structure/state.ts";
@@ -24,13 +25,18 @@ import type { StructureState } from "./structure/state.ts";
 /** A part's form, whole: what the server builds, and the form draws. */
 export type PartState = EditorState | StructureState;
 
-/** What React posts back of a form's state. */
+/**
+ * What React posts back of a form's state. With JavaScript off it can hold the
+ * answer's drawing too, packed.
+ */
 export interface Posted {
   readonly part: string;
   /** The version the form is drawn from, and saves on top of. */
   readonly base: string;
-  /** An answer whose drawing was handed to the page, not a form just opened. */
+  /** An answer to a post with JavaScript off, not a form just opened. */
   readonly answered?: true;
+  /** That answer's drawing, if it needs one and it fits: see `pack.ts`. */
+  readonly drawing?: Packed;
   readonly status?: string;
   readonly saved?: number;
   readonly conflict?: Conflict;
@@ -41,12 +47,6 @@ export interface Posted {
 export type Drawing =
   Omit<EditorState, keyof Posted> | Omit<StructureState, keyof Posted>;
 
-/** A drawing as the page gives it to its form, and the version it is of. */
-export interface Handed {
-  readonly base: string;
-  readonly drawing: Drawing;
-}
-
 /** Any state a part's form can have. */
 export type PartAnswer = PartState | Posted | Unkept;
 
@@ -56,7 +56,7 @@ export type PartAction = (
   form: FormData,
 ) => Promise<PartAnswer>;
 
-/** The short half of a state, by name: nothing else can get in. */
+/** The short half of a state, by name: nothing else can get in, no drawing. */
 export function postedOf(state: Posted): Posted {
   const { part, base, answered, status, saved, conflict, failure } = state;
   return {
@@ -71,7 +71,7 @@ export function postedOf(state: Posted): Posted {
 }
 
 /** The other half, by name too. */
-export function drawingOf(state: PartState): Drawing {
+export function drawingOf(state: Drawing): Drawing {
   const { label, errors, elsewhere, opened } = state;
   const shared = {
     label,
@@ -101,26 +101,4 @@ export function calledWithScripts(action: PartAction): PartAction {
     form.set(SCRIPTS_NAME, "1");
     return action(isUnkept(previous) ? previous : postedOf(previous), form);
   };
-}
-
-/**
- * What a form shows for an answer, or undefined if the answer's drawing is
- * missing or of another version. The form then says so: it never falls back
- * to the page's own values, which would pass for what was typed.
- *
- * @param first What the page gave the form when it was first drawn.
- */
-export function shownFor(
-  answer: PartAnswer,
-  first: {
-    readonly initial: PartState | Unkept;
-    readonly handed: Handed | undefined;
-  },
-): PartState | Unkept | undefined {
-  if (isUnkept(answer) || "tree" in answer || "view" in answer) return answer;
-  if (answer.answered !== true) return first.initial;
-  const { handed } = first;
-  return handed?.base === answer.base
-    ? { ...handed.drawing, ...answer }
-    : undefined;
 }

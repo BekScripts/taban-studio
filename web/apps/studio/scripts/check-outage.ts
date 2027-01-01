@@ -12,7 +12,10 @@
  * The sites are the two fixtures whose forms post the most: the longest home
  * page, whose form takes the most to draw, and the longest price list, which
  * has the most fields. Their posts are reported against what a server action
- * takes, and none may hold what its form is drawn from (`lib/answer.ts`).
+ * takes, and the first may not hold what its form is drawn from
+ * (`lib/answer.ts`). The post after an answer with JavaScript off does, packed
+ * (`lib/pack.ts`), so a second failed save is measured too, and the same with
+ * the page's script only arriving after the first.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -151,12 +154,16 @@ export async function checkOutage(options: {
   };
 
   await tab.width(1280);
-  for (const scripts of [true, false]) {
-    const js = `with JavaScript ${scripts ? "on" : "off"}`;
+  for (const mode of ["on", "off", "late"] as const) {
+    const scripts = mode === "on";
+    const js =
+      mode === "late"
+        ? "with JavaScript arriving after the first answer"
+        : `with JavaScript ${mode}`;
     const client = String(
       (
         await api("/clients", {
-          name: `Outage Check ${scripts ? "A" : "B"}`,
+          name: `Outage Check ${mode}`,
           business_kind: "beauty",
           status: "active",
         })
@@ -267,14 +274,14 @@ export async function checkOutage(options: {
       {
         what: "the longest home page",
         path: part("page:"),
-        typed: { "pages[0].nav_label": `Front ${scripts ? "on" : "off"}` },
+        typed: { "pages[0].nav_label": `Front ${mode}` },
         stored: async () => [(await siteFile()).pages[0]?.nav_label],
         measured: true,
       },
       {
         what: "the longest price list",
         path: part("page:menu", menu),
-        typed: { "pages[1].nav_label": `Menu ${scripts ? "on" : "off"}` },
+        typed: { "pages[1].nav_label": `Menu ${mode}` },
         stored: async () => [(await siteFile(menu)).pages[1]?.nav_label],
         measured: true,
       },
@@ -322,13 +329,32 @@ export async function checkOutage(options: {
     ];
 
     await tab.scripts(scripts);
+    const size = (what: string, post: string) => {
+      sizes.push(
+        `${what}, JavaScript ${mode}, ${post}: ${String(largest)} (${String(Math.round((largest / BODY_LIMIT) * 100))}%)`,
+      );
+    };
     /** Takes one form through an outage: what went wrong, or nothing. */
     const outage = async (form: OutageForm): Promise<string[]> => {
       const { path, typed, stored } = form;
       const wrong: string[] = [];
+      const isPart = path.includes("part=");
       await tab.navigate(`${origin}${path}`);
       wrong.push(...(await fill(tab, typed)));
       const before = await tab.list(CONTROLS);
+      const changed = async (when: string) => {
+        const after = await tab.list(CONTROLS);
+        return [
+          ...before
+            .filter((one) => !after.includes(one))
+            .map((one) => `lost ${one}${when}`),
+          ...after
+            .filter((one) => !before.includes(one))
+            .map((one) => `new ${one}${when}`),
+        ];
+      };
+      // This page stays without its script; the answer's page gets one.
+      if (mode === "late") await tab.scripts(true);
 
       largest = 0;
       proxy.use({ answer: { kind: "drop" } });
@@ -336,23 +362,12 @@ export async function checkOutage(options: {
         wrong.push("no failure was shown");
       if (proxy.forwarded !== 0)
         wrong.push(`${String(proxy.forwarded)} requests reached the API`);
-      if (form.measured === true)
-        sizes.push(
-          `${form.what}, JavaScript ${scripts ? "on" : "off"}: ${String(largest)} (${String(Math.round((largest / BODY_LIMIT) * 100))}%)`,
-        );
+      if (form.measured === true) size(form.what, "first save");
       if (largest === 0 || largest > POST_LIMIT)
         wrong.push(`the post was ${String(largest)} bytes`);
-      if (path.includes("part=")) wrong.push(...(await drawingPosted()));
-      const after = await tab.list(CONTROLS);
-      wrong.push(
-        ...before
-          .filter((one) => !after.includes(one))
-          .map((one) => `lost ${one}`),
-        ...after
-          .filter((one) => !before.includes(one))
-          .map((one) => `new ${one}`),
-      );
-      if (!scripts) {
+      if (isPart) wrong.push(...(await drawingPosted()));
+      wrong.push(...(await changed("")));
+      if (mode === "off") {
         await tab.width(320);
         const wide = await tab.evaluate(
           "document.documentElement.scrollWidth > document.documentElement.clientWidth",
@@ -366,10 +381,32 @@ export async function checkOutage(options: {
         await tab.scripts(false);
       }
 
+      // Once more while it is still down, from the page the answer drew.
+      const scripted = mode !== "off";
+      if (isPart) {
+        const started = `Object.keys(${FORM}).some((name) => name.startsWith("__react"))`;
+        if (scripted && !(await tab.until(started)))
+          wrong.push("the page's script never started");
+        wrong.push(...(await changed(" once its script started")));
+        largest = 0;
+        await tab.evaluate("document.activeElement?.blur()");
+        const again = `document.activeElement?.getAttribute("role") === "alert"`;
+        if (!(await save(tab, scripted, again)))
+          wrong.push("the second failure wasn't shown");
+        if (form.measured === true) size(form.what, "second save");
+        // At most half of what an action takes: the rest is for typing.
+        if (largest === 0 || largest > (scripts ? POST_LIMIT : BODY_LIMIT / 2))
+          wrong.push(`the second post was ${String(largest)} bytes`);
+        wrong.push(...(await changed(" after a second failure")));
+      }
+
       proxy.use();
       if (stored !== undefined) {
-        const saved = `${ALERT} === "" && (location.pathname !== ${JSON.stringify(path.split("?")[0])} || [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version")))`;
-        if (await save(tab, scripts, saved)) {
+        // A page drawn in an outage holds only the form. With the API back, a
+        // script's save puts the whole page in its place, at the new version.
+        const redrawn = `${ALERT} === "" && /^Version \\d+, saved /m.test(document.querySelector("#site-title")?.parentElement.innerText ?? "") && document.querySelector("#inspector form") !== null`;
+        const shown = `${ALERT} === "" && (location.pathname !== ${JSON.stringify(path.split("?")[0])} || [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version")))`;
+        if (await save(tab, scripted, mode === "late" ? redrawn : shown)) {
           const kept = JSON.stringify(await stored());
           const sent = JSON.stringify(Object.values(typed));
           if (kept !== sent) wrong.push(`the API holds ${kept}, not ${sent}`);
@@ -381,6 +418,8 @@ export async function checkOutage(options: {
     };
     for (const form of forms) {
       const { what, stored } = form;
+      // Only a site's forms have an answer that comes in two ways.
+      if (mode === "late" && !form.path.includes("part=")) continue;
       const wrong = await within(60, outage(form)).catch((error: unknown) => [
         error instanceof Error ? error.message : String(error),
       ]);
@@ -395,5 +434,5 @@ export async function checkOutage(options: {
   await tab.scripts(true);
   unwatch();
   unfollow();
-  report(sizes.length === 6, `posts in bytes: ${sizes.join("; ")}`);
+  report(sizes.length === 18, `posts in bytes: ${sizes.join("; ")}`);
 }

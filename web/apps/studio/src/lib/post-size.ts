@@ -1,8 +1,10 @@
 /**
  * How big a site form's post can get, to decide whether the form can carry
  * the version it was opened from (`opened.ts`) as well (#114).
+ *
  * A form's drawing isn't in its post, only the short half of its state
  * (`answer.ts`), which is what keeps a large page far from the limit (#140).
+ * Except after an answer with JavaScript off: see `pack.ts`.
  *
  * A server action refuses a post over 256 KB. So that carrying a version
  * never makes a save too big that would have fitted, a form carries one only
@@ -46,7 +48,7 @@ export function bytesOf(text: string): number {
 }
 
 /**
- * What React posts of a state, in bytes: pass it through `postedOf` first. An
+ * What React posts of a state, in bytes: pass it the state as it travels. An
  * absent value and a leading `$` are spelled out.
  */
 export function stateBytes(state: object): number {

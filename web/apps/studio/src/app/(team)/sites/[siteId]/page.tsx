@@ -32,8 +32,6 @@ import {
 import { SiteEditorForm } from "../../../../components/site-editor/site-editor-form.tsx";
 import { SiteVersionForm } from "../../../../components/site-version-form.tsx";
 import { StructureForm } from "../../../../components/structure/structure-form.tsx";
-import type { Handed } from "../../../../lib/answer.ts";
-import { takeDrawing } from "../../../../lib/handed.ts";
 import { PREVIEW_SANDBOX } from "../../../../lib/headers.ts";
 import { isUuid } from "../../../../lib/ids.ts";
 import { requireMember } from "../../../../lib/member.ts";
@@ -94,12 +92,10 @@ function one(value: string | string[] | undefined): string | undefined {
 function AnswerOnly({
   siteId,
   postTo,
-  handed,
   problem,
 }: {
   readonly siteId: string;
   readonly postTo: string;
-  readonly handed: Handed | undefined;
   readonly problem: ReactNode;
 }) {
   const title = "Site";
@@ -112,7 +108,6 @@ function AnswerOnly({
       newestHref={newestHref}
       postTo={postTo}
       actionHref={sitePreviewHref(siteId, "", PHONE.pixels, "action")}
-      handed={handed}
       unloaded={{ title, problem }}
     />
   );
@@ -123,7 +118,6 @@ function AnswerOnly({
       siteId={siteId}
       newestHref={newestHref}
       postTo={postTo}
-      handed={handed}
       unloaded={{ title, problem: structure }}
     />
   );
@@ -160,21 +154,10 @@ export default async function SitePage({
     }),
   );
   const postTo = `/sites/${siteId}?${asked.toString()}`;
-  // What this request's action left for the form, if this is its answer.
-  const handed = await takeDrawing({
-    member: gate.ok ? gate.member.user_id : null,
-    site: siteId,
-    part: one(query.part),
-  });
   const unloaded = (failure: ShownFailure) => {
     const problem = <Problem failure={failure} retry={gate.path} />;
     return isUuid(siteId) ? (
-      <AnswerOnly
-        siteId={siteId}
-        postTo={postTo}
-        handed={handed}
-        problem={problem}
-      />
+      <AnswerOnly siteId={siteId} postTo={postTo} problem={problem} />
     ) : (
       problem
     );
@@ -437,7 +420,6 @@ export default async function SitePage({
                 key={structure.key}
                 action={saveStructure}
                 initial={openStructure(siteFile, structure, version.id)}
-                handed={handed}
                 opened={openedText(
                   { siteId, versionId: version.id, part: structure.key },
                   siteFile,
@@ -452,7 +434,6 @@ export default async function SitePage({
                 key={part.key}
                 action={saveContent}
                 initial={openState(siteFile, part, version.id)}
-                handed={handed}
                 opened={openedText(
                   { siteId, versionId: version.id, part: part.key },
                   siteFile,
