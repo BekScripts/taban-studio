@@ -10,7 +10,7 @@
  */
 import { readText } from "./forms.ts";
 import type { Unkept } from "./forms.ts";
-import { postedVersion } from "./opened-field.ts";
+import { OPENED_NAME } from "./opened-field.ts";
 import { readOpened, withOpened } from "./opened.ts";
 import type { ShownFailure } from "./respond.ts";
 import { siteIdOf } from "./routes.ts";
@@ -34,8 +34,6 @@ export const PART_MAX = 80;
 
 /** What the browser sent, and the path it was sent to, from the proxy. */
 export interface Sent {
-  /** The form's last state, as the browser sent it back: never trusted. */
-  readonly previous: unknown;
   readonly form: FormData;
   readonly path: string;
 }
@@ -45,19 +43,17 @@ interface Opened {
   readonly base: string;
   readonly key: string;
   readonly file: JsonObject;
-  readonly posted: ReturnType<typeof postedVersion>;
 }
 
 /** The carried version, if it is the one this post was made on, for this page's site. */
-function openedBy({ previous, form, path }: Sent): Opened | undefined {
+function openedBy({ form, path }: Sent): Opened | undefined {
   const siteId = siteIdOf(path);
   const base = readText(form, "base_version_id", 36).value;
   const key = readText(form, "part", PART_MAX).value;
   if (siteId === undefined) return undefined;
   const from = { siteId, versionId: base, part: key };
-  const posted = postedVersion(previous, form);
-  const file = readOpened(posted.text, from);
-  return file === undefined ? undefined : { siteId, base, key, file, posted };
+  const file = readOpened(form.get(OPENED_NAME), from);
+  return file === undefined ? undefined : { siteId, base, key, file };
 }
 
 /** The content editor's form as it was sent, or no form if it can't be drawn. */
@@ -67,13 +63,13 @@ export function contentAsSent(
 ): EditorState | Unkept {
   const opened = openedBy(sent);
   if (opened === undefined) return { kept: false, failure };
-  const { siteId, base, key, file, posted } = opened;
+  const { siteId, base, key, file } = opened;
   const part = partFor(file, key);
   if (part === undefined) return { kept: false, failure };
   const post = readPost(part, file, sent.form, "save");
   if (post.kind === "unknown") return { kept: false, failure };
   const state = editorState(file, part, base, post.draft);
-  return { ...withOpened(state, siteId, file, posted), failure };
+  return { ...withOpened(state, siteId, file, sent.form), failure };
 }
 
 /** A structure part's form as it was sent, or no form if it can't be drawn. */
@@ -83,11 +79,11 @@ export function structureAsSent(
 ): StructureState | Unkept {
   const opened = openedBy(sent);
   if (opened === undefined) return { kept: false, failure };
-  const { siteId, base, key, file, posted } = opened;
+  const { siteId, base, key, file } = opened;
   const state = structureState(file, key, base, sent.form);
   return state === undefined
     ? { kept: false, failure }
-    : { ...withOpened(state, siteId, file, posted), failure };
+    : { ...withOpened(state, siteId, file, sent.form), failure };
 }
 
 function structureState(

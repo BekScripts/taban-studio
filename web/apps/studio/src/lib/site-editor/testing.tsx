@@ -14,7 +14,7 @@ import type { Draft } from "./draft.ts";
 import { formFor, openDraft } from "./editor.ts";
 import type { Part } from "./parts.ts";
 import { findPart, partsOf } from "./parts.ts";
-import type { CompiledSchema, JsonObject } from "./schema.ts";
+import type { CompiledSchema, Json, JsonObject } from "./schema.ts";
 import { compileSchema } from "./schema.ts";
 
 // Not `new URL(…, import.meta.url)`: Vitest rewrites that in a jsdom test.
@@ -46,6 +46,37 @@ export function site(name: string): JsonObject {
   const found = SITES.find(([key]) => key === name)?.[1];
   if (found === undefined) throw new Error(`no site ${name}`);
   return structuredClone(found);
+}
+
+/** The part of `oversized()` whose form is too big to carry its version. */
+export const OVERSIZED_PART = "page:menu";
+
+/**
+ * A valid site with a price list far longer than any fixture's, whose form
+ * could be filled past what a server action takes (`lib/post-size.ts`).
+ */
+export function oversized(): JsonObject {
+  const file = site("quillfeather-kitchen");
+  const longer = (value: Json): Json => {
+    if (Array.isArray(value)) return (value as readonly Json[]).map(longer);
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(
+      Object.entries(value as JsonObject).map(([key, entry]) => [
+        key,
+        key === "groups"
+          ? (entry as readonly JsonObject[]).map((group) => ({
+              ...group,
+              items: Array.from({ length: 20 }, (_, index) => ({
+                name: `Dish ${String(index + 1)}`,
+                description: "A fictional dish.",
+                price: "$9",
+              })),
+            }))
+          : longer(entry),
+      ]),
+    );
+  };
+  return longer(file) as JsonObject;
 }
 
 /** A part of a site, by key. */

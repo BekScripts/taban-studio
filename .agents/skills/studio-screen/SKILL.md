@@ -116,11 +116,26 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
   the form's own reader, and never the previous saved state, even when the
   membership check itself fails. With JavaScript off the page then has no data,
   so each form takes `postTo` and `unloaded` (`components/unloaded.tsx`), with
-  the page's `<Problem>` as its stand-in. State the browser sends back only
-  draws the form (`lib/opened.ts`): no save, check or API call may use it. A
-  form carries it only if its whole post is sure to fit, so count any new
-  named control in `lib/post-size.ts`. Call `revalidatePath` only once nothing
-  more can fail.
+  the page's `<Problem>` as its stand-in. What a form carries to be drawn
+  again only draws it (`lib/opened.ts`): no save, check or API call may use
+  it. A form carries it only if its whole post is sure to fit, so count any
+  new named control in `lib/post-size.ts`. Call `revalidatePath` only once
+  nothing more can fail.
+- **React posts a form's state back with every save**, twice with JavaScript
+  on. So a site form's state is only `Posted` (`lib/answer.ts`): the part, the
+  base and the answer's flags and messages. What the form is drawn from is its
+  `Drawing`, and is never posted: a new value it needs goes there. With
+  JavaScript on, the drawing comes in the action's reply and `usePartForm`
+  takes it out of the next post. With it off, the action hands it to the page
+  of the same request (`lib/handed.ts`). The action never reads the state it
+  gets back. A form whose drawing is missing says the typing couldn't be kept;
+  it never falls back to the page's values.
+- **Check the handover on every Next.js upgrade.** `lib/handed.ts` assumes that
+  `await headers()` is one object in an action and the page drawn after it, and
+  a different one in every other request. Next.js doesn't document that. The
+  canary in `server.test.ts` is "gives each of a hundred posts at once its own
+  answer, and a plain visit none": if it fails after an upgrade, stop, and never
+  loosen it or the member, site, part and version checks around it.
 - **The form** is a client component that holds no token and fetches nothing.
   Fields are uncontrolled, with `defaultValue` from the state. A refused post
   shows an error summary (`role="alert"`, `tabIndex={-1}`, `autoFocus`, and

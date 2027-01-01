@@ -1,6 +1,8 @@
 /**
  * How big a site form's post can get, to decide whether the form can carry
  * the version it was opened from (`opened.ts`) as well (#114).
+ * A form's drawing isn't in its post, only the short half of its state
+ * (`answer.ts`), which is what keeps a large page far from the limit (#140).
  *
  * A server action refuses a post over 256 KB. So that carrying a version
  * never makes a save too big that would have fitted, a form carries one only
@@ -9,7 +11,8 @@
  *
  * Pure and free of the schema: the form works this out in the browser too.
  */
-import type { EditorState } from "./site-editor/state.ts";
+import type { PartState } from "./answer.ts";
+import { postedOf } from "./answer.ts";
 import type { Control } from "./site-editor/tree.ts";
 import type { StructureState } from "./structure/state.ts";
 
@@ -22,16 +25,14 @@ export const DRAWN_MAX_BYTES = POST_MAX_BYTES / 2;
 const AROUND_FIELD = 110;
 /**
  * What is in every post besides its fields and state: the ids, the button
- * pressed, a conflict's version, a picked palette, and React's own fields.
+ * pressed, a conflict's version, a picked palette, the script's mark, and
+ * React's own fields.
  */
 const AROUND_POST = 3_000;
 /** The longest placeholder note: `NOTE_MAX` in `site-editor/schema.ts`. */
 const NOTE_LENGTH = 200;
 /** The most bytes one unit of `maxLength` takes in UTF-8. */
 const UTF8_MAX = 3;
-
-/** A part's form, as the server answers with it. */
-export type PartState = EditorState | StructureState;
 
 /** One named control: its bytes in a post as drawn, and the most it can take. */
 interface Field {
@@ -44,7 +45,10 @@ export function bytesOf(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-/** A state's bytes as React posts it: an absent value and a leading `$` are spelled out. */
+/**
+ * What React posts of a state, in bytes: pass it through `postedOf` first. An
+ * absent value and a leading `$` are spelled out.
+ */
 export function stateBytes(state: object): number {
   return bytesOf(
     JSON.stringify(state, (_, value: unknown) => {
@@ -177,11 +181,11 @@ export function fieldsOf(state: PartState): readonly Field[] {
 export function postBytes(
   state: PartState,
   /**
-   * The state the page was first drawn with. With JavaScript on, React posts
-   * that one from the page's hidden fields and the newest beside it, so a
-   * state counts twice. With JavaScript off it is posted once.
+   * The bytes of the state the page was first drawn with. With JavaScript on,
+   * React posts that one from the page's hidden fields and the newest beside
+   * it, so a state counts twice. With JavaScript off it is posted once.
    */
-  first: number = stateBytes(state),
+  first: number = stateBytes(postedOf(state)),
   /** The hidden field carrying the version, if the form is to have one. */
   version?: { readonly name: string; readonly value: string },
 ): { readonly drawn: number; readonly filled: number } {
@@ -189,7 +193,7 @@ export function postBytes(
   const rest =
     AROUND_POST +
     first +
-    stateBytes(state) +
+    stateBytes(postedOf(state)) +
     (version === undefined ? 0 : around(version.name) + bytesOf(version.value));
   return {
     drawn: rest + fields.reduce((sum, { now }) => sum + now, 0),

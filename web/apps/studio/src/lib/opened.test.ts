@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { contentAsSent, structureAsSent } from "./as-sent.ts";
 import { isUnkept } from "./forms.ts";
-import { HELD_NAME, OPENED_NAME } from "./opened-field.ts";
+import { calledWithScripts } from "./answer.ts";
+import { OPENED_NAME } from "./opened-field.ts";
 import {
   OPENED_MAX_BYTES,
   openedText,
@@ -14,7 +15,6 @@ import { isRecord } from "./site-editor/draft.ts";
 import type { Json, JsonObject } from "./site-editor/schema.ts";
 import { openState, partFor, partsFor } from "./site-editor/state.ts";
 import { SITES, html, post, site } from "./site-editor/testing.tsx";
-import type { StructureState } from "./structure/state.ts";
 import {
   openStructure,
   structurePartFor,
@@ -65,12 +65,19 @@ function sent(
   return form;
 }
 
-type Place = "the field" | "the held field" | "the state";
-const PLACES: readonly Place[] = ["the field", "the held field", "the state"];
+/** A post as the page's script sends it. */
+async function byScript(form: FormData): Promise<FormData> {
+  let sent = form;
+  await calledWithScripts((previous, posted) => {
+    sent = posted;
+    return Promise.resolve(previous);
+  })({ part: "", base: "" }, form);
+  return sent;
+}
 
 /**
  * The failed save's answer, by the function the part's action uses, to a post
- * carrying `text` in one of the places a post can have it.
+ * carrying `text`.
  */
 function answer(
   text: unknown,
@@ -78,13 +85,9 @@ function answer(
   key: string,
   form = sent(file, key),
   path = PATH,
-  place: Place = "the field",
-  previous: object = {},
 ) {
-  if (place === "the state") previous = { ...previous, opened: text };
-  else if (typeof text === "string")
-    form.set(place === "the field" ? OPENED_NAME : HELD_NAME, text);
-  const post = { previous, form, path };
+  if (typeof text === "string") form.set(OPENED_NAME, text);
+  const post = { form, path };
   return partFor(file, key) === undefined
     ? structureAsSent(post, FAILURE)
     : contentAsSent(post, FAILURE);
@@ -159,19 +162,15 @@ function withUnknownKeys(value: Json): Json {
 describe("the version a form carries", () => {
   it.each(PARTS)(
     "draws $key of $name again just as the whole version does",
-    ({ file, key }) => {
+    async ({ file, key }) => {
       const { state, text } = opened(file, key);
+      const failed = { ...state, failure: FAILURE };
 
       expect(text).toBeDefined();
-      for (const place of PLACES) {
-        const form = sent(file, key);
-        const again = answer(text, file, key, form, PATH, place);
-        expect(drawn(again)).toEqual({ ...state, failure: FAILURE });
-        // Handed on as it was, or not at all; and never to a form that holds it.
-        const { opened: next } = again as { opened?: string };
-        expect([undefined, text]).toContain(next);
-        if (place === "the held field") expect(next).toBeUndefined();
-      }
+      // Handed on as it was, but not to a page whose script holds it.
+      expect(answer(text, file, key)).toEqual({ ...failed, opened: text });
+      const form = await byScript(sent(file, key));
+      expect(answer(text, file, key, form)).toEqual(failed);
     },
   );
 
@@ -234,13 +233,10 @@ describe("the version a browser sends back", () => {
     const text = JSON.stringify({ ...envelope(good), ...change });
 
     expect(readOpened(text, FROM)).toBeUndefined();
-    for (const place of PLACES) {
-      const form = sent(FULL, "business");
-      expect(answer(text, FULL, "business", form, PATH, place)).toEqual({
-        kept: false,
-        failure: FAILURE,
-      });
-    }
+    expect(answer(text, FULL, "business")).toEqual({
+      kept: false,
+      failure: FAILURE,
+    });
   });
 
   it.each([
@@ -252,23 +248,7 @@ describe("the version a browser sends back", () => {
     ["brackets without end", "[".repeat(OPENED_MAX_BYTES)],
   ])("is dropped when it is %s", (_, text) => {
     expect(readOpened(text, FROM)).toBeUndefined();
-    for (const place of PLACES) {
-      const form = sent(FULL, "business");
-      const again = answer(text, FULL, "business", form, PATH, place);
-      expect(isUnkept(again)).toBe(true);
-    }
-  });
-
-  it("isn't taken from a state that only inherits it, or isn't an object", () => {
-    for (const previous of [
-      Object.create({ opened: good }) as object,
-      null,
-      "opened",
-    ]) {
-      const form = sent(FULL, "business");
-      const again = contentAsSent({ previous, form, path: PATH }, FAILURE);
-      expect(isUnkept(again)).toBe(true);
-    }
+    expect(isUnkept(answer(text, FULL, "business"))).toBe(true);
   });
 
   it("is dropped over the bound, in characters or in bytes", () => {
@@ -328,21 +308,11 @@ describe("the version a browser sends back", () => {
     ({ file, key }) => {
       const { state, text } = opened(file, key);
       const carried = JSON.stringify(withUnknownKeys(envelope(text)));
-      const previous = {
-        ...state,
-        label: "sentinel-secret",
-        elsewhere: ["sentinel-secret"],
-        conflict: { id: "sentinel-secret" },
-        server_only: "sentinel-secret",
-      };
 
       expect(carried).toContain("sentinel-secret");
-      for (const place of PLACES) {
-        const form = sent(file, key);
-        const again = answer(carried, file, key, form, PATH, place, previous);
-        expect(drawn(again)).toEqual({ ...state, failure: FAILURE });
-        expect(JSON.stringify(again)).not.toContain("sentinel-secret");
-      }
+      const again = answer(carried, file, key);
+      expect(drawn(again)).toEqual({ ...state, failure: FAILURE });
+      expect(JSON.stringify(again)).not.toContain("sentinel-secret");
     },
   );
 
@@ -410,44 +380,20 @@ describe("a form drawn again as it was sent", () => {
     expect(chosen(offered, "1")).toEqual({ section: offered, at: "1" });
     expect(chosen("sentinel", "99")).toEqual({ section: "", at: "" });
   });
-
-  it("doesn't carry a conflict over: the next save asks the API", () => {
-    const { state, text } = opened(FULL, "business");
-    const before = {
-      ...state,
-      saved: 4,
-      conflict: {
-        id: OTHER_ID,
-        number: 3,
-        savedAt: "2026-01-02T03:04:05Z",
-      },
-    };
-    const form = sent(FULL, "business");
-    const again = answer(
-      text,
-      FULL,
-      "business",
-      form,
-      PATH,
-      "the state",
-      before,
-    );
-
-    expect(isUnkept(again)).toBe(false);
-    expect(again).not.toHaveProperty("conflict");
-    expect(again).not.toHaveProperty("saved");
-  });
 });
 
 describe("handing a version on in an answer", () => {
   const { state, text } = opened(FULL, "look");
-  const next = (posted: { text: unknown; held: boolean }) =>
-    withOpened(state as StructureState, SITE_ID, FULL, posted);
 
-  it("is done only for a post that carried one, and a form that doesn't hold it", () => {
-    expect(next({ text, held: false })).toEqual({ ...state, opened: text });
-    expect(next({ text, held: true })).toEqual(state);
-    expect(next({ text: undefined, held: false })).toEqual(state);
+  it("is done for a page without JavaScript, and never for one that holds it", async () => {
+    const plain = new FormData();
+    const scripted = await byScript(new FormData());
+
+    expect(withOpened(state, SITE_ID, FULL, plain)).toEqual({
+      ...state,
+      opened: text,
+    });
+    expect(withOpened(state, SITE_ID, FULL, scripted)).toEqual(state);
   });
 });
 
