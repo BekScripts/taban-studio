@@ -220,6 +220,8 @@ class NodeSiteBuilder:
             arguments.append("--preview")
         if run.stand_ins:
             arguments.append("--stand-ins")
+        if run.preview_link:
+            arguments.append("--preview-link")
         return arguments
 
     async def build(self, run: BuilderRun) -> BuilderResult:

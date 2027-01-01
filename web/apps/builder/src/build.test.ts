@@ -4,7 +4,7 @@
  * (flat-colour images made here, and a few bytes standing in for a video)
  * into an output folder. jsdom is here only to parse the output.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -340,7 +340,122 @@ describe("a preview build of the full sample", () => {
   });
 });
 
+describe("a build for a preview link", () => {
+  const banner = "Preview by Taban Digital";
+  const robots = 'meta[name="robots"]';
+  let linked: Awaited<ReturnType<typeof buildSite>>;
+  let team: Awaited<ReturnType<typeof buildSite>>;
+
+  beforeAll(async () => {
+    linked = await buildSite(preview({ previewLink: true }));
+    team = await buildSite(preview());
+  });
+
+  it("adds only _headers to the files of a team preview", () => {
+    expect(linked.files).toEqual(
+      [...team.files, "_headers"].sort((a, b) => (a < b ? -1 : 1)),
+    );
+  });
+
+  it("asks the host for noindex and no-referrer on every path, exactly", async () => {
+    expect(await readFile(join(linked.outDir, "_headers"), "utf8")).toBe(
+      "/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n",
+    );
+  });
+
+  it("puts the banner and the robots tag on every page", () => {
+    const pages = linked.files.filter((file) => file.endsWith(".html"));
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages) {
+      const doc = parse(join(linked.outDir, page));
+      expect(doc.body.textContent, page).toContain(banner);
+      expect(doc.querySelector(robots)?.getAttribute("content"), page).toBe(
+        "noindex, nofollow",
+      );
+    }
+  });
+
+  it("keeps crawlers out and has no sitemap and no script", async () => {
+    expect(await readFile(join(linked.outDir, "robots.txt"), "utf8")).toBe(
+      "User-agent: *\nDisallow: /\n",
+    );
+    expect(linked.files).not.toContain("sitemap.xml");
+    for (const page of linked.files.filter((file) => file.endsWith(".html"))) {
+      expect(await readFile(join(linked.outDir, page), "utf8")).not.toMatch(
+        /<script/i,
+      );
+    }
+  });
+
+  it("leaves a team preview without the banner, the tag or the headers", () => {
+    expect(team.files).not.toContain("_headers");
+    for (const page of team.files.filter((file) => file.endsWith(".html"))) {
+      const doc = parse(join(team.outDir, page));
+      expect(doc.body.textContent, page).not.toContain(banner);
+      expect(doc.querySelector(robots), page).toBeNull();
+    }
+  });
+
+  it("builds the same bytes as a plain preview when it is off", async () => {
+    const off = await buildSite(preview({ previewLink: false }));
+
+    expect(off.files).toEqual(team.files);
+    for (const file of team.files) {
+      const [first, second] = await Promise.all([
+        readFile(join(team.outDir, file)),
+        readFile(join(off.outDir, file)),
+      ]);
+      expect(first.equals(second), file).toBe(true);
+    }
+  });
+
+  it("is byte-identical when built again", async () => {
+    const again = await buildSite(preview({ previewLink: true }));
+
+    expect(again.files).toEqual(linked.files);
+    for (const file of linked.files) {
+      const [first, second] = await Promise.all([
+        readFile(join(linked.outDir, file)),
+        readFile(join(again.outDir, file)),
+      ]);
+      expect(first.equals(second), file).toBe(true);
+    }
+  });
+
+  it("is refused in publish mode, and writes nothing", async () => {
+    const outDir = freshOut();
+    const build = buildSite({
+      ...preview({ outDir, previewLink: true, validate: publishable() }),
+      mode: "publish",
+      baseUrl: BASE_URL,
+    });
+
+    await expect(build).rejects.toThrow(
+      new BuildError(
+        "A preview link is for preview builds only: a published site never carries its banner or its headers.",
+        { code: "arguments" },
+      ),
+    );
+    expect(existsSync(outDir)).toBe(false);
+  });
+});
+
 describe("a publish build", () => {
+  it("has no _headers, no banner and no robots tag", async () => {
+    const { outDir, files } = await buildSite({
+      ...preview({ validate: publishable() }),
+      mode: "publish",
+      baseUrl: BASE_URL,
+    });
+
+    expect(files).not.toContain("_headers");
+    for (const page of files.filter((file) => file.endsWith(".html"))) {
+      const html = await readFile(join(outDir, page), "utf8");
+      expect(html, page).not.toContain("Preview by Taban Digital");
+      expect(html, page).not.toContain('name="robots"');
+    }
+  });
+
   it("of the minimal sample writes its pages, the sitemap and robots.txt", async () => {
     const { outDir, files } = await buildSite({
       sitePath: MINIMAL,

@@ -50,6 +50,7 @@ from taban_domain import (
     UnreadableIntakeVersionError,
     VideoAsset,
     base_url_problem,
+    hide_placeholder_notes,
     outputs_to_remove,
     publish_problems,
     site_version_build_started,
@@ -71,9 +72,11 @@ if TYPE_CHECKING:
         BuildStatus,
         Intake,
         MediaFiles,
+        Site,
         SiteBuilder,
         SiteFile,
         Store,
+        Transaction,
     )
     from taban_services.intake import IntakeService
 
@@ -227,20 +230,10 @@ class BuildService:
                 site = await tx.sites.get(site_id)
                 if site is None:
                     raise SiteNotFoundError(f"no site {site_id}")
-                stored = await tx.versions.get(site_id, version_id)
-                if stored is None:
-                    raise SiteVersionNotFoundError(f"site {site_id} has no version {version_id}")
-                version = read_version(stored)
-                build = await tx.builds.add(
-                    NewBuild(
-                        site_id=site_id,
-                        version_id=version_id,
-                        mode=mode,
-                        base_url=base_url,
-                        year=self._clock().year,
-                        requested_by=by,
-                    )
+                queued = await self.record(
+                    tx, site, version_id, mode=mode, base_url=base_url, by=by
                 )
+                build = queued.build
                 await tx.activity.record(
                     site_version_build_started(
                         actor_id=by,
@@ -253,10 +246,58 @@ class BuildService:
         except BaseException:
             self._waiting -= 1
             raise
-        self._queue.put_nowait(
-            QueuedBuild(build=build, client_id=site.client_id, site_file=version.site_file)
-        )
+        self._queue.put_nowait(queued)
         return BuildView(BuildRecord(build=build, result=None), "queued", output_kept=False)
+
+    async def record(
+        self,
+        tx: Transaction,
+        site: Site,
+        version_id: UUID,
+        *,
+        mode: BuildMode,
+        base_url: str | None,
+        by: UUID,
+        preview_link: bool = False,
+    ) -> QueuedBuild:
+        """Record a build in the caller's transaction, without queueing it.
+
+        `start` queues what this returns. A preview link's build is never
+        queued: the caller passes it to `run` itself, which still waits for
+        the machine-wide build lock. The caller also writes the activity entry.
+
+        Args:
+            tx: The transaction to record it in.
+            site: The site.
+            version_id: The site's version to build.
+            mode: Publish or preview.
+            base_url: The site's address, which must fit the mode.
+            by: The team member asking for it.
+            preview_link: Whether it is for a preview link.
+
+        Returns:
+            The build as recorded, with the site file it builds.
+
+        Raises:
+            SiteVersionNotFoundError: The site has no such version.
+            UnreadableSiteVersionError: The stored version can't be read.
+        """
+        stored = await tx.versions.get(site.id, version_id)
+        if stored is None:
+            raise SiteVersionNotFoundError(f"site {site.id} has no version {version_id}")
+        version = read_version(stored)
+        build = await tx.builds.add(
+            NewBuild(
+                site_id=site.id,
+                version_id=version_id,
+                mode=mode,
+                base_url=base_url,
+                year=self._clock().year,
+                requested_by=by,
+                preview_link=preview_link,
+            )
+        )
+        return QueuedBuild(build=build, client_id=site.client_id, site_file=version.site_file)
 
     async def get(self, build_id: UUID) -> BuildView:
         """Read a build, where it is, and whether its output is kept.
@@ -404,8 +445,13 @@ class BuildService:
             base_url=build.base_url,
             year=build.year,
             stand_ins=build.mode == "preview",
+            preview_link=build.preview_link,
         )
-        text = json.dumps(site_file.model_dump(mode="json"))
+        # A client opens a preview link, and a placeholder's note is written for
+        # the team. Hidden here, no note reaches the builder, its log or a page.
+        # The notes above still quote them: only the team reads a build's record.
+        built = hide_placeholder_notes(site_file) if build.preview_link else site_file
+        text = json.dumps(built.model_dump(mode="json"))
         await asyncio.to_thread(run.site_file.write_text, text, "utf-8")
         await asyncio.to_thread(run.media_dir.mkdir)
         owners = _media_keys(site_file)

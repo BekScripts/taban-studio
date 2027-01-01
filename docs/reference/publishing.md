@@ -71,11 +71,13 @@ The rule is the same for the answer to the request and for a reconcile.
 | The client's hosting site serves this site, or there is none yet | `publish.other_site` |
 | The version has a succeeded build in `publish` mode, and its newest one's output is still kept | `publish.build_needed` |
 | A rollback goes to an earlier publish of the same site that is `ready` and is not its newest | `publish.not_found`, `publish.cannot_restore` |
+| No [preview](previews.md) that may be creating the client's hosting site is `pending` | `hosting_site.in_progress` |
+| None may have created one without anybody knowing | `hosting_site.unclear` |
 | Fewer than 20 publishes are waiting | `publish.busy` |
 
 A rollback needs no build output: the host still has the deploy.
 
-A client's first publish creates their hosting site. Its name is made from the
+A client's first publish or first preview creates their hosting site. Its name is made from the
 client's name and eight random characters, and is recorded before the host is
 asked.
 

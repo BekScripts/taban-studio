@@ -22,6 +22,19 @@ from taban_domain.records.assets import AssetRecord, NewAsset
 from taban_domain.records.builds import Build, BuildRecord, BuildResult, NewBuild, NewBuildResult
 from taban_domain.records.clients import Client, ClientStatus, NewClient
 from taban_domain.records.intake import StoredIntakeVersion
+from taban_domain.records.previews import (
+    NewPreview,
+    NewPreviewRemoval,
+    NewPreviewRemovalResult,
+    NewPreviewResult,
+    NewPreviewSettlement,
+    Preview,
+    PreviewRecord,
+    PreviewRemoval,
+    PreviewRemovalResult,
+    PreviewResult,
+    PreviewSettlement,
+)
 from taban_domain.records.publishes import (
     HostingRecord,
     NewHostingRecord,
@@ -39,6 +52,10 @@ from taban_domain.team import TeamRoster
 Lock = Literal["update", "share"]
 """How to lock a row read inside a transaction: `update` to change it, `share`
 to stop others changing it until the transaction ends."""
+
+HostingClaim = Literal["pending", "unclear"]
+"""A publish or preview that may be creating a client's hosting site, or may have:
+`pending` while it has no result, `unclear` once it ended without saying."""
 
 
 @dataclass(frozen=True)
@@ -124,6 +141,22 @@ class PublishAlreadyFinishedError(StoreError):
 
 class PublishAlreadySettledError(StoreError):
     """The publish is already settled: that happens once."""
+
+
+class PreviewNotFoundError(StoreError):
+    """The site has no preview with that id."""
+
+
+class PreviewAlreadyFinishedError(StoreError):
+    """The preview already has a result: a preview ends once."""
+
+
+class PreviewAlreadySettledError(StoreError):
+    """The preview is already settled: that happens once."""
+
+
+class PreviewRemovalAlreadyFinishedError(StoreError):
+    """The removal already has a result: a removal ends once."""
 
 
 class ClientRepository(Protocol):
@@ -345,6 +378,97 @@ class PublishRepository(Protocol):
         """Store a client's hosting site and return it."""
         ...
 
+    async def hosting_claim(self, client_id: UUID, target: str) -> HostingClaim | None:
+        """Say whether something may be creating the client's hosting site on a target.
+
+        Looks at every publish **and preview** of the client's that chose a
+        hosting site's name and isn't proven to have failed. Meaningful only
+        while the client has no hosting site on the target, and only with the
+        client's row locked.
+
+        Returns:
+            `pending` if one of them has no result yet; otherwise `unclear` if
+            there is any; otherwise None: a hosting site may be created.
+        """
+        ...
+
+
+class PreviewRepository(Protocol):
+    """Previews, their results, settlements and removals. Added, never changed."""
+
+    async def add(self, preview: NewPreview) -> Preview:
+        """Store a preview and return it."""
+        ...
+
+    async def finish(self, result: NewPreviewResult) -> PreviewResult:
+        """Store how a preview ended and return it.
+
+        Raises:
+            PreviewNotFoundError: There is no such preview.
+            PreviewAlreadyFinishedError: The preview already has a result.
+        """
+        ...
+
+    async def settle(self, settlement: NewPreviewSettlement) -> PreviewSettlement:
+        """Store what the host proved about an `unknown` preview and return it.
+
+        Raises:
+            PreviewAlreadySettledError: The preview is already settled.
+            StoreError: The preview did not end `unknown`.
+        """
+        ...
+
+    async def get(self, site_id: UUID, preview_id: UUID) -> PreviewRecord | None:
+        """Return the site's preview, or None, also when it belongs to another site."""
+        ...
+
+    async def pending(self) -> list[Preview]:
+        """Return every preview with no result yet, oldest first."""
+        ...
+
+    async def pending_for_client(self, client_id: UUID) -> PreviewRecord | None:
+        """Return a preview of any of the client's sites with no result yet, or None."""
+        ...
+
+    async def count_unknown(self, client_id: UUID) -> int:
+        """Count the client's previews that are `unknown`, not settled and not removed."""
+        ...
+
+    async def list_for_site(
+        self, site_id: UUID, *, limit: int, before: UUID | None = None
+    ) -> ResultPage[PreviewRecord]:
+        """Return the site's previews, newest first.
+
+        Args:
+            site_id: The site.
+            limit: The most previews to return.
+            before: Return only previews older than this one.
+
+        Raises:
+            CursorError: `before` names no preview of this site's.
+        """
+        ...
+
+    async def add_removal(self, removal: NewPreviewRemoval) -> PreviewRemoval:
+        """Store a request to take a preview down and return it."""
+        ...
+
+    async def finish_removal(self, result: NewPreviewRemovalResult) -> PreviewRemovalResult:
+        """Store how taking a preview down ended and return it.
+
+        Raises:
+            PreviewRemovalAlreadyFinishedError: The removal already has a result.
+        """
+        ...
+
+    async def pending_removals(self) -> list[PreviewRemoval]:
+        """Return every removal with no result yet, oldest first."""
+        ...
+
+    async def was_published(self, target: str, deploy_id: str) -> bool:
+        """Say whether any publish on a target recorded this deploy as its own."""
+        ...
+
 
 class ActivityLog(Protocol):
     """The activity log. Entries are added, never changed."""
@@ -405,6 +529,11 @@ class Transaction(Protocol):
     @property
     def publishes(self) -> PublishRepository:
         """Publishes and the clients' hosting sites."""
+        ...
+
+    @property
+    def previews(self) -> PreviewRepository:
+        """Preview links."""
         ...
 
     @property

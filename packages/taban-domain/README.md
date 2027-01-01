@@ -30,6 +30,11 @@ A `Publish`, its `PublishResult` and its `PublishSettlement` make a `PublishReco
 where it stands. `judge_deploy` is the one rule for what a host's answer proves.
 `docs/reference/publishing.md` lists the states and reasons.
 
+A `Preview`, its `PreviewResult`, its `PreviewSettlement` and its `PreviewRemoval` make a
+`PreviewRecord`, whose `address` is set only while the link can be opened. `judge_draft` is the
+one rule for what a host's answer proves about it, and `hide_placeholder_notes(site)` swaps the
+team's notes for fixed words before a client sees them. See `docs/reference/previews.md`.
+
 Themes live here too: `THEMES` is the catalogue, `resolve_theme(site.theme)`
 returns the final tokens with overrides applied, and `check_theme` lists any
 contrast pair a theme fails. `docs/reference/themes.md` lists every token, and

@@ -1,8 +1,9 @@
-"""Finding the placeholders left in a site file."""
+"""Finding the placeholders left in a site file, and hiding what their notes say."""
 
 from dataclasses import dataclass
+from typing import Final
 
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 
 from taban_domain.site_file.placeholders import Placeholder
 from taban_domain.site_file.site import SiteFile
@@ -49,3 +50,33 @@ def _walk(value: object, path: str, found: list[PlaceholderLocation]) -> None:
     elif isinstance(value, list):
         for index, item in enumerate(value):
             _walk(item, f"{path}[{index}]", found)
+
+
+PREVIEW_LINK_NOTE: Final = "details to be confirmed"
+"""What every placeholder says on a preview link, after the badge's "Needs:"."""
+
+
+def hide_placeholder_notes(site: SiteFile) -> SiteFile:
+    """Copy a site file with every placeholder's note replaced by `PREVIEW_LINK_NOTE`.
+
+    A note is written for the team, in free text, and a preview link is opened
+    by a client. The placeholders stay, so what is missing still shows as
+    missing. Nothing else changes.
+
+    Args:
+        site: A validated site file.
+
+    Returns:
+        The copy. `site` is left as it is.
+    """
+    return SiteFile.model_validate(_hidden(site.model_dump(mode="json")))
+
+
+def _hidden(value: JsonValue) -> JsonValue:
+    if isinstance(value, dict):
+        if value.get("placeholder") is True:
+            return {"placeholder": True, "note": PREVIEW_LINK_NOTE}
+        return {key: _hidden(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_hidden(item) for item in value]
+    return value

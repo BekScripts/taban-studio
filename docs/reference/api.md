@@ -37,6 +37,10 @@ builds run.
 | `GET /v1/sites/{site_id}/publishes` | needed | `items`, `has_more`: the site's publishes and rollbacks, newest first. `limit` 1–200 (50); `before`: a publish's id, for the next page |
 | `POST /v1/sites/{site_id}/publishes/{publish_id}/rollback` | needed | 202, the rollback, `pending`, with the earlier publish as `restores_id` |
 | `POST /v1/sites/{site_id}/publishes/{publish_id}/reconcile` | needed | the publish as it now stands. Body: optionally `accept_unknown` (false) |
+| `POST /v1/sites/{site_id}/versions/{version_id}/previews` | needed | 202, the preview, `pending` |
+| `GET /v1/sites/{site_id}/previews` | needed | `items`, `has_more`: the site's preview links, newest first. `limit` 1–200 (50); `before`: a preview's id, for the next page |
+| `POST /v1/sites/{site_id}/previews/{preview_id}/reconcile` | needed | the preview as it now stands |
+| `POST /v1/sites/{site_id}/previews/{preview_id}/remove` | needed | the preview as it now stands, with how its removal ended |
 
 Every route except `/health` needs sign-in. FastAPI's own `/docs`, `/redoc`
 and `/openapi.json` are not served. Every change is made in the signed-in
@@ -81,6 +85,22 @@ No host is wired in yet (#48), so every publish route answers 503
 `publish.not_configured`, after sign-in and before reading any record.
 [Publishing](publishing.md) describes the states, the reasons and what a
 reconcile does.
+
+### Previews
+
+A preview puts one version on a draft deploy for a client to look at. **Anyone
+who has the address can open it.** Making one answers at once and runs in the
+background, as a publish does. Removing one answers when it has ended, which can
+take 100 seconds. One that ended `failed` or `unknown` is not an HTTP error.
+
+`address` is set only while the preview is `ready` and not removed. Every answer
+with a preview carries `Cache-Control: no-store`, and none gives the host's id
+for the deploy.
+
+No host is wired in yet (#48), so every preview route answers 503
+`preview.not_configured`, after sign-in and before reading any record.
+[Preview links](previews.md) describes the states, the reasons, and what a
+reconcile and a removal do.
 
 ### Theme contrast
 
@@ -212,6 +232,16 @@ Each entry in `errors`:
 | `publish.still_working` | 409 | `accept_unknown`, but the host is still working on it |
 | `publish.hosting_site_unclear` | 409 | `accept_unknown`, but the publish may have created a hosting site nobody knows the id of |
 | `publish.host_unavailable` | 503 | the host can't be asked; nothing changed; `Retry-After: 30` |
+| `hosting_site.in_progress` | 409 | another publish or preview may be creating the client's hosting site right now |
+| `hosting_site.unclear` | 409 | a publish or preview may have created the client's hosting site, and nobody knows its id |
+| `preview.not_configured` | 503 | there is no host for previews |
+| `preview.not_found` | 404 | the site has no preview with this id |
+| `preview.busy` | 503 | 20 previews are already waiting; `Retry-After: 30` |
+| `preview.in_progress` | 409 | a preview of the client's has not ended |
+| `preview.too_many_unknown` | 409 | 3 of the client's previews are `unknown` and not removed; reconcile or remove one first |
+| `preview.removal_in_progress` | 409 | the preview is already being removed |
+| `preview.cannot_remove` | 409 | the preview failed, or its deploy isn't known |
+| `preview.host_unavailable` | 503 | the host can't be asked; nothing changed; `Retry-After: 30` |
 | `internal` | 500 | an unexpected error; the details are in the log under the request id |
 
 A 401 carries `WWW-Authenticate: Bearer`, with `error="invalid_token"` for

@@ -168,6 +168,26 @@ def check_publishing_is_off(client: httpx2.Client, ids: dict[str, str]) -> None:
     report("publishing answers 503 while no host is set up", not wrong, "; ".join(wrong))
 
 
+def check_previews_are_off(client: httpx2.Client, ids: dict[str, str]) -> None:
+    """Check that a team member can make no preview link: no host is set up on the server."""
+    site, version = ids["site"], ids["version"]
+    unknown = "00000000-0000-4000-8000-000000000000"
+    calls = [
+        ("POST", f"sites/{site}/versions/{version}/previews"),
+        ("GET", f"sites/{site}/previews"),
+        ("GET", f"sites/{unknown}/previews"),
+        ("POST", f"sites/{site}/previews/{unknown}/reconcile"),
+        ("POST", f"sites/{site}/previews/{unknown}/remove"),
+    ]
+    wrong = []
+    for method, path in calls:
+        answer = client.request(method, f"{API}/v1/{path}")
+        code = answer.json().get("code") if answer.status_code == 503 else None
+        if code != "preview.not_configured":
+            wrong.append(f"{method} {path}: {answer.status_code}")
+    report("preview links answer 503 while no host is set up", not wrong, "; ".join(wrong))
+
+
 def check_saved(
     client: httpx2.Client, token: str, site_file: object, ids: dict[str, str], name: str
 ) -> None:
@@ -218,6 +238,7 @@ def main() -> int:
         check_rate_limit(client)
         ids = check_round_trip(client, asked["token"], asked["site_file"])
         check_publishing_is_off(client, ids)
+        check_previews_are_off(client, ids)
         print(json.dumps({"ids": ids}), flush=True)
     return 0
 
