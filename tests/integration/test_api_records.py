@@ -23,9 +23,13 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 ISSUER = Issuer()
-AUTH = bearer(ISSUER.token())
 NEW_CLIENT = {"name": "Fernbrook Gutters", "business_kind": "trade"}
 Body = dict[str, Any]
+
+
+def auth() -> dict[str, str]:
+    """Headers with a token signed now: one made at import expires in a long run."""
+    return bearer(ISSUER.token())
 
 
 @pytest.fixture
@@ -44,11 +48,11 @@ class Ids:
 
 @pytest.fixture
 def ids(api: TestClient) -> Ids:
-    client = api.post("/v1/clients", headers=AUTH, json=NEW_CLIENT).json()["id"]
-    site = api.post(f"/v1/clients/{client}/sites", headers=AUTH, json={"name": "Main"}).json()
+    client = api.post("/v1/clients", headers=auth(), json=NEW_CLIENT).json()["id"]
+    site = api.post(f"/v1/clients/{client}/sites", headers=auth(), json={"name": "Main"}).json()
     version = api.post(
         f"/v1/sites/{site['id']}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": None, "site_file": example("minimal")},
     ).json()["id"]
     return Ids(client=client, site=site["id"], version=version)
@@ -174,7 +178,7 @@ def _body(route: Route, ids: Ids) -> Body | None:
 
 @pytest.mark.parametrize("route", ROUTES, ids=NAMES)
 def test_each_route_succeeds_for_a_member(api: TestClient, ids: Ids, route: Route) -> None:
-    response = route.call(api, route.url(ids), AUTH, _body(route, ids))
+    response = route.call(api, route.url(ids), auth(), _body(route, ids))
 
     assert response.status_code == route.success, response.text
 
@@ -226,7 +230,7 @@ def test_each_route_answers_not_found_for_an_unknown_id(
         else (route.body)
     )
 
-    response = route.call(api, route.url(ids, **{swap: str(uuid4())}), AUTH, body)
+    response = route.call(api, route.url(ids, **{swap: str(uuid4())}), auth(), body)
 
     problem(response, 404, code)
 
@@ -237,7 +241,7 @@ def test_each_route_reports_invalid_input_in_the_problem_shape(
 ) -> None:
     url = route.invalid_path.format(client=ids.client, site=ids.site, version=ids.version)
 
-    response = route.call(api, url, AUTH, route.invalid_body)
+    response = route.call(api, url, auth(), route.invalid_body)
 
     body = problem(response, 422, "request.invalid")
     assert route.invalid_at in [error["location"] for error in body["errors"]]
@@ -251,21 +255,21 @@ def json_save(ids: Ids) -> Body:
 
 
 def test_a_save_on_a_stale_base_is_refused_with_409(api: TestClient, ids: Ids) -> None:
-    newer = api.post(f"/v1/sites/{ids.site}/versions", headers=AUTH, json=json_save(ids))
+    newer = api.post(f"/v1/sites/{ids.site}/versions", headers=auth(), json=json_save(ids))
     assert newer.status_code == 201
 
-    stale = api.post(f"/v1/sites/{ids.site}/versions", headers=AUTH, json=json_save(ids))
+    stale = api.post(f"/v1/sites/{ids.site}/versions", headers=auth(), json=json_save(ids))
 
     body = problem(stale, 409, "site_version.conflict")
     assert "Read it again" in body["detail"]
-    current = api.get(f"/v1/sites/{ids.site}", headers=AUTH).json()["current_version_id"]
+    current = api.get(f"/v1/sites/{ids.site}", headers=auth()).json()["current_version_id"]
     assert current == newer.json()["id"]
 
 
 def test_a_first_save_on_a_site_that_has_a_version_is_stale(api: TestClient, ids: Ids) -> None:
     response = api.post(
         f"/v1/sites/{ids.site}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": None, "site_file": example("minimal")},
     )
 
@@ -279,7 +283,7 @@ def test_an_invalid_site_file_is_refused_with_the_paths_at_fault(api: TestClient
 
     response = api.post(
         f"/v1/sites/{ids.site}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": ids.version, "site_file": broken},
     )
 
@@ -295,7 +299,7 @@ def test_a_site_file_with_no_schema_version_is_refused_at_its_path(
 ) -> None:
     response = api.post(
         f"/v1/sites/{ids.site}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": ids.version, "site_file": {"pages": []}},
     )
 
@@ -304,10 +308,10 @@ def test_a_site_file_with_no_schema_version_is_refused_at_its_path(
 
 
 def test_an_archived_client_takes_no_new_site_or_version(api: TestClient, ids: Ids) -> None:
-    api.post(f"/v1/clients/{ids.client}/archive", headers=AUTH)
+    api.post(f"/v1/clients/{ids.client}/archive", headers=auth())
 
-    site = api.post(f"/v1/clients/{ids.client}/sites", headers=AUTH, json={"name": "More"})
-    save = api.post(f"/v1/sites/{ids.site}/versions", headers=AUTH, json=json_save(ids))
+    site = api.post(f"/v1/clients/{ids.client}/sites", headers=auth(), json={"name": "More"})
+    save = api.post(f"/v1/sites/{ids.site}/versions", headers=auth(), json=json_save(ids))
 
     problem(site, 409, "client.archived")
     problem(save, 409, "client.archived")
@@ -322,7 +326,7 @@ def test_an_older_site_file_is_saved_at_the_current_schema_version(
 
     response = api.post(
         f"/v1/sites/{ids.site}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": ids.version, "site_file": older},
     )
 
@@ -336,27 +340,27 @@ def test_an_older_site_file_is_saved_at_the_current_schema_version(
 
 def test_activity_cannot_be_paged_through_another_clients_entry(api: TestClient, ids: Ids) -> None:
     other = api.post(
-        "/v1/clients", headers=AUTH, json={"name": "Dogwood Detailing", "business_kind": "auto"}
+        "/v1/clients", headers=auth(), json={"name": "Dogwood Detailing", "business_kind": "auto"}
     ).json()["id"]
-    theirs = api.get(f"/v1/clients/{other}/activity", headers=AUTH).json()["items"][0]["id"]
+    theirs = api.get(f"/v1/clients/{other}/activity", headers=auth()).json()["items"][0]["id"]
 
-    response = api.get(f"/v1/clients/{ids.client}/activity?before={theirs}", headers=AUTH)
+    response = api.get(f"/v1/clients/{ids.client}/activity?before={theirs}", headers=auth())
 
     body = problem(response, 422, "request.invalid")
     assert [(e["location"], e["code"]) for e in body["errors"]] == [("query.before", "cursor")]
 
 
 def test_an_unknown_activity_cursor_is_refused(api: TestClient, ids: Ids) -> None:
-    response = api.get(f"/v1/clients/{ids.client}/activity?before={uuid4()}", headers=AUTH)
+    response = api.get(f"/v1/clients/{ids.client}/activity?before={uuid4()}", headers=auth())
 
     problem(response, 422, "request.invalid")
 
 
 def test_activity_pages_follow_each_other(api: TestClient, ids: Ids) -> None:
-    first = api.get(f"/v1/clients/{ids.client}/activity?limit=2", headers=AUTH).json()
+    first = api.get(f"/v1/clients/{ids.client}/activity?limit=2", headers=auth()).json()
     last = first["items"][-1]["id"]
 
-    rest = api.get(f"/v1/clients/{ids.client}/activity?limit=2&before={last}", headers=AUTH)
+    rest = api.get(f"/v1/clients/{ids.client}/activity?limit=2&before={last}", headers=auth())
 
     kinds = [e["kind"] for e in first["items"] + rest.json()["items"]]
     assert first["has_more"] is True
@@ -372,25 +376,27 @@ def test_a_client_site_and_site_file_round_trip(api: TestClient) -> None:
 
     client = api.post(
         "/v1/clients",
-        headers=AUTH,
+        headers=auth(),
         json={**NEW_CLIENT, "email": "hello@fernbrook.example", "phone": "+15555550123"},
     )
-    site = api.post(f"/v1/clients/{client.json()['id']}/sites", headers=AUTH, json={"name": "Main"})
+    site = api.post(
+        f"/v1/clients/{client.json()['id']}/sites", headers=auth(), json={"name": "Main"}
+    )
     saved = api.post(
         f"/v1/sites/{site.json()['id']}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": None, "site_file": full, "note": "first draft"},
     )
-    read = api.get(f"/v1/sites/{site.json()['id']}", headers=AUTH)
-    one = api.get(f"/v1/sites/{site.json()['id']}/versions/{saved.json()['id']}", headers=AUTH)
-    listed = api.get(f"/v1/sites/{site.json()['id']}/versions", headers=AUTH)
-    found = api.get(f"/v1/clients/{client.json()['id']}", headers=AUTH)
+    read = api.get(f"/v1/sites/{site.json()['id']}", headers=auth())
+    one = api.get(f"/v1/sites/{site.json()['id']}/versions/{saved.json()['id']}", headers=auth())
+    listed = api.get(f"/v1/sites/{site.json()['id']}/versions", headers=auth())
+    found = api.get(f"/v1/clients/{client.json()['id']}", headers=auth())
     stale = api.post(
         f"/v1/sites/{site.json()['id']}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": None, "site_file": full},
     )
-    activity = api.get(f"/v1/clients/{client.json()['id']}/activity", headers=AUTH)
+    activity = api.get(f"/v1/clients/{client.json()['id']}/activity", headers=auth())
 
     assert [r.status_code for r in (client, site, saved, read, one, listed, found)] == [
         201,
@@ -414,10 +420,10 @@ def test_a_client_site_and_site_file_round_trip(api: TestClient) -> None:
 
 
 def test_archived_clients_are_listed_only_when_asked_for(api: TestClient, ids: Ids) -> None:
-    api.post(f"/v1/clients/{ids.client}/archive", headers=AUTH)
+    api.post(f"/v1/clients/{ids.client}/archive", headers=auth())
 
-    default = api.get("/v1/clients", headers=AUTH).json()["items"]
-    archived = api.get("/v1/clients?status=archived", headers=AUTH).json()["items"]
+    default = api.get("/v1/clients", headers=auth()).json()["items"]
+    archived = api.get("/v1/clients?status=archived", headers=auth()).json()["items"]
 
     assert default == []
     assert [c["id"] for c in archived] == [ids.client]
