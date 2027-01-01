@@ -139,6 +139,32 @@
   min-width: 0;
 }
 
+/* Added to a tile of words (the services tiles): on phones no word in it is
+   cut that fits in a full row. The tile is at least as wide as its longest word, so one that
+   does not fit beside its neighbour takes a row of its own, and a tile alone
+   in its row fills it. Headings break anywhere by default, which makes their
+   narrowest width a single letter; break-word keeps it a whole word, and
+   still breaks a word longer than a full row. That row, less the section's
+   and the tile's own padding and the tile's border, is the widest the text
+   may be (and never wider than a line of running text), so such a word
+   cannot push the page sideways. */
+@utility tile-words {
+  /* With `.tile`, whose rule comes later in the built CSS and must lose. */
+  &.tile {
+    @media (width < 48rem) {
+      flex-grow: 1;
+      min-width: min-content;
+      & > :is(h2, h3, p) {
+        max-width: min(
+          var(--text-width),
+          calc(100vw - 4 * var(--space-4) - 2px)
+        );
+        overflow-wrap: break-word;
+      }
+    }
+  }
+}
+
 /* Scroll motion (theme.motion), CSS only. Each effect is scroll-driven,
    never timed, so nothing moves until the visitor scrolls, and it applies
    only where the browser has view timelines and can read the range below,

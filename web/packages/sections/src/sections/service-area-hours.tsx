@@ -15,8 +15,9 @@ import { useRenderState } from "../context.tsx";
  * details (left out when there are none) and the opening hours, formatted
  * as in the footer.
  *
- * - `side_by_side`: two columns from `md:` up.
- * - `stacked`: one after the other.
+ * - `side_by_side`: two columns from `md:` up. With no areas to show there is
+ *   nothing for the second column, so it is drawn as `stacked`.
+ * - `stacked`: one after the other, in a centred half-width column.
  */
 export function ServiceAreaHours({
   section,
@@ -28,7 +29,7 @@ export function ServiceAreaHours({
   // areas to list, whatever the file holds.
   const areas =
     business.serves === "at_location" ? [] : (business.service_areas ?? []);
-  const sideBySide = section.layout === "side_by_side";
+  const sideBySide = section.layout === "side_by_side" && areas.length > 0;
   return (
     <Section section={section}>
       <div className={sideBySide ? undefined : "mx-auto md:w-1/2"}>

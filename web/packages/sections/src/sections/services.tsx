@@ -27,8 +27,11 @@ import {
  *   a tick, unless every service has one), its name and its description in
  *   small text, shown in full, all left-aligned. On phones two to a row, or
  *   one when any description is over 60 characters; three from `md:`, four
- *   from `lg:` with eight or more. A short last row is centred and the tiles
- *   in a row are all as tall as the tallest. No pictures.
+ *   from `lg:` with eight or more. On phones no word is cut: a tile whose
+ *   longest word does not fit beside its neighbour takes a row of its own,
+ *   and a tile alone in its row fills it (`tile-words`). From `md:` a short
+ *   last row is centred. The tiles in a row are all as tall as the tallest.
+ *   No pictures.
  *
  * In the grid, a card shows its service's icon above the name when every
  * service has an icon and none has a picture.
@@ -82,7 +85,7 @@ export function Services({
             {section.items.map((item, index) => (
               <li
                 key={index}
-                className={`tile flex flex-col items-start gap-2 p-4 ${card}`}
+                className={`tile tile-words flex flex-col items-start gap-2 p-4 ${card}`}
               >
                 <Icon
                   name={listIcons && item.icon != null ? item.icon : "check"}
