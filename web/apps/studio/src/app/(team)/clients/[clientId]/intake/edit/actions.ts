@@ -31,11 +31,11 @@ import { requireMember } from "../../../../../../lib/member.ts";
 import { shown, teamServices } from "../../../../../../lib/services.ts";
 
 export async function saveIntake(
-  previous: IntakeFormState,
+  _previous: IntakeFormState,
   form: FormData,
 ): Promise<IntakeFormState> {
   const gate = await requireMember();
-  if (!gate.ok) return { ...previous, failure: gate.failure };
+  if (!gate.ok) return asSent(form, gate.failure);
   const clientId = readText(form, "client_id", 36).value;
   const intent = readText(form, "intent", 10).value;
   const opened = readText(form, "base_version_id", 36).value;
@@ -106,5 +106,22 @@ export async function saveIntake(
     rows,
     base: opened,
     failure: await shown(failure, gate.path),
+  };
+}
+
+/** The form as it was sent, when membership couldn't be checked. */
+function asSent(
+  form: FormData,
+  failure: NonNullable<IntakeFormState["failure"]>,
+): IntakeFormState {
+  const read = readIntakeForm(form);
+  const { values, rows } = read.ok ? read : read.state;
+  const base = readText(form, "base_version_id", 36).value;
+  return {
+    values,
+    errors: {},
+    rows,
+    base: isUuid(base) ? base : "",
+    failure,
   };
 }

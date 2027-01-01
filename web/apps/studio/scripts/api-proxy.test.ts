@@ -147,6 +147,20 @@ describe("the check scripts' API proxy", () => {
     expect([late.status, after.status]).toEqual([201, 201]);
   });
 
+  it("drops everything when a rule names no method or path, and counts what it passes on", async () => {
+    await fetch(`${proxy.url}/v1/clients`);
+    const before = proxy.forwarded;
+
+    proxy.use({ answer: { kind: "drop" } });
+    await expect(fetch(`${proxy.url}/v1/clients`)).rejects.toThrow();
+    await expect(
+      fetch(`${proxy.url}/v1/me`, { method: "POST" }),
+    ).rejects.toThrow();
+
+    expect([before, proxy.forwarded, seen.length]).toEqual([1, 0, 1]);
+    expect(proxy.matched).toBeGreaterThanOrEqual(2);
+  });
+
   it("logs nothing, whatever it carries", async () => {
     const written = [
       vi.spyOn(process.stdout, "write"),

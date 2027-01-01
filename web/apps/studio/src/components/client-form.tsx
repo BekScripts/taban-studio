@@ -20,6 +20,8 @@ import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
 import { Working } from "./form-status.tsx";
 import { Answered, Select } from "./select.tsx";
+import type { Unloaded } from "./unloaded.tsx";
+import { UnloadedPage } from "./unloaded.tsx";
 
 const LABELS: Readonly<Record<ClientField, string>> = {
   name: "Business name",
@@ -33,15 +35,22 @@ const LABELS: Readonly<Record<ClientField, string>> = {
 
 export function ClientForm({
   action,
+  postTo,
+  unloaded,
 }: {
   readonly action: (
     previous: ClientFormState,
     form: FormData,
   ) => Promise<ClientFormState>;
+  /** This page's address, for a save with JavaScript off. */
+  readonly postTo?: string | undefined;
+  /** Set when the page couldn't load: see `unloaded.tsx`. */
+  readonly unloaded?: Unloaded | undefined;
 }) {
   const [state, formAction, pending] = useActionState(
     action,
     EMPTY_CLIENT_FORM,
+    postTo,
   );
   const { values, errors } = state;
   const alert = useRef<HTMLDivElement>(null);
@@ -66,7 +75,9 @@ export function ClientForm({
       </p>
     );
 
-  return (
+  if (unloaded !== undefined && state === EMPTY_CLIENT_FORM)
+    return unloaded.problem;
+  const form = (
     <form action={formAction} className={styles.form} noValidate>
       {state.failure === undefined ? null : (
         <FormFailure failure={state.failure} ref={alert} />
@@ -232,5 +243,10 @@ export function ClientForm({
       </button>
       <Working pending={pending}>Adding…</Working>
     </form>
+  );
+  return unloaded === undefined ? (
+    form
+  ) : (
+    <UnloadedPage title={unloaded.title}>{form}</UnloadedPage>
   );
 }

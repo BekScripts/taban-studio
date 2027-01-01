@@ -3,6 +3,7 @@
  * numbers written the way the API takes them. Pure, so the server actions
  * and the tests share it.
  */
+import type { ShownFailure } from "./respond.ts";
 
 /** A form's field values, as typed, and its errors, by field name. */
 export interface FormState<F extends string> {
@@ -10,6 +11,21 @@ export interface FormState<F extends string> {
   readonly values: Partial<Record<F, string>>;
   /** What is wrong with each field, in words for the team. */
   readonly errors: Partial<Record<F, string>>;
+}
+
+/**
+ * The answer to a failed save whose form couldn't be drawn again with what
+ * was typed: there is no form in it, only the failure. A page that can't load
+ * its own data starts a form from one without a failure.
+ */
+export interface Unkept {
+  readonly kept: false;
+  readonly failure?: ShownFailure;
+}
+
+/** Whether a form's state has no form in it. */
+export function isUnkept(state: object): state is Unkept {
+  return "kept" in state;
 }
 
 /** A field's text, trimmed, and whether it was longer than allowed. */

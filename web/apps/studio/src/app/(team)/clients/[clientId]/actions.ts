@@ -23,11 +23,14 @@ export async function createSite(
   form: FormData,
 ): Promise<SiteFormState> {
   const gate = await requireMember();
-  if (!gate.ok) return { name: "", failure: gate.failure };
+  const read = readSiteForm(form);
+  if (!gate.ok) {
+    const { name } = read.ok ? read : read.state;
+    return { name, failure: gate.failure };
+  }
   const clientId = readText(form, "client_id", 36).value;
   // Only a tampered form gets this wrong.
   if (!isUuid(clientId)) notFound();
-  const read = readSiteForm(form);
   if (!read.ok) return read.state;
   const outcome = await (
     await teamServices()

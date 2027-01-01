@@ -6,6 +6,7 @@
  *
  * Tests compare these lists with the built app's routes and its source.
  */
+import { isUuid } from "./ids.ts";
 
 /** Reachable signed out. Nothing here shows or returns anyone's data. */
 export const PUBLIC_PATHS: ReadonlySet<string> = new Set([
@@ -62,6 +63,14 @@ export function sitePreviewHref(
     width: String(width),
   });
   return `/sites/${encodeURIComponent(siteId)}?${query.toString()}`;
+}
+
+const SITE_PAGE = /^\/sites\/([^/?#]+)(?:[?#]|$)/;
+
+/** The site a path is the page of, if it is one. */
+export function siteIdOf(path: string): string | undefined {
+  const id = SITE_PAGE.exec(path)?.[1];
+  return id !== undefined && isUuid(id) ? id : undefined;
 }
 
 /** The session cookie's name. Supabase's client splits it into `.0`, `.1` chunks. */

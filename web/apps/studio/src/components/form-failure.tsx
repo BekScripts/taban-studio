@@ -31,3 +31,38 @@ export function FormFailure({
     </div>
   );
 }
+
+/**
+ * In place of a form that couldn't be drawn again with what was typed: it
+ * says so, rather than show the last saved values as if they were typed.
+ */
+export function NotKept({
+  failure,
+  again,
+  ref,
+}: {
+  readonly failure: ShownFailure;
+  /** This page's address, from the page itself. */
+  readonly again: string | undefined;
+  readonly ref?: Ref<HTMLDivElement> | undefined;
+}) {
+  const { title, body, reference } = describeFailure(failure);
+  return (
+    <div ref={ref} role="alert" tabIndex={-1} autoFocus>
+      <p>
+        <strong>{title}.</strong> {body} Nothing was saved, and what you typed
+        couldn&apos;t be kept.
+      </p>
+      {reference === undefined ? null : (
+        <p>
+          Reference: <code>{reference}</code>
+        </p>
+      )}
+      {again === undefined ? null : (
+        <p>
+          <a href={again}>Open this form again</a>
+        </p>
+      )}
+    </div>
+  );
+}

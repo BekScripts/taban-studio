@@ -35,6 +35,9 @@
  * - every form's dropdowns (`check-dropdowns.ts`), with JavaScript on and
  *   off: the choice stays through a refusal, a save, an untouched second
  *   save and a conflict, and is what the API holds;
+ * - every form with the API down at Save (`check-outage.ts`), with JavaScript
+ *   on and off: every control stays as typed, nothing reaches the API, and
+ *   one Save stores it once the API is back;
  * - the management screens: the empty clients list; then, by keyboard alone
  *   at 1280px with JavaScript on and at 375px with it off, a client added,
  *   its intake refused, fixed and saved, a site added, and both actions of a
@@ -86,6 +89,7 @@ import { takePictures } from "./audit-pictures.ts";
 import type { Audit } from "./audit-states.ts";
 import { checkAudit } from "./check-audit.ts";
 import { checkDropdowns } from "./check-dropdowns.ts";
+import { checkOutage } from "./check-outage.ts";
 import { checkEditor } from "./check-editor.ts";
 import { checkKeyboard } from "./check-keyboard.ts";
 import { checkStructure } from "./check-structure.ts";
@@ -766,18 +770,16 @@ async function checkManagement({
       "go from Add a site to its field",
     );
     await tab.press("Enter");
-    // With JavaScript off, the address still ends in #site-name after the
-    // post, and a browser lets that win over autofocus: the focus is then on
-    // the field, which the message describes.
+    // With JavaScript off too: the form posts to the page's own address, so
+    // no #site-name is left in it to win over autofocus.
     must(
       await arrives(
-        `document.activeElement?.id === ${scripts ? '"site-name-error"' : '"site-name"'} && document.getElementById("site-name").getAttribute("aria-invalid") === "true" && document.getElementById("site-name").getAttribute("aria-describedby").endsWith("site-name-error")`,
+        `document.activeElement?.id === "site-name-error" && document.getElementById("site-name").getAttribute("aria-invalid") === "true" && document.getElementById("site-name").getAttribute("aria-describedby").endsWith("site-name-error")`,
       ),
       "refuse a site with no name, with the focus on what to fix",
     );
     await seen("a refused site name");
-    if (scripts)
-      must(await tab.tabTo("#site-name"), "go from the message to the field");
+    must(await tab.tabTo("#site-name"), "go from the message to the field");
     await tab.type("Juniper Row");
     must(await tab.tabTo("main form button[type=submit]"), "reach Add site");
     await tab.press("Enter");
@@ -1085,7 +1087,10 @@ async function withAudit(
 
 /** Every workflow, and each kind of page as it goes. */
 async function checkFlows(chrome: string, axeSource: string): Promise<void> {
-  const { tab, stack, origin, stop } = await start(chrome, DEBUG_PORTS.flows);
+  const { tab, stack, proxy, origin, stop } = await start(
+    chrome,
+    DEBUG_PORTS.flows,
+  );
   try {
     try {
       const consoleErrors: string[] = [];
@@ -1315,6 +1320,16 @@ async function checkFlows(chrome: string, axeSource: string): Promise<void> {
         origin,
         token,
         report,
+      });
+
+      await checkOutage({
+        tab: editorTab,
+        stack,
+        proxy,
+        origin,
+        token,
+        report,
+        axe: () => axeViolations(editorTab, axeSource, false),
       });
 
       const { longPaths } = await checkManagement({

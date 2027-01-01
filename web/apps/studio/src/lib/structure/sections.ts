@@ -71,6 +71,20 @@ export function listPath(page: PageRef): string {
 export const ADD_NAME = "new_section";
 export const ADD_AT_NAME = "new_section_at";
 
+/** The add form's choices, as posted: a section, and the place it goes. */
+export interface Addition {
+  readonly section: string;
+  readonly at: string;
+}
+
+/** Reads the add form's choices. Only ones the form offers are ever used. */
+export function readAddition(form: FormData): Addition {
+  return {
+    section: readText(form, ADD_NAME, 80).value,
+    at: readText(form, ADD_AT_NAME, 8).value,
+  };
+}
+
 /** What the team is told when hiding or removing the last quote form. */
 export const QUOTE_MESSAGE =
   "The main button asks for a quote. Change the main button first, then remove or hide this form.";
@@ -503,13 +517,14 @@ export function changeRows(
     case "keep":
       return { rows, status: "Kept it. Nothing has changed." };
     case "add-section": {
-      const section = readAddChoice(site, readText(form, ADD_NAME, 80).value);
+      const chosen = readAddition(form);
+      const section = readAddChoice(site, chosen.section);
       if (section === undefined) {
         return {
           error: { path: ADD_NAME, message: "Choose a section to add." },
         };
       }
-      const raw = readText(form, ADD_AT_NAME, 8).value;
+      const raw = chosen.at;
       const at = raw === "" ? rows.length : position(raw);
       if (at === undefined || at > rows.length || rows.length >= LIST_CAP)
         return undefined;
