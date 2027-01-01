@@ -709,8 +709,9 @@ and that can't be undone. The message then gives the command that puts back the
 backup taken just before the update. **Everything saved after that backup is
 lost**, so first ask whether fixing the new version is quicker.
 
-The update that adds publishing is one of these: its database change (`0004`)
-can't be undone, so going back past it always needs that backup.
+The updates that add publishing and preview links are two of these: their
+database changes (`0004` and `0005`) can't be undone, so going back past either
+always needs that backup.
 
 **Check:** `sudo make server-status`, and sign in.
 

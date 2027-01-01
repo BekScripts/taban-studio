@@ -51,7 +51,7 @@ from that very folder.
 | --- | --- | --- | --- | --- |
 | superuser | `postgres`; on the home server `supabase_admin` | the server | everything | `scripts/local_postgres.py`, or on the home server the image's set-up, backups and restores, from inside the container only |
 | owner | `taban_owner` | the database, schema `taban`, every table, index and function in it | run migrations | `make db-migrate`, `make db-revision`, `make db` |
-| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`, `hosting_sites`, `publishes`, `publish_results`, `publish_settlements`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
+| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`, `hosting_sites`, `publishes`, `publish_results`, `publish_settlements`, `previews`, `preview_results`, `preview_settlements`, `preview_removals`, `preview_removal_results`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
 
 `PUBLIC` has no privileges on the database, on `taban` or on `public`. The
 app role has no `DELETE` or `TRUNCATE` anywhere and cannot create anything.
@@ -161,6 +161,7 @@ One row per build a team member asks for.
 | `year` | integer | not null; 2000–9999; the footer's copyright year |
 | `requested_by` | uuid | not null; a team member |
 | `requested_at` | timestamptz | not null |
+| `preview_link` | boolean | not null, false by default; true only in `preview` mode, for a [preview link](previews.md) |
 
 Index `ix_builds_site_id_requested_at` on (`site_id`, `requested_at` descending).
 
@@ -241,6 +242,75 @@ How an `unknown` publish was settled: one row, written once.
 | `settled_by` | uuid | not null; a team member |
 | `settled_at` | timestamptz | not null |
 
+### `previews` (append-only)
+
+One row per [preview link](previews.md) a team member asks for. What the columns
+of these five tables mean is described there.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key; unique with `site_id` |
+| `site_id`, `version_id` | uuid | not null; together, a version of that site (`fk_previews_site_id_version_id`) |
+| `build_id` | uuid | not null; unique; with `version_id`, a build of that version |
+| `target` | text | not null; as in `hosting_sites` |
+| `hosting_name` | text | 1–63 characters; set only when the preview is to create the hosting site |
+| `requested_by` | uuid | not null; a team member |
+| `requested_at` | timestamptz | not null |
+
+Index `ix_previews_site_id_requested_at` on (`site_id`, `requested_at`
+descending, `id` descending).
+
+### `preview_results` (append-only)
+
+How a preview ended: one row, written once.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `preview_id` | uuid | primary key, so a preview ends once; a preview; unique with `state` |
+| `state` | text | not null; `ready`, `failed` or `unknown` |
+| `reason` | text | null exactly when `state` is `ready`; one of the domain's `PreviewReason` values |
+| `deploy_id` | text | 1–200 characters; not null when `state` is `ready`; never returned or logged |
+| `address` | text | not null exactly when `state` is `ready`; starts `https://`; up to 2,000 characters; never logged |
+| `recorded_at` | timestamptz | not null |
+
+### `preview_settlements` (append-only)
+
+What the host proved about an `unknown` preview: one row, written once.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `preview_id` | uuid | primary key, so it is settled once |
+| `result_state` | text | always `unknown`; with `preview_id`, a result, so only a preview that ended `unknown` can be settled |
+| `outcome` | text | not null; `ready` or `failed` |
+| `address` | text | not null exactly when `outcome` is `ready`; otherwise as in `preview_results` |
+| `settled_by` | uuid | not null; a team member |
+| `settled_at` | timestamptz | not null |
+
+### `preview_removals` (append-only)
+
+One row each time a team member asks for a link to be taken down.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key |
+| `preview_id` | uuid | not null; a preview |
+| `requested_by` | uuid | not null; a team member |
+| `requested_at` | timestamptz | not null |
+
+Index `ix_preview_removals_preview_id_requested_at` on (`preview_id`,
+`requested_at` descending).
+
+### `preview_removal_results` (append-only)
+
+How a removal ended: one row, written once.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `removal_id` | uuid | primary key, so a removal ends once; a removal |
+| `state` | text | not null; `removed`, `failed` or `unknown` |
+| `reason` | text | null exactly when `state` is `removed`; one of the domain's `RemovalReason` values |
+| `recorded_at` | timestamptz | not null |
+
 ### `activity` (append-only)
 
 | Column | Type | Rules |
@@ -256,9 +326,10 @@ How an `unknown` publish was settled: one row, written once.
 | `member_id` | uuid | a team member |
 | `build_id` | uuid | with `version_id`, a build of that version |
 | `publish_id` | uuid | with `site_id`, a publish of that site |
+| `preview_id` | uuid | with `site_id`, a preview of that site |
 
 At least one of `client_id`, `site_id`, `version_id`, `intake_version_id`,
-`member_id`, `build_id`, `publish_id` is set.
+`member_id`, `build_id`, `publish_id`, `preview_id` is set.
 Index `ix_activity_client_id_occurred_at` on (`client_id`, `occurred_at`
 descending, `id` descending).
 
@@ -269,6 +340,8 @@ descending, `id` descending).
 | `site_version.saved` | `client_id`, `site_id`, `version_id` |
 | `site_version.build_started` | `client_id`, `site_id`, `version_id`, `build_id` |
 | `site_version.publish_started`, `site_version.rollback_started`, `site_version.publish_accepted` | `client_id`, `site_id`, `version_id`, `publish_id` |
+| `site_version.preview_started` | `client_id`, `site_id`, `version_id`, `build_id`, `preview_id` |
+| `site_version.preview_removal_started` | `client_id`, `site_id`, `version_id`, `preview_id` |
 | `intake.saved` | `client_id`, `intake_version_id` |
 | `team.member_added`, `team.member_removed` | `member_id` |
 
@@ -278,13 +351,16 @@ descending, `id` descending).
 | --- | --- |
 | A site's current version is one of its own versions | `fk_sites_id_current_version_id` |
 | A client's current intake is one of its own intake versions | `fk_clients_id_current_intake_version_id` |
-| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site, its intake version to its client, its build to its version, and its publish to its site | composite foreign keys, with `ck_activity_site_has_client`, `ck_activity_version_has_site`, `ck_activity_intake_has_client`, `ck_activity_build_has_version` and `ck_activity_publish_has_site` so a NULL never skips them (MATCH SIMPLE) |
+| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site, its intake version to its client, its build to its version, and its publish and its preview to its site | composite foreign keys, with `ck_activity_site_has_client`, `ck_activity_version_has_site`, `ck_activity_intake_has_client`, `ck_activity_build_has_version`, `ck_activity_publish_has_site` and `ck_activity_preview_has_site` so a NULL never skips them (MATCH SIMPLE) |
 | A build is of a version of its own site | `fk_builds_site_id_version_id` |
 | A build ends once | `pk_build_results` |
 | A publish is of a version and a build of its own site, and a rollback goes to a publish of the same site | `fk_publishes_site_id_version_id`, `fk_publishes_version_id_build_id`, `fk_publishes_site_id_restores_id` |
 | A publish ends once, and only an `unknown` one is settled, once | `pk_publish_results`, `pk_publish_settlements`, `fk_publish_settlements_publish_id_result_state` |
 | A client has at most one unsettled publish | the services: the site's row, then the client's, is locked for the start |
-| `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`, `hosting_sites`, `publishes`, `publish_results` and `publish_settlements` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
+| A preview is of a version and a build of its own site, and has a build to itself | `fk_previews_site_id_version_id`, `fk_previews_version_id_build_id`, `uq_previews_build_id` |
+| A preview and a removal each end once, and only an `unknown` preview is settled, once | `pk_preview_results`, `pk_preview_removal_results`, `pk_preview_settlements`, `fk_preview_settlements_preview_id_result_state` |
+| A client has at most one pending preview and 3 unknown ones not removed, and one request at a time may create their hosting site | the services, under the same lock |
+| `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`, `hosting_sites`, `publishes`, `publish_results`, `publish_settlements`, `previews`, `preview_results`, `preview_settlements`, `preview_removals` and `preview_removal_results` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
 | A save is based on the current version | the site's, or for an intake the client's, row is locked for the save; `uq_site_versions_site_id_number` and `uq_intake_versions_client_id_number` as backstops |
 | Every change writes one activity entry, in its transaction | the services in `taban-services` |
 | A site file is valid | `parse_site_file`, before anything is stored |
@@ -305,6 +381,7 @@ forward only: every `downgrade()` raises.
 | `0002` | `intake_versions` and its triggers and privileges; `clients.current_intake_version_id`; `activity.intake_version_id` |
 | `0003` | `builds` and `build_results`, their triggers and privileges; `activity.build_id` |
 | `0004` | `hosting_sites`, `publishes`, `publish_results` and `publish_settlements`, their triggers and privileges; `activity.publish_id` |
+| `0005` | `previews`, `preview_results`, `preview_settlements`, `preview_removals` and `preview_removal_results`, their triggers and privileges; `activity.preview_id`; `builds.preview_link` |
 
 ## Related
 
