@@ -39,9 +39,13 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 ISSUER = Issuer()
-AUTH = bearer(ISSUER.token())
 CLIENT_NAME = "Fernbrook Gutters"
 Body = dict[str, Any]
+
+
+def auth() -> dict[str, str]:
+    """Headers with a token signed now: one made at import expires in a long run."""
+    return bearer(ISSUER.token())
 
 
 @pytest.fixture(autouse=True)
@@ -97,14 +101,14 @@ class Kit:
         """A site with a saved version and a finished publish build of it."""
         if client is None:
             client = self.api.post(
-                "/v1/clients", headers=AUTH, json={"name": CLIENT_NAME, "business_kind": "trade"}
+                "/v1/clients", headers=auth(), json={"name": CLIENT_NAME, "business_kind": "trade"}
             ).json()["id"]
         site = self.api.post(
-            f"/v1/clients/{client}/sites", headers=AUTH, json={"name": "Main"}
+            f"/v1/clients/{client}/sites", headers=auth(), json={"name": "Main"}
         ).json()["id"]
         version = self.api.post(
             f"/v1/sites/{site}/versions",
-            headers=AUTH,
+            headers=auth(),
             json={"base_version_id": None, "site_file": example("minimal")},
         ).json()["id"]
 
@@ -133,23 +137,29 @@ class Kit:
 
     def publish(self, ids: Ids) -> httpx2.Response:
         """Ask for a publish."""
-        return self.api.post(f"/v1/sites/{ids.site}/versions/{ids.version}/publishes", headers=AUTH)
+        return self.api.post(
+            f"/v1/sites/{ids.site}/versions/{ids.version}/publishes", headers=auth()
+        )
 
     def roll_back(self, ids: Ids, publish_id: str) -> httpx2.Response:
         """Ask for a rollback."""
-        return self.api.post(f"/v1/sites/{ids.site}/publishes/{publish_id}/rollback", headers=AUTH)
+        return self.api.post(
+            f"/v1/sites/{ids.site}/publishes/{publish_id}/rollback", headers=auth()
+        )
 
     def reconcile(self, ids: Ids, publish_id: str, body: Body | None = None) -> httpx2.Response:
         """Ask for a reconcile."""
         return self.api.post(
-            f"/v1/sites/{ids.site}/publishes/{publish_id}/reconcile", headers=AUTH, json=body or {}
+            f"/v1/sites/{ids.site}/publishes/{publish_id}/reconcile",
+            headers=auth(),
+            json=body or {},
         )
 
     def listed(self, ids: Ids, **query: object) -> httpx2.Response:
         """List a site's publishes."""
         return self.api.get(
             f"/v1/sites/{ids.site}/publishes",
-            headers=AUTH,
+            headers=auth(),
             params={key: str(value) for key, value in query.items()},
         )
 
@@ -209,7 +219,7 @@ def test_starting_a_publish_shows_in_the_clients_activity(kit: Kit) -> None:
     ids = kit.ready()
     done = kit.published(ids)
 
-    entries = kit.api.get(f"/v1/clients/{ids.client}/activity", headers=AUTH).json()["items"]
+    entries = kit.api.get(f"/v1/clients/{ids.client}/activity", headers=auth()).json()["items"]
 
     assert (entries[0]["kind"], entries[0]["publish_id"], entries[0]["version_id"]) == (
         "site_version.publish_started",
@@ -297,7 +307,7 @@ def test_an_unknown_publish_is_accepted_only_when_asked_to(kit: Kit) -> None:
     accepted = kit.reconcile(ids, unknown["id"], {"accept_unknown": True}).json()
 
     assert (accepted["state"], accepted["settlement"]["outcome"]) == ("unknown", "accepted")
-    entries = kit.api.get(f"/v1/clients/{ids.client}/activity", headers=AUTH).json()["items"]
+    entries = kit.api.get(f"/v1/clients/{ids.client}/activity", headers=auth()).json()["items"]
     assert (entries[0]["kind"], entries[0]["publish_id"], entries[0]["actor_id"]) == (
         "site_version.publish_accepted",
         unknown["id"],
@@ -355,14 +365,14 @@ def test_what_can_not_be_published_or_restored_says_why(kit: Kit) -> None:
     second = kit.ready(ids.client)
     unbuilt = kit.api.post(
         f"/v1/sites/{ids.site}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": ids.version, "site_file": example("full")},
     ).json()["id"]
 
     problem(kit.roll_back(ids, only["id"]), 409, "publish.cannot_restore")
     problem(kit.publish(second), 409, "publish.other_site")
     problem(kit.publish(Ids(ids.client, ids.site, unbuilt)), 409, "publish.build_needed")
-    kit.api.post(f"/v1/clients/{ids.client}/archive", headers=AUTH)
+    kit.api.post(f"/v1/clients/{ids.client}/archive", headers=auth())
     problem(kit.publish(ids), 409, "client.archived")
 
 
@@ -476,7 +486,7 @@ def test_with_no_host_every_route_answers_503_after_sign_in_and_before_any_read(
 
     assert api.request(method, path, json=body).status_code == 401
     assert api.request(method, path, headers=stranger, json=body).status_code == 403
-    problem(api.request(method, path, headers=AUTH, json=body), 503, "publish.not_configured")
+    problem(api.request(method, path, headers=auth(), json=body), 503, "publish.not_configured")
 
 
 def test_a_configured_api_still_has_no_host(database: Database, tmp_path: Path) -> None:
@@ -488,7 +498,7 @@ def test_a_configured_api_still_has_no_host(database: Database, tmp_path: Path) 
         for method, path in ROUTES:
             body: Body | None = {} if path.endswith("reconcile") else None
             problem(
-                api.request(method, path, headers=AUTH, json=body), 503, "publish.not_configured"
+                api.request(method, path, headers=auth(), json=body), 503, "publish.not_configured"
             )
 
 

@@ -74,6 +74,8 @@ directory and clears the settings env vars, so no test sees your local `.env`.
 state will fail loudly. That is the point; fix the dependency, don't disable the
 plugin.
 
+Never make a token at import time: it expires in a long run. Make it inside the test.
+
 ## What to mock
 
 Mock at the **boundary you own**: the HTTP transport, the clock, the filesystem.

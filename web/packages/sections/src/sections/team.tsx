@@ -10,7 +10,7 @@ import {
   Text,
   useCardClasses,
 } from "../blocks/index.ts";
-import { useRenderState } from "../context.tsx";
+import { useRenderState, useSectionPosition } from "../context.tsx";
 import { personBookingLabel } from "../labels.ts";
 
 /** From this many members, the grid takes a fourth column on wide screens. */
@@ -18,6 +18,42 @@ const MANY = 8;
 
 /** From this many members, the grid is two to a row on phones. */
 const PAIRS_ON_PHONES = 3;
+
+/**
+ * The longest word, as `fits` counts it, that a name and a role may hold for
+ * the grid to stay two to a row on phones. Measured, not proven: of some
+ * 6,500 names and words drawn in every theme, none that counts this little was
+ * wider than a card's text on a 320px phone.
+ */
+const LONGEST_NAME_WORD = 7;
+const LONGEST_ROLE_WORD = 12;
+
+/**
+ * Where a line can break inside a name or a role: at an ordinary space, and
+ * after a hyphen between two letters (not every browser breaks before a
+ * digit). Never at a no-break space, a non-breaking hyphen or anything else.
+ */
+const LINE_BREAK = / |(?<=\p{L}[-\u2010])(?=\p{L})/u;
+
+/** What counts one: a small letter, a first capital (not m or w), a hyphen. */
+const NARROW = /^[A-LN-VX-Z]|[a-ln-vx-z\-\u2010]/g;
+
+/**
+ * Whether every word of a name or a role counts `limit` or less, so that it
+ * fits half a phone's row. The widths aren't known here, so the count errs
+ * towards "too long": everything that isn't `NARROW` counts two per UTF-16
+ * unit (m and w, later capitals, accents, digits, other scripts, emoji). A
+ * wrong guess costs a longer page, not a cut word. A placeholder fits: it
+ * can't be published.
+ */
+function fits(text: TeamMember["name"], limit: number): boolean {
+  if (typeof text !== "string") return true;
+  return text
+    .split(LINE_BREAK)
+    .every(
+      (word) => 2 * word.length - (word.match(NARROW)?.length ?? 0) <= limit,
+    );
+}
 
 /**
  * A member's initials, for the circle a grid card shows when the section has
@@ -37,12 +73,13 @@ export function initials(name: TeamMember["name"]): string {
  * A grid card's name, role and bio: exactly the site file's words. The
  * cards can be two to a row on a phone, so the bio is in small text, as on
  * a services tile. The name keeps the sub-heading size: a fine heading face
- * is never set smaller (the soft theme).
+ * is never set smaller (the soft theme). A role longer than a whole card
+ * breaks inside it, as a name does, and never pushes the page sideways.
  */
 function MemberText({ member }: { readonly member: TeamMember }): ReactNode {
   return (
     <>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 wrap-anywhere">
         <Heading text={member.name} sub={true} />
         <Text value={member.role} tone="muted" />
       </div>
@@ -92,9 +129,12 @@ function BookWith({
  *
  * - `grid`: a card per person, in the other tone, with the photo on top,
  *   cropped square. One to a row on phones for one or two people, two from
- *   three; two from `md:`, three from `lg:`, four from `lg:` with eight or
- *   more. A short last row is centred, and the cards in a row are as tall
- *   as the tallest.
+ *   three, unless a name or a role has a word too long for half a phone
+ *   (`fits`) or the section is the page's first, where names are larger:
+ *   then one for everyone, so no name is cut and the cards and photos stay
+ *   the same size. Two from `md:`, three from `lg:`, four from `lg:` with
+ *   eight or more. A short last row is centred, and the cards in a row are
+ *   as tall as the tallest.
  * - `list`: compact rows, a small round photo beside the name and role, the
  *   bio below. One column on phones, two from `lg:`.
  *
@@ -115,6 +155,7 @@ export function Team({
   readonly section: TeamSection;
 }): ReactNode {
   const card = useCardClasses();
+  const position = useSectionPosition();
   const { members } = section;
   const withPhotos = members.every((member) => member.photo_id != null);
   const withBooking = members.every((member) => member.booking_url != null);
@@ -155,7 +196,7 @@ export function Team({
                     className="aspect-square size-7 shrink-0 rounded-full object-cover"
                   />
                 )}
-                <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
                   <Heading text={member.name} sub={true} />
                   <Text value={member.role} tone="muted" />
                 </div>
@@ -174,9 +215,18 @@ export function Team({
   }
 
   // Two to a row on phones from three members, unless each card carries a
-  // booking button: then one, so "Book with <name>" reads on one line.
+  // booking button, so "Book with <name>" reads on one line, or a word may
+  // not fit (names are larger in the page's first section): then one.
+  const wordsFit =
+    position?.first !== true &&
+    members.every(
+      ({ name, role }) =>
+        fits(name, LONGEST_NAME_WORD) && fits(role, LONGEST_ROLE_WORD),
+    );
   const phones =
-    members.length >= PAIRS_ON_PHONES && !withBooking ? "tiles-2" : "tiles-1";
+    members.length >= PAIRS_ON_PHONES && !withBooking && wordsFit
+      ? "tiles-2"
+      : "tiles-1";
   const wide =
     members.length <= 2
       ? ""

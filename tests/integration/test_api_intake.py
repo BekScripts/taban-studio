@@ -20,8 +20,12 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 ISSUER = Issuer()
-AUTH = bearer(ISSUER.token())
 Body = dict[str, Any]
+
+
+def auth() -> dict[str, str]:
+    """Headers with a token signed now: one made at import expires in a long run."""
+    return bearer(ISSUER.token())
 
 
 def known(value: object) -> Body:
@@ -61,7 +65,7 @@ def api(database: Database) -> Iterator[TestClient]:
 @pytest.fixture
 def client_id(api: TestClient) -> str:
     response = api.post(
-        "/v1/clients", headers=AUTH, json={"name": "Fernbrook Gutters", "business_kind": "trade"}
+        "/v1/clients", headers=auth(), json={"name": "Fernbrook Gutters", "business_kind": "trade"}
     )
     client: str = response.json()["id"]
     return client
@@ -78,13 +82,13 @@ def problem(response: httpx2.Response, status: int, code: str) -> Body:
 def save(api: TestClient, client_id: str, base: str | None, intake: Body) -> httpx2.Response:
     return api.post(
         f"/v1/clients/{client_id}/intake/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": base, "intake": intake},
     )
 
 
 def test_a_new_client_has_no_intake_and_misses_everything(api: TestClient, client_id: str) -> None:
-    body = api.get(f"/v1/clients/{client_id}/intake", headers=AUTH).json()
+    body = api.get(f"/v1/clients/{client_id}/intake", headers=auth()).json()
 
     assert body["current"] is None
     assert body["complete"] is False
@@ -97,7 +101,7 @@ def test_a_complete_intake_round_trips_with_each_state_written_out(
     saved = save(api, client_id, None, COMPLETE)
     assert saved.status_code == 201, saved.text
 
-    body = api.get(f"/v1/clients/{client_id}/intake", headers=AUTH).json()
+    body = api.get(f"/v1/clients/{client_id}/intake", headers=auth()).json()
     intake = body["current"]["intake"]
     assert (body["complete"], body["missing"]) == (True, [])
     assert body["current"]["id"] == saved.json()["current"]["id"]
@@ -106,7 +110,7 @@ def test_a_complete_intake_round_trips_with_each_state_written_out(
     assert intake["contact"]["booking_url"] == NA
     assert intake["contact"]["order_url"] == {"state": "unknown"}
     assert intake["services"][0]["price"] == NA
-    client = api.get(f"/v1/clients/{client_id}", headers=AUTH).json()
+    client = api.get(f"/v1/clients/{client_id}", headers=auth()).json()
     assert client["current_intake_version_id"] == body["current"]["id"]
 
 
@@ -126,7 +130,7 @@ def test_each_save_is_a_new_version_recorded_in_the_activity(
     first = save(api, client_id, None, {}).json()["current"]
     second = save(api, client_id, first["id"], COMPLETE).json()["current"]
 
-    activity = api.get(f"/v1/clients/{client_id}/activity", headers=AUTH).json()["items"]
+    activity = api.get(f"/v1/clients/{client_id}/activity", headers=auth()).json()["items"]
     assert second["number"] == 2
     assert [(e["kind"], e["intake_version_id"]) for e in activity[:2]] == [
         ("intake.saved", second["id"]),
@@ -146,15 +150,15 @@ def test_a_save_on_a_stale_base_is_refused_and_changes_nothing(
     body = problem(stale, 409, "intake.conflict")
     problem(first_again, 409, "intake.conflict")
     assert "Read it again" in body["detail"]
-    current = api.get(f"/v1/clients/{client_id}/intake", headers=AUTH).json()["current"]
+    current = api.get(f"/v1/clients/{client_id}/intake", headers=auth()).json()["current"]
     assert current["id"] == newer["id"]
 
 
 def test_an_archived_clients_intake_is_read_only(api: TestClient, client_id: str) -> None:
-    api.post(f"/v1/clients/{client_id}/archive", headers=AUTH)
+    api.post(f"/v1/clients/{client_id}/archive", headers=auth())
 
     problem(save(api, client_id, None, COMPLETE), 409, "client.archived")
-    assert api.get(f"/v1/clients/{client_id}/intake", headers=AUTH).status_code == 200
+    assert api.get(f"/v1/clients/{client_id}/intake", headers=auth()).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -177,4 +181,4 @@ def test_a_malformed_fact_is_refused_at_its_path(
     if location is not None:
         assert location in locations
     assert all(loc.startswith("body.intake.") for loc in locations)
-    assert api.get(f"/v1/clients/{client_id}/intake", headers=AUTH).json()["current"] is None
+    assert api.get(f"/v1/clients/{client_id}/intake", headers=auth()).json()["current"] is None
