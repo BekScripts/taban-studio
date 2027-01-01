@@ -4,6 +4,7 @@
  */
 import { type ChildProcess, spawn } from "node:child_process";
 import { dirname, join } from "node:path";
+import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 import type { SiteFile } from "@taban/site-types";
@@ -28,50 +29,77 @@ const WORDS_LIMIT = 1024 * 1024;
  */
 const PARSER_WORDS_ON_3 = 'exec python "$@" 2>&3';
 
+/**
+ * Runs the command given to it, and makes sure that nothing of it outlives
+ * the builder. It leads a process group of its own. A fixed text, like the one
+ * above.
+ *
+ * - Descriptor 4 is the lifeline: only the builder holds the other end, and
+ *   never writes to it. However the builder dies, SIGKILL included, the
+ *   system closes it. `read` then ends, and the group kills itself.
+ * - Descriptor 5 takes the command's exit code, as one line. The supervisor
+ *   stays until the builder kills the group, so the group's id stays its own.
+ * - The command gets neither of them, so it can't report for itself. Its
+ *   descriptor 6 is the builder's stderr, which `python` keeps through
+ *   `2>&3`: when that stream ends, every process of the group has ended.
+ */
+const SUPERVISOR = `( "$@" 4<&- 5>&- 6>&2; echo "$?" >&5 ) &
+exec 5>&-
+read -r _ <&4
+kill -KILL 0`;
+
+/** The only thing the supervisor may report. */
+const EXIT_CODE_LINE = /^\d{1,3}\n$/;
+
 type Outcome =
   | { readonly kind: "not-started"; readonly code: string | undefined }
   | { readonly kind: "too-much-output" }
+  | { readonly kind: "no-exit-code" }
   | {
       readonly kind: "ended";
-      /** Null when a signal ended it. */
-      readonly code: number | null;
-      readonly signal: NodeJS.Signals | null;
+      readonly code: number;
       readonly stdout: string;
       readonly words: string;
     };
 
-/** Kills a detached child and everything it started, while it is still ours. */
-function killGroup(child: ChildProcess): void {
-  // Once it has ended, its id may belong to another process.
+/** Kills the supervisor's group, while its id is certainly still its own. */
+function killGroup(supervisor: ChildProcess): void {
+  // Once Node has seen it exit, its id may belong to another process.
   if (
-    child.pid === undefined ||
-    child.exitCode !== null ||
-    child.signalCode !== null
+    supervisor.pid === undefined ||
+    supervisor.exitCode !== null ||
+    supervisor.signalCode !== null
   ) {
     return;
   }
   try {
-    process.kill(-child.pid, "SIGKILL");
+    process.kill(-supervisor.pid, "SIGKILL");
   } catch (error) {
-    // It ended a moment ago, so there is nothing left to kill.
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    // The whole group has just ended, so there is nothing left to kill. macOS
+    // says EPERM while the supervisor has yet to be reaped.
+    const { code } = error as NodeJS.ErrnoException;
+    if (code !== "ESRCH" && code !== "EPERM") throw error;
   }
 }
 
 /**
  * Runs the validator through `uv`, which syncs the environment first.
  *
- * `uv`'s own stderr goes straight to the builder's, and is never kept. A
- * child that could not start may emit both `error` and `close`: the first to
- * settle the promise is the answer.
+ * `uv`'s own stderr goes straight to the builder's, and is never kept. Every
+ * answer waits for `close`: the supervisor has ended, and all that the
+ * validator wrote has been read.
  */
 function runValidator(sitePath: string): Promise<Outcome> {
   return new Promise((settle) => {
-    let child: ChildProcess;
+    let supervisor: ChildProcess;
     try {
-      child = spawn(
-        "uv",
+      supervisor = spawn(
+        "/bin/sh",
         [
+          "-c",
+          SUPERVISOR,
+          "sh",
+          "uv",
           "run",
           "--quiet",
           "/bin/sh",
@@ -83,9 +111,9 @@ function runValidator(sitePath: string): Promise<Outcome> {
         ],
         {
           cwd: ROOT,
-          // A process group of its own, so that killGroup reaches `python`.
+          // The leader of a process group of its own.
           detached: true,
-          stdio: ["ignore", "pipe", "inherit", "pipe"],
+          stdio: ["ignore", "pipe", "inherit", "pipe", "pipe", "pipe"],
         },
       );
     } catch (error) {
@@ -93,39 +121,67 @@ function runValidator(sitePath: string): Promise<Outcome> {
       settle({ kind: "not-started", code });
       return;
     }
-    child.on("error", (error: NodeJS.ErrnoException) => {
-      settle({ kind: "not-started", code: error.code });
+    // One that could not start may have no streams, whatever its type says.
+    const streams = supervisor.stdio as
+      readonly (Readable | null | undefined)[] | undefined;
+    const letGo = (...descriptors: readonly number[]): void => {
+      for (const descriptor of descriptors) streams?.[descriptor]?.destroy();
+    };
+
+    let failure: Outcome | undefined;
+    supervisor.on("error", (error: NodeJS.ErrnoException) => {
+      failure ??= { kind: "not-started", code: error.code };
+      if (streams === undefined) settle(failure);
     });
 
-    // A child that could not start may have no streams, whatever its type says.
-    const streams = child.stdio as ChildProcess["stdio"] | undefined;
-    let tooMuch = false;
     const capture = (descriptor: 1 | 3, limit: number): (() => string) => {
       const stream = streams?.[descriptor];
       const chunks: Buffer[] = [];
       let size = 0;
       stream?.on("data", (chunk: Buffer) => {
-        if (tooMuch) return;
+        if (failure !== undefined) return;
         size += chunk.length;
         if (size <= limit) {
           chunks.push(chunk);
           return;
         }
-        tooMuch = true;
-        killGroup(child);
-        streams?.[1]?.destroy();
-        streams?.[3]?.destroy();
+        failure = { kind: "too-much-output" };
+        killGroup(supervisor);
+        letGo(1, 3);
       });
       return () => Buffer.concat(chunks).toString("utf8");
     };
     const stdout = capture(1, STDOUT_LIMIT);
     const words = capture(3, WORDS_LIMIT);
 
-    child.on("close", (code, signal) => {
+    // The command has ended, or whatever reports it has. All it wrote is in
+    // the pipes already, so nothing is lost by killing what it left behind.
+    let report = "";
+    streams?.[5]?.on("data", (chunk: Buffer) => {
+      // One character more than the longest line shows that there is more.
+      report = (report + chunk.toString("latin1")).slice(0, 5);
+      if (report.includes("\n") || report.length === 5) killGroup(supervisor);
+    });
+    streams?.[5]?.on("end", () => {
+      if (!report.includes("\n")) killGroup(supervisor);
+    });
+    supervisor.on("exit", () => {
+      // Someone else ended it. What it ran may hold its pipes for ever, and
+      // nobody is left to watch the lifeline.
+      if (!report.includes("\n")) letGo(1, 3, 4, 5);
+    });
+
+    supervisor.on("close", () => {
       settle(
-        tooMuch
-          ? { kind: "too-much-output" }
-          : { kind: "ended", code, signal, stdout: stdout(), words: words() },
+        failure ??
+          (EXIT_CODE_LINE.test(report)
+            ? {
+                kind: "ended",
+                code: Number(report),
+                stdout: stdout(),
+                words: words(),
+              }
+            : { kind: "no-exit-code" }),
       );
     });
   });
@@ -145,9 +201,7 @@ export const validateWithPython: SiteFileValidator = async (sitePath) => {
   const outcome = await runValidator(sitePath);
   if (outcome.kind === "not-started") {
     throw new BuildError(
-      outcome.code === "ENOENT"
-        ? "Cannot validate the site file: `uv` was not found. Run `make setup` first."
-        : `Cannot validate the site file: \`uv\` could not be started (${outcome.code ?? "unknown error"}).`,
+      `Cannot validate the site file: \`uv\` could not be started (${outcome.code ?? "unknown error"}).`,
       { code: "environment" },
     );
   }
@@ -157,7 +211,13 @@ export const validateWithPython: SiteFileValidator = async (sitePath) => {
       { code: "environment" },
     );
   }
-  const { code, signal, stdout, words } = outcome;
+  if (outcome.kind === "no-exit-code") {
+    throw new BuildError(
+      "Validating the site file failed: the validator ended without an exit code.",
+      { code: "environment" },
+    );
+  }
+  const { code, stdout, words } = outcome;
   if (code === 0) return JSON.parse(stdout) as SiteFile;
 
   // The script exits 1 for an invalid site file and 2 for one it cannot read,
@@ -170,7 +230,10 @@ export const validateWithPython: SiteFileValidator = async (sitePath) => {
     });
   }
   throw new BuildError(
-    `Validating the site file failed (${signal ?? String(code)}).`,
+    // The shell's own code for a command it can't find.
+    code === 127
+      ? "Cannot validate the site file: `uv` was not found. Run `make setup` first."
+      : `Validating the site file failed (${String(code)}).`,
     { code: "environment" },
   );
 };
