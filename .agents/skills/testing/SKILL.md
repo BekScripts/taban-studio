@@ -75,6 +75,8 @@ state will fail loudly. That is the point; fix the dependency, don't disable the
 plugin.
 
 Never make a token at import time: it expires in a long run. Make it inside the test.
+The guard (`tests/unit/test_fresh_tokens.py`) follows calls by name, so a token made
+through an alias isn't caught.
 
 ## What to mock
 
