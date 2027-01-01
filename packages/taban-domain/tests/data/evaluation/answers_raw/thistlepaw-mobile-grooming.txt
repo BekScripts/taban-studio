@@ -1,0 +1,32 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "A clean dog without the car ride"
+    },
+    {
+      "path": "pages[0].sections[1].heading",
+      "text": "Grooming for your dog"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "Is your dog due a brush?"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "Where we go"
+    },
+    {
+      "path": "pages[1].sections[2].heading",
+      "text": "Good to know"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].question",
+      "text": "Which places do you visit?"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].answer",
+      "text": "We visit dogs at home in Wickerfold and Nettlecombe."
+    }
+  ]
+}

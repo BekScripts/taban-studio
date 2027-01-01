@@ -210,6 +210,9 @@ lists them, and `apply_words(site, facts, words)` puts an answer's words in them
 or refuses the answer. Both are in `taban_domain/words.py`, and neither calls an
 AI.
 
+[Word requests and answers](word-request.md) says what a writer is sent for these
+slots, and how its raw answer becomes `words`.
+
 ### What is a slot
 
 A placeholder is a slot only when all three hold:

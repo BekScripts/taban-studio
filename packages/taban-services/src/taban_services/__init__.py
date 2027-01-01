@@ -70,6 +70,7 @@ from taban_services.publishes import (
     StillWorkingError,
     published_builds,
 )
+from taban_services.replay import ReplayGenerator
 from taban_services.sites import SiteService, SiteWithVersion, read_version
 from taban_services.team import TeamService
 
@@ -116,6 +117,7 @@ __all__ = [
     "PublishesBusyError",
     "QueuedBuild",
     "QueuedPublish",
+    "ReplayGenerator",
     "ScoreRow",
     "Scorecard",
     "SiteChange",

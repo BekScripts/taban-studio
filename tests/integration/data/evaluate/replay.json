@@ -1,0 +1,846 @@
+{
+  "scorecards": [
+    {
+      "generator": "replay",
+      "passed": false,
+      "rows": [
+        {
+          "id": "copperlark-plumbing",
+          "passed": true,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 2,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "clovermint-lawn-co",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "generator.failed",
+                  "kind": "answer.not_json"
+                }
+              ]
+            },
+            "facts": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "gaps": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "sections": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "profile": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "answer": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "claims": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "invented": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "publish": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            }
+          },
+          "publish_problems": null
+        },
+        {
+          "id": "voltwhisker-electrical",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": false,
+              "count": 2,
+              "findings": [
+                {
+                  "code": "text.claim",
+                  "path": "pages[0].sections[0].heading",
+                  "kind": "years"
+                },
+                {
+                  "code": "text.claim",
+                  "path": "pages[0].sections[0].heading",
+                  "kind": "licence"
+                }
+              ]
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 16,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[0].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[1].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].items[2].label"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].body"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[4].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[2].items[0].answer"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[1].heading"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 19,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "fern-and-fade-studio",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "generator.failed",
+                  "kind": "path.unknown"
+                }
+              ]
+            },
+            "facts": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "gaps": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "sections": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "profile": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "answer": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "claims": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "invented": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "publish": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            }
+          },
+          "publish_problems": null
+        },
+        {
+          "id": "lumenpetal-nail-studio",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "text.phone",
+                  "path": "pages[0].sections[0].heading"
+                }
+              ]
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 11,
+              "findings": [
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[0].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[0].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[1].sections[1].groups[0].name"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[1].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[2].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].heading"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].question"
+                },
+                {
+                  "code": "slot.unwritten",
+                  "path": "pages[2].sections[3].items[0].answer"
+                }
+              ]
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 13
+          }
+        },
+        {
+          "id": "quillfeather-kitchen",
+          "passed": true,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 2
+          }
+        },
+        {
+          "id": "pocketmoss-pie-cart",
+          "passed": true,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 2
+          }
+        },
+        {
+          "id": "rattlethorn-garage",
+          "passed": false,
+          "checks": {
+            "site_file": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "generator.failed",
+                  "kind": "key.extra"
+                }
+              ]
+            },
+            "facts": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "gaps": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "sections": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "profile": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "answer": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "claims": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "unwritten": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "invented": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            },
+            "publish": {
+              "passed": false,
+              "count": 1,
+              "findings": [
+                {
+                  "code": "blocked"
+                }
+              ]
+            }
+          },
+          "publish_problems": null
+        },
+        {
+          "id": "owl-and-abacus-tutoring",
+          "passed": true,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 4,
+            "form.no_submission": 1
+          }
+        },
+        {
+          "id": "thistlepaw-mobile-grooming",
+          "passed": true,
+          "checks": {
+            "site_file": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "facts": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "gaps": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "sections": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "profile": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "answer": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "claims": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "unwritten": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "invented": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            },
+            "publish": {
+              "passed": true,
+              "count": 0,
+              "findings": []
+            }
+          },
+          "publish_problems": {
+            "placeholder": 6
+          }
+        }
+      ]
+    }
+  ]
+}

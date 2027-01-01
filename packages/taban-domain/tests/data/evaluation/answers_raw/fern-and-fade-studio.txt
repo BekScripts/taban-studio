@@ -1,0 +1,44 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "Cuts and colour at Fern & Fade"
+    },
+    {
+      "path": "pages[0].sections[1].heading",
+      "text": "What we do"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "Book a chair"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "Time for a trim?"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "When we are open"
+    },
+    {
+      "path": "pages[1].sections[2].heading",
+      "text": "Pick a time"
+    },
+    {
+      "path": "pages[1].sections[3].heading",
+      "text": "Before you visit"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].question",
+      "text": "Are you open on Saturdays?"
+    },
+    {
+      "path": "pages[1].sections[3].items[0].answer",
+      "text": "Yes, from 9 AM to 4 PM."
+    },
+    {
+      "path": "business.tagline",
+      "text": "Cuts, colour and curls in one calm room"
+    }
+  ]
+}

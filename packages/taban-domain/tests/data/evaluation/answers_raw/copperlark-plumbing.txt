@@ -1,0 +1,68 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "A plumber for leaks, drains and boilers"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Emergency leak repair"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Open Monday to Saturday"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Drain clearing"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "What we can fix"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "About Copperlark Plumbing"
+    },
+    {
+      "path": "pages[0].sections[3].body",
+      "text": "Copperlark Plumbing repairs leaks, clears drains, looks after boilers and plumbs in bathrooms.\n\nWe come to you in Tinwhistle Hollow, Marrowgate East and Pennywick Flats."
+    },
+    {
+      "path": "pages[0].sections[4].heading",
+      "text": "Got a leak? Call us"
+    },
+    {
+      "path": "pages[1].sections[0].heading",
+      "text": "Plumbing for your home"
+    },
+    {
+      "path": "pages[1].sections[1].heading",
+      "text": "Our plumbing services"
+    },
+    {
+      "path": "pages[1].sections[2].heading",
+      "text": "Before you call"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].question",
+      "text": "Do you work on Saturdays?"
+    },
+    {
+      "path": "pages[1].sections[2].items[0].answer",
+      "text": "Yes. We are open from 8 AM to 1 PM on Saturdays."
+    },
+    {
+      "path": "pages[1].sections[3].heading",
+      "text": "Tell us what needs fixing"
+    },
+    {
+      "path": "pages[2].sections[0].heading",
+      "text": "Where we work and when"
+    },
+    {
+      "path": "pages[2].sections[1].heading",
+      "text": "Ask for a quote"
+    }
+  ]
+}

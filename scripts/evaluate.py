@@ -2,14 +2,15 @@
 
 The set is ten fictional intakes in `packages/taban-domain/tests/data/evaluation/`,
 and only ever those: there is no option to name another folder, so a client's
-intake can't be run by mistake. Nothing here calls a model or the network.
+intake can't be run by mistake. Nothing here calls a model or the network: `replay`
+reads raw answers written in advance.
 
 Runs in the project environment (no PEP 723 header) because it imports the
 workspace's own packages. It reads the set and changes nothing.
 
 Exit codes: 0 when every check passes, 1 when any fails, 2 when the set can't
-be read. Both offline generators exit 1 by design: the skeleton leaves every
-word unwritten, and the canned answers hold planted mistakes.
+be read. Every offline generator exits 1 by design: the skeleton leaves every
+word unwritten, and the canned and replayed answers hold planted mistakes.
 
 Usage:
     uv run scripts/evaluate.py
@@ -23,7 +24,7 @@ import json
 import sys
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Final, Literal
@@ -46,6 +47,7 @@ from taban_services import (
     EvaluationCase,
     Finding,
     Measurement,
+    ReplayGenerator,
     Scorecard,
     ScoreRow,
     SiteChange,
@@ -110,18 +112,21 @@ class EvaluationSet:
         entries: What `set.json` says about each intake.
         cases: The intakes, in the same order.
         answers: The canned answers, by business name.
+        raw_answers: The raw answers to replay, by business name.
     """
 
     entries: tuple[SetEntry, ...]
     cases: tuple[EvaluationCase, ...]
     answers: Mapping[str, CannedAnswer]
+    raw_answers: Mapping[str, str] = field(repr=False)
 
 
 def read_set(folder: Path) -> EvaluationSet:
     """Read the evaluation set from its folder.
 
     Args:
-        folder: The folder that holds `set.json`, `intakes/` and `answers/`.
+        folder: The folder that holds `set.json`, `intakes/`, `answers/` and
+            `answers_raw/`.
 
     Returns:
         The set.
@@ -129,10 +134,12 @@ def read_set(folder: Path) -> EvaluationSet:
     Raises:
         SetError: A file is missing, is not JSON or breaks its format; an id
             or a business name is repeated; or a file isn't named for its id.
+            A raw answer may hold anything that is text.
     """
     entries = _read(folder / "set.json", SetFile).intakes
     cases: list[EvaluationCase] = []
     answers: dict[str, CannedAnswer] = {}
+    raw_answers: dict[str, str] = {}
     for entry in entries:
         if Path(entry.file).stem != entry.id:
             raise SetError(f"set.json: {entry.id} names a file that isn't {entry.id}.json.")
@@ -147,18 +154,30 @@ def read_set(folder: Path) -> EvaluationSet:
             words=tuple(SlotWords(word.path, word.text) for word in answer.words),
             changes=tuple(SiteChange(change.path, change.value) for change in answer.changes),
         )
+        raw_answers[name.value] = _text(folder / "answers_raw" / f"{entry.id}.txt")
         cases.append(EvaluationCase(entry.id, intake))
-    return EvaluationSet(tuple(entries), tuple(cases), MappingProxyType(answers))
+    return EvaluationSet(
+        tuple(entries), tuple(cases), MappingProxyType(answers), MappingProxyType(raw_answers)
+    )
+
+
+def _shown(path: Path) -> str:
+    return f"{path.parent.name}/{path.name}"
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise SetError(f"{_shown(path)}: can't be read ({error.strerror}).") from None
+    except UnicodeDecodeError:
+        raise SetError(f"{_shown(path)}: is not UTF-8 text.") from None
 
 
 def _read[M: BaseModel](path: Path, model: type[M]) -> M:
-    shown = f"{path.parent.name}/{path.name}"
+    text, shown = _text(path), _shown(path)
     try:
-        return model.model_validate_json(path.read_text(encoding="utf-8"))
-    except OSError as error:
-        raise SetError(f"{shown}: can't be read ({error.strerror}).") from None
-    except UnicodeDecodeError:
-        raise SetError(f"{shown}: is not UTF-8 text.") from None
+        return model.model_validate_json(text)
     except ValidationError as error:
         places = sorted({".".join(str(step) for step in issue["loc"]) for issue in error.errors()})
         where = ", ".join(place for place in places if place) or "the whole file"
@@ -169,11 +188,12 @@ GENERATORS: Final[Mapping[str, Callable[[EvaluationSet], SiteGenerator]]] = Mapp
     {
         "skeleton": lambda _: SkeletonGenerator(),
         "canned": lambda evaluation_set: CannedWordsGenerator(evaluation_set.answers),
+        "replay": lambda evaluation_set: ReplayGenerator(evaluation_set.raw_answers),
     }
 )
 """Every generator the command can run. With none named it runs `OFFLINE`."""
 
-OFFLINE: Final = ("skeleton", "canned")
+OFFLINE: Final = ("skeleton", "canned", "replay")
 """The generators that cost nothing. A real one is only ever run by name."""
 
 
@@ -356,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--generator",
         choices=list(GENERATORS),
-        help="the generator to run (default: both offline ones)",
+        help="the generator to run (default: every offline one)",
     )
     parser.add_argument("--json", action="store_true", help="print JSON, with every finding")
     parser.add_argument(

@@ -9,18 +9,18 @@ A **generator** makes a site file from an intake. The **evaluation set** is ten
 fictional intakes, and a **scorecard** is what ten checks find in the sites a
 generator makes from them.
 
-Everything here is offline. Both generators that exist today write no words of
-their own, and nothing calls a model or the network.
+Everything here is offline. None of the generators that exist today writes words of
+its own, and nothing calls a model or the network.
 
 ## The command
 
 ```bash
-uv run scripts/evaluate.py [--generator skeleton|canned] [--json] [--measure]
+uv run scripts/evaluate.py [--generator skeleton|canned|replay] [--json] [--measure]
 ```
 
 | Option | Does |
 | --- | --- |
-| none | Runs both offline generators and prints each scorecard as a table |
+| none | Runs all three offline generators and prints each scorecard as a table |
 | `--generator` | Runs one generator |
 | `--json` | Prints JSON, with every finding |
 | `--measure` | Also prints the time each step took and any model usage |
@@ -31,9 +31,9 @@ uv run scripts/evaluate.py [--generator skeleton|canned] [--json] [--measure]
 | 1 | A check failed. The whole scorecard is still printed |
 | 2 | The set can't be read, or an option is wrong. No scorecard is printed |
 
-**Both offline generators exit 1 by design.** The skeleton leaves every word
-unwritten, and six of the canned answers hold a planted mistake. The tests are
-the gate for those results, not the exit code.
+**Every offline generator exits 1 by design.** The skeleton leaves every word
+unwritten, and six of the canned answers and five of the raw ones hold a planted
+mistake. The tests are the gate for those results, not the exit code.
 
 Without `--measure`, the output is the same, byte for byte, on every run.
 
@@ -61,6 +61,8 @@ The files are in `packages/taban-domain/tests/data/evaluation/`:
 - `answers/` holds one canned answer for each intake: `words` for the
   [word slots](site-profiles.md#word-slots), and `changes` to make to the
   finished site.
+- `answers_raw/` holds one raw answer for each intake, a text file written as a
+  model might answer its [word request](word-request.md). It may break any rule.
 
 No option names another folder, so the command can't be run on a client's intake.
 
@@ -100,7 +102,8 @@ How they fit together:
   doesn't parse, only `site_file`, `answer` and `claims` can run.
 - When a generator fails, or the intake lacks a fact every site needs, every
   check fails. `site_file` holds the reason: `generator.failed` or
-  `intake.refused`.
+  `intake.refused`. For a raw answer that can't be read, the kind of
+  `generator.failed` is the first [answer code](word-request.md#reading-an-answer).
 
 A finding holds a fixed code, a path, and for some codes a kind. It never holds
 text from the site or the answer. A path is empty when it isn't written like a
@@ -154,6 +157,7 @@ class SiteGenerator(Protocol):
 | --- | --- |
 | `skeleton` | The [site skeleton](site-profiles.md#the-site-skeleton), with no words |
 | `canned` | The skeleton with the intake's canned answer applied, then the answer's `changes` made to it |
+| `replay` | The skeleton with the intake's raw answer parsed and applied. An answer that can't be read gives no site, and one `apply_words` refuses gives the skeleton |
 
 The planted mistakes in the canned answers:
 
@@ -166,10 +170,24 @@ The planted mistakes in the canned answers:
 | `quillfeather-kitchen` | a slot with no words | `unwritten` |
 | `rattlethorn-garage` | a phone number the intake doesn't have | `gaps` |
 
+The planted mistakes in the raw answers:
+
+| Intake | Mistake | Found as |
+| --- | --- | --- |
+| `clovermint-lawn-co` | JSON that stops half way | `answer.not_json` |
+| `voltwhisker-electrical` | two kinds of claim, from its unchecked notes | `claims` |
+| `fern-and-fade-studio` | words for the tagline, which is not a slot | `path.unknown` |
+| `lumenpetal-nail-studio` | a phone number in a heading | `answer` |
+| `rattlethorn-garage` | a comment beside the words | `key.extra` |
+
 ### What a real generator supplies
 
-The AI generator (#39) is a class that meets `SiteGenerator`, and one entry in
-`GENERATORS` in `scripts/evaluate.py`. It isn't added to `OFFLINE`, the list that
+The AI generator (#39) sends a [word request](word-request.md) and reads the raw
+answer as `replay` does. What a request holds needs Aziz's approval, as a privacy
+decision, before the first real one is sent.
+
+The generator is a class that meets `SiteGenerator`, and one entry in
+`GENERATORS` in `scripts/evaluate.py`. That entry isn't added to `OFFLINE`, the list that
 runs when no generator is named, so a run that costs money is always asked for by
 name.
 
