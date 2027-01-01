@@ -19,6 +19,7 @@ if TYPE_CHECKING:
         BuildService,
         ClientService,
         IntakeService,
+        PreviewService,
         PublishService,
         SiteService,
     )
@@ -41,6 +42,8 @@ class AppState:
             the build routes answer 503.
         publishes: Publishes and rollbacks; None when no host to publish to is
             set up, in which case the publish routes answer 503.
+        previews: Preview links; None when there is no host, or this API may
+            not build, in which case the preview routes answer 503.
     """
 
     verifier: TokenVerifier | None
@@ -50,6 +53,7 @@ class AppState:
     intakes: IntakeService
     builds: BuildService | None = None
     publishes: PublishService | None = None
+    previews: PreviewService | None = None
 
 
 def app_state(request: Request) -> AppState:
@@ -93,3 +97,8 @@ def build_service(request: Request) -> BuildService | None:
 def publish_service(request: Request) -> PublishService | None:
     """Return the publish service, or None if there is no host to publish to."""
     return app_state(request).publishes
+
+
+def preview_service(request: Request) -> PreviewService | None:
+    """Return the preview service, or None if there is no host, or no way to build."""
+    return app_state(request).previews

@@ -73,6 +73,8 @@
               "site_version.publish_started",
               "site_version.rollback_started",
               "site_version.publish_accepted",
+              "site_version.preview_started",
+              "site_version.preview_removal_started",
               "intake.saved",
               "team.member_added",
               "team.member_removed"
@@ -98,6 +100,19 @@
             "format": "date-time",
             "title": "Occurred At",
             "type": "string"
+          },
+          "preview_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The preview link made, or being taken down.",
+            "title": "Preview Id"
           },
           "publish_id": {
             "anyOf": [
@@ -135,7 +150,7 @@
                 "type": "null"
               }
             ],
-            "description": "The site version saved, built or published.",
+            "description": "The site version saved, built, published or previewed.",
             "title": "Version Id"
           }
         },
@@ -149,6 +164,7 @@
           "version_id",
           "build_id",
           "publish_id",
+          "preview_id",
           "intake_version_id",
           "member_id"
         ],
@@ -762,6 +778,16 @@
           "publish.still_working",
           "publish.hosting_site_unclear",
           "publish.host_unavailable",
+          "hosting_site.in_progress",
+          "hosting_site.unclear",
+          "preview.not_configured",
+          "preview.not_found",
+          "preview.busy",
+          "preview.in_progress",
+          "preview.too_many_unknown",
+          "preview.removal_in_progress",
+          "preview.cannot_remove",
+          "preview.host_unavailable",
           "intake.conflict",
           "internal"
         ],
@@ -2040,6 +2066,277 @@
           "postal_code"
         ],
         "title": "PostalAddress",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "description": "A preview link: what was asked for, how it ended, and whether it was taken down.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it can be opened, by anyone who has the address: it is not private. Only while the preview is ready and not removed.",
+            "title": "Address"
+          },
+          "build_id": {
+            "description": "The build made for it.",
+            "format": "uuid",
+            "title": "Build Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended.",
+            "title": "Finished At"
+          },
+          "id": {
+            "description": "The preview's id.",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "build_failed",
+                  "output_missing",
+                  "output_changed",
+                  "nothing_changed",
+                  "host_failed",
+                  "hosting_site_unclear",
+                  "unclear",
+                  "still_working",
+                  "wrong_answer",
+                  "timed_out",
+                  "interrupted",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it did not end ready. Kept when it is settled.",
+            "title": "Reason"
+          },
+          "removal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewRemovalOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The removal that took the link down; otherwise the last one asked for. Null when nobody asked."
+          },
+          "requested_at": {
+            "description": "When it was asked for.",
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "description": "The team member who asked for it.",
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "settlement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewSettlementOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the host proved about an unknown one; null until then."
+          },
+          "site_id": {
+            "description": "The site.",
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "state": {
+            "description": "pending while it is built and deployed; then ready (the host serves it), failed (proven not to be served) or unknown (nobody can say: reconcile it).",
+            "enum": [
+              "pending",
+              "ready",
+              "failed",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version_id": {
+            "description": "The version it shows.",
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "version_id",
+          "build_id",
+          "requested_by",
+          "requested_at",
+          "state",
+          "reason",
+          "address",
+          "finished_at",
+          "settlement",
+          "removal"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
+      "PreviewPage": {
+        "description": "One page of a site's previews, newest first.",
+        "properties": {
+          "has_more": {
+            "description": "Whether older ones follow: ask again with before set to the last item's id.",
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The previews on this page.",
+            "items": {
+              "$ref": "#/components/schemas/PreviewOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "title": "PreviewPage",
+        "type": "object"
+      },
+      "PreviewRemovalOut": {
+        "description": "A request to take a link down, and how it ended.",
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended.",
+            "title": "Finished At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_removable",
+                  "nothing_changed",
+                  "host_unavailable",
+                  "not_seen",
+                  "still_there",
+                  "not_confirmed",
+                  "unclear",
+                  "interrupted",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was not proven to be removed.",
+            "title": "Reason"
+          },
+          "requested_at": {
+            "description": "When it was asked for.",
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by": {
+            "description": "The team member who asked for it.",
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "state": {
+            "description": "pending until it ends; then removed (the host says it has no such deploy), failed (the deploy was certainly left alone) or unknown (nobody can say: remove it again).",
+            "enum": [
+              "pending",
+              "removed",
+              "failed",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "requested_by",
+          "requested_at",
+          "finished_at"
+        ],
+        "title": "PreviewRemovalOut",
+        "type": "object"
+      },
+      "PreviewSettlementOut": {
+        "description": "What the host proved about an unknown preview.",
+        "properties": {
+          "outcome": {
+            "description": "ready or failed, as the host said.",
+            "enum": [
+              "ready",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "settled_at": {
+            "description": "When it was settled.",
+            "format": "date-time",
+            "title": "Settled At",
+            "type": "string"
+          },
+          "settled_by": {
+            "description": "The team member who reconciled it.",
+            "format": "uuid",
+            "title": "Settled By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "settled_by",
+          "settled_at"
+        ],
+        "title": "PreviewSettlementOut",
         "type": "object"
       },
       "PrimaryCheckOut": {
@@ -4068,6 +4365,376 @@
         ]
       }
     },
+    "/v1/sites/{site_id}/previews": {
+      "get": {
+        "description": "The site's preview links, newest first, a page at a time, those taken down included. For the next page, pass the last one's id as before.",
+        "operationId": "list_site_previews",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The most previews to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "The most previews to return.",
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Return previews older than this one, which must be this site's.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return previews older than this one, which must be this site's.",
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a site's preview links",
+        "tags": [
+          "previews"
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/previews/{preview_id}/reconcile": {
+      "post": {
+        "description": "Asks the host how an unknown preview ended, and settles it if the answer proves it. Nothing is deployed or deleted. It answers 200 with the preview as it now stands, which is still unknown when the answer proves nothing. Any other preview is returned as it is.",
+        "operationId": "reconcile_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "preview_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Preview Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reconcile an unknown preview",
+        "tags": [
+          "previews"
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/previews/{preview_id}/remove": {
+      "post": {
+        "description": "Deletes the preview's draft from the host, then checks that it is gone. It answers 200 with the preview as it now stands: its removal is removed only when the host says it has no such deploy. If it is unknown, ask again. Copies, screenshots and link cards made before then can't be recalled.",
+        "operationId": "remove_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "preview_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Preview Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Take a preview link down",
+        "tags": [
+          "previews"
+        ]
+      }
+    },
     "/v1/sites/{site_id}/publishes": {
       "get": {
         "description": "The site's publishes and rollbacks, newest first, a page at a time. For the next page, pass the last one's id as before.",
@@ -4922,6 +5589,125 @@
         "summary": "Start a build of a version",
         "tags": [
           "builds"
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/versions/{version_id}/previews": {
+      "post": {
+        "description": "Builds a version for a client to look at and puts it on the host as a draft, without touching the live site. Anyone who has the address can open it: it is not private. One preview per client at a time. Read the site's previews until this one is no longer pending.",
+        "operationId": "create_site_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Make a preview link",
+        "tags": [
+          "previews"
         ]
       }
     },
