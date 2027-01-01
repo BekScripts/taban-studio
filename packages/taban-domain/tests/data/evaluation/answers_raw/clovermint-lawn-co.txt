@@ -1,0 +1,29 @@
+{
+  "words": [
+    {
+      "path": "pages[0].sections[0].heading",
+      "text": "A tidy lawn without the work"
+    },
+    {
+      "path": "pages[0].sections[1].items[0].label",
+      "text": "Mowing and edging"
+    },
+    {
+      "path": "pages[0].sections[1].items[1].label",
+      "text": "Lawn repair"
+    },
+    {
+      "path": "pages[0].sections[1].items[2].label",
+      "text": "Open Monday to Friday"
+    },
+    {
+      "path": "pages[0].sections[2].heading",
+      "text": "What we do for your lawn"
+    },
+    {
+      "path": "pages[0].sections[3].heading",
+      "text": "About Clovermint Lawn Co."
+    },
+    {
+      "path": "pages[0].sections[3].body",
+      "text": "Clovermint Lawn Co. mows, edges and repairs lawns in Dapplewood, Lower Sorrel Bank

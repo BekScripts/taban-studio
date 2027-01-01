@@ -17,16 +17,17 @@ from typing import Final, Literal, Protocol, get_args
 
 from pydantic import JsonValue
 
-from taban_domain import Intake, SlotWords, intake_facts, site_skeleton
+from taban_domain import AnswerCode, Intake, SlotWords, intake_facts, site_skeleton
 
 Clock = Callable[[], float]
 """Seconds on a clock that only goes forward; only the difference means anything."""
 
-GenerationFailure = Literal["answer.missing", "generation.unfinished"]
+GenerationFailure = Literal["answer.missing", "generation.unfinished", AnswerCode]
 """Why a generator gave no site.
 
 - `answer.missing`: there are no words for this intake.
 - `generation.unfinished`: it stopped before it had a site to give.
+- an `AnswerCode`: the raw answer couldn't be read. It is the first problem's.
 """
 
 

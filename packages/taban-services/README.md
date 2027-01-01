@@ -23,8 +23,9 @@ version = await sites.save_version(
 
 `SiteGenerator` is the interface for anything that makes a site from an intake.
 `evaluate` runs one over a set of intakes and scores each site with ten checks.
-Both generators here work offline: `SkeletonGenerator` writes no words, and
-`CannedWordsGenerator` uses answers written by hand. See
+The three generators here work offline: `SkeletonGenerator` writes no words,
+`CannedWordsGenerator` uses words written by hand, and `ReplayGenerator` reads raw
+answers written in advance, the whole way a model's would go. See
 [Generator evaluation](../../docs/reference/evaluation.md).
 
 Each change and its one activity entry are written in the same transaction.

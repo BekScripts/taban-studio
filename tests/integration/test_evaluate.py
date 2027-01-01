@@ -6,6 +6,7 @@ canned answer must fail: a wrong golden file can't hide a wrong scorecard.
 
 To write one again after a deliberate change, send the command's output to it:
 `--generator canned --json` is `canned.json`, and without `--json`, `canned.txt`.
+`skeleton` and `replay` have theirs the same way.
 """
 
 import json
@@ -24,7 +25,7 @@ import evaluate as script
 import pytest
 
 from taban_domain import intake_facts, intake_gaps, site_skeleton, word_slots
-from taban_services import GeneratedSite, SkeletonGenerator, Usage
+from taban_services import CHECKS, GeneratedSite, SkeletonGenerator, Usage
 
 pytestmark = pytest.mark.integration
 
@@ -45,6 +46,43 @@ PLANTED: dict[str, dict[str, int]] = {
     "thistlepaw-mobile-grooming": {},
 }
 """The checks each canned answer fails, and how many findings each has."""
+
+BLOCKED: dict[str, int] = dict.fromkeys(CHECKS, 1)
+"""A row with no site: the reason once, under `site_file`, and nine checks that can't run."""
+
+REPLAYED: dict[str, dict[str, int]] = {
+    "copperlark-plumbing": {},
+    "clovermint-lawn-co": BLOCKED,
+    "voltwhisker-electrical": {"claims": 2, "unwritten": 16},
+    "fern-and-fade-studio": BLOCKED,
+    "lumenpetal-nail-studio": {"answer": 1, "unwritten": 11},
+    "quillfeather-kitchen": {},
+    "pocketmoss-pie-cart": {},
+    "rattlethorn-garage": BLOCKED,
+    "owl-and-abacus-tutoring": {},
+    "thistlepaw-mobile-grooming": {},
+}
+"""The checks each raw answer fails when it is replayed."""
+
+REPLAY_CAUGHT: list[tuple[str, str, dict[str, str]]] = [
+    (
+        "clovermint-lawn-co",
+        "site_file",
+        {"code": "generator.failed", "kind": "answer.not_json"},
+    ),
+    ("fern-and-fade-studio", "site_file", {"code": "generator.failed", "kind": "path.unknown"}),
+    ("rattlethorn-garage", "site_file", {"code": "generator.failed", "kind": "key.extra"}),
+    (
+        "voltwhisker-electrical",
+        "claims",
+        {"code": "text.claim", "path": "pages[0].sections[0].heading", "kind": "licence"},
+    ),
+    (
+        "lumenpetal-nail-studio",
+        "answer",
+        {"code": "text.phone", "path": "pages[0].sections[0].heading"},
+    ),
+]
 
 CAUGHT: list[tuple[str, str, dict[str, str]]] = [
     (
@@ -151,7 +189,8 @@ def test_every_contact_detail_in_the_set_is_fictional() -> None:
     folder = script.SET_FOLDER
     files = [folder / entry.file for entry in SET.entries]
     files += sorted((folder / "answers").iterdir())
-    assert len(files) == 20
+    files += sorted((folder / "answers_raw").iterdir())
+    assert len(files) == 30
     for path in files:
         text = path.read_text(encoding="utf-8")
         assert all(host.endswith(".example") for host in re.findall(r"https?://([^/\"\s]+)", text))
@@ -173,7 +212,18 @@ def test_the_set_folder_holds_nothing_the_set_does_not_list() -> None:
     folder = script.SET_FOLDER
     ids = {entry.id for entry in SET.entries}
 
-    assert {path.stem for path in (folder / "answers").iterdir()} == ids
+    assert {path.name for path in (folder / "answers").iterdir()} == {
+        f"{name}.json" for name in ids
+    }
+    assert {path.name for path in (folder / "answers_raw").iterdir()} == {
+        f"{name}.txt" for name in ids
+    }
+    assert {path.name for path in folder.iterdir()} == {
+        "set.json",
+        "intakes",
+        "answers",
+        "answers_raw",
+    }
     assert {f"intakes/{path.name}" for path in (folder / "intakes").iterdir()} == {
         entry.file for entry in SET.entries if not entry.file.startswith("../")
     }
@@ -182,7 +232,7 @@ def test_the_set_folder_holds_nothing_the_set_does_not_list() -> None:
 # The scorecards
 
 
-@pytest.mark.parametrize("generator", ["skeleton", "canned"])
+@pytest.mark.parametrize("generator", ["skeleton", "canned", "replay"])
 @pytest.mark.parametrize(("suffix", "options"), [("txt", []), ("json", ["--json"])])
 def test_the_output_is_the_golden_file(
     generator: str, suffix: str, options: list[str], capsys: CapSys
@@ -211,6 +261,24 @@ def test_each_planted_mistake_is_caught_by_its_own_check(
     assert finding in row["checks"][check]["findings"]
 
 
+def test_each_replayed_answer_fails_exactly_the_checks_planted(capsys: CapSys) -> None:
+    _, out = _run(capsys, "--generator", "replay", "--json")
+
+    [scorecard] = json.loads(out)["scorecards"]
+    assert _failed(scorecard["rows"]) == REPLAYED
+    assert [row["passed"] for row in scorecard["rows"]] == [not row for row in REPLAYED.values()]
+
+
+@pytest.mark.parametrize(("case_id", "check", "finding"), REPLAY_CAUGHT)
+def test_each_fault_in_a_replayed_answer_is_named(
+    case_id: str, check: str, finding: dict[str, str], capsys: CapSys
+) -> None:
+    _, out = _run(capsys, "--generator", "replay", "--json")
+
+    [row] = [row for row in json.loads(out)["scorecards"][0]["rows"] if row["id"] == case_id]
+    assert finding in row["checks"][check]["findings"]
+
+
 def test_the_skeleton_fails_for_its_unwritten_words_and_nothing_else(capsys: CapSys) -> None:
     _, out = _run(capsys, "--generator", "skeleton", "--json")
 
@@ -226,10 +294,11 @@ def test_the_slot_counts_are_the_skeletons_own() -> None:
         assert len(word_slots(site_skeleton(facts), facts)) == SLOTS[case.id]
 
 
-def test_with_no_generator_named_both_offline_ones_run(capsys: CapSys) -> None:
+def test_with_no_generator_named_every_offline_one_runs(capsys: CapSys) -> None:
     code, out = _run(capsys)
 
-    expected = "\n".join((GOLDEN / f"{name}.txt").read_text() for name in ("skeleton", "canned"))
+    names = ("skeleton", "canned", "replay")
+    expected = "\n".join((GOLDEN / f"{name}.txt").read_text() for name in names)
     assert code == 1
     assert out == expected
 
@@ -471,6 +540,16 @@ BROKEN: list[Any] = [
         "answers/owl-and-abacus-tutoring.json: is not in its format, at words.0.text.",
         id="a bad answer file",
     ),
+    pytest.param(
+        lambda folder: (folder / "answers_raw/owl-and-abacus-tutoring.txt").unlink(),
+        "answers_raw/owl-and-abacus-tutoring.txt: can't be read (No such file or directory).",
+        id="a missing raw answer",
+    ),
+    pytest.param(
+        lambda folder: (folder / "answers_raw/owl-and-abacus-tutoring.txt").write_bytes(b"\xff"),
+        "answers_raw/owl-and-abacus-tutoring.txt: is not UTF-8 text.",
+        id="a raw answer that is not text",
+    ),
 ]
 
 
@@ -497,5 +576,5 @@ def test_no_other_folder_or_generator_can_be_named(argv: list[str], capsys: CapS
 
 
 def test_the_offline_generators_are_the_only_ones_run_by_default() -> None:
-    assert script.OFFLINE == ("skeleton", "canned")
+    assert script.OFFLINE == ("skeleton", "canned", "replay")
     assert set(script.OFFLINE) <= set(script.GENERATORS)
