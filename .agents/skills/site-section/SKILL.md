@@ -209,13 +209,17 @@ not count.
   stays at two.
 - **A `team` grid** uses the tile row (`tiles`, `tile`), not `cardGrid`,
   because its phone count depends on the team: one to a row on phones for
-  one or two people, two from three; two from `md:`; three from `lg:`, four
-  from `lg:` with eight or more. A short last row is centred and the cards
-  in a row are as tall as the tallest.
+  one or two people, two from three unless a word is too long (below); two
+  from `md:`; three from `lg:`, four from `lg:` with eight or more. A short
+  last row is centred and the cards in a row are as tall as the tallest.
 - **No dead space at 1280px.** A layout that does not fill the content
   width is centred in it (`mx-auto md:w-2/3`), never left against the left
   edge with a third of the screen empty. Look at every layout in the catalog
   at 1280px.
+- **No column for content that is not there.** A two-column layout whose
+  second block can be absent falls back to one centred column:
+  `service_area_hours` in `side_by_side` with no areas to show is drawn as
+  `stacked`.
 - A carousel's cards fill the row when they all fit; when they do not, their
   widths make the row end part-way through a card (`carouselWidth` in
   `reviews.tsx`), which shows there is more.
@@ -420,8 +424,12 @@ Since task 1.7d four more section types have three layouts:
   list; on phones `tiles-1` instead of `tiles-2` when any description is
   over 60 characters, so long descriptions are not two or three words a
   line. Tile text is left-aligned at every width;
-  `tile` on each item: a wrapping flex row, short last row centred, every
-  tile in a row stretched to the tallest. Descriptions are shown in full in
+  `tile tile-words` on each item: a wrapping flex row, short last row
+  centred from `md:`, every tile in a row stretched to the tallest. On
+  phones `tile-words` cuts no word shorter than a full row: a tile whose longest word does not
+  fit beside its neighbour takes a row of its own, and a tile alone in its
+  row fills it. `browser/section-layout.browser.test.ts` measures this in
+  every theme. Descriptions are shown in full in
   small text: never clamped, truncated or given a fixed height. A tick on
   every tile unless every service has an icon. No pictures.
 - **`reviews: featured`**: the **first review as written in the site file**
@@ -642,6 +650,31 @@ given, a short bio.
   counts are under "Columns and wide screens".
 - `list`: compact rows, a small round photo (`size-7 rounded-full`) beside
   the name and role, the bio below. One column on phones, two from `lg:`.
+- **No name or role is cut in a phone's narrow card.** The whole grid goes
+  to one card a row below `md:`, so every card and photo stays the same size,
+  when any word of a name counts over 7, any word of a role counts over 12,
+  or the section is the page's first (names are larger there). `fits` in
+  `team.tsx` counts:
+  - A word ends at an ordinary space, or after a hyphen (`-`, U+2010) between
+    two letters. Never at a no-break space, a non-breaking hyphen, a
+    zero-width joiner or anything else.
+  - A small letter, a word's first capital and a hyphen count one. `m` and
+    `w` in either case, later capitals, and everything else (digits,
+    punctuation, accents, other scripts, emoji) count two per UTF-16 unit.
+  - **The limits are measured, not proven**: some 6,500 names and words, in
+    every theme at 320px. `browser/section-layout.browser.test.ts` draws the
+    widest found at each limit. Measure again after changing a theme's
+    fonts, sub-heading size or spacing, a card's padding, or the tile gap.
+  - Never use `tile-words` here: it gives one person a larger card and photo.
+- **A role breaks inside a word only when it is longer than its whole line**
+  (`wrap-anywhere`, which a name has from the heading rule), so it can't
+  push the page sideways.
+- Known limits, each with its own issue: photos at one card a row are still
+  asked for at half the screen's width
+  ([#144](https://github.com/BekScripts/taban-studio/issues/144)), and a very
+  long name can still split in the `list` layout at 320px and in the
+  four-column grid
+  ([#145](https://github.com/BekScripts/taban-studio/issues/145)).
 - **Photos are all or none**, like service card images. Without a photo on
   every member, a grid card shows the person's initials in a
   `bg-primary text-on-primary` circle (`aria-hidden`: the name is right

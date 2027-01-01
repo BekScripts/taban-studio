@@ -2660,11 +2660,93 @@ describe("tiles on phones", () => {
   });
 });
 
+describe("service tiles keep words whole on phones", () => {
+  // What the rule does to the layout is measured in a real browser:
+  // browser/section-layout.browser.test.ts.
+  const css = (doc: Document) =>
+    doc.querySelector("style[data-css]")?.textContent ?? "";
+
+  it("carry tile-words, which applies below md only", async () => {
+    const doc = await page(siteWith([{ ...SERVICES, layout: "tiles" }]));
+    const tiles = [...doc.querySelectorAll("#services li")];
+
+    expect(tiles).toHaveLength(SERVICES.items.length);
+    for (const tile of tiles) {
+      expect(tile.classList.contains("tile")).toBe(true);
+      expect(tile.classList.contains("tile-words")).toBe(true);
+    }
+    expect(css(doc)).toMatch(
+      /@media not all and \(min-width:48rem\)\{\.tile-words\.tile\{flex-grow:1;min-width:min-content\}\.tile-words\.tile>:is\(h2,h3,p\)\{max-width:min\([^}]*100vw[^}]*;overflow-wrap:break-word\}\}/,
+    );
+  });
+
+  it("leave team cards, and the services' other layouts, as they were", async () => {
+    for (const section of [
+      { ...TEAM, layout: "grid" },
+      { ...SERVICES, layout: "grid" },
+      { ...SERVICES, layout: "list" },
+    ] as const) {
+      const doc = await page(siteWith([section]));
+
+      expect(doc.querySelector(".tile-words")).toBeNull();
+      expect(css(doc)).not.toContain("tile-words");
+    }
+  });
+});
+
+describe("the hours section, side by side", () => {
+  type Serves = SiteFile["business"]["serves"];
+  const hours = async (
+    layout: ServiceAreaHoursSection["layout"],
+    serves: Serves,
+    areas: string[],
+  ) => {
+    const site = siteWith([{ ...AREAS, layout }]);
+    site.business.serves = serves;
+    site.business.service_areas = areas;
+    return (await page(site)).getElementById("area-hours");
+  };
+  const LISTED = ["Fictional Falls", "North Example"];
+
+  it.each<[string, Serves, string[]]>([
+    ["customers only visit", "at_location", []],
+    [
+      "customers only visit, with areas left in the file",
+      "at_location",
+      LISTED,
+    ],
+    ["travels but has listed no areas", "on_site", []],
+    ["does both but has listed no areas", "both", []],
+  ])("is drawn as stacked for a business that %s", async (_, serves, areas) => {
+    const side = await hours("side_by_side", serves, areas);
+    const stacked = await hours("stacked", serves, areas);
+
+    expect(side?.querySelectorAll("dt")).toHaveLength(7);
+    expect(text(side)).not.toContain("Service areas");
+    expect(side?.outerHTML).toBe(stacked?.outerHTML);
+    expect(side?.querySelector(".md\\:grid-cols-2")).toBeNull();
+    expect(side?.querySelector(".mx-auto.md\\:w-1\\/2")).not.toBeNull();
+  });
+
+  it.each<Serves>(["on_site", "both"])(
+    "keeps two columns, areas then hours, for %s with areas",
+    async (serves) => {
+      const side = await hours("side_by_side", serves, LISTED);
+      const columns = side?.querySelector(".md\\:grid-cols-2");
+
+      expect(columns?.children).toHaveLength(2);
+      expect(text(columns?.children[0] ?? null)).toContain("North Example");
+      expect(columns?.children[1]?.querySelectorAll("dt")).toHaveLength(7);
+      expect(side?.querySelector(".md\\:w-1\\/2")).toBeNull();
+    },
+  );
+});
+
 describe("team", () => {
   // A hero in front, so the team's heading is an h2 and each name an h3.
   const LEAD: Section = { ...HERO, media_id: null };
   const person = (index: number, photo = true) => ({
-    name: `Person Number${String(index + 1)}`,
+    name: `Person ${String.fromCharCode(65 + index)}`,
     role: "Stylist",
     photo_id: photo ? "member-ada" : null,
   });
@@ -2787,6 +2869,125 @@ describe("team", () => {
       for (const card of doc.querySelectorAll("#team li")) {
         expect(card.classList.contains("tile")).toBe(true);
       }
+    },
+  );
+
+  // How wide each word is drawn is measured in a real browser:
+  // browser/section-layout.browser.test.ts.
+  describe("the grid's count on phones, by its longest words", () => {
+    const plain = { name: "Tal Ash", role: "Stylist" };
+    const others = [plain, { name: "Bo Rook", role: "Stylist" }];
+    const perRow = async (
+      member: object,
+      { lead = [LEAD], at = 0 }: { lead?: Section[]; at?: number } = {},
+    ) => {
+      const members = others.toSpliced(at, 0, {
+        ...plain,
+        ...member,
+      }) as unknown as TeamSection["members"];
+      const doc = await page(siteWith([...lead, { ...TEAM, members }]));
+      const list = doc.querySelector("#team ul");
+      // Only the phones' count depends on the words.
+      expect(list?.classList.contains("md:tiles-2")).toBe(true);
+      expect(list?.classList.contains("lg:tiles-3")).toBe(true);
+      const pairs = list?.classList.contains("tiles-2") === true;
+      expect(list?.classList.contains("tiles-1")).toBe(!pairs);
+      return pairs ? 2 : 1;
+    };
+
+    it.each([
+      ["a word at the limit", "Sunniva", 2],
+      ["a word one over it", "Anderson", 1],
+      ["several short words", "Ana de la Cruz Ash", 2],
+      ["a long second word", "Ana Brightwater", 1],
+      ["short words joined by a hyphen", "Ana Smith-Jones", 2],
+      ["short words joined by U+2010", "Ana Smith\u2010Jones", 2],
+      ["a long word after a hyphen", "Ana Smith-Brightwater", 1],
+      ["a hyphen before a digit", "Anna-22", 1],
+      ["a non-breaking hyphen", "Ana\u2011Ines", 1],
+      ["a no-break space", "Ana\u00a0Ines", 1],
+      ["a narrow no-break space", "Ana\u202fInes", 1],
+      ["a zero-width joiner", "Ana\u200dInes", 1],
+      ["seven letters and no m or w", "Tininal", 2],
+      ["an m, which counts two", "Timinal", 1],
+      ["a w, which counts two", "Tiwinal", 1],
+      ["a first M, which counts two", "Madelin", 1],
+      ["a first W, which counts two", "Wadelin", 1],
+      ["a later capital, which counts two", "AnaInes", 1],
+      ["a composed accent at the limit", "Ren\u00e9es", 2],
+      ["a composed accent one over it", "Ren\u00e9ess", 1],
+      ["a decomposed accent at the limit", "Rene\u0301s", 2],
+      ["a decomposed accent one over it", "Rene\u0301es", 1],
+      ["digits, which count two each", "Ana1234", 1],
+      ["an apostrophe, which counts two", "O'Haran", 1],
+      ["three Cyrillic letters", "\u042f\u043d\u0430", 2],
+      ["four Cyrillic letters", "\u0410\u043d\u043d\u0430", 1],
+      ["three CJK characters", "\u7530\u4e2d\u592a", 2],
+      ["four CJK characters", "\u7530\u4e2d\u592a\u90ce", 1],
+      ["an emoji, two units of two", "Ana\u{1f600}", 2],
+      ["an emoji after four letters", "Anna\u{1f600}", 1],
+    ])("a name with %s: %s", async (_label, name, expected) => {
+      expect(await perRow({ name })).toBe(expected);
+    });
+
+    it("counts Wim as longer than Tim", async () => {
+      // "Tim" is one, one and two; "Wim" two, one and two. Three more fit
+      // after the first, and not after the second.
+      expect(await perRow({ name: "Timinn" })).toBe(2);
+      expect(await perRow({ name: "Timinna" })).toBe(1);
+      expect(await perRow({ name: "Wiminn" })).toBe(1);
+      expect(await perRow({ name: "Wimin" })).toBe(2);
+    });
+
+    it.each([
+      ["a word at the limit", "Receptionist", 2],
+      ["a word one over it", "Receptionists", 1],
+      ["several words", "Senior stylist and colour lead", 2],
+      ["a long second word", "Lead physiotherapist", 1],
+    ])("a role with %s: %s", async (_label, role, expected) => {
+      expect(await perRow({ role })).toBe(expected);
+    });
+
+    it.each([0, 1, 2])(
+      "one long name is enough, at position %i",
+      async (at) => {
+        expect(await perRow({ name: "Bartholomew Ash" }, { at })).toBe(1);
+      },
+    );
+
+    it.each(["name", "role"])(
+      "a %s still to be written fits",
+      async (field) => {
+        const note = "the longest imaginable appellation";
+        expect(await perRow({ [field]: placeholder(note) })).toBe(2);
+      },
+    );
+
+    it("as the page's first section is one, whatever the names", async () => {
+      expect(await perRow({ name: "Ina Ash" }, { lead: [] })).toBe(1);
+      expect(
+        await perRow(
+          { name: "Ina Ash" },
+          { lead: [{ ...LEAD, hidden: true }] },
+        ),
+      ).toBe(1);
+    });
+  });
+
+  it.each(LAYOUTS.team)(
+    "a name and a role may break anywhere, and a bio only between words (%s)",
+    async (layout) => {
+      const doc = await page(siteWith([LEAD, { ...TEAM, layout }]));
+      const breaking = [...doc.querySelectorAll("#team .wrap-anywhere")];
+
+      expect(breaking.map((element) => text(element))).toEqual([
+        "Ada InventaOwner and plumber",
+        "Bo MadeupApprentice plumber",
+        "Cy NotrealOffice manager",
+      ]);
+      expect(doc.querySelector("style[data-css]")?.textContent).toContain(
+        ".wrap-anywhere{overflow-wrap:anywhere}",
+      );
     },
   );
 

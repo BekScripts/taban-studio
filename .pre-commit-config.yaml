@@ -1,5 +1,5 @@
-# These hooks are the gate (ADR 0009). `make setup` installs them; GitHub
-# Actions runs only when someone starts it by hand.
+# These hooks are the gate (ADR 0009). `make setup` installs them. GitHub
+# Actions runs the same checks beside them, for comparison (ADR 0032).
 #
 #   commit: fast checks on the staged files only
 #   push:   the full `make check`, the same command CI would run

@@ -114,4 +114,5 @@ nav:
       - 0029 Generated content forms: adr/0029-generated-content-forms.md
       - 0030 Publishing records and reconcile: adr/0030-publishing-records-and-reconcile.md
       - 0031 Local gate covers hosted CI: adr/0031-the-local-gate-covers-hosted-ci.md
+      - 0032 Hosted CI beside the local gate: adr/0032-hosted-ci-beside-the-local-gate.md
       - 0033 Preview links as draft deploys: adr/0033-preview-links-as-draft-deploys.md

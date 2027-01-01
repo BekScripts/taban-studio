@@ -7,7 +7,7 @@ title: Commands
 
 Every `make` target. Python targets wrap `uv run`, so the workspace environment
 is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
-`corepack pnpm` and can be overridden (the manual CI workflow passes `PNPM=pnpm`).
+`corepack pnpm` and can be overridden (the hosted CI workflow passes `PNPM=pnpm`).
 
 | Target | Runs |
 | --- | --- |
@@ -33,7 +33,7 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make build-site SITE=… MEDIA=… OUT=…` | `build` in `@taban/builder`: validates the site file with `scripts/validate_site_file.py`, then writes a static site folder. Optional `BASE_URL=` (needed unless `PREVIEW=1`), `PREVIEW=1`, `STAND_INS=1` (with `PREVIEW=1`), `YEAR=`, `CLEAN=1`, `REPORT=`. See [Build a static site](../how-to/build-a-site.md) |
 | `make build-fixtures` | Runs `build-site` in publish mode for every `fixtures/sites/<slug>/`, into `build/fixtures/<slug>/` (gitignored), with `https://<slug>.example` as the base URL. See [Fixture sites](fixtures.md) |
 | `make catalog` | `catalog` in `@taban/builder` validates the fixtures, prepares their media and writes the section catalog to `build/catalog/` (gitignored), replacing what was there. See [View the section catalog](../how-to/view-the-section-catalog.md) |
-| `make check-reflow` | [Queues](#heavy-checks-run-one-at-a-time), then runs `build-fixtures` and `catalog`, then `check-reflow` in `@taban/builder`: serves each built fixture and the catalog, opens every page in headless Chrome at 320, 375, 414, 768 and 1024px, prints each page's scroll width and the lines its main heading takes, checks at phone widths that the footer's last line is clear of the action bar and every price is on screen, checks at every width that no opening period wraps or leaves its box, checks that no page asks another host for anything before a tap and that each booking frame loads its calendar only when its button is tapped, scrolls every page with motion through at 375 and 1280px (and again with reduced motion, and without scroll-timeline support), checks the hero video's pause and play button by keyboard, and fails if any page is wider than the screen. Pages run in up to six headless browsers side by side (`--workers`), each site served once. Needs Chrome on the machine; not part of `make check` |
+| `make check-reflow` | [Queues](#heavy-checks-run-one-at-a-time), then runs `build-fixtures` and `catalog`, then `check-reflow` in `@taban/builder`: serves each built fixture and the catalog, opens every page in headless Chrome at 320, 375, 414, 768 and 1024px, prints each page's scroll width and the lines its main heading takes, checks at phone widths that the footer's last line is clear of the action bar and every price is on screen, checks at every width that no opening period wraps or leaves its box, checks that no page asks another host for anything before a tap and that each booking frame loads its calendar only when its button is tapped, scrolls every page with motion through at 375 and 1280px (and again with reduced motion, and without scroll-timeline support), checks the hero video's pause and play button by keyboard, and fails if any page is wider than the screen. Pages run in up to six headless browsers side by side (`--workers`), each site served once. Then `check-browser` in `@taban/sections`, at 320 and 375px in every theme: a preview link's banner fits, no word in a service tile is cut or leaves its tile, and (up to 767px) no word of a team member's name or role is cut or leaves its card, with every card and photo the same size; and at 768 and 1280px the hours section has no empty column. Needs Chrome on the machine; not part of `make check` |
 | `make studio` | `studio` in `@taban/studio` (`scripts/run-studio.ts`): starts the development database (`scripts/local_postgres.py serve`, as `make db` does) and waits until it is migrated, then the API (`uv run taban-studio`, with `API_HOST=127.0.0.1` whatever the root `.env` says) and `next dev` on 127.0.0.1, on the port in `STUDIO_ORIGIN` (3000 if it names none), for work against a real Supabase project. Reads the root `.env` and `web/apps/studio/.env.local`. Once the team app answers, and every five seconds after, checks with `lsof` that every socket of every process it started listens on 127.0.0.1 only, and stops everything if one doesn't. Every port it started, the database's included, must show in `lsof`'s answer, or everything stops: the check fails closed. Refuses to start if something already answers on that port. Ctrl-C stops all three; the database keeps its data. See [Sign in to the team app locally](../tutorials/sign-in-locally.md) |
 | `make studio-local` | `studio-local` in `@taban/studio`: the same, but with `scripts/serve_test_api.py` (the test API, a fake Supabase Auth and a throwaway PostgreSQL with the fictional member and admin on the team, on free ports) in place of the database and the API, and the team app given every setting itself. Needs no `.env` value and uses none: the test API reads no settings file or variable, and a setting given to `next dev` beats `web/apps/studio/.env.local`, which Next.js still loads if it exists. Uses port 3000, or a free one if something already answers there. Prints the address, and the fictional member's and admin's email and password. Ctrl-C stops everything. See [Sign in to the team app locally](../tutorials/sign-in-locally.md) |
 | `make check-studio-local` | [Queues](#heavy-checks-run-one-at-a-time), then `check-local` in `@taban/studio`: starts `studio-local` on a free port and checks that the team app, the test API, the fake and the database are listening; that every socket is on 127.0.0.1, before and after serving pages; that the fictional admin can sign in over HTTP; that nothing answers on any of the computer's network addresses; and that SIGINT to every process, as Ctrl-C sends it, stops them all and closes every port. Not part of `make check` |
@@ -59,12 +59,20 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make clean` | Removes caches and build artifacts |
 
 `make check` is the gate: the push hook runs it, and so does `make signoff`.
-`tests/unit/test_gate_parity.py` fails if a hosted workflow runs a check that
-`make check` doesn't, uses another Python version, or can start without a
-person. It also fails if a job in `ci.yml` runs `make test-ci`, `make check-web`
-or `make check-contracts` without installing the web side first, or skips it for
-a change to either side, and if the final `ci` job doesn't wait for every other
-job.
+While the repository is public, `ci.yml` runs the same checks on GitHub, on the
+owner's pull requests and on `main`, for comparison only
+([ADR 0032](../adr/0032-hosted-ci-beside-the-local-gate.md)).
+
+`tests/unit/test_gate_parity.py` fails if `make check` and `ci.yml` don't run the
+same checks, or use different Python versions. It also fails if:
+
+- a workflow can start in a way not agreed, or a job lacks the guard that keeps
+  out forks and other people;
+- a job has more than read access, no time limit, a larger runner, a secret, or an
+  action not pinned to a commit;
+- a job runs a check that needs the web side without installing it first;
+- a job can be skipped for a file off the skip list, or the final `ci` job passes
+  without every needed job.
 
 ## On the home server
 

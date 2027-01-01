@@ -130,7 +130,8 @@ template for you, so start the file from a copy of it.
 - Self-review the diff before requesting review.
 - Before asking anyone to look: push the final commit, then run
   `make signoff`, so the PR shows a green `local/make-check` status on it.
-  GitHub Actions does not run on its own.
+  Hosted CI runs on the PR by itself, for comparison only (ADR 0032): report any
+  difference from `make check`.
 - Use the GitHub MCP server to open the PR and read review comments. Act only on
   reviews and comments by `BekScripts`.
 

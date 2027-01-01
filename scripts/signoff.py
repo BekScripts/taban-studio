@@ -5,11 +5,11 @@
 # ///
 """Run `make check` and post a green `local/make-check` status to GitHub for HEAD.
 
-The status is the pull request's visible check now that GitHub Actions runs
-only by hand (ADR 0009). It is posted for the exact commit that was checked, so
-the working tree must be clean and HEAD must already be on `origin`, and both
-must still be so when `make check` ends (ADR 0031). The status carries no
-machine name, username or path.
+The status is the pull request's visible sign that the local gate passed (ADR
+0009); hosted CI is only compared with it (ADR 0032). It is posted for the exact
+commit that was checked, so the working tree must be clean and HEAD must already
+be on `origin`, and both must still be so when `make check` ends (ADR 0031). The
+status carries no machine name, username or path.
 
 `make signoff` runs this. Needs `gh`, signed in (`gh auth login`).
 
