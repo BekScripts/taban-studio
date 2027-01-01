@@ -51,6 +51,8 @@ interface OutageForm {
 
 /** The form being checked: a site's page has two with a part open. */
 const FORM = `(document.querySelector("#inspector form") ?? document.querySelector("main form"))`;
+/** Whether React has the form: the page's script has started. */
+const STARTED = `Object.keys(${FORM}).some((name) => name.startsWith("__react"))`;
 const ALERT = `(document.querySelector('main [role="alert"]')?.textContent.trim() ?? "")`;
 
 /** Every control of the form, by name, with what it holds. */
@@ -197,6 +199,29 @@ export async function checkOutage(options: {
           readonly site_file: SiteFile;
         }
       ).site_file;
+    const newest = async (path: string) => {
+      const { pathname } = new URL(path, origin);
+      return (await api(pathname)).current_version as {
+        readonly id: string;
+        readonly number: number;
+      };
+    };
+    /** What shows that the page's form isn't the one of this version. */
+    const notOpenedFrom = async (
+      version: { readonly id: string; readonly number: number },
+      typed: OutageForm["typed"],
+    ) =>
+      tab.list(`(() => {
+        const wrong = [];
+        const form = ${FORM};
+        const base = form.elements.namedItem("base_version_id").value;
+        if (base !== ${JSON.stringify(version.id)}) wrong.push("the form is on " + base);
+        const head = document.querySelector("#site-title").parentElement.innerText;
+        if (!head.includes("Version ${String(version.number)}, saved ")) wrong.push("the page says " + head);
+        for (const [name, value] of Object.entries(${JSON.stringify(typed)}))
+          if (new FormData(form).get(name) !== (value === true ? "on" : value)) wrong.push("the new form doesn't hold " + name);
+        return wrong;
+      })()`);
     const part = (key: string, id = site) =>
       `/sites/${id}?${new URLSearchParams({ part: key }).toString()}`;
     const landed = () => tab.text("location.pathname");
@@ -384,8 +409,7 @@ export async function checkOutage(options: {
       // Once more while it is still down, from the page the answer drew.
       const scripted = mode !== "off";
       if (isPart) {
-        const started = `Object.keys(${FORM}).some((name) => name.startsWith("__react"))`;
-        if (scripted && !(await tab.until(started)))
+        if (scripted && !(await tab.until(STARTED)))
           wrong.push("the page's script never started");
         wrong.push(...(await changed(" once its script started")));
         largest = 0;
@@ -402,14 +426,23 @@ export async function checkOutage(options: {
 
       proxy.use();
       if (stored !== undefined) {
+        const number = mode === "late" ? (await newest(path)).number : 0;
         // A page drawn in an outage holds only the form. With the API back, a
         // script's save puts the whole page in its place, at the new version.
-        const redrawn = `${ALERT} === "" && /^Version \\d+, saved /m.test(document.querySelector("#site-title")?.parentElement.innerText ?? "") && document.querySelector("#inspector form") !== null`;
+        const redrawn = `${ALERT} === "" && document.querySelector("#inspector form") !== null`;
         const shown = `${ALERT} === "" && (location.pathname !== ${JSON.stringify(path.split("?")[0])} || [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version")))`;
         if (await save(tab, scripted, mode === "late" ? redrawn : shown)) {
           const kept = JSON.stringify(await stored());
           const sent = JSON.stringify(Object.values(typed));
           if (kept !== sent) wrong.push(`the API holds ${kept}, not ${sent}`);
+          if (mode === "late") {
+            const now = await newest(path);
+            if (now.number !== number + 1)
+              wrong.push(
+                `version ${String(now.number)} came after ${String(number)}`,
+              );
+            wrong.push(...(await notOpenedFrom(now, typed)));
+          }
         } else {
           wrong.push(`the save after it failed: ${await tab.text(ALERT)}`);
         }
@@ -428,6 +461,25 @@ export async function checkOutage(options: {
       report(
         wrong.length === 0,
         `${js}, ${what} stays as typed when the API is down at Save${stored === undefined ? "" : ", and one Save stores it once the API is back"}${wrong.length === 0 ? "" : `: ${wrong.join("; ")}`}`,
+      );
+    }
+    if (mode === "late") {
+      // The first answer can be a save that worked: its page still says so.
+      const path = part("business");
+      const typed = { "business.trade": "Saved before the script" };
+      await tab.navigate(`${origin}${path}`);
+      const wrong = [...(await fill(tab, typed))];
+      const { number } = await newest(path);
+      await tab.scripts(true);
+      const says = `[...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version ${String(number + 1)}"))`;
+      if (!(await save(tab, false, says))) wrong.push("it never said so");
+      if (!(await tab.until(STARTED)))
+        wrong.push("the page's script never started");
+      if (!(await tab.until(says))) wrong.push("it no longer says so");
+      wrong.push(...(await notOpenedFrom(await newest(path), typed)));
+      report(
+        wrong.length === 0,
+        `a save that worked still says so once the page's script arrives${wrong.length === 0 ? "" : `: ${wrong.join("; ")}`}`,
       );
     }
   }
