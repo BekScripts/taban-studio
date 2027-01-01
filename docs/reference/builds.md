@@ -95,8 +95,9 @@ site file and a `media` id.
 | `media.stand_in` | builder | a preview drew a stand-in for a missing media file |
 | `media.invalid` | builder | a media file is the wrong kind or shape, unreadable, over its budget, a video with no extension, or captions that are not WebVTT |
 | `media.unsafe_key` | Python, then the builder | a storage key leads through a link, to something other than a file, or out of the media storage |
-| `site_file.invalid` | builder | the builder's Python step refused the site file |
-| `arguments`, `environment`, `build` | builder | the builder was run wrongly, or something it needs is missing |
+| `site_file.invalid` | builder | the builder's Python step refused the site file. The message is the parser's own, and holds nothing `uv` printed. Known limit: if the Python step itself crashes, its traceback is the message |
+| `environment` | builder | something the builder needs is missing or failed: `uv` or a font file is missing, or the Python step could not start, was killed, printed more than the builder accepts (64 MiB of site file, 1 MiB of message), or failed without the parser saying why. For the Python step the message is a fixed one; what `uv` printed is in the log |
+| `arguments`, `build` | builder | the builder was run wrongly, or could not read the site file; or anything else the person running it can fix |
 | `interrupted` | the API | the API stopped before the build ended |
 | `internal` | the API | the build service failed |
 | `output` | the API | the output could not be kept |
@@ -124,10 +125,10 @@ from another platform's libvips may differ.
 | Command | `node --max-old-space-size=<BUILD_NODE_HEAP_MB> --import @taban/sections/jsx-loader src/cli.ts --site … --media … --out … --year … --report … [--base-url …] [--preview --stand-ins [--preview-link]]`, in `BUILDER_DIR` |
 | Work folder | `<BUILD_DIR>/work/<build id>/`: `site.json` (the version's site file after `parse_site_file`; for a preview link, with every placeholder's note replaced), `media/` (the files the site file names, hard-linked where possible), `out/`, `report.json`. Removed after every build, and at startup |
 | Environment | `PATH` with only Node's and uv's folders, `HOME`, `LANG=C.UTF-8`, `TZ=UTC`, `NO_COLOR=1`, `VIPS_CONCURRENCY=2`, `UV_THREADPOOL_SIZE=2`. Nothing else from the API's environment |
-| Time limit | `BUILD_TIMEOUT_SECONDS`; then SIGTERM to the builder's process group, SIGKILL 5 seconds later |
+| Time limit | `BUILD_TIMEOUT_SECONDS`; then SIGTERM to the builder's process group, SIGKILL 5 seconds later. The Python step that checks the site file has a process group of its own, so neither signal reaches it: it ends by itself |
 | Memory | the JavaScript heap is capped by `BUILD_NODE_HEAP_MB`; image work is limited to two threads |
 | One at a time | an exclusive `flock` on `BUILD_LOCK_PATH`, shared by every API on the machine; at most 20 builds wait in one API's queue |
-| Log | `checked against intake version <id>` first, when the site was checked against an intake; then stdout and stderr, each line marked `out` or `err`, at most 65,536 characters (head and tail kept), with the work folder shown as `<work>` |
+| Log | `checked against intake version <id>` first, when the site was checked against an intake; then stdout and stderr, each line marked `out` or `err` (what `uv` prints while the site file is checked is there, as `err`), at most 65,536 characters (head and tail kept), with the work folder shown as `<work>` |
 | Report | `--report` JSON: `outcome` (`built`, `refused`, `invalid`, `error`), `reasons` (for a finished preview, its broken links), `stand_ins`, `files` |
 
 The log and the reasons can quote the site file. They are stored with the
