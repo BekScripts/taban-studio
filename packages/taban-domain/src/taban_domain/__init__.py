@@ -369,6 +369,13 @@ from taban_domain.themes.tokens import (
     ThemeTypography,
     TypeScale,
 )
+from taban_domain.variations import (
+    DesignVariation,
+    DesignVariations,
+    RepeatedLayout,
+    ShortOf,
+    design_variations,
+)
 from taban_domain.word_instructions import WORD_INSTRUCTIONS
 from taban_domain.word_request import (
     ANSWER_BYTES,
@@ -478,6 +485,8 @@ __all__ = [
     "CtaBandSection",
     "CursorError",
     "DeployState",
+    "DesignVariation",
+    "DesignVariations",
     "EmailFact",
     "FactCode",
     "FactPlaceholder",
@@ -615,6 +624,7 @@ __all__ = [
     "RemovalReason",
     "RemovalResultState",
     "RemovalState",
+    "RepeatedLayout",
     "RequestSlot",
     "ResultPage",
     "Review",
@@ -630,6 +640,7 @@ __all__ = [
     "ServiceFact",
     "ServiceItem",
     "ServicesSection",
+    "ShortOf",
     "Site",
     "SiteBuilder",
     "SiteDeploy",
@@ -704,6 +715,7 @@ __all__ = [
     "client_created",
     "contrast_checks",
     "contrast_ratio",
+    "design_variations",
     "find_filler",
     "find_placeholders",
     "find_poor_alt_text",

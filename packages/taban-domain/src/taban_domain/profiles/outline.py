@@ -163,6 +163,27 @@ def site_outline(facts: IntakeFacts) -> SiteOutline:
     )
 
 
+def section_layouts(facts: IntakeFacts) -> dict[tuple[str, SectionType], tuple[str, ...]]:
+    """Every layout the facts allow each of the profile's sections, best first.
+
+    The outline draws a section with the first. The design variations use the
+    others, so both follow one rule. Only for use inside this package.
+
+    Args:
+        facts: The intake's facts, from `intake_facts`.
+
+    Returns:
+        The layouts, by page slug and section type: no type is twice on a page.
+        Sections the outline leaves out are included.
+    """
+    present = _present(facts)
+    return {
+        (page.slug, slot.type): _usable_layouts(slot, present)
+        for page in PROFILES[facts.business.kind].pages
+        for slot in page.sections
+    }
+
+
 def _present(facts: IntakeFacts) -> frozenset[OutlineFact]:
     """The facts the intake gives. A placeholder or a not-applicable fact is absent."""
     business = facts.business
@@ -191,11 +212,16 @@ def _place(
     )
     if missing:
         return None, missing
-    image_led = frozenset() if "photos" in present else IMAGE_LED.get(slot.type, frozenset())
-    layout = next((layout for layout in slot.layouts if layout not in image_led), None)
-    if layout is None:
+    layouts = _usable_layouts(slot, present)
+    if not layouts:
         return None, ("photos",)
-    return OutlineSection(slot.type, layout), ()
+    return OutlineSection(slot.type, layouts[0]), ()
+
+
+def _usable_layouts(slot: SectionSlot, present: frozenset[OutlineFact]) -> tuple[str, ...]:
+    """The slot's layouts, best first, without the image-led ones while there are no photos."""
+    image_led = frozenset() if "photos" in present else IMAGE_LED.get(slot.type, frozenset())
+    return tuple(layout for layout in slot.layouts if layout not in image_led)
 
 
 def _missing(needs: Needs, present: frozenset[OutlineFact]) -> list[OutlineFact]:
