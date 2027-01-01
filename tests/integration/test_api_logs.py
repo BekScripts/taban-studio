@@ -30,7 +30,6 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 ISSUER = Issuer()
-AUTH = bearer(ISSUER.token())
 PRIVATE = {
     "name": "Fernbrook Gutters",
     "contact_name": "Rowan Fictional",
@@ -48,6 +47,11 @@ INTAKE_PRIVATE = {
     "website": "http://fernbrook-old.example",
     "notes": "Owner prefers fictional texts",
 }
+
+
+def auth() -> dict[str, str]:
+    """Headers with a token signed now: one made at import expires in a long run."""
+    return bearer(ISSUER.token())
 
 
 def _intake() -> dict[str, object]:
@@ -119,16 +123,16 @@ def test_nothing_private_reaches_the_logs(
     statuses = []
 
     with TestClient(database_app(database.app, ISSUER), raise_server_exceptions=False) as api:
-        client = api.post("/v1/clients", headers=AUTH, json={**PRIVATE, "business_kind": "trade"})
+        client = api.post("/v1/clients", headers=auth(), json={**PRIVATE, "business_kind": "trade"})
         client_id = client.json()["id"]
-        site = api.post(f"/v1/clients/{client_id}/sites", headers=AUTH, json={"name": "Main"})
+        site = api.post(f"/v1/clients/{client_id}/sites", headers=auth(), json={"name": "Main"})
         site_id = site.json()["id"]
         statuses.append(client.status_code)
         statuses.append(site.status_code)
         site_file = example("full")
         saved = api.post(
             f"/v1/sites/{site_id}/versions",
-            headers=AUTH,
+            headers=auth(),
             json={"base_version_id": None, "site_file": site_file},
         )
         statuses.append(saved.status_code)
@@ -137,22 +141,22 @@ def test_nothing_private_reaches_the_logs(
         statuses.append(
             api.post(
                 f"/v1/sites/{site_id}/versions",
-                headers=AUTH,
+                headers=auth(),
                 json={"base_version_id": saved.json()["id"], "site_file": invalid},
             ).status_code
         )
-        statuses.append(api.get(f"/v1/clients/{client_id}", headers=AUTH).status_code)
-        statuses.append(api.get(f"/v1/sites/{site_id}", headers=AUTH).status_code)
+        statuses.append(api.get(f"/v1/clients/{client_id}", headers=auth()).status_code)
+        statuses.append(api.get(f"/v1/sites/{site_id}", headers=auth()).status_code)
         intake = api.post(
             f"/v1/clients/{client_id}/intake/versions",
-            headers=AUTH,
+            headers=auth(),
             json={"base_version_id": None, "intake": _intake()},
         )
         statuses.append(intake.status_code)
         statuses.append(
             api.post(
                 f"/v1/clients/{client_id}/intake/versions",
-                headers=AUTH,
+                headers=auth(),
                 json={"base_version_id": None, "intake": _intake()},
             ).status_code
         )
@@ -161,14 +165,14 @@ def test_nothing_private_reaches_the_logs(
         statuses.append(
             api.post(
                 f"/v1/clients/{client_id}/intake/versions",
-                headers=AUTH,
+                headers=auth(),
                 json={"base_version_id": intake.json()["current"]["id"], "intake": malformed},
             ).status_code
         )
-        statuses.append(api.get(f"/v1/clients/{client_id}/intake", headers=AUTH).status_code)
+        statuses.append(api.get(f"/v1/clients/{client_id}/intake", headers=auth()).status_code)
         unreadable = _store_unreadable_version(database, site_id)
         statuses.append(
-            api.get(f"/v1/sites/{site_id}/versions/{unreadable}", headers=AUTH).status_code
+            api.get(f"/v1/sites/{site_id}/versions/{unreadable}", headers=auth()).status_code
         )
 
     captured = capsys.readouterr()
@@ -227,30 +231,30 @@ def test_no_build_reason_log_or_address_reaches_the_logs(
     app = create_app(settings, jwks=FakeKeySource(ISSUER.key_set()), builder=_TalkativeBuilder())
     with TestClient(app) as api:
         client_id = api.post(
-            "/v1/clients", headers=AUTH, json={"name": "Main client", "business_kind": "trade"}
+            "/v1/clients", headers=auth(), json={"name": "Main client", "business_kind": "trade"}
         ).json()["id"]
         site_id = api.post(
-            f"/v1/clients/{client_id}/sites", headers=AUTH, json={"name": "Main"}
+            f"/v1/clients/{client_id}/sites", headers=auth(), json={"name": "Main"}
         ).json()["id"]
         version_id = api.post(
             f"/v1/sites/{site_id}/versions",
-            headers=AUTH,
+            headers=auth(),
             json={"base_version_id": None, "site_file": site_file},
         ).json()["id"]
         builds = f"/v1/sites/{site_id}/versions/{version_id}/builds"
         refused = api.post(
-            builds, headers=AUTH, json={"mode": "publish", "base_url": f"{address}/shop"}
+            builds, headers=auth(), json={"mode": "publish", "base_url": f"{address}/shop"}
         )
         assert refused.status_code == 422
         started = [
-            api.post(builds, headers=AUTH, json={"mode": "publish", "base_url": address}),
-            api.post(builds, headers=AUTH, json={"mode": "preview", "base_url": address}),
-            api.post(builds, headers=AUTH, json={"mode": "preview"}),
+            api.post(builds, headers=auth(), json={"mode": "publish", "base_url": address}),
+            api.post(builds, headers=auth(), json={"mode": "preview", "base_url": address}),
+            api.post(builds, headers=auth(), json={"mode": "preview"}),
         ]
         for response in started:
             build_id = response.json()["id"]
             for _ in range(500):
-                body = api.get(f"/v1/builds/{build_id}", headers=AUTH).json()
+                body = api.get(f"/v1/builds/{build_id}", headers=auth()).json()
                 if body["status"] not in ("queued", "running"):
                     break
                 time.sleep(0.01)

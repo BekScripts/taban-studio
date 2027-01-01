@@ -41,9 +41,13 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 ISSUER = Issuer()
-AUTH = bearer(ISSUER.token())
 CLIENT_NAME = "Fernbrook Gutters"
 Body = dict[str, Any]
+
+
+def auth() -> dict[str, str]:
+    """Headers with a token signed now: one made at import expires in a long run."""
+    return bearer(ISSUER.token())
 
 
 @pytest.fixture(autouse=True)
@@ -107,35 +111,39 @@ class Kit:
         """A site with a saved version."""
         if client is None:
             client = self.api.post(
-                "/v1/clients", headers=AUTH, json={"name": CLIENT_NAME, "business_kind": "trade"}
+                "/v1/clients", headers=auth(), json={"name": CLIENT_NAME, "business_kind": "trade"}
             ).json()["id"]
         site = self.api.post(
-            f"/v1/clients/{client}/sites", headers=AUTH, json={"name": "Main"}
+            f"/v1/clients/{client}/sites", headers=auth(), json={"name": "Main"}
         ).json()["id"]
         version = self.api.post(
             f"/v1/sites/{site}/versions",
-            headers=AUTH,
+            headers=auth(),
             json={"base_version_id": None, "site_file": example("minimal")},
         ).json()["id"]
         return Ids(str(client), site, version)
 
     def preview(self, ids: Ids) -> httpx2.Response:
         """Ask for a preview link."""
-        return self.api.post(f"/v1/sites/{ids.site}/versions/{ids.version}/previews", headers=AUTH)
+        return self.api.post(
+            f"/v1/sites/{ids.site}/versions/{ids.version}/previews", headers=auth()
+        )
 
     def publish(self, ids: Ids) -> httpx2.Response:
         """Ask for a publish, which shares the client's hosting site."""
-        return self.api.post(f"/v1/sites/{ids.site}/versions/{ids.version}/publishes", headers=AUTH)
+        return self.api.post(
+            f"/v1/sites/{ids.site}/versions/{ids.version}/publishes", headers=auth()
+        )
 
     def act(self, ids: Ids, preview_id: str, verb: str) -> httpx2.Response:
         """Reconcile or remove a preview."""
-        return self.api.post(f"/v1/sites/{ids.site}/previews/{preview_id}/{verb}", headers=AUTH)
+        return self.api.post(f"/v1/sites/{ids.site}/previews/{preview_id}/{verb}", headers=auth())
 
     def listed(self, ids: Ids, **query: object) -> httpx2.Response:
         """List a site's previews."""
         return self.api.get(
             f"/v1/sites/{ids.site}/previews",
-            headers=AUTH,
+            headers=auth(),
             params={key: str(value) for key, value in query.items()},
         )
 
@@ -207,7 +215,7 @@ def test_starting_a_preview_shows_in_the_clients_activity(kit: Kit) -> None:
     ids = kit.ready()
     done = kit.previewed(ids)
 
-    entry = kit.api.get(f"/v1/clients/{ids.client}/activity", headers=AUTH).json()["items"][0]
+    entry = kit.api.get(f"/v1/clients/{ids.client}/activity", headers=auth()).json()["items"][0]
 
     assert (entry["kind"], entry["preview_id"], entry["build_id"]) == (
         "site_version.preview_started",
@@ -291,7 +299,7 @@ def test_each_refusal_has_its_own_code(kit: Kit) -> None:
     assert (failed["state"], failed["reason"]) == ("failed", "build_failed")
     problem(kit.act(ids, failed["id"], "remove"), 409, "preview.cannot_remove")
     problem(kit.preview(kit.ready(ids.client)), 409, "publish.other_site")
-    kit.api.post(f"/v1/clients/{ids.client}/archive", headers=AUTH)
+    kit.api.post(f"/v1/clients/{ids.client}/archive", headers=auth())
     problem(kit.preview(ids), 409, "client.archived")
 
 
@@ -426,7 +434,7 @@ def test_with_no_host_every_route_answers_503_after_sign_in_and_before_any_read(
 
     assert api.request(method, path).status_code == 401
     assert api.request(method, path, headers=stranger).status_code == 403
-    problem(api.request(method, path, headers=AUTH), 503, "preview.not_configured")
+    problem(api.request(method, path, headers=auth()), 503, "preview.not_configured")
 
 
 def test_a_configured_api_still_has_no_host(database: Database, tmp_path: Path) -> None:
@@ -436,7 +444,7 @@ def test_a_configured_api_still_has_no_host(database: Database, tmp_path: Path) 
     )
     with TestClient(create_app(settings, jwks=FakeKeySource(ISSUER.key_set()))) as api:
         for method, path in ROUTES:
-            problem(api.request(method, path, headers=AUTH), 503, "preview.not_configured")
+            problem(api.request(method, path, headers=auth()), 503, "preview.not_configured")
 
 
 @pytest.mark.usefixtures("restore_root_logging")
