@@ -957,7 +957,6 @@ describe("signing in", () => {
       ["error=rate-limited", "Too many attempts."],
       ["error=unavailable", "Sign-in isn&#x27;t reachable right now."],
       ["ended=1", "Your session ended. Sign in again."],
-      ["signed-out=1", "You&#x27;ve signed out."],
     ] as const) {
       const html = await (await call(`/login?${query}`)).text();
 
@@ -965,6 +964,26 @@ describe("signing in", () => {
         new RegExp(`role="alert"[^>]*>${message.replace(/[.?]/g, "\\$&")}`),
       );
     }
+  });
+
+  it("says a sign-out went well as a status, with the focus, and never beside an error", async () => {
+    const said = async (query: string) =>
+      [
+        ...new JSDOM(
+          await (await call(`/login?${query}`)).text(),
+        ).window.document.querySelectorAll("main [role]"),
+      ].map((line) => [
+        line.getAttribute("role"),
+        line.textContent,
+        line.hasAttribute("autofocus"),
+      ]);
+
+    expect(await said("signed-out=1")).toEqual([
+      ["status", "You've signed out.", true],
+    ]);
+    expect(await said("ended=1&signed-out=1")).toEqual([
+      ["alert", "Your session ended. Sign in again.", true],
+    ]);
   });
 
   it.each([
@@ -1262,6 +1281,32 @@ describe("the session", () => {
     },
     30_000,
   );
+
+  it("dresses the outage page in the app's colours, and answers it as before", async () => {
+    const jar = await signInExpiring(stack.users.member);
+    await fake("outage", { mode: "error", keys: true });
+    const down = await call("/", { jar });
+    const html = await down.text();
+    await fake("outage", { mode: "none" });
+
+    const policy = down.headers.get("content-security-policy") ?? "";
+    const [, nonce, style] =
+      /<style nonce="([^"]+)">([^<]*)<\/style>/.exec(html) ?? [];
+    expect(policy).toContain(`'nonce-${nonce ?? "none"}'`);
+    expect(down.status).toBe(503);
+    expect(down.headers.get("retry-after")).toBe("5");
+    expect(down.headers.get("cache-control")).toBe("no-store");
+    expect(down.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect([...html.matchAll(/nonce="/g)]).toHaveLength(1);
+    // --ink, --canvas, --accent, --danger and --danger-subtle.
+    expect([...new Set(style?.match(/#[0-9a-f]{6}/g))].sort()).toEqual([
+      "#0f5e5b",
+      "#1b1f1e",
+      "#b3261e",
+      "#f7f5f0",
+      "#fbeae7",
+    ]);
+  }, 20_000);
 
   it("never links off the app from the outage page, whatever the path", async () => {
     const jar = await signInExpiring(stack.users.member);
@@ -1813,6 +1858,17 @@ describe("the intake", () => {
     expect(saved.status).toBe(200);
     expect(again).toContain("Saved as version 1. It has everything it needs.");
     expect(again).toContain('value="+15555550199"');
+    // The result is in the save bar, which sticks to the screen.
+    const line = new JSDOM(again).window.document.querySelector("[autofocus]");
+    expect(line?.getAttribute("role")).toBe("status");
+    expect(
+      line?.parentElement?.querySelector('button[value="save"]'),
+    ).not.toBeNull();
+    expect(first).toContain("Nothing is saved yet.");
+    expect(again).not.toContain("Nothing is saved yet.");
+    expect(again).toContain("You&#x27;re changing version 1.");
+    expect(first).toContain("<title>Edit intake · Taban Studio</title>");
+    expect(view).toContain("<title>Intake · Taban Studio</title>");
     expect(view).toContain("Complete");
     expect(view).toContain("+15555550199");
     expect(view).toContain("No website");
@@ -1926,7 +1982,7 @@ describe("the intake", () => {
     expect(await second.text()).toContain("Saved as version 2.");
   });
 
-  it("offers more blank rows after saving with Save and add more rows", async () => {
+  it("offers more blank rows after saving with Save and add more services", async () => {
     const { jar } = await signIn(stack.users.member);
     const client = await addClient(jar);
 
@@ -1938,6 +1994,9 @@ describe("the intake", () => {
 
     expect(html).toContain('name="services.7.name"');
     expect(html).not.toContain('name="services.8.name"');
+    expect(html).toContain("Save and add more services");
+    expect(html).toContain("Save and add more links");
+    expect(html).not.toContain("Save and add more rows");
   });
 
   it("answers not found for an unknown client, and before anything is saved says so", async () => {

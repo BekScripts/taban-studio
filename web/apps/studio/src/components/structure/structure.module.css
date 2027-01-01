@@ -1,14 +1,11 @@
 /* The structure controls' layout, on top of form.module.css and
    site-editor.module.css. */
 
-/* A colour choice that can't be saved yet, and the ways out. */
+/* A colour choice that can't be saved yet, and the ways out. This panel and
+   the question below look like every alert: globals.css draws them. */
 .panel {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-strong) solid var(--danger);
-  border-radius: var(--radius-panel);
-  background: var(--danger-subtle);
   min-width: 0;
 }
 
@@ -134,10 +131,6 @@
 .confirm {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--border-strong) solid var(--danger);
-  border-radius: var(--radius-panel);
-  background: var(--danger-subtle);
 }
 
 .confirm p,

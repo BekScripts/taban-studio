@@ -13,6 +13,8 @@ import type { ErrorLink } from "../../lib/site-editor/render.ts";
 import type { Conflict } from "../../lib/site-editor/state.ts";
 import button from "../button.module.css";
 import styles from "../form.module.css";
+import { SavedLine } from "../form-status.tsx";
+import said from "../form-status.module.css";
 
 import editor from "./site-editor.module.css";
 
@@ -115,10 +117,7 @@ export function ErrorSummary({
  * The bar that stays at the bottom of the screen, so a long part can be saved
  * from anywhere in it: how the last save went, then Save with the part's name.
  *
- * "Saved" takes the focus, as the panels above do: `autoFocus` where the page
- * is loaded again with JavaScript off, and the form's own effect through `ref`
- * otherwise. It is drawn only in answer to a save, so nothing takes the focus
- * when a part is opened.
+ * "Saved" takes the focus, as the panels above do (`SavedLine`).
  */
 export function SaveBar({
   label,
@@ -138,18 +137,12 @@ export function SaveBar({
   return (
     <div className={editor.bar}>
       {saved === undefined ? null : (
-        <p
-          ref={ref}
-          role="status"
-          tabIndex={-1}
-          autoFocus
-          className={editor.saved}
-        >
+        <SavedLine ref={ref}>
           {`Saved as version ${String(saved)}. The preview shows it.`}
-        </p>
+        </SavedLine>
       )}
       {conflict === undefined ? null : (
-        <p className={editor.notSaved}>
+        <p className={said.notSaved}>
           Not saved: someone else saved a newer version.
         </p>
       )}

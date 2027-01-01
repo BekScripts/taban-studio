@@ -8,3 +8,10 @@
 .muted {
   color: var(--ink-muted);
 }
+
+/* Something that went as asked: not an error, so not the danger colours. */
+.notice {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--accent);
+  background: var(--accent-subtle);
+}

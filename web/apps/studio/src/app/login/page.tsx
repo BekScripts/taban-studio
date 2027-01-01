@@ -40,8 +40,8 @@ export default async function LoginPage({
   const error = one("error");
   const notice =
     (error === undefined ? undefined : (MESSAGES.get(error) ?? UNEXPECTED)) ??
-    (one("ended") === "1" ? "Your session ended. Sign in again." : undefined) ??
-    (one("signed-out") === "1" ? "You've signed out." : undefined);
+    (one("ended") === "1" ? "Your session ended. Sign in again." : undefined);
+  const signedOut = notice === undefined && one("signed-out") === "1";
 
   return (
     <main className={styles.page}>
@@ -51,6 +51,11 @@ export default async function LoginPage({
           {notice}
         </p>
       )}
+      {signedOut ? (
+        <p role="status" tabIndex={-1} autoFocus className={styles.notice}>
+          You&apos;ve signed out.
+        </p>
+      ) : null}
       <LoginForm next={safeNext(one("next"))} />
       <p className={styles.muted}>No account? Ask an admin to add you.</p>
     </main>

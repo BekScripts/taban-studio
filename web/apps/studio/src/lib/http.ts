@@ -58,7 +58,7 @@ export function unavailablePage(here: string, nonce: string): NextResponse {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Sign-in checks unavailable · Taban Studio</title>
-<style nonce="${nonce}">body{font-family:system-ui,sans-serif;margin:0;padding:2rem 1rem;color:#1f2328;background:#fafaf7;line-height:1.5}main{max-width:32rem;margin:0 auto}a{color:#1d4ed8}a:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}</style>
+<style nonce="${nonce}">body{font-family:system-ui,sans-serif;margin:0;padding:2rem 1rem;color:#1b1f1e;background:#f7f5f0;line-height:1.5}main{max-width:32rem;margin:0 auto}[role=alert]{padding:12px 16px;border-left:4px solid #b3261e;background:#fbeae7}a{color:#0f5e5b}[role=alert]+p a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #0f5e5b;outline-offset:2px}@media (min-width:768px){[role=alert]+p a{min-height:32px}}</style>
 </head>
 <body>
 <main>

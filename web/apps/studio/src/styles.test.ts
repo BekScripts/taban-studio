@@ -1,8 +1,8 @@
 /**
  * The team app's styles hold together: every custom property a stylesheet
  * uses is defined in `globals.css`, so a renamed token can't quietly leave a
- * screen unstyled; every colour is a token; and the old names #84 and #85
- * still use point at the new ones.
+ * screen unstyled; every colour is a token; and the seven names from before
+ * the redesign stay gone.
  *
  * It sits here, not beside `globals.css`: `routes.test.ts` refuses any file in
  * the app folder that isn't a route.
@@ -73,16 +73,16 @@ const COLOURS: Readonly<Record<string, string>> = {
   "--focus": "var(--accent)",
 };
 
-/** The old names, until #86 removes them. */
-const ALIASES: Readonly<Record<string, string>> = {
-  "--page": "var(--canvas)",
-  "--text": "var(--ink)",
-  "--muted": "var(--ink-muted)",
-  "--line-strong": "var(--line-control)",
-  "--alert": "var(--danger)",
-  "--alert-surface": "var(--danger-subtle)",
-  "--surface-hover": "var(--surface-sunken)",
-};
+/** The names from before the redesign. Its own names replaced them. */
+const REMOVED = [
+  "--page",
+  "--text",
+  "--muted",
+  "--line-strong",
+  "--alert",
+  "--alert-surface",
+  "--surface-hover",
+];
 
 describe("the styles", () => {
   it("are found: every CSS module, and the tokens", () => {
@@ -117,10 +117,16 @@ describe("the styles", () => {
     expect(Object.fromEntries(found)).toEqual(COLOURS);
   });
 
-  it("keep the seven old names as aliases of the new ones", () => {
-    const found = Object.keys(ALIASES).map((name) => [name, ROOT.get(name)]);
+  it("neither define nor use the seven names from before the redesign", () => {
+    const back = [GLOBALS, ...MODULES].flatMap((file) => {
+      const text = css(file);
+      const names = new Set([...definitions(text).keys(), ...used(text)]);
+      return REMOVED.filter((name) => names.has(name)).map(
+        (name) => `${relative(SRC, file)}: ${name}`,
+      );
+    });
 
-    expect(Object.fromEntries(found)).toEqual(ALIASES);
+    expect(back).toEqual([]);
   });
 
   it("have no custom property that leads back to itself", () => {

@@ -67,8 +67,9 @@ All paths below are under `web/apps/studio/src/`.
 - **Shows:** the sign-in form.
 - **Actions:** a plain POST to `/auth/sign-in`, with a hidden `next`.
 - **Notices:** from the query string: `?error=credentials`, `rate-limited`,
-  `unavailable` or `unexpected`, `?ended=1` and `?signed-out=1`. Each is a
-  focused `role="alert"`.
+  `unavailable` or `unexpected`, and `?ended=1`. Each is a focused
+  `role="alert"`. `?signed-out=1` isn't an error: a focused `role="status"`,
+  on the accent tint.
 - **No JavaScript:** works; JavaScript only adds a busy state.
 - **Access:** public.
 
@@ -127,6 +128,8 @@ All paths below are under `web/apps/studio/src/`.
 - **Shows:** the intake form.
 - **Actions:** `saveIntake`, with `intent` set to `save`, `more` (add rows)
   or `overwrite`. It never redirects; the same form comes back with its state.
+- **Saved:** "Saved as version N. …" in `role="status"`, in the save bar, with
+  the focus.
 - **Conflict:** a `role="alert"` panel, "Someone else saved this intake", with
   "Open their version in a new tab" and "Save mine as the newest version".
 - **Archived:** a message and a link to the read-only view.
@@ -152,7 +155,7 @@ All paths below are under `web/apps/studio/src/`.
 - **Conflict:** a `role="alert"` panel, "Someone else saved this site", with
   "Open the newest version in a new tab" and "Save mine as the newest
   version".
-- **No version:** "No version yet. Save one from a site file below to see the
+- **No version:** "No version yet. Save one from a site file to see the
   preview."
 - **No JavaScript:** a `<noscript>` note says the preview doesn't update by
   itself.
@@ -308,7 +311,9 @@ would be a separate issue. These are its steps, so anyone can take them again.
 ## Tokens
 
 The tokens are CSS custom properties in `web/mockups/studio/tokens.css`. #83
-moves them into the team app's `globals.css`, replacing today's:
+moved them into the team app's `globals.css`, replacing the ones before the
+redesign. #86 removed the seven old names that changed, and a test fails if
+one comes back:
 
 | Today | Becomes |
 | --- | --- |
@@ -697,6 +702,29 @@ forms kept.
   - axe with contrast on;
   - a keyboard walkthrough;
   - no sideways scroll from 320px.
+
+## The same state looks the same everywhere
+
+#86 found one state said or drawn in several ways. Each now has one form, from
+one component, and `make check-studio-browser` compares every page with it.
+
+| State | What it says | How it looks | Drawn by |
+| --- | --- | --- | --- |
+| Empty | what isn't there yet, then the page's own link to add it, if it has one | a surface panel with a 1px line, a 6px radius and 32px by 24px of padding | `components/empty.tsx` |
+| Saving | "Saving…" or "Adding…" on the button, and once in a hidden `role="status"` line that is there, empty, before the save | the button, disabled | `Working` in `components/form-status.tsx`; the site editor's save bar |
+| Saved | "Saved as version N. …" in `role="status"`, with the focus | the success tint and a green dot | `SavedLine` in `components/form-status.tsx` |
+| Refused, failed or asking first | `role="alert"`, with the focus | the danger tint, with a 4px danger edge on the left only | `[role="alert"]` in `globals.css` |
+| Someone else saved | `role="alert"`, under "Someone else saved this …" | the warning tint, with a 4px warning edge | `.conflict` in the form's CSS module |
+
+- **Said once.** One message has one live region. A question asked in an alert
+  isn't repeated in a status line.
+- **The save bar never hides the focus.** The intake form and the site editor
+  both set `scroll-padding-block`, so what Tab reaches stops clear of it.
+- **Without JavaScript** the saved line sits in the save bar, which sticks to
+  the screen, so the result shows without scrolling. The browser moves the
+  focus there through `autofocus`.
+- **A link on its own line is a target:** at least 24px tall, and 44px on a
+  phone. A link inside a sentence is left as text.
 
 ## Files for #83, #84 and #85
 

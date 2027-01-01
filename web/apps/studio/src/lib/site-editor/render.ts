@@ -545,7 +545,8 @@ export function renderPart(input: RenderInput): GroupControl {
   return {
     kind: "group",
     path: part.path,
-    id: fieldId(part.path),
+    // The list inside it has the path's own id, which the links go to.
+    id: `${fieldId(part.path)}-part`,
     error: input.errors.get(part.path),
     legend: part.label,
     hint: undefined,
