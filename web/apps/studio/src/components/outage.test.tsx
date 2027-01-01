@@ -14,11 +14,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EMPTY_VERSION_FORM } from "../lib/site-forms.ts";
 import { UNOPENED_INTAKE, firstValues, rowsFor } from "../lib/intake-form.ts";
-import { HELD_NAME, OPENED_NAME } from "../lib/opened-field.ts";
+import type * as Pack from "../lib/pack.ts";
+import type { PartState } from "../lib/answer.ts";
+import { calledWithScripts, drawingOf } from "../lib/answer.ts";
+import { OPENED_NAME } from "../lib/opened-field.ts";
 import { openedText } from "../lib/opened.ts";
+import { pack, unpack } from "../lib/pack.ts";
 import type { JsonObject } from "../lib/site-editor/schema.ts";
 import { openState, partFor } from "../lib/site-editor/state.ts";
-import { site } from "../lib/site-editor/testing.tsx";
+import {
+  OVERSIZED_PART,
+  oversized,
+  site,
+} from "../lib/site-editor/testing.tsx";
 import { openStructure } from "../lib/structure/state.ts";
 import { VERSION, structurePart } from "../lib/structure/testing.tsx";
 
@@ -62,6 +70,11 @@ const fake = vi.hoisted<Fake>(() => ({
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => fake.revalidated.push(path),
 }));
+/** The decoder, watched: an action must never read a packed drawing. */
+vi.mock("../lib/pack.ts", async (original) => {
+  const real = await original<typeof Pack>();
+  return { ...real, unpack: vi.fn(real.unpack) };
+});
 vi.mock("next/navigation", () => ({
   redirect: (to: string): never => {
     throw new Error(`redirect ${to}`);
@@ -74,7 +87,7 @@ vi.mock("../lib/member.ts", () => ({
   requireMember: () =>
     Promise.resolve(
       fake.gate.ok
-        ? { ok: true, path: fake.path, me: {} }
+        ? { ok: true, path: fake.path, member: { user_id: "member-a" } }
         : { ok: false, path: fake.path, failure: { kind: "api-unreachable" } },
     ),
 }));
@@ -518,7 +531,6 @@ describe("a version a browser made up", () => {
       const form = new FormData(element);
       form.set("intent", "save");
       // Everywhere a post could have one.
-      form.set(HELD_NAME, forged);
       form.set(OPENED_NAME, forged);
       fake.services = { ...LOADED, saveSiteVersion: down };
       await (isContent
@@ -538,6 +550,93 @@ describe("a version a browser made up", () => {
       expect(body.site_file.pages).toHaveLength(
         (FILE.pages as readonly unknown[]).length,
       );
+    },
+  );
+
+  it.each(["business", "page:", "sections:contact", "action", "look"])(
+    "and a made-up state change no answer to a post of %s, whatever they hold",
+    async (key) => {
+      const isContent = partFor(FILE, key) !== undefined;
+      const { initial, opened = "" } = isContent
+        ? content(key)
+        : structure(key);
+      const state: PartState = initial;
+      mount(
+        isContent ? (
+          <SiteEditorForm
+            action={saveContent}
+            {...content(key)}
+            {...editorProps}
+          />
+        ) : (
+          <StructureForm
+            action={saveStructure}
+            {...structure(key)}
+            {...editorProps}
+            actionHref="/sites/x"
+          />
+        ),
+      );
+      const element = container.querySelector("form");
+      if (element === null) throw new Error("no form");
+      const other = {
+        ...state,
+        part: "media",
+        base: NEXT_VERSION,
+        label: "Planted",
+        opened: opened.replaceAll(ID, NEXT_VERSION),
+      };
+      const plant = {
+        ...state,
+        site: NEXT_VERSION,
+        site_id: NEXT_VERSION,
+        part: other.part,
+        base: other.base,
+        label: other.label,
+        opened: other.opened,
+        answered: true,
+        saved: 99,
+        conflict: { id: NEXT_VERSION, number: 9, savedAt: "x" },
+        with_scripts: "1",
+      };
+      const bare = Object.fromEntries(
+        Object.entries(plant).filter(([name]) => !/^(tree|view)$/.test(name)),
+      );
+      const HOSTILE = [
+        { ...plant, padding: "x".repeat(200_000) },
+        // What an answer of ours about another site, part and version holds.
+        { ...bare, saved: undefined, drawing: pack(drawingOf(other)) },
+        { ...bare, drawing: ["drawing/1", 0, [], [], [-1]] },
+      ];
+      /** The answer, and what the API was asked. */
+      const ask = async (previous: unknown, scripts: boolean) => {
+        const form = new FormData(element);
+        form.set("intent", "save");
+        fake.calls.length = 0;
+        const act = isContent ? saveContent : saveStructure;
+        const answer = await (scripts
+          ? calledWithScripts((_, sent) => act(previous, sent))(state, form)
+          : act(previous, form));
+        return structuredClone({ answer, calls: fake.calls });
+      };
+
+      vi.mocked(unpack).mockClear();
+      for (const ok of [true, false]) {
+        fake.gate.ok = ok;
+        fake.services = { ...LOADED, saveSiteVersion: down };
+        for (const scripts of [true, false]) {
+          const empty = await ask({}, scripts);
+          for (const hostile of HOSTILE)
+            expect(await ask(hostile, scripts)).toEqual(empty);
+          expect(JSON.stringify(empty)).toContain("api-unreachable");
+          expect(JSON.stringify(empty)).not.toContain("Planted");
+          expect("tree" in empty.answer || "view" in empty.answer).toBe(
+            scripts,
+          );
+          expect("drawing" in empty.answer).toBe(!scripts);
+        }
+      }
+      expect(unpack).not.toHaveBeenCalled();
     },
   );
 
@@ -563,9 +662,7 @@ describe("a version a browser made up", () => {
 
 describe("the version a form carries", () => {
   const field = () =>
-    container.querySelector<HTMLInputElement>(
-      `input[name="${HELD_NAME}"], input[name="${OPENED_NAME}"]`,
-    );
+    container.querySelector<HTMLInputElement>(`input[name="${OPENED_NAME}"]`);
   const editor = (given: ReturnType<typeof content>, newest = given.opened) => (
     <SiteEditorForm
       action={saveContent}
@@ -592,14 +689,14 @@ describe("the version a form carries", () => {
     await save();
 
     expect(posted().filter((one) => one.includes('"file":'))).toEqual([
-      `${HELD_NAME}=${given.opened ?? ""}`,
+      `${OPENED_NAME}=${given.opened ?? ""}`,
     ]);
   });
 
   it("is left out of a form too big for it, which says what was typed is lost, and never shows old values as typed", async () => {
-    mount(editor(content("page:", site("lumenpetal-nail-studio"))));
+    mount(editor(content(OVERSIZED_PART, oversized())));
     expect(field()).toBeNull();
-    fill({ "pages[0].nav_label": "Typed label" });
+    fill({ "pages[1].nav_label": "Typed label" });
 
     fake.gate.ok = false;
     await save();

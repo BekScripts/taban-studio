@@ -9,10 +9,13 @@
  * typed (#114). With JavaScript off the page is drawn again without its data,
  * so that page is also measured at 320px and given to axe.
  *
- * The site is the fixture whose forms post the most. Its home page is too big
- * to carry the version it is drawn again from (`lib/post-size.ts`): what was
- * typed there is lost, and the page must say so. The largest posts are
- * reported against what a server action takes.
+ * The sites are the two fixtures whose forms post the most: the longest home
+ * page, whose form takes the most to draw, and the longest price list, which
+ * has the most fields. Their posts are reported against what a server action
+ * takes, and the first may not hold what its form is drawn from
+ * (`lib/answer.ts`). The post after an answer with JavaScript off does, packed
+ * (`lib/pack.ts`), so a second failed save is measured too, and the same with
+ * the page's script only arriving after the first.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -27,8 +30,12 @@ type Report = (ok: boolean, line: string) => void;
 type Json = Record<string, unknown>;
 
 const FIXTURE = "fixtures/sites/lumenpetal-nail-studio/site.json";
+/** The fixture with the most fields on one page. */
+const PRICES = "fixtures/sites/quillfeather-kitchen/site.json";
 /** What a server action takes (`next.config.ts`). */
 const BODY_LIMIT = 256 * 1024;
+/** The most any fixture's form may post. */
+const POST_LIMIT = BODY_LIMIT / 4;
 
 /** One form, what is typed in it, and where that is stored. */
 interface OutageForm {
@@ -38,10 +45,14 @@ interface OutageForm {
   readonly typed: Readonly<Record<string, string | boolean>>;
   /** Whether the form can be saved after: a file has to be chosen again. */
   readonly stored?: () => Promise<readonly unknown[]>;
+  /** Whether its post is one of the largest, to be reported. */
+  readonly measured?: boolean;
 }
 
 /** The form being checked: a site's page has two with a part open. */
 const FORM = `(document.querySelector("#inspector form") ?? document.querySelector("main form"))`;
+/** Whether React has the form: the page's script has started. */
+const STARTED = `Object.keys(${FORM}).some((name) => name.startsWith("__react"))`;
 const ALERT = `(document.querySelector('main [role="alert"]')?.textContent.trim() ?? "")`;
 
 /** Every control of the form, by name, with what it holds. */
@@ -111,8 +122,11 @@ export async function checkOutage(options: {
     return (await response.json()) as Json;
   };
 
-  const file = JSON.parse(await readFile(join(ROOT, FIXTURE), "utf8")) as Json;
+  const fixture = async (path: string) =>
+    JSON.parse(await readFile(join(ROOT, path), "utf8")) as Json;
+  const [file, prices] = [await fixture(FIXTURE), await fixture(PRICES)];
   let largest = 0;
+  let posted: string | undefined;
   const sizes: string[] = [];
   const unwatch = tab.on("Network.requestWillBeSentExtraInfo", (params) => {
     const headers = (params?.headers ?? {}) as Record<string, string>;
@@ -121,26 +135,50 @@ export async function checkOutage(options: {
     )?.[1];
     largest = Math.max(largest, Number(length ?? 0));
   });
+  const unfollow = tab.on("Network.requestWillBeSent", (params) => {
+    const { request, requestId } = (params ?? {}) as {
+      readonly request?: { readonly method?: string };
+      readonly requestId?: string;
+    };
+    if (request?.method === "POST") posted = requestId;
+  });
+  /** What the last post held that only the form's drawing has: nothing. */
+  const drawingPosted = async (): Promise<string[]> => {
+    if (posted === undefined) return ["no post was seen"];
+    const reply = (await tab.send("Network.getRequestPostData", {
+      requestId: posted,
+    })) as { readonly result?: { readonly postData?: string } };
+    const body = reply.result?.postData ?? "";
+    if (!body.includes("base_version_id")) return ["the post couldn't be read"];
+    return ["tree", "view", "options", "hint", "errors", "jump"]
+      .filter((name) => body.includes(`"${name}"`))
+      .map((name) => `the post held the drawing's ${name}`);
+  };
 
   await tab.width(1280);
-  for (const scripts of [true, false]) {
-    const js = `with JavaScript ${scripts ? "on" : "off"}`;
+  for (const mode of ["on", "off", "late"] as const) {
+    const scripts = mode === "on";
+    const js =
+      mode === "late"
+        ? "with JavaScript arriving after the first answer"
+        : `with JavaScript ${mode}`;
     const client = String(
       (
         await api("/clients", {
-          name: `Outage Check ${scripts ? "A" : "B"}`,
+          name: `Outage Check ${mode}`,
           business_kind: "beauty",
           status: "active",
         })
       ).id,
     );
-    const site = String(
-      (await api(`/clients/${client}/sites`, { name: "First site" })).id,
-    );
-    await api(`/sites/${site}/versions`, {
-      base_version_id: null,
-      site_file: file,
-    });
+    const siteWith = async (name: string, site_file: Json) => {
+      const { id } = await api(`/clients/${client}/sites`, { name });
+      const versions = `/sites/${String(id)}/versions`;
+      await api(versions, { base_version_id: null, site_file });
+      return String(id);
+    };
+    const site = await siteWith("First site", file);
+    const menu = await siteWith("Menu site", prices);
 
     interface SiteFile {
       readonly business: { readonly kind: string; readonly trade: string };
@@ -155,14 +193,37 @@ export async function checkOutage(options: {
         }[];
       }[];
     }
-    const siteFile = async () =>
+    const siteFile = async (id = site) =>
       (
-        (await api(`/sites/${site}`)).current_version as {
+        (await api(`/sites/${id}`)).current_version as {
           readonly site_file: SiteFile;
         }
       ).site_file;
-    const part = (key: string) =>
-      `/sites/${site}?${new URLSearchParams({ part: key }).toString()}`;
+    const newest = async (path: string) => {
+      const { pathname } = new URL(path, origin);
+      return (await api(pathname)).current_version as {
+        readonly id: string;
+        readonly number: number;
+      };
+    };
+    /** What shows that the page's form isn't the one of this version. */
+    const notOpenedFrom = async (
+      version: { readonly id: string; readonly number: number },
+      typed: OutageForm["typed"],
+    ) =>
+      tab.list(`(() => {
+        const wrong = [];
+        const form = ${FORM};
+        const base = form.elements.namedItem("base_version_id").value;
+        if (base !== ${JSON.stringify(version.id)}) wrong.push("the form is on " + base);
+        const head = document.querySelector("#site-title").parentElement.innerText;
+        if (!head.includes("Version ${String(version.number)}, saved ")) wrong.push("the page says " + head);
+        for (const [name, value] of Object.entries(${JSON.stringify(typed)}))
+          if (new FormData(form).get(name) !== (value === true ? "on" : value)) wrong.push("the new form doesn't hold " + name);
+        return wrong;
+      })()`);
+    const part = (key: string, id = site) =>
+      `/sites/${id}?${new URLSearchParams({ part: key }).toString()}`;
     const landed = () => tab.text("location.pathname");
 
     const forms: readonly OutageForm[] = [
@@ -233,6 +294,21 @@ export async function checkOutage(options: {
           const { business } = await siteFile();
           return [business.kind, business.trade];
         },
+        measured: true,
+      },
+      {
+        what: "the longest home page",
+        path: part("page:"),
+        typed: { "pages[0].nav_label": `Front ${mode}` },
+        stored: async () => [(await siteFile()).pages[0]?.nav_label],
+        measured: true,
+      },
+      {
+        what: "the longest price list",
+        path: part("page:menu", menu),
+        typed: { "pages[1].nav_label": `Menu ${mode}` },
+        stored: async () => [(await siteFile(menu)).pages[1]?.nav_label],
+        measured: true,
       },
       {
         what: "a page's words",
@@ -278,53 +354,32 @@ export async function checkOutage(options: {
     ];
 
     await tab.scripts(scripts);
-    const size = (what: string) => {
+    const size = (what: string, post: string) => {
       sizes.push(
-        `${what}, JavaScript ${scripts ? "on" : "off"}: ${String(largest)} (${String(Math.round((largest / BODY_LIMIT) * 100))}%)`,
+        `${what}, JavaScript ${mode}, ${post}: ${String(largest)} (${String(Math.round((largest / BODY_LIMIT) * 100))}%)`,
       );
-      return largest;
-    };
-    /** A form too big to be drawn again: what went wrong, or nothing. */
-    const lost = async (): Promise<string[]> => {
-      const wrong: string[] = [];
-      const typed = `Front ${scripts ? "on" : "off"}`;
-      await tab.navigate(`${origin}${part("page:")}`);
-      wrong.push(...(await fill(tab, { "pages[0].nav_label": typed })));
-      largest = 0;
-      proxy.use({ answer: { kind: "drop" } });
-      if (!(await save(tab, scripts, `${ALERT} !== ""`)))
-        wrong.push("no failure was shown");
-      if (proxy.forwarded !== 0)
-        wrong.push(`${String(proxy.forwarded)} requests reached the API`);
-      if (size("the largest page") >= BODY_LIMIT) wrong.push("it was too big");
-      const said = await tab.text(ALERT);
-      if (!said.includes("what you typed couldn't be kept"))
-        wrong.push(`it says "${said}"`);
-      if (
-        (await tab.evaluate(
-          `document.querySelector('[name="pages[0].nav_label"]') === null`,
-        )) !== true
-      )
-        wrong.push("a form was still shown");
-      proxy.use();
-      await tab.navigate(`${origin}${part("page:")}`);
-      await fill(tab, { "pages[0].nav_label": typed });
-      await save(
-        tab,
-        scripts,
-        `[...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version"))`,
-      );
-      const kept = (await siteFile()).pages[0]?.nav_label;
-      if (kept !== typed) wrong.push(`the API holds ${String(kept)}`);
-      return wrong;
     };
     /** Takes one form through an outage: what went wrong, or nothing. */
     const outage = async (form: OutageForm): Promise<string[]> => {
       const { path, typed, stored } = form;
       const wrong: string[] = [];
+      const isPart = path.includes("part=");
       await tab.navigate(`${origin}${path}`);
       wrong.push(...(await fill(tab, typed)));
       const before = await tab.list(CONTROLS);
+      const changed = async (when: string) => {
+        const after = await tab.list(CONTROLS);
+        return [
+          ...before
+            .filter((one) => !after.includes(one))
+            .map((one) => `lost ${one}${when}`),
+          ...after
+            .filter((one) => !before.includes(one))
+            .map((one) => `new ${one}${when}`),
+        ];
+      };
+      // This page stays without its script; the answer's page gets one.
+      if (mode === "late") await tab.scripts(true);
 
       largest = 0;
       proxy.use({ answer: { kind: "drop" } });
@@ -332,19 +387,12 @@ export async function checkOutage(options: {
         wrong.push("no failure was shown");
       if (proxy.forwarded !== 0)
         wrong.push(`${String(proxy.forwarded)} requests reached the API`);
-      if (form.path === part("business")) size("the Business part");
-      if (largest === 0 || largest >= BODY_LIMIT)
+      if (form.measured === true) size(form.what, "first save");
+      if (largest === 0 || largest > POST_LIMIT)
         wrong.push(`the post was ${String(largest)} bytes`);
-      const after = await tab.list(CONTROLS);
-      wrong.push(
-        ...before
-          .filter((one) => !after.includes(one))
-          .map((one) => `lost ${one}`),
-        ...after
-          .filter((one) => !before.includes(one))
-          .map((one) => `new ${one}`),
-      );
-      if (!scripts) {
+      if (isPart) wrong.push(...(await drawingPosted()));
+      wrong.push(...(await changed("")));
+      if (mode === "off") {
         await tab.width(320);
         const wide = await tab.evaluate(
           "document.documentElement.scrollWidth > document.documentElement.clientWidth",
@@ -358,30 +406,53 @@ export async function checkOutage(options: {
         await tab.scripts(false);
       }
 
+      // Once more while it is still down, from the page the answer drew.
+      const scripted = mode !== "off";
+      if (isPart) {
+        if (scripted && !(await tab.until(STARTED)))
+          wrong.push("the page's script never started");
+        wrong.push(...(await changed(" once its script started")));
+        largest = 0;
+        await tab.evaluate("document.activeElement?.blur()");
+        const again = `document.activeElement?.getAttribute("role") === "alert"`;
+        if (!(await save(tab, scripted, again)))
+          wrong.push("the second failure wasn't shown");
+        if (form.measured === true) size(form.what, "second save");
+        // At most half of what an action takes: the rest is for typing.
+        if (largest === 0 || largest > (scripts ? POST_LIMIT : BODY_LIMIT / 2))
+          wrong.push(`the second post was ${String(largest)} bytes`);
+        wrong.push(...(await changed(" after a second failure")));
+      }
+
       proxy.use();
       if (stored !== undefined) {
-        const saved = `${ALERT} === "" && (location.pathname !== ${JSON.stringify(path.split("?")[0])} || [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version")))`;
-        if (await save(tab, scripts, saved)) {
+        const number = mode === "late" ? (await newest(path)).number : 0;
+        // A page drawn in an outage holds only the form. With the API back, a
+        // script's save puts the whole page in its place, at the new version.
+        const redrawn = `${ALERT} === "" && document.querySelector("#inspector form") !== null`;
+        const shown = `${ALERT} === "" && (location.pathname !== ${JSON.stringify(path.split("?")[0])} || [...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version")))`;
+        if (await save(tab, scripted, mode === "late" ? redrawn : shown)) {
           const kept = JSON.stringify(await stored());
           const sent = JSON.stringify(Object.values(typed));
           if (kept !== sent) wrong.push(`the API holds ${kept}, not ${sent}`);
+          if (mode === "late") {
+            const now = await newest(path);
+            if (now.number !== number + 1)
+              wrong.push(
+                `version ${String(now.number)} came after ${String(number)}`,
+              );
+            wrong.push(...(await notOpenedFrom(now, typed)));
+          }
         } else {
           wrong.push(`the save after it failed: ${await tab.text(ALERT)}`);
         }
       }
       return wrong;
     };
-    const wrong = await within(60, lost()).catch((error: unknown) => [
-      error instanceof Error ? error.message : String(error),
-    ]);
-    proxy.use();
-    await tab.scripts(scripts);
-    report(
-      wrong.length === 0,
-      `${js}, a page too big to be kept says so when the API is down at Save, and saves once it is back${wrong.length === 0 ? "" : `: ${wrong.join("; ")}`}`,
-    );
     for (const form of forms) {
       const { what, stored } = form;
+      // Only a site's forms have an answer that comes in two ways.
+      if (mode === "late" && !form.path.includes("part=")) continue;
       const wrong = await within(60, outage(form)).catch((error: unknown) => [
         error instanceof Error ? error.message : String(error),
       ]);
@@ -392,8 +463,28 @@ export async function checkOutage(options: {
         `${js}, ${what} stays as typed when the API is down at Save${stored === undefined ? "" : ", and one Save stores it once the API is back"}${wrong.length === 0 ? "" : `: ${wrong.join("; ")}`}`,
       );
     }
+    if (mode === "late") {
+      // The first answer can be a save that worked: its page still says so.
+      const path = part("business");
+      const typed = { "business.trade": "Saved before the script" };
+      await tab.navigate(`${origin}${path}`);
+      const wrong = [...(await fill(tab, typed))];
+      const { number } = await newest(path);
+      await tab.scripts(true);
+      const says = `[...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version ${String(number + 1)}"))`;
+      if (!(await save(tab, false, says))) wrong.push("it never said so");
+      if (!(await tab.until(STARTED)))
+        wrong.push("the page's script never started");
+      if (!(await tab.until(says))) wrong.push("it no longer says so");
+      wrong.push(...(await notOpenedFrom(await newest(path), typed)));
+      report(
+        wrong.length === 0,
+        `a save that worked still says so once the page's script arrives${wrong.length === 0 ? "" : `: ${wrong.join("; ")}`}`,
+      );
+    }
   }
   await tab.scripts(true);
   unwatch();
-  report(sizes.length === 4, `posts in bytes: ${sizes.join("; ")}`);
+  unfollow();
+  report(sizes.length === 18, `posts in bytes: ${sizes.join("; ")}`);
 }

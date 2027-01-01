@@ -38,21 +38,33 @@ export function FormFailure({
  */
 export function NotKept({
   failure,
+  saved,
   again,
   ref,
 }: {
-  readonly failure: ShownFailure;
+  readonly failure?: ShownFailure | undefined;
+  /** The version the save made, if it did: only its form is missing then. */
+  readonly saved?: number | undefined;
   /** This page's address, from the page itself. */
   readonly again: string | undefined;
   readonly ref?: Ref<HTMLDivElement> | undefined;
 }) {
-  const { title, body, reference } = describeFailure(failure);
+  const { title, body, reference } =
+    failure === undefined ? {} : describeFailure(failure);
   return (
     <div ref={ref} role="alert" tabIndex={-1} autoFocus>
-      <p>
-        <strong>{title}.</strong> {body} Nothing was saved, and what you typed
-        couldn&apos;t be kept.
-      </p>
+      {saved === undefined ? (
+        <p>
+          {title === undefined ? null : (
+            <>
+              <strong>{title}.</strong> {body}{" "}
+            </>
+          )}
+          Nothing was saved, and what you typed couldn&apos;t be kept.
+        </p>
+      ) : (
+        <p>{`Saved as version ${String(saved)}, but this form couldn't be shown again.`}</p>
+      )}
       {reference === undefined ? null : (
         <p>
           Reference: <code>{reference}</code>

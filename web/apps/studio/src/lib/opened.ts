@@ -18,10 +18,11 @@
  * Where in a post it is: `opened-field.ts`. A form too big for it to be sure
  * to fit goes without (`post-size.ts`), and loses its input in an outage.
  */
+import type { PartState } from "./answer.ts";
+import { withScripts } from "./answer.ts";
 import { isUuid } from "./ids.ts";
 import { openedFor } from "./opened-field.ts";
-import type { PartState } from "./post-size.ts";
-import { bytesOf, fits, postBytes } from "./post-size.ts";
+import { bytesOf } from "./post-size.ts";
 import {
   isPlaceholder,
   isRecord,
@@ -228,8 +229,9 @@ export function openedText(
 }
 
 /**
- * The answer to a post, handing on the version the post carried in its state,
- * if the form doesn't keep it itself and the next post is sure to fit.
+ * An answer with the version it is drawn from, for the next form to carry. A
+ * form whose page has JavaScript on holds the version itself, so its answer
+ * doesn't repeat it.
  *
  * @param file The version's site file: what was carried, or the API's own.
  */
@@ -237,14 +239,12 @@ export function withOpened<State extends PartState>(
   state: State,
   siteId: string,
   file: JsonObject,
-  posted: { readonly text: unknown; readonly held: boolean },
+  form: FormData,
 ): State {
-  if (posted.held || typeof posted.text !== "string") return state;
+  if (withScripts(form)) return state;
   const from = { siteId, versionId: state.base, part: state.part };
   const opened = openedText(from, file);
-  if (opened === undefined) return state;
-  const carrying = { ...state, opened };
-  return fits(postBytes(carrying)) ? carrying : state;
+  return opened === undefined ? state : { ...state, opened };
 }
 
 /**
@@ -252,7 +252,7 @@ export function withOpened<State extends PartState>(
  * is for the site, version and part asked for, is small enough, and fits the
  * schema.
  *
- * @param text What the browser sent: see `postedVersion`.
+ * @param text What the browser sent, in the field `OPENED_NAME`.
  */
 export function readOpened(
   text: unknown,

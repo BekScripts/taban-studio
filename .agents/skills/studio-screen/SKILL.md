@@ -116,11 +116,26 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
   the form's own reader, and never the previous saved state, even when the
   membership check itself fails. With JavaScript off the page then has no data,
   so each form takes `postTo` and `unloaded` (`components/unloaded.tsx`), with
-  the page's `<Problem>` as its stand-in. State the browser sends back only
-  draws the form (`lib/opened.ts`): no save, check or API call may use it. A
-  form carries it only if its whole post is sure to fit, so count any new
-  named control in `lib/post-size.ts`. Call `revalidatePath` only once nothing
-  more can fail.
+  the page's `<Problem>` as its stand-in. What a form carries to be drawn
+  again only draws it (`lib/opened.ts`): no save, check or API call may use
+  it. A form carries it only if its whole post is sure to fit, so count any
+  new named control in `lib/post-size.ts`. Call `revalidatePath` only once
+  nothing more can fail.
+- **React posts a form's state back with every save**, twice with JavaScript
+  on. So a site form's state is only `Posted` (`lib/answer.ts`): the part, the
+  base and the answer's flags and messages. What the form is drawn from is its
+  `Drawing`: a new value it needs goes there. With JavaScript on, the drawing
+  comes in the action's reply and `usePartForm` takes it out of the next post.
+  The action never reads the state it gets back, and never unpacks one.
+- **With JavaScript off, the answer itself carries its drawing** in React's
+  state, packed (`lib/pack.ts`), and only if the next post is sure to fit. Never
+  cut it, and never raise the limit for it. A saved answer carries none: its
+  form opens from the page's new version. A form with no drawing says the typing
+  couldn't be kept; it never falls back to the page's values.
+- **Never keep anything of a request in a module**, not even by request object:
+  one process answers everyone, and Next.js doesn't promise which request an
+  object belongs to. `module-state.test.ts` fails on it. Its list of two
+  exceptions holds nothing of a request; don't add to it for one.
 - **The form** is a client component that holds no token and fetches nothing.
   Fields are uncontrolled, with `defaultValue` from the state. A refused post
   shows an error summary (`role="alert"`, `tabIndex={-1}`, `autoFocus`, and

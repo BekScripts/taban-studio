@@ -29,6 +29,7 @@ import type { ApiProxy, Rule } from "../scripts/api-proxy.ts";
 
 import { PREVIEW_SANDBOX, previewPolicy } from "./lib/headers";
 import { PUBLIC_PATHS, SESSION_PATHS } from "./lib/routes";
+import { OVERSIZED_PART, oversized } from "./lib/site-editor/testing";
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = join(APP_DIR, "../../..");
@@ -599,7 +600,8 @@ async function apiToken(user: User): Promise<string> {
 /** Saves a site file as a site's next version straight through the API. */
 async function saveThroughApi(
   siteId: string,
-  path: string,
+  /** The site file, or where it is in the repository. */
+  file: string | object,
   base: string | null,
 ): Promise<{ readonly id: string; readonly number: number }> {
   const response = await fetch(
@@ -612,9 +614,10 @@ async function saveThroughApi(
       },
       body: JSON.stringify({
         base_version_id: base,
-        site_file: JSON.parse(
-          await readFile(join(ROOT, path), "utf8"),
-        ) as unknown,
+        site_file:
+          typeof file === "string"
+            ? (JSON.parse(await readFile(join(ROOT, file), "utf8")) as unknown)
+            : file,
       }),
     },
   );
@@ -3772,8 +3775,6 @@ describe("secrets", () => {
 const ALL: Rule = { answer: { kind: "drop" } };
 const under = (path: RegExp): Rule => ({ path, answer: { kind: "drop" } });
 
-/** The fixture whose home page posts the most. */
-const LARGEST = "fixtures/sites/lumenpetal-nail-studio/site.json";
 /** What a server action takes (`next.config.ts`). */
 const BODY_LIMIT = 256 * 1024;
 
@@ -3955,12 +3956,13 @@ describe("the API down at Save, with JavaScript off", () => {
       expect(fieldsOf(again, path)).toEqual(sent);
       expect(forwarded).toBe(0);
       expect(pageWithForm(down)).toEqual([1, 1, true, 0, 0]);
-      // Once, or never for a form that doesn't need it.
+      // Never for a form that doesn't need it. An answer has it twice: in the
+      // field the next post is read from, and in what that field is drawn from.
       const carried = path.includes("part=") ? 1 : 0;
       expect([html, down, again].map((one) => versionsIn(one, path))).toEqual([
         carried,
-        carried,
-        carried,
+        2 * carried,
+        2 * carried,
       ]);
       expect(down).not.toMatch(/Saved as version|sentinel/);
 
@@ -4127,12 +4129,12 @@ describe("the API down at Save, with JavaScript off", () => {
     const first = (await readApi(site)) as { current_version_id: string };
     await saveThroughApi(
       site.slice("/sites/".length),
-      LARGEST,
+      oversized(),
       first.current_version_id,
     );
-    const path = editing(site, "page:");
+    const path = editing(site, OVERSIZED_PART);
     const html = await (await call(path, { jar })).text();
-    const typed = { "pages[0].nav_label": "Typed label" };
+    const typed = { "pages[1].nav_label": "Typed label" };
 
     proxy.use(ALL);
     const down = await (
@@ -4152,9 +4154,9 @@ describe("the API down at Save, with JavaScript off", () => {
     expect(JSON.stringify(await readApi(site))).toContain("Typed label");
   }, 30_000);
 
-  it("posts at most half of what a server action takes when it carries a version, for every part of every fixture", async () => {
+  it("posts at most a quarter of what a server action takes, with the version, for every part of every fixture", async () => {
     const { jar } = await signIn(stack.users.member);
-    let carrying = 0;
+    let parts = 0;
     for (const fixture of [...FIXTURES, SAMPLE]) {
       const { site } = await place(jar);
       const id = site.slice("/sites/".length);
@@ -4181,12 +4183,245 @@ describe("the API down at Save, with JavaScript off", () => {
         // With JavaScript on, React posts the state a second time.
         const withScripts = bytes + Buffer.byteLength(state);
         expect([key, state.includes('"base"')]).toEqual([key, true]);
-        expect([key, withScripts < BODY_LIMIT]).toEqual([key, true]);
-        if (versionsIn(html, path) === 0) continue;
-        carrying += 1;
-        expect([key, withScripts <= BODY_LIMIT / 2]).toEqual([key, true]);
+        // React's own fields name the action, and hold no more than its state.
+        expect([key, state]).toEqual([
+          key,
+          expect.not.stringMatching(/"(tree|view|label|errors|jump|opened)"/),
+        ]);
+        expect([key, versionsIn(html, path)]).toEqual([key, 1]);
+        expect([key, withScripts <= BODY_LIMIT / 4]).toEqual([key, true]);
+        parts += 1;
       }
     }
-    expect(carrying).toBeGreaterThan(45);
+    expect(parts).toBeGreaterThan(55);
   }, 120_000);
+});
+
+describe("an answer in its own page, with JavaScript off", () => {
+  /** A site with the full sample, and its page for one part. */
+  async function opened(user: User, key: string, file = SAMPLE) {
+    const { jar } = await signIn(user);
+    const site = await addSite(jar);
+    const version = await saveThroughApi(
+      site.slice("/sites/".length),
+      file,
+      null,
+    );
+    const path = editing(site, key);
+    const html = await (await call(path, { jar })).text();
+    return { jar, site, version, path, html };
+  }
+  const markersIn = (html: string) => [
+    ...new Set(html.match(/marker-[ab]-[0-9]+-end/g)),
+  ];
+
+  /** A hundred idle connections would close under the posts that come next. */
+  const NOT_KEPT = { connection: "close" };
+
+  /** Posts all of these at once: which markers each whole response holds. */
+  async function atOnce(
+    posts: readonly {
+      readonly path: string;
+      readonly jar: Jar;
+      readonly html: string;
+      readonly marker: string;
+      readonly fill: Readonly<Record<string, string>>;
+    }[],
+  ) {
+    const answers = await Promise.all(
+      posts.map(async ({ path, jar, html, fill }) =>
+        (await submit(path, jar, fill, { origin, ...NOT_KEPT }, html)).text(),
+      ),
+    );
+    expect(answers.map(markersIn)).toEqual(posts.map(({ marker }) => [marker]));
+    return answers;
+  }
+  const fifty = Array.from({ length: 50 }, (_, index) => String(index));
+
+  it("gives each of a hundred posts at once its own answer, and a plain visit none", async () => {
+    const a = await opened(stack.users.member, "business");
+    const b = await opened(stack.users.admin, "page:contact");
+
+    // Refused for the empty name or label, so each answer shows its typing.
+    const answers = await atOnce(
+      fifty.flatMap((index) => {
+        const [mine, other] = [
+          `marker-a-${index}-end`,
+          `marker-b-${index}-end`,
+        ];
+        return [
+          {
+            ...a,
+            marker: mine,
+            fill: { "business.name": "", "business.trade": mine },
+          },
+          {
+            ...b,
+            marker: other,
+            fill: { "pages[1].nav_label": "", "pages[1].seo.title": other },
+          },
+        ];
+      }),
+    );
+    for (const text of answers) expect(text).toContain("Fill this in");
+
+    const visits = await Promise.all(
+      [a, b].map(async ({ path, jar }) => (await call(path, { jar })).text()),
+    );
+    expect(visits.map(markersIn)).toEqual([[], []]);
+  }, 60_000);
+
+  it("does too for two members on the same site, part and version while the API is down", async () => {
+    const a = await opened(stack.users.member, "business");
+    const { jar } = await signIn(stack.users.admin);
+    const b = {
+      ...a,
+      jar,
+      html: await (await call(a.path, { jar })).text(),
+    };
+    const base = (html: string) =>
+      formOf(html, a.path, {}).body.get("base_version_id");
+    expect(base(b.html)).toBe(base(a.html));
+
+    proxy.use(ALL);
+    const answers = await atOnce(
+      fifty.flatMap((index) =>
+        [a, b].map((one, at) => {
+          const marker = `marker-${at === 0 ? "a" : "b"}-${index}-end`;
+          return { ...one, marker, fill: { "business.trade": marker } };
+        }),
+      ),
+    );
+    const visit = async (one: typeof a) =>
+      (await call(one.path, { jar: one.jar })).text();
+    const during = await Promise.all([a, b].map(visit));
+    const forwarded = proxy.forwarded;
+    proxy.use();
+    const after = await Promise.all([a, b].map(visit));
+
+    for (const text of answers) {
+      const typed = fieldsOf(text, a.path).filter((one) =>
+        one.includes("marker-"),
+      );
+      expect(typed).toHaveLength(1);
+    }
+    expect(forwarded).toBe(0);
+    expect([...during, ...after].map(markersIn)).toEqual([[], [], [], []]);
+  }, 60_000);
+
+  it("is the page's new version after a save, with nothing of the post in React's state", async () => {
+    const { jar, path, html } = await opened(stack.users.member, "business");
+    const answer = await (
+      await submit(
+        path,
+        jar,
+        { "business.trade": "typed trade" },
+        { origin },
+        html,
+      )
+    ).text();
+
+    expect(answer).toContain("Saved as version 2");
+    expect(fieldsOf(answer, path)).toContain("business.trade=typed trade");
+    const state = [...formOf(answer, path, {}).body]
+      .filter(([name]) => name.startsWith("$ACTION"))
+      .map(([, value]) => (typeof value === "string" ? value : ""))
+      .join("");
+    expect(state).toContain('"saved":2');
+    expect(state).not.toMatch(/drawing|typed trade/);
+  }, 30_000);
+
+  it("is posted through the action's own reference, with no drawing beside it until an answer needs one", async () => {
+    const { jar, path, html } = await opened(stack.users.member, "business");
+    const typed = { "business.name": "", "business.trade": "typed trade" };
+    const answer = await (
+      await submit(path, jar, typed, { origin }, html)
+    ).text();
+
+    for (const page of [html, answer]) {
+      const fields = [...formOf(page, path, {}).body].filter(([name]) =>
+        name.startsWith("$ACTION"),
+      );
+      const names = fields.map(([name]) => name.replace(/[0-9]+/g, "n"));
+      expect(names.sort()).toEqual([
+        "$ACTION_KEY",
+        "$ACTION_REF_n",
+        "$ACTION_n:n",
+        "$ACTION_n:n",
+      ]);
+      const text = JSON.stringify(fields);
+      expect(text).toMatch(/\\"id\\":\\"[0-9a-f]{40,}/);
+      const isAnswer = page === answer;
+      expect(text.includes("drawing/1")).toBe(isAnswer);
+      expect(text.includes("typed trade")).toBe(isAnswer);
+      expect(text.length < 1_000).toBe(!isAnswer);
+    }
+    expect(answer).toContain("typed trade");
+  }, 30_000);
+
+  it("is the same whatever state the browser sends back", async () => {
+    const mine = await opened(stack.users.member, "business");
+    const other = await opened(stack.users.admin, "business", FIXTURE);
+    const { jar, path, html } = mine;
+    const typed = { "business.name": "", "business.trade": "typed trade" };
+    const ids = {
+      site: other.site.slice("/sites/".length),
+      base: other.version.id,
+    };
+    const planted = {
+      ...ids,
+      site_id: ids.site,
+      part: "media",
+      answered: true,
+      saved: 99,
+      label: "Planted",
+      tree: { kind: "group", legend: "Planted", children: [] },
+      drawing: ["drawing/1", 0, [["label"]], [], [1, "Planted"]],
+      with_scripts: "1",
+      padding: "x".repeat(150_000),
+    };
+    const state = [...formOf(html, path, {}).body.keys()].find((name) =>
+      /^\$ACTION_[0-9]+:1$/.test(name),
+    );
+    if (state === undefined) throw new Error("no state in the page");
+
+    const answers = await Promise.all(
+      [{}, planted].map(async (previous) => {
+        const fill = { ...typed, [state]: JSON.stringify([previous]) };
+        const answer = await submit(path, jar, fill, { origin }, html);
+        return answer.text();
+      }),
+    );
+
+    const [empty = "", hostile = ""] = answers;
+    expect(fieldsOf(hostile, path)).toEqual(fieldsOf(empty, path));
+    expect(fieldsOf(hostile, path)).toEqual(fieldsOf(html, path, typed));
+    expect(hostile).not.toMatch(/Planted|version 99/);
+  }, 30_000);
+
+  it("of another site's form shows what was typed, and carries neither site's version", async () => {
+    const mine = await opened(stack.users.member, "business");
+    const other = await opened(stack.users.member, "business", FIXTURE);
+    const typed = { "business.name": "", "business.trade": "typed trade" };
+    const answer = await (
+      await submit(
+        mine.path,
+        mine.jar,
+        {
+          site_id: other.site.slice("/sites/".length),
+          base_version_id: other.version.id,
+          ...typed,
+        },
+        { origin },
+        mine.html,
+      )
+    ).text();
+
+    const { body } = formOf(answer, mine.path, {});
+    expect(body.get("business.trade")).toBe("typed trade");
+    expect(body.get("business.name")).toBe("");
+    // The next post is for this page's site, so its version can't be used.
+    expect(body.get("site_id")).toBe(mine.site.slice("/sites/".length));
+    expect(body.get("opened_version") ?? "").toBe("");
+  }, 30_000);
 });
