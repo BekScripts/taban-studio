@@ -40,12 +40,16 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 ISSUER = Issuer()
-AUTH = bearer(ISSUER.token())
 BASE_URL = "https://fernbrook-gutters.example"
 ROOT = Path(__file__).resolve().parents[2]
 COPPERLARK = ROOT / "fixtures/sites/copperlark-plumbing/site.json"
 COPPERLARK_INTAKE = ROOT / "packages/taban-domain/tests/data/intakes/copperlark-plumbing.json"
 Body = dict[str, Any]
+
+
+def auth() -> dict[str, str]:
+    """Headers with a token signed now: one made at import expires in a long run."""
+    return bearer(ISSUER.token())
 
 
 @dataclass
@@ -108,12 +112,12 @@ class Ids:
 
 def _site_with(api: TestClient, name: str) -> Ids:
     client = api.post(
-        "/v1/clients", headers=AUTH, json={"name": "Fernbrook Gutters", "business_kind": "trade"}
+        "/v1/clients", headers=auth(), json={"name": "Fernbrook Gutters", "business_kind": "trade"}
     ).json()["id"]
-    site = api.post(f"/v1/clients/{client}/sites", headers=AUTH, json={"name": "Main"}).json()
+    site = api.post(f"/v1/clients/{client}/sites", headers=auth(), json={"name": "Main"}).json()
     version = api.post(
         f"/v1/sites/{site['id']}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": None, "site_file": example(name)},
     ).json()["id"]
     return Ids(client=client, site=site["id"], version=version)
@@ -131,32 +135,36 @@ def _ready(api: TestClient, change: Callable[[Body], None] = lambda _: None) -> 
     contact["sections"] = [s for s in contact["sections"] if s["type"] != "quote_form"]
     change(site_file)
     client = api.post(
-        "/v1/clients", headers=AUTH, json={"name": "Copperlark Plumbing", "business_kind": "trade"}
+        "/v1/clients",
+        headers=auth(),
+        json={"name": "Copperlark Plumbing", "business_kind": "trade"},
     ).json()["id"]
     intake = json.loads(COPPERLARK_INTAKE.read_text(encoding="utf-8"))
     saved = api.post(
         f"/v1/clients/{client}/intake/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": None, "intake": intake},
     )
     assert saved.status_code == 201, saved.text
-    site = api.post(f"/v1/clients/{client}/sites", headers=AUTH, json={"name": "Main"}).json()
+    site = api.post(f"/v1/clients/{client}/sites", headers=auth(), json={"name": "Main"}).json()
     version = api.post(
         f"/v1/sites/{site['id']}/versions",
-        headers=AUTH,
+        headers=auth(),
         json={"base_version_id": None, "site_file": site_file},
     ).json()["id"]
     return Ids(client=client, site=site["id"], version=version)
 
 
 def start(api: TestClient, ids: Ids, body: Body) -> httpx2.Response:
-    return api.post(f"/v1/sites/{ids.site}/versions/{ids.version}/builds", headers=AUTH, json=body)
+    return api.post(
+        f"/v1/sites/{ids.site}/versions/{ids.version}/builds", headers=auth(), json=body
+    )
 
 
 def finished(api: TestClient, build_id: str) -> Body:
     """Read the build until it has ended."""
     for _ in range(500):
-        body: Body = api.get(f"/v1/builds/{build_id}", headers=AUTH).json()
+        body: Body = api.get(f"/v1/builds/{build_id}", headers=auth()).json()
         if body["status"] not in ("queued", "running"):
             return body
         time.sleep(0.01)
@@ -173,7 +181,7 @@ def problem(response: httpx2.Response, status: int, code: str) -> Body:
 
 def test_a_publish_build_is_accepted_and_then_succeeds_with_its_output(api: TestClient) -> None:
     ready = _ready(api)
-    intake = api.get(f"/v1/clients/{ready.client}/intake", headers=AUTH).json()["current"]
+    intake = api.get(f"/v1/clients/{ready.client}/intake", headers=auth()).json()["current"]
 
     response = start(api, ready, {"mode": "publish", "base_url": BASE_URL})
 
@@ -205,7 +213,7 @@ def test_a_publish_build_is_accepted_and_then_succeeds_with_its_output(api: Test
 def test_a_build_writes_one_activity_entry_naming_it(api: TestClient, minimal: Ids) -> None:
     build_id = start(api, minimal, {"mode": "preview"}).json()["id"]
 
-    entries = api.get(f"/v1/clients/{minimal.client}/activity", headers=AUTH).json()["items"]
+    entries = api.get(f"/v1/clients/{minimal.client}/activity", headers=auth()).json()["items"]
 
     assert (entries[0]["kind"], entries[0]["build_id"], entries[0]["version_id"]) == (
         "site_version.build_started",
@@ -272,7 +280,7 @@ def test_a_publish_address_with_a_path_is_refused_unrepeated_and_unrecorded(
     assert "exactly an https:// address and its host" in refused["errors"][0]["message"]
     assert "private-client-name" not in response.text
     assert "hunter2" not in response.text
-    activity = api.get(f"/v1/clients/{minimal.client}/activity", headers=AUTH).json()["items"]
+    activity = api.get(f"/v1/clients/{minimal.client}/activity", headers=auth()).json()["items"]
     assert "site_version.build_started" not in [entry["kind"] for entry in activity]
 
 
@@ -301,7 +309,7 @@ def test_an_unknown_site_or_version_is_not_found(api: TestClient, minimal: Ids) 
 
 
 def test_an_unknown_build_is_not_found(api: TestClient) -> None:
-    problem(api.get(f"/v1/builds/{uuid4()}", headers=AUTH), 404, "build.not_found")
+    problem(api.get(f"/v1/builds/{uuid4()}", headers=auth()), 404, "build.not_found")
 
 
 def test_an_unreadable_version_is_named_and_never_queued(
@@ -328,7 +336,7 @@ def test_an_unreadable_version_is_named_and_never_queued(
 
     problem(start(api, ids, {"mode": "preview"}), 500, "site_version.unreadable")
     problem(
-        api.get(f"/v1/sites/{ids.site}/versions/{unreadable}", headers=AUTH),
+        api.get(f"/v1/sites/{ids.site}/versions/{unreadable}", headers=auth()),
         500,
         "site_version.unreadable",
     )
@@ -337,7 +345,7 @@ def test_an_unreadable_version_is_named_and_never_queued(
 def test_builds_are_unavailable_without_a_build_folder(database: Database, minimal: Ids) -> None:
     with TestClient(database_app(database.app, ISSUER)) as plain:
         refused = problem(start(plain, minimal, {"mode": "preview"}), 503, "build.unavailable")
-        problem(plain.get(f"/v1/builds/{uuid4()}", headers=AUTH), 503, "build.unavailable")
+        problem(plain.get(f"/v1/builds/{uuid4()}", headers=auth()), 503, "build.unavailable")
 
     assert "BUILD_DIR" not in refused["detail"]
 
@@ -348,7 +356,7 @@ def test_a_full_queue_answers_busy_with_retry_after(
     gate = threading.Event()
     with TestClient(builds_app(database, tmp_path, StandInBuilder(gate=gate))) as api:
         first = start(api, minimal, {"mode": "preview"}).json()["id"]
-        while api.get(f"/v1/builds/{first}", headers=AUTH).json()["status"] != "running":
+        while api.get(f"/v1/builds/{first}", headers=auth()).json()["status"] != "running":
             time.sleep(0.01)
         for _ in range(QUEUE_LIMIT):
             assert start(api, minimal, {"mode": "preview"}).status_code == 202
@@ -380,11 +388,11 @@ def test_a_build_unfinished_at_shutdown_is_interrupted_at_the_next_start(
     gate = threading.Event()
     with TestClient(builds_app(database, tmp_path, StandInBuilder(gate=gate))) as first:
         build_id = start(first, minimal, {"mode": "preview"}).json()["id"]
-        while first.get(f"/v1/builds/{build_id}", headers=AUTH).json()["status"] != "running":
+        while first.get(f"/v1/builds/{build_id}", headers=auth()).json()["status"] != "running":
             time.sleep(0.01)
 
     with TestClient(builds_app(database, tmp_path)) as again:
-        done = again.get(f"/v1/builds/{build_id}", headers=AUTH).json()
+        done = again.get(f"/v1/builds/{build_id}", headers=auth()).json()
 
     assert (done["status"], done["failure"]) == ("failed", "interrupted")
     assert not (tmp_path / "builds/work" / build_id).exists()
@@ -406,12 +414,12 @@ def test_a_quote_site_left_without_a_quote_form_opens_and_is_refused_publishing(
     )
     with TestClient(create_app(settings, jwks=FakeKeySource(ISSUER.key_set()))) as api:
         ids = _ready(api, lambda site_file: site_file.update(primary_action="quote"))
-        opened = api.get(f"/v1/sites/{ids.site}/versions/{ids.version}", headers=AUTH)
+        opened = api.get(f"/v1/sites/{ids.site}/versions/{ids.version}", headers=auth())
         build = start(api, ids, {"mode": "publish", "base_url": BASE_URL})
         assert build.status_code == 202, build.text
         done: Body = {}
         for _ in range(1200):
-            done = api.get(f"/v1/builds/{build.json()['id']}", headers=AUTH).json()
+            done = api.get(f"/v1/builds/{build.json()['id']}", headers=auth()).json()
             if done["status"] not in ("queued", "running"):
                 break
             time.sleep(0.1)
