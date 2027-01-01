@@ -118,6 +118,10 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
   an effect that focuses it, since React honours `autoFocus` only on form
   controls) linking to each field; each field gets `aria-invalid` and its
   message through `aria-describedby`.
+- **Dropdowns** are `<Select>` inside `<Answered by={state}>`
+  (`components/select.tsx`), never a plain `<select>`: React resets a form
+  after its action and leaves a plain one on its first choice, which the next
+  save then stores. `select.test.tsx` fails on a plain one.
 - **Origins.** The proxy refuses a post from any other origin, and sets
   `X-Forwarded-Host` from `STUDIO_ORIGIN`, so Next.js's own action check
   compares against the app's real host even behind a front door.

@@ -18,6 +18,7 @@ import { BUSINESS_KINDS } from "../lib/labels.ts";
 
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
+import { Working } from "./form-status.tsx";
 import { Answered, Select } from "./select.tsx";
 
 const LABELS: Readonly<Record<ClientField, string>> = {
@@ -229,6 +230,7 @@ export function ClientForm({
       <button type="submit" className={styles.submit} disabled={pending}>
         {pending ? "Adding…" : "Add client"}
       </button>
+      <Working pending={pending}>Adding…</Working>
     </form>
   );
 }

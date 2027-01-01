@@ -34,7 +34,7 @@ changed to match is refused.
 | After the host | nothing, or one `/` | a path, a query or a fragment, even an empty `?` or `#` |
 | Credentials | none | a user name or password, even a bare `@` |
 | Port | none, or any but 443, written plainly (`:8443`) | `:443`, an empty port, a leading zero |
-| Name | lower case; punycode (`xn--…`) for a non-ASCII name; `localhost`, underscores and a trailing dot | capitals, non-ASCII letters, percent-encoding, spaces, punycode that does not decode |
+| Name | lower case; `localhost`, underscores and a trailing dot | capitals, non-ASCII letters, percent-encoding, spaces, and an international name in punycode: any part of the name that starts with `xn--`, in any case (the builder; the API accepts a valid one) |
 | IP address | in its shortest form: `127.0.0.1`, `[2001:db8::1]` | any other form, such as `127.1` or `[2001:DB8::1]` |
 
 Only the form is checked, not whether the domain is real.
@@ -42,12 +42,14 @@ Only the form is checked, not whether the domain is real.
 The API checks it when the build is started (422 `request.invalid`, never
 repeating the address), and the builder checks it again (`arguments`). The
 builder's rule is the reference. Both are tested against
-`fixtures/publish-addresses.json`. The two use different URL parsers, which
-differ only on rare punycode names: ones that mix scripts, or that use
-characters whose rules changed between Unicode versions. There the API is
-stricter, except for one recorded name, `xn--bmb03y.example`, which the API
-accepts and the builder refuses, so it is never published. The file's
-`known_differences` hold that name and examples of the others.
+`fixtures/publish-addresses.json`.
+
+They differ only on punycode names, and only one way: the API accepts a valid
+`xn--` name, and the builder refuses every one. So no site is published at an
+international name, `xn--bmb03y.example` included. The builder decides this from
+the text, before it parses the address, because which of these names a URL
+parser accepts depends on its version. The file's `known_differences` hold
+examples. Only publish builds refuse these names: a preview is never published.
 
 A stored build's address is not checked again when it is read, so a build
 recorded under an older rule still loads.
@@ -132,7 +134,7 @@ A succeeded build's output is moved to `<BUILD_DIR>/outputs/<build id>/`.
 It is kept while it is:
 
 - one of its site's 3 newest succeeded outputs in its mode;
-- published (once publishing exists, #48); or
+- published, unless that publish is proven to have failed ([Publishing](publishing.md)); or
 - under 14 days old.
 
 Any other output is deleted at startup and after each build. The records are

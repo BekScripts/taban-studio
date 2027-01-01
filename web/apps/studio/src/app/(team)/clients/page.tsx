@@ -11,6 +11,7 @@ import type { ClientOut } from "@taban/services";
 import Link from "next/link";
 
 import button from "../../../components/button.module.css";
+import { Empty } from "../../../components/empty.tsx";
 import { Problem } from "../../../components/problem.tsx";
 import {
   BUSINESS_KINDS,
@@ -42,7 +43,7 @@ export default async function ClientsPage() {
         </Link>
       </div>
       {clients.length === 0 ? (
-        <p className={styles.empty}>No clients yet.</p>
+        <Empty words="No clients yet." />
       ) : (
         <>
           <table className={styles.table}>

@@ -119,6 +119,63 @@ describe("the command line", () => {
   });
 });
 
+describe("the shared address table", () => {
+  it("differs only where the API accepts an address the builder refuses", () => {
+    expect(ADDRESSES.known_differences).not.toEqual([]);
+    for (const { address, api, builder } of ADDRESSES.known_differences) {
+      expect({ address, api, builder }).toEqual({
+        address,
+        api: true,
+        builder: false,
+      });
+    }
+  });
+
+  it("has the builder refuse every xn-- name", () => {
+    const names = [
+      ...ADDRESSES.addresses.map((row) => [row.address, row.accepted] as const),
+      ...ADDRESSES.known_differences.map(
+        (row) => [row.address, row.builder] as const,
+      ),
+    ].filter(([address]) => /xn--/i.test(address));
+
+    expect(names.map(([address]) => address)).toEqual(
+      expect.arrayContaining([
+        "https://xn--a.example",
+        "https://xn--bmb03y.example",
+        "https://xn--bcher-kva.example",
+      ]),
+    );
+    expect(names.filter(([, accepted]) => accepted)).toEqual([]);
+  });
+});
+
+describe("a preview build's --base-url", () => {
+  // On purpose: a preview is never published, so only a publish build refuses
+  // these names. Each is one that every Node version can parse.
+  it.each([
+    "https://xn--bcher-kva.example",
+    "https://XN--BCHER-KVA.example",
+    "http://shop.xn--bcher-kva.example/shop/",
+  ])("may still be an xn-- name: %s", async (address) => {
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const { media, out } = paths();
+
+    // As below, the year stops the build straight after an accepted address.
+    const code = await main([
+      ...["--site", MINIMAL, "--media", media, "--out", out, "--preview"],
+      ...["--base-url", address, "--year", "1"],
+    ]);
+
+    expect(code).toBe(1);
+    expect(error.mock.calls).toEqual([
+      ["build-site: --year 1 is not a four-digit year."],
+    ]);
+  });
+});
+
 describe("a publish build's --base-url", () => {
   it.each([
     ...ADDRESSES.addresses.map((row) => [row.address, row.accepted] as const),
@@ -143,7 +200,7 @@ describe("a publish build's --base-url", () => {
       [
         accepted
           ? "build-site: --year 1 is not a four-digit year."
-          : "build-site: --base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password.",
+          : "build-site: --base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password, and no international (xn--) name.",
       ],
     ]);
   });
@@ -151,7 +208,6 @@ describe("a publish build's --base-url", () => {
   it.each([
     "https://fictional-falls.example:8443",
     "https://fictional-falls.example.",
-    "https://xn--bcher-kva.example",
   ])("%s builds a whole site at that address", async (address) => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     const { media, out } = paths();

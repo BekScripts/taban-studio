@@ -58,14 +58,6 @@
   margin: 0;
 }
 
-.empty {
-  margin: 0;
-  padding: var(--space-6) var(--space-5);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-}
-
 /* The table and the list hold the same clients: exactly one is ever shown. */
 .table {
   display: none;

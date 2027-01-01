@@ -126,6 +126,15 @@ describe("the content editor's form, for every part of every fixture and sample"
     },
   );
 
+  it.each(CASES)("$name, $key: uses every id once", ({ site, part }) => {
+    const ids = [...html(site, part).matchAll(/ id="([^"]+)"/g)].map(
+      ([, id]) => id,
+    );
+
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.filter((id, at) => ids.indexOf(id) !== at)).toEqual([]);
+  });
+
   it.each(CASES)("$name, $key: offers no structure", ({ site, part }) => {
     const names = [...dom(html(site, part)).querySelectorAll("[name]")].map(
       (control) => control.getAttribute("name") ?? "",

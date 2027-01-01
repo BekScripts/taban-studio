@@ -168,7 +168,7 @@ export async function checkEditor(options: {
   await press(tab, "save");
   const saved = await until(
     tab,
-    `document.querySelector('main form [role="status"]')?.textContent.includes("Saved as version 2.") ?? false`,
+    `document.querySelector('#inspector form [role="status"]')?.textContent.includes("Saved as version 2.") ?? false`,
   );
   const shown = await until(
     tab,
@@ -308,7 +308,7 @@ export async function checkEditor(options: {
   await press(tab, "save");
   const addedOn = await until(
     tab,
-    `document.querySelector('main form [role="status"]')?.textContent.includes("Saved as version 7.") ?? false`,
+    `document.querySelector('#inspector form [role="status"]')?.textContent.includes("Saved as version 7.") ?? false`,
   );
   report(addedOff, "with JavaScript off, an FAQ item is added and saved");
   report(
@@ -324,7 +324,7 @@ export async function checkEditor(options: {
   await press(tab, "save");
   const savedUnchanged = await until(
     tab,
-    `document.querySelector('main form [role="status"]')?.textContent.includes("Saved as version 2.") ?? false`,
+    `document.querySelector('#inspector form [role="status"]')?.textContent.includes("Saved as version 2.") ?? false`,
   );
   const after = await current(stack, token, unchangedId);
   report(

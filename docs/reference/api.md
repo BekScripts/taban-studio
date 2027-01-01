@@ -33,6 +33,10 @@ builds run.
 | `POST /v1/sites/{site_id}/versions/{version_id}/builds` | needed | 202, the build, `queued`, with `Location: /v1/builds/{id}`. Body: `mode` (`publish` or `preview`), `base_url` (needed to publish, as [exactly an `https://` origin](builds.md#the-publish-address); optional in a preview) |
 | `POST /v1/themes/contrast` | needed | whether a theme choice can be saved: see [Theme contrast](#theme-contrast). Body: `id`, and optionally `palette`, `primary_colour`, `accent_colour` |
 | `GET /v1/builds/{build_id}` | needed | the build: what was asked for, `status` (`queued`, `running`, `succeeded`, `refused`, `failed`), `failure`, `reasons`, the builder's `log`, `exit_code`, `started_at`, `finished_at`, and `output` (`hash`, `file_count`, `bytes`, `kept`) once it succeeded |
+| `POST /v1/sites/{site_id}/versions/{version_id}/publishes` | needed | 202, the publish, `pending` |
+| `GET /v1/sites/{site_id}/publishes` | needed | `items`, `has_more`: the site's publishes and rollbacks, newest first. `limit` 1–200 (50); `before`: a publish's id, for the next page |
+| `POST /v1/sites/{site_id}/publishes/{publish_id}/rollback` | needed | 202, the rollback, `pending`, with the earlier publish as `restores_id` |
+| `POST /v1/sites/{site_id}/publishes/{publish_id}/reconcile` | needed | the publish as it now stands. Body: optionally `accept_unknown` (false) |
 
 Every route except `/health` needs sign-in. FastAPI's own `/docs`, `/redoc`
 and `/openapi.json` are not served. Every change is made in the signed-in
@@ -65,6 +69,18 @@ machine. Starting one answers at once; read it until its `status` is no
 longer `queued` or `running`. A refused or failed build is not an HTTP error:
 the build's record says how it ended. [Builds](builds.md) describes the
 records, every reason code, the limits and how long outputs are kept.
+
+### Publishes
+
+A publish makes a version's finished publish build live; a rollback makes an
+earlier publish live again. Both answer at once and run in the background. Read
+the site's list until its first entry is no longer `pending`. One that ended
+`failed` or `unknown` is not an HTTP error.
+
+No host is wired in yet (#48), so every publish route answers 503
+`publish.not_configured`, after sign-in and before reading any record.
+[Publishing](publishing.md) describes the states, the reasons and what a
+reconcile does.
 
 ### Theme contrast
 
@@ -185,6 +201,17 @@ Each entry in `errors`:
 | `build.not_found` | 404 | no build has this id |
 | `build.busy` | 503 | 20 builds are already waiting; `Retry-After: 30` |
 | `build.unavailable` | 503 | this API may not build: no `BUILD_DIR`, no database, or no Node or uv |
+| `publish.not_configured` | 503 | there is no host to publish to |
+| `publish.not_found` | 404 | the site has no publish with this id |
+| `publish.busy` | 503 | 20 publishes are already waiting; `Retry-After: 30` |
+| `publish.in_progress` | 409 | a publish or rollback of the client's has not ended |
+| `publish.unresolved` | 409 | the client's last publish ended `unknown`; reconcile it first |
+| `publish.build_needed` | 409 | the version has no finished publish build whose output is kept |
+| `publish.other_site` | 409 | the client's hosting site serves another of their sites |
+| `publish.cannot_restore` | 409 | the publish never went live, or is the site's newest |
+| `publish.still_working` | 409 | `accept_unknown`, but the host is still working on it |
+| `publish.hosting_site_unclear` | 409 | `accept_unknown`, but the publish may have created a hosting site nobody knows the id of |
+| `publish.host_unavailable` | 503 | the host can't be asked; nothing changed; `Retry-After: 30` |
 | `internal` | 500 | an unexpected error; the details are in the log under the request id |
 
 A 401 carries `WWW-Authenticate: Bearer`, with `error="invalid_token"` for

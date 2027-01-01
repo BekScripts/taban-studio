@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
-from sqlalchemy import URL, Select, case, func, select, tuple_
+from sqlalchemy import URL, Select, Table, and_, case, false, func, or_, select, tuple_
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
@@ -27,7 +27,11 @@ from taban_data_access.schema import (
     build_results,
     builds,
     clients,
+    hosting_sites,
     intake_versions,
+    publish_results,
+    publish_settlements,
+    publishes,
     site_versions,
     sites,
     team_members,
@@ -44,12 +48,24 @@ from taban_domain import (
     ClientNotFoundError,
     ClientStatus,
     CursorError,
+    HostingRecord,
     Lock,
     NewActivity,
     NewAsset,
     NewBuild,
     NewBuildResult,
     NewClient,
+    NewHostingRecord,
+    NewPublish,
+    NewPublishResult,
+    NewPublishSettlement,
+    Publish,
+    PublishAlreadyFinishedError,
+    PublishAlreadySettledError,
+    PublishRecord,
+    PublishRecordNotFoundError,
+    PublishResult,
+    PublishSettlement,
     ResultPage,
     Site,
     SiteNotFoundError,
@@ -137,6 +153,9 @@ _KNOWN_CONSTRAINTS: Final[dict[str, Callable[[], StoreError]]] = {
     "uq_assets_storage_key": lambda: StorageKeyTakenError("that storage key is taken"),
     "fk_build_results_build_id": lambda: BuildNotFoundError("there is no such build"),
     "pk_build_results": lambda: BuildAlreadyFinishedError("the build already has a result"),
+    "fk_publish_results_publish_id": lambda: PublishRecordNotFoundError("there is no such publish"),
+    "pk_publish_results": lambda: PublishAlreadyFinishedError("the publish already has a result"),
+    "pk_publish_settlements": lambda: PublishAlreadySettledError("the publish is already settled"),
 }
 
 
@@ -566,6 +585,201 @@ class PostgresBuilds:
         )
         return frozenset((await self._connection.execute(query)).scalars())
 
+    async def newest_to_publish(self, site_id: UUID, version_id: UUID) -> BuildRecord | None:
+        """Return the version's newest succeeded build in publish mode, or None."""
+        query = (
+            select(builds.c.id)
+            .join(build_results, build_results.c.build_id == builds.c.id)
+            .where(
+                builds.c.site_id == site_id,
+                builds.c.version_id == version_id,
+                builds.c.mode == "publish",
+                build_results.c.outcome == "succeeded",
+            )
+            .order_by(build_results.c.finished_at.desc(), builds.c.id.desc())
+            .limit(1)
+        )
+        found = (await self._connection.execute(query)).scalar_one_or_none()
+        return None if found is None else await self.get(found)
+
+
+_PUBLISH_PARTS: Final = (("result", publish_results), ("settlement", publish_settlements))
+_PUBLISH_RECORDS: Final = (
+    select(
+        *(column.label(f"publish_{column.name}") for column in publishes.c),
+        *(
+            column.label(f"{part}_{column.name}")
+            for part, table in _PUBLISH_PARTS
+            for column in table.c
+        ),
+    )
+    .select_from(publishes)
+    .outerjoin(publish_results, publish_results.c.publish_id == publishes.c.id)
+    .outerjoin(publish_settlements, publish_settlements.c.publish_id == publishes.c.id)
+)
+_NEWEST_FIRST: Final = (publishes.c.requested_at.desc(), publishes.c.id.desc())
+
+
+def _settlement(row: dict[str, object]) -> PublishSettlement:
+    # Only for the database's own key: it is always 'unknown'.
+    row.pop("result_state")
+    return PublishSettlement.model_validate(row)
+
+
+def _publish_record(row: RowMapping) -> PublishRecord:
+    def part(name: str, table: Table) -> dict[str, object]:
+        return {column.name: row[f"{name}_{column.name}"] for column in table.c}
+
+    result = part("result", publish_results)
+    settlement = part("settlement", publish_settlements)
+    return PublishRecord(
+        publish=Publish.model_validate(part("publish", publishes)),
+        result=None if result["publish_id"] is None else PublishResult.model_validate(result),
+        settlement=None if settlement["publish_id"] is None else _settlement(settlement),
+    )
+
+
+class PostgresPublishes:
+    """Publishes and hosting sites, inside one transaction. Added to, never changed."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def _first(self, query: Select[tuple[object, ...]]) -> PublishRecord | None:
+        row = (await self._connection.execute(query.limit(1))).mappings().first()
+        return None if row is None else _publish_record(row)
+
+    async def add(self, publish: NewPublish) -> Publish:
+        """Store a publish or a rollback and return it."""
+        result = await self._connection.execute(
+            publishes.insert().values(**publish.model_dump()).returning(*publishes.c)
+        )
+        return Publish.model_validate(dict(result.mappings().one()))
+
+    async def finish(self, result: NewPublishResult) -> PublishResult:
+        """Store how a publish ended and return it.
+
+        Raises:
+            PublishRecordNotFoundError: There is no such publish (once the
+                transaction is translated).
+            PublishAlreadyFinishedError: The publish already has a result.
+        """
+        row = await self._connection.execute(
+            publish_results.insert().values(**result.model_dump()).returning(*publish_results.c)
+        )
+        return PublishResult.model_validate(dict(row.mappings().one()))
+
+    async def settle(self, settlement: NewPublishSettlement) -> PublishSettlement:
+        """Store how an `unknown` publish was settled and return it.
+
+        Raises:
+            PublishAlreadySettledError: The publish is already settled (once
+                the transaction is translated).
+        """
+        row = await self._connection.execute(
+            publish_settlements.insert()
+            .values(**settlement.model_dump())
+            .returning(*publish_settlements.c)
+        )
+        return _settlement(dict(row.mappings().one()))
+
+    async def get(self, site_id: UUID, publish_id: UUID) -> PublishRecord | None:
+        """Return the site's publish, or None, also when it belongs to another site."""
+        return await self._first(
+            _PUBLISH_RECORDS.where(publishes.c.site_id == site_id, publishes.c.id == publish_id)
+        )
+
+    async def newest(self, site_id: UUID) -> PublishRecord | None:
+        """Return the site's newest publish, however it ended, or None."""
+        return await self._first(
+            _PUBLISH_RECORDS.where(publishes.c.site_id == site_id).order_by(*_NEWEST_FIRST)
+        )
+
+    async def unsettled_for_client(self, client_id: UUID) -> PublishRecord | None:
+        """Return a publish of any of the client's sites that is not settled, or None."""
+        return await self._first(
+            _PUBLISH_RECORDS.join(sites, sites.c.id == publishes.c.site_id)
+            .where(
+                sites.c.client_id == client_id,
+                or_(
+                    publish_results.c.publish_id.is_(None),
+                    and_(
+                        publish_results.c.state == "unknown",
+                        publish_settlements.c.publish_id.is_(None),
+                    ),
+                ),
+            )
+            .order_by(*_NEWEST_FIRST)
+        )
+
+    async def pending(self) -> list[Publish]:
+        """Return every publish with no result yet, oldest first."""
+        ended = select(publish_results.c.publish_id).where(
+            publish_results.c.publish_id == publishes.c.id
+        )
+        query = (
+            select(*publishes.c)
+            .where(~ended.exists())
+            .order_by(publishes.c.requested_at, publishes.c.id)
+        )
+        rows = (await self._connection.execute(query)).mappings()
+        return [Publish.model_validate(dict(row)) for row in rows]
+
+    async def list_for_site(
+        self, site_id: UUID, *, limit: int, before: UUID | None = None
+    ) -> ResultPage[PublishRecord]:
+        """Return the site's publishes, newest first, older than `before` if given.
+
+        Raises:
+            CursorError: `before` names no publish of this site's, so another
+                site's publishes can never be reached through it.
+        """
+        query = _PUBLISH_RECORDS.where(publishes.c.site_id == site_id)
+        if before is not None:
+            anchor = (
+                await self._connection.execute(
+                    select(publishes.c.requested_at, publishes.c.id).where(
+                        publishes.c.id == before, publishes.c.site_id == site_id
+                    )
+                )
+            ).first()
+            if anchor is None:
+                raise CursorError("before names no publish of this site")
+            query = query.where(
+                tuple_(publishes.c.requested_at, publishes.c.id) < tuple_(anchor[0], anchor[1])
+            )
+        query = query.order_by(*_NEWEST_FIRST).limit(limit + 1)
+        rows = list((await self._connection.execute(query)).mappings())
+        return ResultPage(
+            items=[_publish_record(row) for row in rows[:limit]], has_more=len(rows) > limit
+        )
+
+    async def published_builds(self) -> frozenset[UUID]:
+        """Return every build with a publish that has not been proven to have failed."""
+        failed = or_(publish_results.c.state == "failed", publish_settlements.c.outcome == "failed")
+        query = (
+            select(publishes.c.build_id)
+            .outerjoin(publish_results, publish_results.c.publish_id == publishes.c.id)
+            .outerjoin(publish_settlements, publish_settlements.c.publish_id == publishes.c.id)
+            .where(~func.coalesce(failed, false()))
+        )
+        return frozenset((await self._connection.execute(query)).scalars())
+
+    async def hosting(self, client_id: UUID, target: str) -> HostingRecord | None:
+        """Return the client's hosting site on a target, or None."""
+        query = select(*hosting_sites.c).where(
+            hosting_sites.c.client_id == client_id, hosting_sites.c.target == target
+        )
+        row = (await self._connection.execute(query)).mappings().first()
+        return None if row is None else HostingRecord.model_validate(dict(row))
+
+    async def add_hosting(self, hosting: NewHostingRecord) -> HostingRecord:
+        """Store a client's hosting site and return it."""
+        result = await self._connection.execute(
+            hosting_sites.insert().values(**hosting.model_dump()).returning(*hosting_sites.c)
+        )
+        return HostingRecord.model_validate(dict(result.mappings().one()))
+
 
 _ROLE: Final = select(team_members.c.role)
 
@@ -645,6 +859,7 @@ class PostgresTransaction:
         self._intakes = PostgresIntakeVersions(connection)
         self._assets = PostgresAssets(connection)
         self._builds = PostgresBuilds(connection)
+        self._publishes = PostgresPublishes(connection)
         self._activity = PostgresActivity(connection)
         self._team = PostgresTeam(connection)
 
@@ -677,6 +892,11 @@ class PostgresTransaction:
     def builds(self) -> PostgresBuilds:
         """Builds and their results."""
         return self._builds
+
+    @property
+    def publishes(self) -> PostgresPublishes:
+        """Publishes and the clients' hosting sites."""
+        return self._publishes
 
     @property
     def activity(self) -> PostgresActivity:

@@ -14,7 +14,7 @@
  * It holds no token and fetches nothing; the action runs on the server.
  */
 import type { ReactNode } from "react";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import type { IntakeFormState } from "../lib/intake-form.ts";
 import {
@@ -31,6 +31,7 @@ import { BUSINESS_KINDS } from "../lib/labels.ts";
 
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
+import { SavedLine, Working } from "./form-status.tsx";
 import intake from "./intake-form.module.css";
 import { Answered, Select } from "./select.tsx";
 
@@ -115,15 +116,28 @@ export interface IntakeFormProps {
   ) => Promise<IntakeFormState>;
   readonly initial: IntakeFormState;
   readonly clientId: string;
+  /** The number of the version the form was opened from, if there is one. */
+  readonly version: number | null;
 }
 
-export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
+export function IntakeForm({
+  action,
+  initial,
+  clientId,
+  version,
+}: IntakeFormProps) {
   const [state, formAction, pending] = useActionState(action, initial);
   const { values, errors, rows, conflict, failure, saved } = state;
   const alert = useRef<HTMLDivElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    alert.current?.focus();
+    if (alert.current === null) said.current?.focus();
+    else alert.current.focus();
   }, [state]);
+  // The version being changed: the last one saved here, once one is. It stays
+  // known through a refusal after it, whose answer doesn't say.
+  const [number, setNumber] = useState(version);
+  if (saved !== undefined && saved.number !== number) setNumber(saved.number);
   const wrong = Object.keys(errors);
 
   const value = (name: string) => values[name] ?? "";
@@ -249,6 +263,12 @@ export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
         Save
       </button>
 
+      <p className={intake.intro}>
+        Save as often as you like: a half-finished intake is a draft.{" "}
+        {number === null
+          ? "Nothing is saved yet."
+          : `You're changing version ${String(number)}.`}
+      </p>
       {failure === undefined ? null : (
         <FormFailure failure={failure} ref={alert} />
       )}
@@ -311,12 +331,6 @@ export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
           </ul>
         </div>
       )}
-      {saved === undefined ? null : (
-        <p role="status" className={intake.saved}>
-          {savedMessage(saved)}
-        </p>
-      )}
-
       <nav aria-label="Sections of the intake" className={intake.jump}>
         <ul>
           {SECTIONS.map(([id, label]) => (
@@ -483,7 +497,7 @@ export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
             className={intake.more}
             disabled={pending}
           >
-            Save and add more rows
+            Save and add more services
           </button>
         ) : null}
       </section>
@@ -583,7 +597,7 @@ export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
             className={intake.more}
             disabled={pending}
           >
-            Save and add more rows
+            Save and add more links
           </button>
         ) : null}
       </section>
@@ -620,6 +634,9 @@ export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
       </section>
 
       <div className={intake.bar}>
+        {saved === undefined ? null : (
+          <SavedLine ref={said}>{savedMessage(saved)}</SavedLine>
+        )}
         <button
           type="submit"
           name="intent"
@@ -629,6 +646,7 @@ export function IntakeForm({ action, initial, clientId }: IntakeFormProps) {
         >
           {pending ? "Saving…" : "Save"}
         </button>
+        <Working pending={pending}>Saving…</Working>
         <a href={`/clients/${clientId}/intake`}>View the intake</a>
       </div>
     </form>

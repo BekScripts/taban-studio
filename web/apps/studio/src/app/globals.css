@@ -94,20 +94,6 @@
   --duration-fast: 120ms;
   --duration-base: 180ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
-
-  /*
-   * Today's names, kept as aliases so the screens still to be redesigned keep
-   * working. #84 and #85 move to the names above; #86 removes these.
-   * --surface, --line, --accent and --on-accent kept their names, so they
-   * need no alias.
-   */
-  --page: var(--canvas);
-  --text: var(--ink);
-  --muted: var(--ink-muted);
-  --line-strong: var(--line-control);
-  --alert: var(--danger);
-  --alert-surface: var(--danger-subtle);
-  --surface-hover: var(--surface-sunken);
 }
 
 @media (min-width: 1024px) {

@@ -10,6 +10,10 @@
   padding: 0;
 }
 
+.intro {
+  margin: 0;
+}
+
 .jump ul {
   display: flex;
   flex-wrap: wrap;
@@ -138,15 +142,16 @@
   min-height: var(--target);
 }
 
-.saved {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--success);
-  background: var(--success-subtle);
+/*
+ * What Tab reaches stops clear of the save bar at the foot of the screen, as
+ * in the site editor (workspace.module.css).
+ */
+:root:has(.bar) {
+  scroll-padding-block: var(--space-4) 8rem;
 }
 
 /* The save bar stays at the bottom of the screen, so a draft can be saved
-   from anywhere in a long form. */
+   from anywhere in a long form. How the last save went shows in it too. */
 .bar {
   position: sticky;
   bottom: 0;

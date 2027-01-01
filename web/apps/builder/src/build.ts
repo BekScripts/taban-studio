@@ -14,6 +14,7 @@ import {
 import type { RenderMode } from "@taban/sections";
 import type { SiteFile } from "@taban/site-types";
 
+import { hasPunycodeLabel } from "./address.ts";
 import { BuildError } from "./errors.ts";
 import type { BuildReason } from "./errors.ts";
 import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";
@@ -73,9 +74,12 @@ export interface BuildResult {
 
 /**
  * Whether the text is exactly an `https://` origin, with or without one
- * closing slash: the rule `renderPage` keeps for its `siteUrl`.
+ * closing slash, and its host has no `xn--` label. `renderPage` keeps the
+ * same rule for its `siteUrl`, except that it allows those names.
  */
 function isHttpsOrigin(baseUrl: string): boolean {
+  // First, because URL's answer on these names depends on the Node version.
+  if (hasPunycodeLabel(baseUrl)) return false;
   if (!URL.canParse(baseUrl)) return false;
   const { protocol, origin } = new URL(baseUrl);
   return (
@@ -100,7 +104,7 @@ function checkBaseUrl(
   if (mode === "publish" && !isHttpsOrigin(baseUrl)) {
     // Never quoted: it could hold a password.
     throw new BuildError(
-      "--base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password.",
+      "--base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password, and no international (xn--) name.",
       { code: "arguments" },
     );
   }

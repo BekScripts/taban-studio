@@ -196,6 +196,17 @@ class BuildOutputs(Protocol):
         """Return the build's kept output folder, or None if there is none."""
         ...
 
+    async def describe(self, build_id: UUID) -> BuildOutput | None:
+        """Read the build's kept output again and describe it as it is now.
+
+        Returns:
+            Its hash, file count and size, or None if there is no output.
+
+        Raises:
+            OSError: The folder can't be read, or holds a link or no file.
+        """
+        ...
+
     async def kept(self) -> frozenset[UUID]:
         """Return the id of every build whose output is kept."""
         ...

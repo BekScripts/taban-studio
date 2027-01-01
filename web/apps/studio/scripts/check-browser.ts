@@ -51,12 +51,23 @@
  *   reported no content security policy violation on the app's own pages
  *   (the preview frame's refusals are what the sandbox check provokes).
  *
+ * Then, on a team app and database of its own (#86):
+ *
+ * - every page in every state it can be in (`audit-states.ts`), each with
+ *   axe, Chrome's accessibility tree, reflow and 200% zoom, target sizes,
+ *   reduced motion, and one look and wording for each kind of message
+ *   (`check-audit.ts`);
+ * - every workflow and every page by keyboard alone, at 1280px, 375px and
+ *   200% zoom, with JavaScript on and off (`check-keyboard.ts`).
+ *
  * It needs Chrome and the Python environment, so it is a command, not part
  * of `make check`, like `make check-reflow`. It prints one line per check
  * and exits 1 if any failed.
  *
  * Usage:
  *   node scripts/check-browser.ts [--chrome <path to Chrome>]
+ *     [--audit] [--keyboard] only these parts, while working on a screen
+ *     [--pictures <folder>]  only the pictures for a review (`audit-pictures.ts`)
  */
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
@@ -67,21 +78,24 @@ import type { AddressInfo } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import {
-  Tab,
-  closeChrome,
-  findChrome,
-  launchChrome,
-} from "@taban/headless-chrome";
+import { closeChrome, findChrome, launchChrome } from "@taban/headless-chrome";
 
+import { startApiProxy } from "./api-proxy.ts";
+import type { ApiProxy } from "./api-proxy.ts";
+import { takePictures } from "./audit-pictures.ts";
+import type { Audit } from "./audit-states.ts";
+import { checkAudit } from "./check-audit.ts";
 import { checkDropdowns } from "./check-dropdowns.ts";
 import { checkEditor } from "./check-editor.ts";
+import { checkKeyboard } from "./check-keyboard.ts";
 import { checkStructure } from "./check-structure.ts";
 import { checkPreview } from "./check-preview.ts";
+import { StudioTab } from "./studio-tab.ts";
 import { APP_DIR, NEXT, startTestStack } from "./test-stack.ts";
 import type { FakeAccount, Stack } from "./test-stack.ts";
 
-const DEBUG_PORT = 9447;
+/** Each part's own Chrome: the workflows, the audit, the keyboard walks. */
+const DEBUG_PORTS = { flows: 9447, audit: 9448, keyboard: 9449 };
 const WIDTHS = [320, 375, 768, 1024, 1280];
 
 const results: { readonly ok: boolean; readonly line: string }[] = [];
@@ -143,90 +157,6 @@ async function fake(stack: Stack, path: string, body?: unknown): Promise<void> {
     method: "POST",
     body: JSON.stringify(body ?? {}),
   });
-}
-
-/** A tab that can wait for navigations it didn't start itself, such as a form submit. */
-class StudioTab extends Tab {
-  /** The next load event, or an error after 15 seconds, so a failed step can't hang the run. */
-  nextLoad(): Promise<void> {
-    let stop: () => void = () => undefined;
-    const loaded = new Promise<void>((resolve) => {
-      stop = this.on("Page.loadEventFired", () => {
-        stop();
-        resolve();
-      });
-    });
-    const timeout = sleep(15_000).then(() => {
-      stop();
-      throw new Error("the page did not load within 15 seconds");
-    });
-    return Promise.race([loaded, timeout]);
-  }
-
-  async press(key: "Tab" | "Enter"): Promise<void> {
-    const code = key === "Tab" ? 9 : 13;
-    const text = key === "Enter" ? "\r" : "";
-    await this.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key,
-      code: key,
-      windowsVirtualKeyCode: code,
-      text,
-    });
-    await this.send("Input.dispatchKeyEvent", {
-      type: "keyUp",
-      key,
-      code: key,
-      windowsVirtualKeyCode: code,
-    });
-  }
-
-  async type(text: string): Promise<void> {
-    await this.send("Input.insertText", { text });
-  }
-
-  /** Types a letter as a key press: a focused select picks its first match. */
-  async letter(letter: string): Promise<void> {
-    const key = {
-      key: letter,
-      code: `Key${letter.toUpperCase()}`,
-      windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
-    };
-    await this.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      ...key,
-      text: letter,
-    });
-    await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
-  }
-
-  /**
-   * Tabs until the element matching `selector` has focus, by keyboard alone,
-   * giving up after `limit` presses.
-   */
-  async tabTo(selector: string, limit = 20): Promise<boolean> {
-    for (let presses = 0; presses < limit; presses++) {
-      await this.press("Tab");
-      const focused = await this.evaluate(
-        `document.activeElement?.matches(${JSON.stringify(selector)}) ?? false`,
-      );
-      if (focused === true) return true;
-    }
-    return false;
-  }
-
-  async text(expression: string): Promise<string> {
-    return String(await this.evaluate(expression));
-  }
-
-  async width(width: number): Promise<void> {
-    await this.send("Emulation.setDeviceMetricsOverride", {
-      width,
-      height: 800,
-      deviceScaleFactor: 1,
-      mobile: width < 768,
-    });
-  }
 }
 
 async function axeViolations(
@@ -813,8 +743,9 @@ async function checkManagement({
       "save the intake",
     );
     const saved = await tab.text(`(() => {
-      const style = getComputedStyle(document.querySelector('main [role="status"]'));
-      return [style.backgroundColor, style.borderLeftColor].join(" ");
+      const line = document.querySelector('main [role="status"]');
+      const dot = getComputedStyle(line, "::before").backgroundColor;
+      return [getComputedStyle(line).backgroundColor, dot].join(" ");
     })()`);
     must(
       saved === "rgb(229, 241, 232) rgb(31, 107, 61)",
@@ -984,10 +915,83 @@ async function checkManagement({
   }
 }
 
+/** A running team app, its API, and a browser with nothing in it yet. */
+interface Running {
+  readonly tab: StudioTab;
+  readonly stack: Stack;
+  readonly proxy: ApiProxy;
+  readonly origin: string;
+  readonly stop: () => Promise<void>;
+}
+
+/** Starts the built team app against a new test API, with a new browser. */
+async function start(chrome: string, debugPort: number): Promise<Running> {
+  const { stack, child: api } = await startTestStack("ignore");
+  let next: ChildProcess | undefined;
+  let browser: Awaited<ReturnType<typeof launchChrome>> | undefined;
+  let tab: StudioTab | undefined;
+  let proxy: ApiProxy | undefined;
+  const stop = async (): Promise<void> => {
+    tab?.close();
+    if (browser !== undefined) await closeChrome(browser);
+    next?.kill("SIGTERM");
+    await proxy?.close();
+    api.stdin?.end();
+  };
+  try {
+    proxy = await startApiProxy(stack.base_url);
+    const port = await freePort();
+    const origin = `http://127.0.0.1:${String(port)}`;
+    const env = appEnvironment(stack, proxy.url, origin);
+    next = spawn(NEXT, ["start", "-H", "127.0.0.1", "-p", String(port)], {
+      cwd: APP_DIR,
+      env: env as NodeJS.ProcessEnv,
+      stdio: "ignore",
+    });
+    await waitUntilUp(`${origin}/robots.txt`);
+    browser = await launchChrome(chrome, debugPort, {
+      profilePrefix: "taban-studio-",
+    });
+    tab = await StudioTab.open(debugPort);
+    await tab.send("Log.enable");
+    await tab.send("Runtime.enable");
+    // Headless Chrome only sends key presses to a page it treats as focused.
+    await tab.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await tab.send("Page.bringToFront");
+    return { tab, stack, proxy, origin, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+/** The team app's settings: the test stack's, and nothing of the shell's. */
+function appEnvironment(
+  stack: Pick<Stack, "supabase_url" | "publishable_key">,
+  apiUrl: string,
+  origin: string,
+): Record<string, string | undefined> {
+  return {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => name !== "NODE_ENV"),
+    ),
+    SUPABASE_URL: stack.supabase_url,
+    SUPABASE_PUBLISHABLE_KEY: stack.publishable_key,
+    TABAN_API_URL: apiUrl,
+    STUDIO_ORIGIN: origin,
+    NEXT_TELEMETRY_DISABLED: "1",
+  };
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
-    options: { chrome: { type: "string" } },
+    options: {
+      chrome: { type: "string" },
+      audit: { type: "boolean", default: false },
+      keyboard: { type: "boolean", default: false },
+      pictures: { type: "string" },
+    },
   });
   const chrome = findChrome(values.chrome);
   if (chrome === undefined) {
@@ -1001,41 +1005,88 @@ async function main(argv: readonly string[]): Promise<number> {
     require.resolve("axe-core/axe.min.js"),
     "utf8",
   );
-
-  const { stack, child: api } = await startTestStack("ignore");
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${String(port)}`;
-  const env: Record<string, string | undefined> = {
-    ...Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => name !== "NODE_ENV"),
+  console.log("check-browser: building the team app…");
+  // The app reads its settings when it runs: these only have to be well formed.
+  await run(
+    ["build"],
+    appEnvironment(
+      { supabase_url: "http://127.0.0.1:1", publishable_key: "for-the-build" },
+      "http://127.0.0.1:1",
+      "http://127.0.0.1:1",
     ),
-    SUPABASE_URL: stack.supabase_url,
-    SUPABASE_PUBLISHABLE_KEY: stack.publishable_key,
-    TABAN_API_URL: stack.base_url,
-    STUDIO_ORIGIN: origin,
-    NEXT_TELEMETRY_DISABLED: "1",
-  };
-  let next: ChildProcess | undefined;
-  let browser: Awaited<ReturnType<typeof launchChrome>> | undefined;
-  let tab: StudioTab | undefined;
+  );
+  const { pictures, audit, keyboard } = values;
+  const all = pictures === undefined && !audit && !keyboard;
+  if (pictures !== undefined) {
+    await withAudit(chrome, DEBUG_PORTS.audit, (app) =>
+      takePictures(app, pictures, report),
+    );
+  }
+  if (all) await checkFlows(chrome, axeSource);
+  // Side by side: each has its own API, database and browser.
+  await Promise.all([
+    all || audit
+      ? withAudit(chrome, DEBUG_PORTS.audit, (app) =>
+          checkAudit(app, axeSource, report),
+        )
+      : undefined,
+    all || keyboard
+      ? withAudit(chrome, DEBUG_PORTS.keyboard, (app) =>
+          checkKeyboard(app, report),
+        )
+      : undefined,
+  ]);
+
+  const failed = results.filter((result) => !result.ok).length;
+  console.log(
+    `check-browser: ${String(results.length - failed)} of ${String(results.length)} checks passed.`,
+  );
+  return failed === 0 ? 0 : 1;
+}
+
+/** Runs the audit's checks on a team app of their own, with nothing in it. */
+async function withAudit(
+  chrome: string,
+  debugPort: number,
+  checks: (audit: Audit) => Promise<void>,
+): Promise<void> {
+  const { tab, stack, proxy, origin, stop } = await start(chrome, debugPort);
   try {
-    console.log("check-browser: building the team app…");
-    await run(["build"], env);
-    next = spawn(NEXT, ["start", "-H", "127.0.0.1", "-p", String(port)], {
-      cwd: APP_DIR,
-      env: env as NodeJS.ProcessEnv,
-      stdio: "ignore",
+    const token = await apiToken(stack, stack.users.member);
+    await checks({
+      tab,
+      stack,
+      proxy,
+      origin,
+      api: async <T>(path: string, body?: unknown): Promise<T> => {
+        const response = await fetch(`${stack.base_url}/v1${path}`, {
+          method: body === undefined ? "GET" : "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        if (!response.ok)
+          throw new Error(`${path} answered ${String(response.status)}`);
+        return (await response.json()) as T;
+      },
+      fake: (path, body) => fake(stack, path, body),
     });
-    await waitUntilUp(`${origin}/robots.txt`);
-    browser = await launchChrome(chrome, DEBUG_PORT, {
-      profilePrefix: "taban-studio-",
-    });
-    tab = await StudioTab.open(DEBUG_PORT);
-    await tab.send("Log.enable");
-    await tab.send("Runtime.enable");
-    // Headless Chrome only sends key presses to a page it treats as focused.
-    await tab.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await tab.send("Page.bringToFront");
+  } catch (error) {
+    report(
+      false,
+      `the audit stopped early: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  } finally {
+    await stop();
+  }
+}
+
+/** Every workflow, and each kind of page as it goes. */
+async function checkFlows(chrome: string, axeSource: string): Promise<void> {
+  const { tab, stack, origin, stop } = await start(chrome, DEBUG_PORTS.flows);
+  try {
     try {
       const consoleErrors: string[] = [];
       tab.on("Log.entryAdded", (params, sessionId) => {
@@ -1392,17 +1443,8 @@ async function main(argv: readonly string[]): Promise<number> {
       );
     }
   } finally {
-    tab?.close();
-    if (browser !== undefined) await closeChrome(browser);
-    next?.kill("SIGTERM");
-    api.stdin?.end();
+    await stop();
   }
-
-  const failed = results.filter((result) => !result.ok).length;
-  console.log(
-    `check-browser: ${String(results.length - failed)} of ${String(results.length)} checks passed.`,
-  );
-  return failed === 0 ? 0 : 1;
 }
 
 if (import.meta.main) {

@@ -276,42 +276,6 @@
   margin-left: auto;
 }
 
-/* How the last save went: in words, with a dot that says the same. */
-.saved,
-.notSaved {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--leading-sm);
-}
-
-.saved {
-  background: var(--success-subtle);
-}
-
-.notSaved {
-  background: var(--warning-subtle);
-}
-
-.saved::before,
-.notSaved::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success);
-}
-
-.notSaved::before {
-  background: var(--warning);
-}
-
 @media (min-width: 768px) {
   .picker a {
     min-height: 36px;

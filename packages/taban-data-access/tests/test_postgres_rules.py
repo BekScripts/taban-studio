@@ -25,6 +25,10 @@ from taban_domain import (
     NewBuild,
     NewBuildResult,
     NewClient,
+    NewHostingRecord,
+    NewPublish,
+    NewPublishResult,
+    NewPublishSettlement,
     Site,
     StoreError,
     StoreUnavailableError,
@@ -87,6 +91,39 @@ async def _refusal(engine: AsyncEngine, statement: str, **values: object) -> str
     return str(caught.value.orig)
 
 
+@pytest.fixture
+async def publish(
+    store: PostgresStore, site: Site, version: UUID, build: UUID, member: UUID
+) -> UUID:
+    """A publish of the version on the client's hosting site, ended unknown and settled."""
+    async with store.transaction() as tx:
+        await tx.publishes.add_hosting(
+            NewHostingRecord(
+                client_id=site.client_id,
+                site_id=site.id,
+                target="fake",
+                host_site_id="host-1",
+                address="https://host-1.example",
+            )
+        )
+        added = await tx.publishes.add(
+            NewPublish(
+                site_id=site.id,
+                version_id=version,
+                build_id=build,
+                target="fake",
+                requested_by=member,
+            )
+        )
+        await tx.publishes.finish(
+            NewPublishResult(publish_id=added.id, state="unknown", reason="unclear")
+        )
+        await tx.publishes.settle(
+            NewPublishSettlement(publish_id=added.id, outcome="accepted", settled_by=member)
+        )
+    return added.id
+
+
 # Append-only: the app role is refused by its grants, the owner by the triggers.
 
 CHANGES = [
@@ -105,12 +142,24 @@ CHANGES = [
     "UPDATE taban.build_results SET log = 'changed'",
     "DELETE FROM taban.build_results",
     "TRUNCATE taban.build_results",
+    "UPDATE taban.hosting_sites SET host_site_id = 'changed'",
+    "DELETE FROM taban.hosting_sites",
+    "TRUNCATE taban.hosting_sites",
+    "UPDATE taban.publishes SET target = 'changed'",
+    "DELETE FROM taban.publishes",
+    "TRUNCATE taban.publishes CASCADE",
+    "UPDATE taban.publish_results SET state = 'failed'",
+    "DELETE FROM taban.publish_results",
+    "TRUNCATE taban.publish_results CASCADE",
+    "UPDATE taban.publish_settlements SET outcome = 'ready'",
+    "DELETE FROM taban.publish_settlements",
+    "TRUNCATE taban.publish_settlements",
 ]
 
 
 @pytest.mark.parametrize("statement", CHANGES)
 async def test_the_app_role_cannot_change_an_append_only_table(
-    app_engine: AsyncEngine, version: UUID, intake_version: UUID, build: UUID, statement: str
+    app_engine: AsyncEngine, version: UUID, intake_version: UUID, publish: UUID, statement: str
 ) -> None:
     message = await _refusal(app_engine, statement)
 
@@ -125,7 +174,7 @@ async def test_even_the_owner_cannot_change_an_append_only_table(
     member: UUID,
     version: UUID,
     intake_version: UUID,
-    build: UUID,
+    publish: UUID,
     statement: str,
 ) -> None:
 
@@ -159,6 +208,22 @@ RESULT = (
     "(gen_random_uuid(), "
 )
 HASH = "'" + "0" * 64 + "'"
+
+HOSTING = (
+    "INSERT INTO taban.hosting_sites (client_id, site_id, target, host_site_id, address) VALUES "
+)
+PUBLISH = (
+    "INSERT INTO taban.publishes "
+    "(site_id, version_id, build_id, target, requested_by, id, restores_id, hosting_name) VALUES "
+)
+NEW_ID = "gen_random_uuid()"
+FIXED_ID = "'00000000-0000-4000-8000-000000000001'"
+PUBLISH_RESULT = (
+    f"INSERT INTO taban.publish_results (publish_id, state, reason, deploy_id) VALUES ({NEW_ID}, "
+)
+SETTLEMENT = (
+    "INSERT INTO taban.publish_settlements (publish_id, result_state, outcome, settled_by) VALUES "
+)
 
 VIOLATIONS = [
     (
@@ -415,6 +480,93 @@ VIOLATIONS = [
         "gen_random_uuid())",
         "fk_activity_version_id_build_id",
     ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, publish_id) VALUES "
+        f"({MEMBER}, 'site_version.publish_started', {NEW_ID})",
+        "ck_activity_publish_has_site",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, client_id, site_id, version_id, publish_id) "
+        f"VALUES ({MEMBER}, 'site_version.publish_started', {CLIENT}, {SITE}, {VERSION}, {NEW_ID})",
+        "fk_activity_site_id_publish_id",
+    ),
+    (
+        f"{HOSTING}({CLIENT}, {SITE}, 'Fake Host', 'h', 'https://h.example')",
+        "ck_hosting_sites_target",
+    ),
+    (
+        f"{HOSTING}({CLIENT}, {SITE}, 'fake', '', 'https://h.example')",
+        "ck_hosting_sites_host_site_id_length",
+    ),
+    (
+        f"{HOSTING}({CLIENT}, {SITE}, 'fake', 'h', 'http://h.example')",
+        "ck_hosting_sites_address",
+    ),
+    (
+        f"{HOSTING}({NEW_ID}, {SITE}, 'fake', 'h', 'https://h.example')",
+        "fk_hosting_sites_site_id_client_id",
+    ),
+    (
+        f"{HOSTING}({CLIENT}, {SITE}, 'fake', 'h', 'https://h.example'), "
+        f"({CLIENT}, {SITE}, 'fake', 'i', 'https://i.example')",
+        "uq_hosting_sites_client_id_target",
+    ),
+    (
+        f"{PUBLISH}({SITE}, {VERSION}, {NEW_ID}, 'FAKE', {MEMBER}, {NEW_ID}, NULL, NULL)",
+        "ck_publishes_target",
+    ),
+    (
+        f"{PUBLISH}({SITE}, {VERSION}, {NEW_ID}, 'fake', {MEMBER}, {NEW_ID}, NULL, '')",
+        "ck_publishes_hosting_name_length",
+    ),
+    (
+        f"{PUBLISH}({SITE}, {VERSION}, {NEW_ID}, 'fake', {MEMBER}, {NEW_ID}, {NEW_ID}, 'a-1')",
+        "ck_publishes_rollback",
+    ),
+    (
+        f"{PUBLISH}({SITE}, {VERSION}, {NEW_ID}, 'fake', {MEMBER}, {FIXED_ID}, {FIXED_ID}, NULL)",
+        "ck_publishes_rollback",
+    ),
+    (
+        f"{PUBLISH}({SITE}, {VERSION}, {NEW_ID}, 'fake', {MEMBER}, {NEW_ID}, NULL, NULL)",
+        "fk_publishes_version_id_build_id",
+    ),
+    (
+        f"{PUBLISH_RESULT}'done', 'unclear', NULL)",
+        "ck_publish_results_state",
+    ),
+    (
+        f"{PUBLISH_RESULT}'ready', 'unclear', 'd')",
+        "ck_publish_results_reason",
+    ),
+    (
+        f"{PUBLISH_RESULT}'unknown', NULL, NULL)",
+        "ck_publish_results_reason",
+    ),
+    (
+        f"{PUBLISH_RESULT}'ready', NULL, NULL)",
+        "ck_publish_results_ready_has_deploy",
+    ),
+    (
+        f"{PUBLISH_RESULT}'unknown', 'unclear', '')",
+        "ck_publish_results_deploy_id_length",
+    ),
+    (
+        f"{PUBLISH_RESULT}'unknown', 'unclear', NULL)",
+        "fk_publish_results_publish_id",
+    ),
+    (
+        f"{SETTLEMENT}({NEW_ID}, 'ready', 'accepted', {MEMBER})",
+        "ck_publish_settlements_result_state",
+    ),
+    (
+        f"{SETTLEMENT}({NEW_ID}, 'unknown', 'unknown', {MEMBER})",
+        "ck_publish_settlements_outcome",
+    ),
+    (
+        f"{SETTLEMENT}({NEW_ID}, 'unknown', 'accepted', {MEMBER})",
+        "fk_publish_settlements_publish_id_result_state",
+    ),
 ]
 
 
@@ -558,6 +710,10 @@ async def test_the_startup_check_refuses_the_owner(owner_engine: AsyncEngine) ->
         ("UPDATE ON taban.activity", "has UPDATE on taban.activity"),
         ("DELETE ON taban.activity", "has DELETE on taban.activity"),
         ("TRUNCATE ON taban.activity", "has TRUNCATE on taban.activity"),
+        ("UPDATE ON taban.publishes", "has UPDATE on taban.publishes"),
+        ("UPDATE ON taban.publish_results", "has UPDATE on taban.publish_results"),
+        ("DELETE ON taban.publish_settlements", "has DELETE on taban.publish_settlements"),
+        ("TRUNCATE ON taban.hosting_sites", "has TRUNCATE on taban.hosting_sites"),
         ("DELETE ON taban.clients", "has DELETE on taban.clients"),
         ("TRUNCATE ON taban.sites", "has TRUNCATE on taban.sites"),
         ("DELETE ON taban.team_members", "has DELETE on taban.team_members"),

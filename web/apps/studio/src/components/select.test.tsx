@@ -284,7 +284,12 @@ describe("the intake form", () => {
       const answers: IntakeFormState[] = [];
       const action = reader(() => kind, answers);
       const form = (state: IntakeFormState) => (
-        <IntakeForm action={action} initial={state} clientId={SITE_ID} />
+        <IntakeForm
+          action={action}
+          initial={state}
+          clientId={SITE_ID}
+          version={null}
+        />
       );
       mount(form(initial));
 
@@ -320,6 +325,7 @@ describe("the intake form", () => {
         action={reader(() => "saved", answers)}
         initial={initial}
         clientId={SITE_ID}
+        version={null}
       />,
     );
 

@@ -16,6 +16,7 @@ import { EMPTY_SITE_FORM, SITE_NAME_MAX } from "../lib/site-forms.ts";
 import button from "./button.module.css";
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
+import { Working } from "./form-status.tsx";
 
 export function SiteForm({
   clientId,
@@ -56,7 +57,6 @@ export function SiteForm({
             role="alert"
             tabIndex={-1}
             autoFocus
-            className={styles.error}
           >
             {state.error}
           </div>
@@ -76,6 +76,7 @@ export function SiteForm({
               : "site-name-hint site-name-error"
           }
         />
+        <Working pending={pending}>Adding…</Working>
       </div>
       <button type="submit" className={button.secondary} disabled={pending}>
         {pending ? "Adding…" : "Add site"}

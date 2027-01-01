@@ -99,6 +99,13 @@ textarea.input {
   padding-left: var(--space-5);
 }
 
+/* What is wrong, linked to its field: a target like any other. */
+.summary a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
 .submit {
   composes: primary from "./button.module.css";
   justify-self: start;
@@ -117,5 +124,9 @@ textarea.input {
 
   .choice {
     min-height: 40px;
+  }
+
+  .summary a {
+    min-height: 24px;
   }
 }

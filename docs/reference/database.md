@@ -51,7 +51,7 @@ from that very folder.
 | --- | --- | --- | --- | --- |
 | superuser | `postgres`; on the home server `supabase_admin` | the server | everything | `scripts/local_postgres.py`, or on the home server the image's set-up, backups and restores, from inside the container only |
 | owner | `taban_owner` | the database, schema `taban`, every table, index and function in it | run migrations | `make db-migrate`, `make db-revision`, `make db` |
-| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
+| app | `taban_app` | nothing | `USAGE` on `taban`; `SELECT, INSERT, UPDATE` on `team_members`, `clients`, `sites`, `assets`; `SELECT, INSERT` on `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`, `hosting_sites`, `publishes`, `publish_results`, `publish_settlements`; `SELECT` on `alembic_version`; `CONNECT` on the database | the API, `make team-*` |
 
 `PUBLIC` has no privileges on the database, on `taban` or on `public`. The
 app role has no `DELETE` or `TRUNCATE` anywhere and cannot create anything.
@@ -184,6 +184,63 @@ How a build ended: one row, written once.
 The reasons and the log may quote the site file: they are shown to the team,
 never logged.
 
+### `hosting_sites` (append-only)
+
+A client's site on a host. What the columns of these four tables mean is in
+[Publishing](publishing.md).
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key |
+| `client_id` | uuid | not null; unique with `target`, so a client has one per host |
+| `site_id` | uuid | not null; with `client_id`, a site of that client: the one it serves |
+| `target` | text | not null; the host's short name: a lower-case letter, then up to 31 lower-case letters, digits or hyphens |
+| `host_site_id` | text | not null; 1–200 characters; unique with `target`, so two clients never share one |
+| `address` | text | not null; starts `https://`; up to 2,000 characters |
+| `created_at` | timestamptz | not null |
+
+### `publishes` (append-only)
+
+One row per publish or rollback a team member asks for.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `id` | uuid | primary key; unique with `site_id` |
+| `site_id`, `version_id` | uuid | not null; together, a version of that site (`fk_publishes_site_id_version_id`) |
+| `build_id` | uuid | not null; with `version_id`, a build of that version |
+| `target` | text | not null; as in `hosting_sites` |
+| `restores_id` | uuid | set only for a rollback; with `site_id`, another publish of that site |
+| `hosting_name` | text | 1–63 characters; set only when the publish is to create the hosting site, so never in a rollback |
+| `requested_by` | uuid | not null; a team member |
+| `requested_at` | timestamptz | not null |
+
+Index `ix_publishes_site_id_requested_at` on (`site_id`, `requested_at`
+descending, `id` descending).
+
+### `publish_results` (append-only)
+
+How a publish ended: one row, written once.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `publish_id` | uuid | primary key, so a publish ends once; a publish; unique with `state` |
+| `state` | text | not null; `ready`, `failed` or `unknown` |
+| `reason` | text | null exactly when `state` is `ready`; one of the domain's `PublishReason` values |
+| `deploy_id` | text | 1–200 characters; not null when `state` is `ready` |
+| `recorded_at` | timestamptz | not null |
+
+### `publish_settlements` (append-only)
+
+How an `unknown` publish was settled: one row, written once.
+
+| Column | Type | Rules |
+| --- | --- | --- |
+| `publish_id` | uuid | primary key, so it is settled once |
+| `result_state` | text | always `unknown`; with `publish_id`, a result, so only a publish that ended `unknown` can be settled |
+| `outcome` | text | not null; `ready`, `failed` or `accepted` |
+| `settled_by` | uuid | not null; a team member |
+| `settled_at` | timestamptz | not null |
+
 ### `activity` (append-only)
 
 | Column | Type | Rules |
@@ -198,9 +255,10 @@ never logged.
 | `intake_version_id` | uuid | with `client_id`, an intake version of that client |
 | `member_id` | uuid | a team member |
 | `build_id` | uuid | with `version_id`, a build of that version |
+| `publish_id` | uuid | with `site_id`, a publish of that site |
 
 At least one of `client_id`, `site_id`, `version_id`, `intake_version_id`,
-`member_id`, `build_id` is set.
+`member_id`, `build_id`, `publish_id` is set.
 Index `ix_activity_client_id_occurred_at` on (`client_id`, `occurred_at`
 descending, `id` descending).
 
@@ -210,6 +268,7 @@ descending, `id` descending).
 | `site.created` | `client_id`, `site_id` |
 | `site_version.saved` | `client_id`, `site_id`, `version_id` |
 | `site_version.build_started` | `client_id`, `site_id`, `version_id`, `build_id` |
+| `site_version.publish_started`, `site_version.rollback_started`, `site_version.publish_accepted` | `client_id`, `site_id`, `version_id`, `publish_id` |
 | `intake.saved` | `client_id`, `intake_version_id` |
 | `team.member_added`, `team.member_removed` | `member_id` |
 
@@ -219,10 +278,13 @@ descending, `id` descending).
 | --- | --- |
 | A site's current version is one of its own versions | `fk_sites_id_current_version_id` |
 | A client's current intake is one of its own intake versions | `fk_clients_id_current_intake_version_id` |
-| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site, its intake version to its client, and its build to its version | composite foreign keys, with `ck_activity_site_has_client`, `ck_activity_version_has_site`, `ck_activity_intake_has_client` and `ck_activity_build_has_version` so a NULL never skips them (MATCH SIMPLE) |
+| An asset's site, and an activity entry's site, belong to its client; an entry's version belongs to its site, its intake version to its client, its build to its version, and its publish to its site | composite foreign keys, with `ck_activity_site_has_client`, `ck_activity_version_has_site`, `ck_activity_intake_has_client`, `ck_activity_build_has_version` and `ck_activity_publish_has_site` so a NULL never skips them (MATCH SIMPLE) |
 | A build is of a version of its own site | `fk_builds_site_id_version_id` |
 | A build ends once | `pk_build_results` |
-| `site_versions`, `intake_versions`, `activity`, `builds` and `build_results` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
+| A publish is of a version and a build of its own site, and a rollback goes to a publish of the same site | `fk_publishes_site_id_version_id`, `fk_publishes_version_id_build_id`, `fk_publishes_site_id_restores_id` |
+| A publish ends once, and only an `unknown` one is settled, once | `pk_publish_results`, `pk_publish_settlements`, `fk_publish_settlements_publish_id_result_state` |
+| A client has at most one unsettled publish | the services: the site's row, then the client's, is locked for the start |
+| `site_versions`, `intake_versions`, `activity`, `builds`, `build_results`, `hosting_sites`, `publishes`, `publish_results` and `publish_settlements` never change | no `UPDATE`, `DELETE` or `TRUNCATE` for the app role; triggers `*_append_only` and `*_no_truncate` refuse everyone else |
 | A save is based on the current version | the site's, or for an intake the client's, row is locked for the save; `uq_site_versions_site_id_number` and `uq_intake_versions_client_id_number` as backstops |
 | Every change writes one activity entry, in its transaction | the services in `taban-services` |
 | A site file is valid | `parse_site_file`, before anything is stored |
@@ -242,6 +304,7 @@ forward only: every `downgrade()` raises.
 | `0001` | the first tables, their triggers, and the app role's privileges |
 | `0002` | `intake_versions` and its triggers and privileges; `clients.current_intake_version_id`; `activity.intake_version_id` |
 | `0003` | `builds` and `build_results`, their triggers and privileges; `activity.build_id` |
+| `0004` | `hosting_sites`, `publishes`, `publish_results` and `publish_settlements`, their triggers and privileges; `activity.publish_id` |
 
 ## Related
 
