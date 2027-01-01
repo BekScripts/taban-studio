@@ -65,6 +65,9 @@ const environment = (message: string): BuildReason => ({
 });
 const failed = (code: number): BuildReason =>
   environment(`Validating the site file failed (${String(code)}).`);
+const NOT_FOUND = environment(
+  "Cannot validate the site file: `uv` was not found. Run `make setup` first.",
+);
 const TOO_MUCH = environment(
   "Validating the site file failed: the validator printed more than the builder accepts.",
 );
@@ -352,11 +355,7 @@ describe("a uv that does not start", () => {
   it("is not found", async () => {
     vi.stubEnv("PATH", bin);
 
-    expect(await reasonsFor(MINIMAL)).toEqual([
-      environment(
-        "Cannot validate the site file: `uv` was not found. Run `make setup` first.",
-      ),
-    ]);
+    expect(await reasonsFor(MINIMAL)).toEqual([NOT_FOUND]);
   });
 
   it("may not be run", async () => {
@@ -364,7 +363,10 @@ describe("a uv that does not start", () => {
     await chmod(join(bin, "uv"), 0o644);
     vi.stubEnv("PATH", bin);
 
-    expect(await reasonsFor(MINIMAL)).toEqual([failed(126)]);
+    // bash says 126, and dash, which is /bin/sh on Debian, says 127.
+    const reasons = await reasonsFor(MINIMAL);
+    expect(reasons).toHaveLength(1);
+    expect([failed(126), NOT_FOUND]).toContainEqual(reasons[0]);
   });
 
   it("is refused before a process exists", async () => {

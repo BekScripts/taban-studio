@@ -262,14 +262,13 @@ class NodeSiteBuilder:
             _read(process.stdout, "out", log), _read(process.stderr, "err", log)
         )
         try:
-            try:
-                async with asyncio.timeout(self._timeout):
-                    await process.wait()
-                    await asyncio.shield(readers)
-            except TimeoutError:
-                await self._stop(process, readers, signal.SIGTERM, signal.SIGKILL)
-                log.add("err", f"Stopped: the build ran past its {self._timeout:g}-second limit.")
-                return self._result("timed_out", log, None, started_at)
+            async with asyncio.timeout(self._timeout):
+                await process.wait()
+                await asyncio.shield(readers)
+        except TimeoutError:
+            await self._stop(process, readers, signal.SIGTERM, signal.SIGKILL)
+            log.add("err", f"Stopped: the build ran past its {self._timeout:g}-second limit.")
+            return self._result("timed_out", log, None, started_at)
         except asyncio.CancelledError:
             await self._stop(process, readers, signal.SIGKILL)
             raise
@@ -285,15 +284,33 @@ class NodeSiteBuilder:
         readers: asyncio.Future[tuple[None, None]],
         *signals: signal.Signals,
     ) -> None:
-        """Send each signal to the builder's group, and wait for its output to end."""
-        for sig in signals:
-            _signal_group(process, sig)
-            with contextlib.suppress(TimeoutError):
-                async with asyncio.timeout(self._grace):
-                    await process.wait()
-                    await asyncio.shield(readers)
-        readers.cancel()
-        await asyncio.gather(readers, return_exceptions=True)
+        """Send each signal to the builder's group, and wait for its output to end.
+
+        However this ends, a second cancel included, nothing is left reading.
+        """
+        try:
+            for sig in signals:
+                _signal_group(process, sig)
+                await self._output_ended(process, readers)
+        except asyncio.CancelledError:
+            # Cancelled while a late build is being stopped. That is the first
+            # cancel, so it still stops everything before it goes on.
+            if signal.SIGTERM in signals:
+                _signal_group(process, signal.SIGKILL)
+                await self._output_ended(process, readers)
+            raise
+        finally:
+            readers.cancel()
+            await asyncio.gather(readers, return_exceptions=True)
+
+    async def _output_ended(
+        self, process: asyncio.subprocess.Process, readers: asyncio.Future[tuple[None, None]]
+    ) -> None:
+        """Wait until the builder has ended and its output too, for at most the grace period."""
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(self._grace):
+                await process.wait()
+                await asyncio.shield(readers)
 
     def _finish(
         self, run: BuilderRun, log: _Log, exit_code: int | None, started_at: datetime
