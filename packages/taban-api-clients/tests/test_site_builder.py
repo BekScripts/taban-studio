@@ -244,6 +244,13 @@ def test_a_preview_run_with_stand_ins_asks_for_both(run: BuilderRun) -> None:
 
 
 @pytest.mark.unit
+def test_a_preview_link_run_says_so(tmp_path: Path) -> None:
+    run = BuilderRun(work_dir=tmp_path, mode="preview", base_url=None, year=2026, preview_link=True)
+
+    assert builder("built").arguments(run)[-2:] == ["--preview", "--preview-link"]
+
+
+@pytest.mark.unit
 def test_node_runs_the_builder_with_its_loader_and_heap_limit(run: BuilderRun) -> None:
     node = NodeSiteBuilder(
         builder_dir=Path("web/apps/builder"),

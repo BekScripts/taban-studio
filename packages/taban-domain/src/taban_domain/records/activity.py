@@ -21,6 +21,8 @@ ActivityKind = Literal[
     "site_version.publish_started",
     "site_version.rollback_started",
     "site_version.publish_accepted",
+    "site_version.preview_started",
+    "site_version.preview_removal_started",
     "intake.saved",
     "team.member_added",
     "team.member_removed",
@@ -37,6 +39,12 @@ _SUBJECTS: dict[ActivityKind, frozenset[str]] = {
     "site_version.publish_started": _PUBLISH_SUBJECTS,
     "site_version.rollback_started": _PUBLISH_SUBJECTS,
     "site_version.publish_accepted": _PUBLISH_SUBJECTS,
+    "site_version.preview_started": frozenset(
+        {"client_id", "site_id", "version_id", "build_id", "preview_id"}
+    ),
+    "site_version.preview_removal_started": frozenset(
+        {"client_id", "site_id", "version_id", "preview_id"}
+    ),
     "intake.saved": frozenset({"client_id", "intake_version_id"}),
     "team.member_added": frozenset({"member_id"}),
     "team.member_removed": frozenset({"member_id"}),
@@ -47,6 +55,7 @@ _SUBJECT_FIELDS = (
     "version_id",
     "build_id",
     "publish_id",
+    "preview_id",
     "intake_version_id",
     "member_id",
 )
@@ -61,10 +70,11 @@ class NewActivity(RecordModel):
             change made from the command line, where nobody is signed in.
         client_id: The client changed, or the client of the site changed.
         site_id: The site changed, or the site of the version saved.
-        version_id: The site version saved, built or published.
+        version_id: The site version saved, built, published or shown on a preview link.
         build_id: The build started.
         publish_id: The publish or rollback started, or the one whose unknown
             ending was accepted.
+        preview_id: The preview link made, or being taken down.
         intake_version_id: The intake version saved.
         member_id: The team member added or removed.
     """
@@ -76,6 +86,7 @@ class NewActivity(RecordModel):
     version_id: UUID | None = None
     build_id: UUID | None = None
     publish_id: UUID | None = None
+    preview_id: UUID | None = None
     intake_version_id: UUID | None = None
     member_id: UUID | None = None
 
@@ -195,6 +206,45 @@ def site_version_publish_accepted(
         site_id=site_id,
         version_id=version_id,
         publish_id=publish_id,
+    )
+
+
+def site_version_preview_started(
+    *,
+    actor_id: UUID,
+    client_id: UUID,
+    site_id: UUID,
+    version_id: UUID,
+    build_id: UUID,
+    preview_id: UUID,
+) -> NewActivity:
+    """Record that a team member asked for a preview link of a site version.
+
+    The build it starts is part of the same request, so it gets no entry of
+    its own. Neither does how the preview ended: its record says it.
+    """
+    return NewActivity(
+        kind="site_version.preview_started",
+        actor_id=actor_id,
+        client_id=client_id,
+        site_id=site_id,
+        version_id=version_id,
+        build_id=build_id,
+        preview_id=preview_id,
+    )
+
+
+def site_version_preview_removal_started(
+    *, actor_id: UUID, client_id: UUID, site_id: UUID, version_id: UUID, preview_id: UUID
+) -> NewActivity:
+    """Record that a team member asked for a preview link to be taken down."""
+    return NewActivity(
+        kind="site_version.preview_removal_started",
+        actor_id=actor_id,
+        client_id=client_id,
+        site_id=site_id,
+        version_id=version_id,
+        preview_id=preview_id,
     )
 
 

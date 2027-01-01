@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
-from sqlalchemy import URL, Select, Table, and_, case, false, func, or_, select, tuple_
+from sqlalchemy import URL, Select, Table, and_, case, false, func, or_, select, true, tuple_
 from sqlalchemy import exc as sa_exc
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
@@ -29,6 +29,11 @@ from taban_data_access.schema import (
     clients,
     hosting_sites,
     intake_versions,
+    preview_removal_results,
+    preview_removals,
+    preview_results,
+    preview_settlements,
+    previews,
     publish_results,
     publish_settlements,
     publishes,
@@ -48,6 +53,7 @@ from taban_domain import (
     ClientNotFoundError,
     ClientStatus,
     CursorError,
+    HostingClaim,
     HostingRecord,
     Lock,
     NewActivity,
@@ -56,9 +62,25 @@ from taban_domain import (
     NewBuildResult,
     NewClient,
     NewHostingRecord,
+    NewPreview,
+    NewPreviewRemoval,
+    NewPreviewRemovalResult,
+    NewPreviewResult,
+    NewPreviewSettlement,
     NewPublish,
     NewPublishResult,
     NewPublishSettlement,
+    Preview,
+    PreviewAlreadyFinishedError,
+    PreviewAlreadySettledError,
+    PreviewNotFoundError,
+    PreviewRecord,
+    PreviewRemoval,
+    PreviewRemovalAlreadyFinishedError,
+    PreviewRemovalRecord,
+    PreviewRemovalResult,
+    PreviewResult,
+    PreviewSettlement,
     Publish,
     PublishAlreadyFinishedError,
     PublishAlreadySettledError,
@@ -84,7 +106,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from pydantic import JsonValue
+    from pydantic import BaseModel, JsonValue
     from sqlalchemy.engine import RowMapping
 
 
@@ -156,6 +178,12 @@ _KNOWN_CONSTRAINTS: Final[dict[str, Callable[[], StoreError]]] = {
     "fk_publish_results_publish_id": lambda: PublishRecordNotFoundError("there is no such publish"),
     "pk_publish_results": lambda: PublishAlreadyFinishedError("the publish already has a result"),
     "pk_publish_settlements": lambda: PublishAlreadySettledError("the publish is already settled"),
+    "fk_preview_results_preview_id": lambda: PreviewNotFoundError("there is no such preview"),
+    "pk_preview_results": lambda: PreviewAlreadyFinishedError("the preview already has a result"),
+    "pk_preview_settlements": lambda: PreviewAlreadySettledError("the preview is already settled"),
+    "pk_preview_removal_results": lambda: PreviewRemovalAlreadyFinishedError(
+        "the removal already has a result"
+    ),
 }
 
 
@@ -780,6 +808,256 @@ class PostgresPublishes:
         )
         return HostingRecord.model_validate(dict(result.mappings().one()))
 
+    async def hosting_claim(self, client_id: UUID, target: str) -> HostingClaim | None:
+        """Say whether a publish or a preview may be creating the client's hosting site."""
+        states: list[str | None] = []
+        for asked, results, settlements, key in (
+            (publishes, publish_results, publish_settlements, "publish_id"),
+            (previews, preview_results, preview_settlements, "preview_id"),
+        ):
+            failed = or_(results.c.state == "failed", settlements.c.outcome == "failed")
+            query = (
+                select(results.c.state)
+                .select_from(asked)
+                .join(sites, sites.c.id == asked.c.site_id)
+                .outerjoin(results, results.c[key] == asked.c.id)
+                .outerjoin(settlements, settlements.c[key] == asked.c.id)
+                .where(
+                    sites.c.client_id == client_id,
+                    asked.c.target == target,
+                    asked.c.hosting_name.is_not(None),
+                    ~func.coalesce(failed, false()),
+                )
+            )
+            states.extend((await self._connection.execute(query)).scalars())
+        if not states:
+            return None
+        return "pending" if None in states else "unclear"
+
+
+_NEWEST_PREVIEW_FIRST: Final = (previews.c.requested_at.desc(), previews.c.id.desc())
+# The removal that took the link down, if one did; otherwise the newest.
+_SHOWN_REMOVAL: Final = (
+    select(
+        *(column.label(f"removal_{column.name}") for column in preview_removals.c),
+        *(column.label(f"removed_{column.name}") for column in preview_removal_results.c),
+    )
+    .select_from(preview_removals)
+    .outerjoin(
+        preview_removal_results, preview_removal_results.c.removal_id == preview_removals.c.id
+    )
+    .where(preview_removals.c.preview_id == previews.c.id)
+    .order_by(
+        func.coalesce(preview_removal_results.c.state == "removed", false()).desc(),
+        preview_removals.c.requested_at.desc(),
+        preview_removals.c.id.desc(),
+    )
+    .limit(1)
+    .lateral("shown_removal")
+)
+_PREVIEW_RECORDS: Final = (
+    select(
+        *(column.label(f"preview_{column.name}") for column in previews.c),
+        *(column.label(f"result_{column.name}") for column in preview_results.c),
+        *(column.label(f"settlement_{column.name}") for column in preview_settlements.c),
+        *_SHOWN_REMOVAL.c,
+    )
+    .select_from(previews)
+    .outerjoin(preview_results, preview_results.c.preview_id == previews.c.id)
+    .outerjoin(preview_settlements, preview_settlements.c.preview_id == previews.c.id)
+    .outerjoin(_SHOWN_REMOVAL, true())
+)
+
+
+def _preview_settlement(row: dict[str, object]) -> PreviewSettlement:
+    # Only for the database's own key: it is always 'unknown'.
+    row.pop("result_state")
+    return PreviewSettlement.model_validate(row)
+
+
+def _preview_record(row: RowMapping) -> PreviewRecord:
+    def part(name: str, table: Table) -> dict[str, object]:
+        return {column.name: row[f"{name}_{column.name}"] for column in table.c}
+
+    result = part("result", preview_results)
+    settlement = part("settlement", preview_settlements)
+    removal = part("removal", preview_removals)
+    removed = part("removed", preview_removal_results)
+    return PreviewRecord(
+        preview=Preview.model_validate(part("preview", previews)),
+        result=None if result["preview_id"] is None else PreviewResult.model_validate(result),
+        settlement=None if settlement["preview_id"] is None else _preview_settlement(settlement),
+        removal=None
+        if removal["id"] is None
+        else PreviewRemovalRecord(
+            removal=PreviewRemoval.model_validate(removal),
+            result=None
+            if removed["removal_id"] is None
+            else PreviewRemovalResult.model_validate(removed),
+        ),
+    )
+
+
+class PostgresPreviews:
+    """Previews and their removals, inside one transaction. Added to, never changed."""
+
+    def __init__(self, connection: AsyncConnection) -> None:
+        self._connection = connection
+
+    async def _first(self, query: Select[tuple[object, ...]]) -> PreviewRecord | None:
+        row = (await self._connection.execute(query.limit(1))).mappings().first()
+        return None if row is None else _preview_record(row)
+
+    async def _added(self, table: Table, record: BaseModel) -> dict[str, object]:
+        row = await self._connection.execute(
+            table.insert().values(**record.model_dump()).returning(*table.c)
+        )
+        return dict(row.mappings().one())
+
+    async def add(self, preview: NewPreview) -> Preview:
+        """Store a preview and return it."""
+        return Preview.model_validate(await self._added(previews, preview))
+
+    async def finish(self, result: NewPreviewResult) -> PreviewResult:
+        """Store how a preview ended and return it.
+
+        Raises:
+            PreviewNotFoundError: There is no such preview (once the
+                transaction is translated).
+            PreviewAlreadyFinishedError: The preview already has a result.
+        """
+        return PreviewResult.model_validate(await self._added(preview_results, result))
+
+    async def settle(self, settlement: NewPreviewSettlement) -> PreviewSettlement:
+        """Store what the host proved about an `unknown` preview and return it.
+
+        Raises:
+            PreviewAlreadySettledError: The preview is already settled (once
+                the transaction is translated).
+        """
+        return _preview_settlement(await self._added(preview_settlements, settlement))
+
+    async def get(self, site_id: UUID, preview_id: UUID) -> PreviewRecord | None:
+        """Return the site's preview, or None, also when it belongs to another site."""
+        return await self._first(
+            _PREVIEW_RECORDS.where(previews.c.site_id == site_id, previews.c.id == preview_id)
+        )
+
+    async def pending(self) -> list[Preview]:
+        """Return every preview with no result yet, oldest first."""
+        query = (
+            select(*previews.c)
+            .outerjoin(preview_results, preview_results.c.preview_id == previews.c.id)
+            .where(preview_results.c.preview_id.is_(None))
+            .order_by(previews.c.requested_at, previews.c.id)
+        )
+        rows = (await self._connection.execute(query)).mappings()
+        return [Preview.model_validate(dict(row)) for row in rows]
+
+    async def pending_for_client(self, client_id: UUID) -> PreviewRecord | None:
+        """Return a preview of any of the client's sites with no result yet, or None."""
+        return await self._first(
+            _PREVIEW_RECORDS.join(sites, sites.c.id == previews.c.site_id)
+            .where(sites.c.client_id == client_id, preview_results.c.preview_id.is_(None))
+            .order_by(*_NEWEST_PREVIEW_FIRST)
+        )
+
+    async def count_unknown(self, client_id: UUID) -> int:
+        """Count the client's previews that are `unknown`, not settled and not removed."""
+        taken_down = (
+            select(preview_removals.c.id)
+            .join(
+                preview_removal_results,
+                preview_removal_results.c.removal_id == preview_removals.c.id,
+            )
+            .where(
+                preview_removals.c.preview_id == previews.c.id,
+                preview_removal_results.c.state == "removed",
+            )
+        )
+        query = (
+            select(func.count())
+            .select_from(previews)
+            .join(sites, sites.c.id == previews.c.site_id)
+            .join(preview_results, preview_results.c.preview_id == previews.c.id)
+            .outerjoin(preview_settlements, preview_settlements.c.preview_id == previews.c.id)
+            .where(
+                sites.c.client_id == client_id,
+                preview_results.c.state == "unknown",
+                preview_settlements.c.preview_id.is_(None),
+                ~taken_down.exists(),
+            )
+        )
+        return (await self._connection.execute(query)).scalar_one()
+
+    async def list_for_site(
+        self, site_id: UUID, *, limit: int, before: UUID | None = None
+    ) -> ResultPage[PreviewRecord]:
+        """Return the site's previews, newest first, older than `before` if given.
+
+        Raises:
+            CursorError: `before` names no preview of this site's, so another
+                site's previews can never be reached through it.
+        """
+        query = _PREVIEW_RECORDS.where(previews.c.site_id == site_id)
+        if before is not None:
+            anchor = (
+                await self._connection.execute(
+                    select(previews.c.requested_at, previews.c.id).where(
+                        previews.c.id == before, previews.c.site_id == site_id
+                    )
+                )
+            ).first()
+            if anchor is None:
+                raise CursorError("before names no preview of this site")
+            query = query.where(
+                tuple_(previews.c.requested_at, previews.c.id) < tuple_(anchor[0], anchor[1])
+            )
+        query = query.order_by(*_NEWEST_PREVIEW_FIRST).limit(limit + 1)
+        rows = list((await self._connection.execute(query)).mappings())
+        return ResultPage(
+            items=[_preview_record(row) for row in rows[:limit]], has_more=len(rows) > limit
+        )
+
+    async def add_removal(self, removal: NewPreviewRemoval) -> PreviewRemoval:
+        """Store a request to take a preview down and return it."""
+        return PreviewRemoval.model_validate(await self._added(preview_removals, removal))
+
+    async def finish_removal(self, result: NewPreviewRemovalResult) -> PreviewRemovalResult:
+        """Store how taking a preview down ended and return it.
+
+        Raises:
+            PreviewRemovalAlreadyFinishedError: The removal already has a
+                result (once the transaction is translated).
+        """
+        return PreviewRemovalResult.model_validate(
+            await self._added(preview_removal_results, result)
+        )
+
+    async def pending_removals(self) -> list[PreviewRemoval]:
+        """Return every removal with no result yet, oldest first."""
+        query = (
+            select(*preview_removals.c)
+            .outerjoin(
+                preview_removal_results,
+                preview_removal_results.c.removal_id == preview_removals.c.id,
+            )
+            .where(preview_removal_results.c.removal_id.is_(None))
+            .order_by(preview_removals.c.requested_at, preview_removals.c.id)
+        )
+        rows = (await self._connection.execute(query)).mappings()
+        return [PreviewRemoval.model_validate(dict(row)) for row in rows]
+
+    async def was_published(self, target: str, deploy_id: str) -> bool:
+        """Say whether any publish on a target recorded this deploy as its own."""
+        query = (
+            select(publish_results.c.publish_id)
+            .join(publishes, publishes.c.id == publish_results.c.publish_id)
+            .where(publishes.c.target == target, publish_results.c.deploy_id == deploy_id)
+            .limit(1)
+        )
+        return (await self._connection.execute(query)).first() is not None
+
 
 _ROLE: Final = select(team_members.c.role)
 
@@ -860,6 +1138,7 @@ class PostgresTransaction:
         self._assets = PostgresAssets(connection)
         self._builds = PostgresBuilds(connection)
         self._publishes = PostgresPublishes(connection)
+        self._previews = PostgresPreviews(connection)
         self._activity = PostgresActivity(connection)
         self._team = PostgresTeam(connection)
 
@@ -897,6 +1176,11 @@ class PostgresTransaction:
     def publishes(self) -> PostgresPublishes:
         """Publishes and the clients' hosting sites."""
         return self._publishes
+
+    @property
+    def previews(self) -> PostgresPreviews:
+        """Preview links."""
+        return self._previews
 
     @property
     def activity(self) -> PostgresActivity:

@@ -3,9 +3,11 @@ from typing import Any
 import pytest
 
 from taban_domain import (
+    PREVIEW_LINK_NOTE,
     PlaceholderLocation,
     SiteFileError,
     find_placeholders,
+    hide_placeholder_notes,
     parse_site_file,
 )
 
@@ -127,3 +129,35 @@ def test_rejects_a_placeholder_marked_false(site_data: dict[str, Any]) -> None:
 
     with pytest.raises(SiteFileError, match=r"business\.tagline\.placeholder: "):
         parse_site_file(site_data)
+
+
+def test_hiding_notes_keeps_every_placeholder_and_changes_nothing_else(
+    site_data: dict[str, Any],
+) -> None:
+    site_data["business"]["tagline"] = _placeholder("Ask Rowan about the unpaid invoice")
+    site_data["business"]["service_areas"] = ["Fictional Falls", _placeholder("Second area?")]
+    site_data["business"]["address"] = _placeholder("They moved out of the old shop")
+    site = parse_site_file(site_data)
+    before = site.model_dump(mode="json")
+
+    hidden = hide_placeholder_notes(site)
+
+    assert [found.path for found in find_placeholders(hidden)] == [
+        found.path for found in find_placeholders(site)
+    ]
+    assert {found.note for found in find_placeholders(hidden)} == {PREVIEW_LINK_NOTE}
+    assert site.model_dump(mode="json") == before
+    # Put the notes back, and it is the same file.
+    data = hidden.model_dump(mode="json")
+    data["business"]["tagline"] = before["business"]["tagline"]
+    data["business"]["service_areas"][1] = before["business"]["service_areas"][1]
+    data["business"]["address"] = before["business"]["address"]
+    assert data == before
+
+
+def test_hiding_notes_leaves_a_file_with_no_placeholder_as_it_is(
+    site_data: dict[str, Any],
+) -> None:
+    site = parse_site_file(site_data)
+
+    assert hide_placeholder_notes(site) == site
