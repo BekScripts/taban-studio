@@ -1,9 +1,12 @@
 /**
- * Two section layouts in a real browser, which jsdom cannot give (#139):
+ * Section layouts in a real browser, which jsdom cannot give (#139, #142):
  *
  * - service tiles on phones: in every theme, with the theme's own fonts, no
  *   word is cut or leaves its tile, a tile alone in its row fills it, and
  *   nothing scrolls sideways;
+ * - team grids on phones: in every theme, no word of a name or a role is cut
+ *   or leaves its card, every card and photo is the same size, and short
+ *   names stay two to a row;
  * - the hours section: no empty second column when there are no areas.
  *
  * Run by `make check-reflow` (`vitest.browser.config.ts`), never by
@@ -26,7 +29,12 @@ import {
   launchChrome,
 } from "@taban/headless-chrome";
 import type { ChromeProcess } from "@taban/headless-chrome";
-import type { Section, ServicesSection, SiteFile } from "@taban/site-types";
+import type {
+  Section,
+  ServicesSection,
+  SiteFile,
+  TeamSection,
+} from "@taban/site-types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { FONT_FILES, fontFilePath } from "../src/fonts.ts";
@@ -322,6 +330,286 @@ describe("service tiles at 375px", () => {
     const [page] = await tilesAt(site, [375]);
 
     expect(page?.rows.map((row) => row.length)).toEqual([2, 2, 2]);
+  });
+});
+
+interface TeamPage {
+  readonly clientWidth: number;
+  readonly scrollWidth: number;
+  /** Words of names and roles measured, those cut, those outside their card. */
+  readonly words: number;
+  readonly cut: readonly string[];
+  readonly outside: readonly string[];
+  /** Cards per row, top to bottom, and every card's and photo's width. */
+  readonly rows: readonly number[];
+  readonly cards: readonly number[];
+  readonly photos: readonly number[];
+  readonly fontsLoaded: boolean;
+}
+
+const MEASURE_TEAM = `document.fonts.ready.then(() => {
+  const cut = [], outside = [], rows = new Map(), cards = [], photos = [];
+  let words = 0;
+  const members = [...document.querySelectorAll("#team [data-team-member]")];
+  for (const card of members) {
+    const box = card.getBoundingClientRect();
+    const style = getComputedStyle(card);
+    const left = box.left + parseFloat(style.paddingLeft) - 0.5;
+    const right = box.right - parseFloat(style.paddingRight) + 0.5;
+    const top = Math.round(box.top);
+    rows.set(top, (rows.get(top) ?? 0) + 1);
+    cards.push(box.width);
+    for (const photo of card.querySelectorAll("img")) photos.push(photo.getBoundingClientRect().width);
+    for (const element of card.querySelectorAll("h2, h3, p")) {
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        // A break after a hyphen is a proper one.
+        for (const match of node.data.matchAll(/[^\\s-]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const boxes = [...range.getClientRects()].filter((rect) => rect.width > 0);
+          if (boxes.length === 0) continue;
+          words += 1;
+          if (new Set(boxes.map((rect) => Math.round(rect.top))).size > 1) cut.push(match[0]);
+          if (boxes.some((rect) => rect.left < left || rect.right > right)) outside.push(match[0]);
+        }
+      }
+    }
+  }
+  const families = members.flatMap((card) => [...card.querySelectorAll("h2, h3, p")])
+    .map((element) => getComputedStyle(element).fontFamily.split(",")[0].replaceAll('"', ""));
+  const loaded = new Set([...document.fonts].filter((face) => face.status === "loaded").map((face) => face.family.replaceAll('"', "")));
+  return JSON.stringify({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    words, cut, outside, cards, photos,
+    rows: [...rows.values()],
+    fontsLoaded: families.length > 0 && families.every((family) => loaded.has(family)),
+  });
+})`;
+
+type Person = readonly [name: string, role: string];
+
+/** Copperlark's home page: its hero, if wanted, then a team of these people. */
+function teamSite(
+  people: readonly Person[],
+  {
+    hero = true,
+    photos = true,
+    layout = "grid",
+  }: {
+    readonly hero?: boolean;
+    readonly photos?: boolean;
+    readonly layout?: TeamSection["layout"];
+  } = {},
+): SiteFile {
+  const site = loadFixture("copperlark-plumbing");
+  const photo = site.media?.find((asset) => asset.kind === "image")?.id;
+  if (photo === undefined) throw new Error("The fixture has no image.");
+  const team = {
+    id: "team",
+    type: "team",
+    layout,
+    heading: "Our team",
+    members: people.map(([name, role]) => ({
+      name,
+      role,
+      photo_id: photos ? photo : null,
+    })),
+  } as unknown as TeamSection;
+  site.pages[0].sections = hero ? [find(site, "hero").section, team] : [team];
+  return site;
+}
+
+/** Every phone width measured for a team: the grid changes at 768px. */
+const TEAM_PHONES = [320, 375, 414, 767] as const;
+
+const SHORT_TEAM: readonly Person[] = [
+  ["Imre", "Stylist"],
+  ["Sunniva", "Stylist"],
+  ["Tal", "Stylist"],
+];
+const LONG_TEAM: readonly Person[] = [
+  ["Ada Inventa", "Owner"],
+  ["Bartholomew Madeup", "Receptionist"],
+  ["Gwendolyn Brightwater", "Senior stylist"],
+  ["Tal Rook", "Apprentice"],
+];
+
+/** Teams that stay two to a row: every word is within the limits. */
+const PAIRED: readonly (readonly [string, SiteFile])[] = [
+  ["short names", teamSite(SHORT_TEAM)],
+  [
+    "short hyphenated names",
+    teamSite([
+      ["Ana Smith-Jones", "Stylist"],
+      ["Tal Rook", "Barber"],
+      ["Bo Ash", "Owner"],
+    ]),
+  ],
+  [
+    // The widest found at each limit when the limits were measured.
+    "words exactly at each limit",
+    teamSite([
+      ["Shannon Donovan", "Receptionist"],
+      ["Knudsen Hanbury", "Photographer"],
+      ["Unbound Bundook", "Duodenoscopy"],
+    ]),
+  ],
+];
+
+/** Teams with a word too long for half a phone: one card to a row. */
+const STACKED: readonly (readonly [string, SiteFile])[] = [
+  ["long names", teamSite(LONG_TEAM)],
+  ["long names without photos", teamSite(LONG_TEAM, { photos: false })],
+  [
+    "hyphenated names",
+    teamSite([
+      ["Oyelaran-Brightwater Finch", "Hairdresser"],
+      ["Tal Abernathy-Fairweather", "Stylist"],
+      ["Bo Rook", "Apprentice"],
+    ]),
+  ],
+  [
+    "two-part surnames",
+    teamSite([
+      ["Ana Garcia Marchetti", "Therapist"],
+      ["Lena van der Brightwater", "Therapist"],
+      ["Tomas de la Fuente", "Therapist"],
+    ]),
+  ],
+  [
+    "a name one over the limit",
+    teamSite([
+      ["Ana Anderson", "Stylist"],
+      ["Tal", "Stylist"],
+      ["Bo Rook", "Stylist"],
+    ]),
+  ],
+  [
+    "a name of seven letters, two of them an m",
+    teamSite([
+      ["Mahmoud Ash", "Stylist"],
+      ["Tal", "Stylist"],
+      ["Bo Rook", "Stylist"],
+    ]),
+  ],
+  [
+    // Not a real role: the widest word measured that counts 13.
+    "a role one over the limit",
+    teamSite([
+      ["Ada Rook", "Nonexpendable"],
+      ["Tal", "Stylist"],
+      ["Bo Rook", "Stylist"],
+    ]),
+  ],
+  [
+    "long roles",
+    teamSite([
+      ["Ada Rook", "Physiotherapist"],
+      ["Bo Tal", "Anaesthesiologist"],
+      ["Cy Ash", "Otorhinolaryngologist"],
+    ]),
+  ],
+  [
+    "the worst case",
+    teamSite([
+      [
+        "Maximiliane Featherstonehaugh-Konstantinopoulos",
+        "Otorhinolaryngologist",
+      ],
+      ["Tal", "Stylist"],
+      ["Bo Rook", "Stylist"],
+    ]),
+  ],
+  [
+    "short names in the page's first section",
+    teamSite(SHORT_TEAM, { hero: false }),
+  ],
+  [
+    "long names in the page's first section",
+    teamSite(LONG_TEAM, { hero: false }),
+  ],
+];
+
+const teamAt = (site: SiteFile, widths: readonly number[]) =>
+  measure<TeamPage>(site, site.pages[0].slug, widths, MEASURE_TEAM);
+
+const spread = (widths: readonly number[]) =>
+  widths.length === 0 ? 0 : Math.max(...widths) - Math.min(...widths);
+
+describe.each(THEME_IDS)("a team grid on phones in %s", (theme) => {
+  it.each([
+    ...PAIRED.map(([label, site]) => [label, 2, site] as const),
+    ...STACKED.map(([label, site]) => [label, 1, site] as const),
+  ])("%s: whole words, equal cards, %i to a row", async (_, perRow, site) => {
+    const pages = await teamAt(inTheme(site, theme), TEAM_PHONES);
+
+    for (const [index, page] of pages.entries()) {
+      const at = `at ${String(TEAM_PHONES[index])}px`;
+      expect(page.clientWidth, at).toBe(TEAM_PHONES[index]);
+      expect(page.fontsLoaded, at).toBe(true);
+      expect(page.words, at).toBeGreaterThanOrEqual(6);
+      expect(page.cut, at).toEqual([]);
+      expect(page.outside, at).toEqual([]);
+      expect(page.scrollWidth, at).toBe(page.clientWidth);
+      expect(Math.max(...page.rows), at).toBe(perRow);
+      expect(spread(page.cards), at).toBeLessThan(0.5);
+      expect(spread(page.photos), at).toBeLessThan(0.5);
+    }
+  });
+
+  it.each(["grid", "list"] as const)(
+    "a name or a role longer than a row breaks inside it, and nothing scrolls sideways (%s)",
+    async (layout) => {
+      for (const person of [
+        [ENDLESS, "Stylist"],
+        ["Ada Rook", ENDLESS],
+      ] as const) {
+        const site = teamSite([person, ["Tal", "Stylist"], ["Bo", "Owner"]], {
+          layout,
+        });
+        const pages = await teamAt(inTheme(site, theme), PHONES);
+        // At 320px it is longer than a row; at 375px it may just fit one.
+        expect(pages[0]?.cut).toEqual([ENDLESS]);
+        for (const page of pages) {
+          expect(page.outside).toEqual([]);
+          expect(page.scrollWidth).toBe(page.clientWidth);
+          expect(spread(page.cards)).toBeLessThan(0.5);
+          expect(spread(page.photos)).toBeLessThan(0.5);
+        }
+      }
+    },
+  );
+
+  it("no realistic role is cut in the list", async () => {
+    const site = teamSite(
+      [
+        ["Ada Rook", "Physiotherapist"],
+        ["Bo Tal", "Anaesthesiologist"],
+        ["Cy Ash", "Otorhinolaryngologist"],
+      ],
+      { layout: "list" },
+    );
+    for (const page of await teamAt(inTheme(site, theme), PHONES)) {
+      expect(page.words).toBeGreaterThanOrEqual(9);
+      expect(page.cut).toEqual([]);
+      expect(page.outside).toEqual([]);
+    }
+  });
+
+  it("from md up, long names keep two to a row, and three from lg", async () => {
+    const [medium, large] = await teamAt(
+      inTheme(teamSite(LONG_TEAM), theme),
+      [768, 1280],
+    );
+    expect(medium?.rows).toEqual([2, 2]);
+    expect(large?.rows).toEqual([3, 1]);
+    for (const page of [medium, large]) {
+      expect(page?.cut).toEqual([]);
+      expect(spread(page?.cards ?? [0, 9])).toBeLessThan(0.5);
+    }
   });
 });
 
