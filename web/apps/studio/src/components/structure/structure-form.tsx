@@ -4,16 +4,18 @@
  * The structure controls' form (#36): the Look, the Main button, or a page's
  * section list, drawn from the state the server built. It posts to a server
  * action through `useActionState`, so it works with JavaScript off, and a
- * refused save comes back with every choice made.
+ * refused save comes back with every choice made. What it is drawn from is
+ * never posted back (`use-part-form.ts`).
  *
  * Every move, add, remove, confirm and colour choice is a submit button that
  * changes the form only; the Save button writes one version.
  *
  * It holds no token and fetches nothing; the action runs on the server.
  */
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { Ref } from "react";
 
+import type { PartAction } from "../../lib/answer.ts";
 import type { Unkept } from "../../lib/forms.ts";
 import { isUnkept } from "../../lib/forms.ts";
 import type {
@@ -36,14 +38,12 @@ import {
 import editor from "../site-editor/site-editor.module.css";
 import type { Unloaded } from "../unloaded.tsx";
 import { LostPage, UnloadedPage } from "../unloaded.tsx";
+import { usePartForm } from "../use-part-form.ts";
 
 import structure from "./structure.module.css";
 
 export interface StructureFormProps {
-  readonly action: (
-    previous: StructureState | Unkept,
-    form: FormData,
-  ) => Promise<StructureState | Unkept>;
+  readonly action: PartAction;
   readonly initial: StructureState | Unkept;
   readonly siteId: string;
   /** The site's page showing its newest version, for a conflict. */
@@ -692,36 +692,52 @@ export function StructureForm({
   opened,
   unloaded,
 }: StructureFormProps) {
-  const [state, formAction, pending] = useActionState(action, initial, postTo);
+  const { answer, shown, first, formAction, pending } = usePartForm({
+    action,
+    initial,
+    postTo,
+  });
   const alert = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (alert.current === null) said.current?.focus();
     else alert.current.focus();
-  }, [state]);
-  if (isUnkept(state)) {
-    if (state.failure === undefined) return unloaded?.problem ?? null;
-    const lost = <NotKept failure={state.failure} again={postTo} ref={alert} />;
+  }, [answer]);
+  if (shown === undefined || !("view" in shown)) {
+    const { failure } = answer;
+    const saved = isUnkept(answer) ? undefined : answer.saved;
+    // A page that couldn't load, with no answer for this form.
+    if (isUnkept(answer) && failure === undefined)
+      return unloaded?.problem ?? null;
+    const lost = (
+      <NotKept failure={failure} saved={saved} again={postTo} ref={alert} />
+    );
     return unloaded === undefined ? (
       lost
     ) : (
       <LostPage title={unloaded.title}>{lost}</LostPage>
     );
   }
+  const state: StructureState = shown;
   const { conflict, failure, errors, elsewhere, saved, status, view } = state;
   const wrong = errors.length + elsewhere.length;
   // The question by the section says it all: asking twice would read it twice.
   const asking =
     view.kind === "sections" && view.rows.some((row) => row.confirming);
   // One alert takes focus: a failure, a conflict, the summary, then a panel.
-  const shown = failure !== undefined || conflict !== undefined || wrong > 0;
+  const alerted = failure !== undefined || conflict !== undefined || wrong > 0;
 
   const form = (
     <form action={formAction} className={styles.form} noValidate>
       <input type="hidden" name="site_id" value={siteId} />
       <input type="hidden" name="part" value={state.part} />
       <input type="hidden" name="base_version_id" value={state.base} />
-      <OpenedField siteId={siteId} state={state} opened={opened} />
+      <OpenedField
+        siteId={siteId}
+        state={state}
+        first={first}
+        opened={opened}
+      />
       {/* Enter in a field presses the form's first submit button: make that a
           plain save, never a move, a removal or a colour choice. */}
       <button
@@ -755,16 +771,16 @@ export function StructureForm({
         </p>
       )}
 
-      <Answered by={state}>
+      <Answered by={answer}>
         {view.kind === "look" ? (
-          <LookBody view={view} alert={shown ? undefined : alert} />
+          <LookBody view={view} alert={alerted ? undefined : alert} />
         ) : view.kind === "action" ? (
           <ActionBody view={view} />
         ) : (
           <SectionsBody
             view={view}
             actionHref={actionHref}
-            alert={shown ? undefined : alert}
+            alert={alerted ? undefined : alert}
           />
         )}
       </Answered>

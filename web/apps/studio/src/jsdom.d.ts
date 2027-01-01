@@ -8,6 +8,8 @@ declare module "jsdom" {
       html: string,
       options?: { readonly runScripts?: "outside-only" },
     );
+    /** Markup without a page of its own, which is much lighter. */
+    static fragment(html: string): DocumentFragment;
     readonly window: Window &
       typeof globalThis & { eval(code: string): unknown };
   }
