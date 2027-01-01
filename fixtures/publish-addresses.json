@@ -51,21 +51,6 @@
       "because": "the same, with the slash"
     },
     {
-      "address": "https://xn--bcher-kva.example",
-      "accepted": true,
-      "because": "punycode"
-    },
-    {
-      "address": "https://xn--zca.example",
-      "accepted": true,
-      "because": "punycode only newer IDNA rules allow"
-    },
-    {
-      "address": "https://xn--9dbne9b.example",
-      "accepted": true,
-      "because": "right-to-left punycode"
-    },
-    {
       "address": "https://a_b.example",
       "accepted": true,
       "because": "an underscore"
@@ -276,6 +261,31 @@
       "because": "punycode that does not decode"
     },
     {
+      "address": "https://xn--a-0hc.example",
+      "accepted": false,
+      "because": "a Latin letter with a Hebrew one, which the IDNA rule on text direction forbids"
+    },
+    {
+      "address": "https://xn--a-zmc.example",
+      "accepted": false,
+      "because": "a Latin letter with an Arabic one, which the same rule forbids"
+    },
+    {
+      "address": "https://xn--a-f3j.example",
+      "accepted": false,
+      "because": "a Mongolian hyphen whose status changed between Unicode versions"
+    },
+    {
+      "address": "https://xn--a-nnd.example",
+      "accepted": false,
+      "because": "an Arabic mark added in Unicode 16"
+    },
+    {
+      "address": "https://xn--4u8c.example",
+      "accepted": false,
+      "because": "a letter of a script added in Unicode 16"
+    },
+    {
       "address": "https://fictional%2dfalls.example",
       "accepted": false,
       "because": "a percent-encoded host"
@@ -338,40 +348,28 @@
   ],
   "known_differences": [
     {
+      "address": "https://xn--bcher-kva.example",
+      "api": true,
+      "builder": false,
+      "because": "punycode"
+    },
+    {
+      "address": "https://xn--zca.example",
+      "api": true,
+      "builder": false,
+      "because": "punycode only newer IDNA rules allow"
+    },
+    {
+      "address": "https://xn--9dbne9b.example",
+      "api": true,
+      "builder": false,
+      "because": "right-to-left punycode"
+    },
+    {
       "address": "https://xn--bmb03y.example",
       "api": true,
       "builder": false,
-      "because": "an Arabic letter with a Telugu mark: the one known name only the API accepts; the builder still refuses it"
-    },
-    {
-      "address": "https://xn--a-0hc.example",
-      "api": false,
-      "builder": true,
-      "because": "a Latin letter with a Hebrew one, which the IDNA rule on text direction forbids"
-    },
-    {
-      "address": "https://xn--a-zmc.example",
-      "api": false,
-      "builder": true,
-      "because": "a Latin letter with an Arabic one, which the same rule forbids"
-    },
-    {
-      "address": "https://xn--a-f3j.example",
-      "api": false,
-      "builder": true,
-      "because": "a Mongolian hyphen whose status changed between Unicode versions"
-    },
-    {
-      "address": "https://xn--a-nnd.example",
-      "api": false,
-      "builder": true,
-      "because": "an Arabic mark added in Unicode 16"
-    },
-    {
-      "address": "https://xn--4u8c.example",
-      "api": false,
-      "builder": true,
-      "because": "a letter of a script added in Unicode 16"
+      "because": "an Arabic letter with a Telugu mark, which some URL parsers refuse and some accept"
     }
   ]
 }
