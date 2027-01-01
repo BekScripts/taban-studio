@@ -392,6 +392,35 @@ describe("the build report", () => {
     });
   });
 
+  it("builds for a preview link with --preview-link, and only with --preview", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { media, out, report } = paths();
+    const shared = ["--site", FULL, "--media", media, "--out", out];
+
+    expect(
+      await main([
+        ...shared,
+        ...["--base-url", "https://fictional-falls.example", "--preview-link"],
+        ...["--report", report],
+      ]),
+    ).toBe(1);
+    expect(await readReport(report)).toMatchObject({
+      outcome: "invalid",
+      reasons: [{ code: "arguments" }],
+    });
+
+    expect(
+      await main([
+        ...shared,
+        ...["--preview", "--stand-ins", "--preview-link", "--year", "2026"],
+      ]),
+    ).toBe(0);
+    expect(await readFile(join(out, "_headers"), "utf8")).toContain(
+      "Referrer-Policy: no-referrer",
+    );
+  });
+
   it("is written when a needed option is missing", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { report } = paths();

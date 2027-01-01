@@ -3,8 +3,8 @@
  *
  *   node --import @taban/sections/jsx-loader src/cli.ts \
  *     --site <file> --media <folder> --out <folder> \
- *     [--base-url <address>] [--preview [--stand-ins]] [--year <yyyy>] \
- *     [--clean] [--report <file>]
+ *     [--base-url <address>] [--preview [--stand-ins] [--preview-link]] \
+ *     [--year <yyyy>] [--clean] [--report <file>]
  */
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -28,6 +28,8 @@ const USAGE = `Usage: build-site --site <file> --media <folder> --out <folder> [
                         and tell search engines to stay out
   --stand-ins           with --preview: draw a stand-in for each media file
                         that is not in the media folder, instead of stopping
+  --preview-link        with --preview: build for a link a client opens, with
+                        the preview banner, the robots tag and _headers
   --year <yyyy>         the footer's copyright year (default: this year)
   --clean               replace a non-empty output folder
   --report <file>       also write what happened to this file, as JSON
@@ -55,6 +57,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         "base-url": { type: "string" },
         preview: { type: "boolean", default: false },
         "stand-ins": { type: "boolean", default: false },
+        "preview-link": { type: "boolean", default: false },
         year: { type: "string" },
         clean: { type: "boolean", default: false },
         report: { type: "string" },
@@ -90,6 +93,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       mode: values.preview ? "preview" : "publish",
       clean: values.clean,
       standIns: values["stand-ins"],
+      previewLink: values["preview-link"],
       ...(values["base-url"] !== undefined && { baseUrl: values["base-url"] }),
       ...(values.year !== undefined && { year: Number(values.year) }),
     });
