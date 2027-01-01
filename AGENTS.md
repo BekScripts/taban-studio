@@ -214,7 +214,7 @@ Never invoke `pip`, `python -m venv`, a bare `python`, `npm`, or `yarn`.
 | `make check-locks` | Fail if `uv.lock` or `web/pnpm-lock.yaml` is stale |
 | `make docs-build` | Build the docs site, and fail on a broken link |
 | `make check-python` | Ruff, mypy, import-linter, pytest |
-| `make check-web` | ESLint, Prettier check, type check, Vitest |
+| `make check-web` | Type check, ESLint, Prettier check, Vitest |
 | `make test` | pytest with coverage (fails under 80%) |
 | `make lint` / `make format` | Ruff check / Ruff and Prettier write |
 | `make types` | mypy strict |

@@ -75,7 +75,7 @@ Then:
 
 ```bash
 make sync          # installs the new member
-make check-web     # lint, format, type check, tests
+make check-web     # type check, lint, format, tests
 ```
 
 `pnpm-workspace.yaml` already matches `packages/*`, ESLint and Prettier run over
