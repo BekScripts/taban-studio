@@ -18,6 +18,7 @@ version = await sites.save_version(
 | `ClientService` | Adds, reads, lists and archives clients, and lists their activity |
 | `SiteService` | Adds sites; saves a site file as a new version (read with `parse_site_file` first, refused if its base is stale); reads sites and versions, migrating older files in memory |
 | `BuildService` | Starts a build of a saved version (recorded with its activity entry, then queued); runs queued builds one at a time under the machine-wide build lock, refusing a publish build with placeholders before the builder starts; records every ending; marks builds a stopped process left as interrupted; deletes outputs no longer kept. It depends on the `SiteBuilder`, `MediaFiles`, `BuildOutputs` and `BuildLock` protocols, and logs nothing: the app's worker does |
+| `PublishService` | Starts a publish of a version's newest publish build, or a rollback to an earlier publish (recorded with its activity entry, then queued), one unsettled one per client; asks the host once and records how it ended, `unknown` unless the answer proves it; reconciles unknown ones; marks those a stopped process left as interrupted. It depends on the `PublishTarget` and `BuildOutputs` protocols, and logs nothing: the app's worker does |
 | `TeamService` | Adds and removes team members, for the command line |
 
 `SiteGenerator` is the interface for anything that makes a site from an intake.

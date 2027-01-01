@@ -24,6 +24,7 @@ import asyncio
 import contextlib
 import shutil
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -47,7 +48,15 @@ from taban_data_access import (
     upgrade_to_head,
 )
 from taban_domain import StoreUnavailableError
-from taban_services import BuildService, ClientService, IntakeService, SiteService, TeamService
+from taban_services import (
+    BuildService,
+    ClientService,
+    IntakeService,
+    PublishService,
+    SiteService,
+    TeamService,
+    published_builds,
+)
 from taban_studio import __version__, health, me, themes
 from taban_studio.auth import KeySourceError, KeyStore, TokenVerifier, current_member
 from taban_studio.builds import routes as builds_routes
@@ -58,6 +67,8 @@ from taban_studio.errors import PROBLEM_MEDIA_TYPE, install_error_handlers, prob
 from taban_studio.intake import routes as intake
 from taban_studio.limits import RequestLimitsMiddleware
 from taban_studio.middleware import RequestContextMiddleware
+from taban_studio.publishes import routes as publishes_routes
+from taban_studio.publishes.worker import run_publishes
 from taban_studio.sites import routes as sites
 from taban_studio.state import AppState
 
@@ -69,6 +80,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncEngine
 
     from taban_domain import SiteBuilder, Store, TeamDirectory, TeamRole, Transaction
+    from taban_services import HostingTarget
     from taban_studio.auth import JwksSource
     from taban_studio.config import OwnerSettings
 
@@ -167,12 +179,13 @@ def create_app(
     team: TeamDirectory | None = None,
     store: Store | None = None,
     builder: SiteBuilder | None = None,
+    hosting: HostingTarget | None = None,
 ) -> FastAPI:
     """Build the Taban Studio API.
 
-    The key source, the team and the store can be replaced only through these
-    arguments, never through a setting, so no configuration can swap in a
-    test key or a fake team.
+    The key source, the team, the store and the host to publish to can be
+    given only through these arguments, never through a setting, so no
+    configuration can swap in a test key, a fake team or a fake host.
 
     Args:
         settings: The settings to build from; `get_settings()` when omitted.
@@ -182,6 +195,9 @@ def create_app(
         store: Where records are kept; the database when omitted.
         builder: Runs the static site builder; Node, with `web/apps/builder`,
             when omitted. Used only when `BUILD_DIR` and the database are set.
+        hosting: Where sites are published. When omitted, as it always is
+            until a real host is wired in (#48), the publish routes answer 503.
+            Used only when `BUILD_DIR` and the database are set.
 
     Returns:
         A FastAPI application with every router mounted.
@@ -207,16 +223,21 @@ def create_app(
 
     intakes = IntakeService(store)
     builds: BuildService | None = None
+    publishes: PublishService | None = None
     if settings.builds_configured and settings.build_dir is not None:
+        outputs = LocalBuildOutputs(settings.build_dir)
+        if hosting is not None:
+            publishes = PublishService(store, hosting=hosting, outputs=outputs)
         builder = builder if builder is not None else node_site_builder(settings)
         if builder is not None:
             builds = BuildService(
                 store,
                 builder=builder,
                 media=LocalMediaFiles(settings.media_dir),
-                outputs=LocalBuildOutputs(settings.build_dir),
+                outputs=outputs,
                 lock=FileBuildLock(settings.build_lock_path),
                 intakes=intakes,
+                published=partial(published_builds, store),
             )
 
     @asynccontextmanager
@@ -227,7 +248,9 @@ def create_app(
             log.warning("database not configured; every route but /health will refuse")
         if builds is None:
             log.warning("builds not available: BUILD_DIR, the database, Node or uv is missing")
-        worker: asyncio.Task[None] | None = None
+        if publishes is None:
+            log.info("publishing not set up: every publish route will refuse")
+        workers: list[asyncio.Task[None]] = []
         try:
             if engine is not None:
                 await check_database(engine)
@@ -238,10 +261,16 @@ def create_app(
                 if interrupted:
                     log.warning("builds interrupted by a restart", count=interrupted)
                 await prune_outputs(builds)
-                worker = asyncio.create_task(run_builds(builds), name="builds")
+                workers.append(asyncio.create_task(run_builds(builds), name="builds"))
+            if publishes is not None:
+                # The same assumption: a publish with no result was cut short.
+                interrupted = await publishes.recover()
+                if interrupted:
+                    log.warning("publishes interrupted by a restart", count=interrupted)
+                workers.append(asyncio.create_task(run_publishes(publishes), name="publishes"))
             yield
         finally:
-            if worker is not None:
+            for worker in workers:
                 worker.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await worker
@@ -267,6 +296,7 @@ def create_app(
         sites=SiteService(store),
         intakes=intakes,
         builds=builds,
+        publishes=publishes,
     )
     install_error_handlers(app)
     # The last added runs first: the request id is set before any limit refuses.
@@ -284,6 +314,7 @@ def create_app(
     v1.include_router(sites.router)
     v1.include_router(intake.router)
     v1.include_router(builds_routes.router)
+    v1.include_router(publishes_routes.router)
     v1.include_router(themes.router)
     app.include_router(v1)
 

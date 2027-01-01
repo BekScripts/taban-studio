@@ -8,10 +8,16 @@ restores an earlier deploy, and deletes a draft to withdraw its preview link.
 Every way a deploy can end is a `SiteDeploy`. Exceptions are kept for the
 target refusing or failing a request, and their messages never carry a
 credential or anything the host sent back.
+
+Three facts are optional, and mean "the target didn't say" unless it sets
+them: `SiteDeploy.live`, `PublishTargetError.deploy_id` and
+`PublishTargetError.nothing_changed`. Publishing treats what isn't said as
+unknown, never as success or as failure.
 """
 
 import re
-from dataclasses import dataclass
+import unicodedata
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -55,6 +61,24 @@ def hosting_site_name(slug: str, suffix: str) -> str:
     return name
 
 
+def hosting_slug(name: str, *, limit: int) -> str:
+    """Make a slug for `hosting_site_name` from a client's name.
+
+    Accents are dropped, and every run of anything but ASCII letters and digits
+    becomes one hyphen.
+
+    Args:
+        name: The client's name, as the team typed it.
+        limit: The longest slug to return, at least 4.
+
+    Returns:
+        The slug, or `site` when the name holds no ASCII letter or digit.
+    """
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
+    return slug[:limit].rstrip("-") or "site"
+
+
 @dataclass(frozen=True)
 class HostingSite:
     """A client's site on the host.
@@ -82,6 +106,9 @@ class SiteDeploy:
         draft: True for a preview, which never changes the live site.
         address: The https address that serves this deploy alone: a draft's
             preview link. None until the host gives one.
+        live: Whether this deploy is what the site serves right now. None when
+            the target didn't say. `ready` alone never means live: a deploy
+            replaced by a newer one is still `ready`.
     """
 
     deploy_id: str
@@ -89,6 +116,7 @@ class SiteDeploy:
     state: DeployState
     draft: bool
     address: str | None
+    live: bool | None = field(default=None, kw_only=True)
 
 
 class PublishTarget(Protocol):
@@ -153,7 +181,22 @@ class PublishTargetError(Exception):
 
     The message names the operation and says what went wrong in general terms.
     It never includes a credential, or a body or header the host sent.
+
+    Args:
+        message: What happened.
+        deploy_id: The deploy the request made or was about, if the target
+            knows one.
+        nothing_changed: True only when the target is certain that the request
+            changed nothing on the host and never will. Left False, the request
+            may have been carried out.
     """
+
+    def __init__(
+        self, message: str = "", *, deploy_id: str | None = None, nothing_changed: bool = False
+    ) -> None:
+        super().__init__(message)
+        self.deploy_id = deploy_id
+        self.nothing_changed = nothing_changed
 
 
 class PublishNotAuthorisedError(PublishTargetError):
@@ -170,10 +213,20 @@ class PublishRateLimitedError(PublishTargetError):
     Args:
         message: What happened.
         retry_after: Seconds the host asked to wait, if it said.
+        deploy_id: As in `PublishTargetError`.
+        nothing_changed: As in `PublishTargetError`. A rate limit alone doesn't
+            prove it: it can come after the deploy was made, while reading it.
     """
 
-    def __init__(self, message: str, *, retry_after: float | None = None) -> None:
-        super().__init__(message)
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after: float | None = None,
+        deploy_id: str | None = None,
+        nothing_changed: bool = False,
+    ) -> None:
+        super().__init__(message, deploy_id=deploy_id, nothing_changed=nothing_changed)
         self.retry_after = retry_after
 
 

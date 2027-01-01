@@ -18,18 +18,25 @@ ActivityKind = Literal[
     "site.created",
     "site_version.saved",
     "site_version.build_started",
+    "site_version.publish_started",
+    "site_version.rollback_started",
+    "site_version.publish_accepted",
     "intake.saved",
     "team.member_added",
     "team.member_removed",
 ]
 """What changed. A new kind of change adds a member here and a constructor below."""
 
+_PUBLISH_SUBJECTS = frozenset({"client_id", "site_id", "version_id", "publish_id"})
 _SUBJECTS: dict[ActivityKind, frozenset[str]] = {
     "client.created": frozenset({"client_id"}),
     "client.archived": frozenset({"client_id"}),
     "site.created": frozenset({"client_id", "site_id"}),
     "site_version.saved": frozenset({"client_id", "site_id", "version_id"}),
     "site_version.build_started": frozenset({"client_id", "site_id", "version_id", "build_id"}),
+    "site_version.publish_started": _PUBLISH_SUBJECTS,
+    "site_version.rollback_started": _PUBLISH_SUBJECTS,
+    "site_version.publish_accepted": _PUBLISH_SUBJECTS,
     "intake.saved": frozenset({"client_id", "intake_version_id"}),
     "team.member_added": frozenset({"member_id"}),
     "team.member_removed": frozenset({"member_id"}),
@@ -39,6 +46,7 @@ _SUBJECT_FIELDS = (
     "site_id",
     "version_id",
     "build_id",
+    "publish_id",
     "intake_version_id",
     "member_id",
 )
@@ -53,8 +61,10 @@ class NewActivity(RecordModel):
             change made from the command line, where nobody is signed in.
         client_id: The client changed, or the client of the site changed.
         site_id: The site changed, or the site of the version saved.
-        version_id: The site version saved, or the version built.
+        version_id: The site version saved, built or published.
         build_id: The build started.
+        publish_id: The publish or rollback started, or the one whose unknown
+            ending was accepted.
         intake_version_id: The intake version saved.
         member_id: The team member added or removed.
     """
@@ -65,6 +75,7 @@ class NewActivity(RecordModel):
     site_id: UUID | None = None
     version_id: UUID | None = None
     build_id: UUID | None = None
+    publish_id: UUID | None = None
     intake_version_id: UUID | None = None
     member_id: UUID | None = None
 
@@ -134,6 +145,56 @@ def site_version_build_started(
         site_id=site_id,
         version_id=version_id,
         build_id=build_id,
+    )
+
+
+def site_version_publish_started(
+    *, actor_id: UUID, client_id: UUID, site_id: UUID, version_id: UUID, publish_id: UUID
+) -> NewActivity:
+    """Record that a team member asked to publish a site version.
+
+    How it ended is the system finishing that request, so it gets no entry of
+    its own: the publish's record says it.
+    """
+    return NewActivity(
+        kind="site_version.publish_started",
+        actor_id=actor_id,
+        client_id=client_id,
+        site_id=site_id,
+        version_id=version_id,
+        publish_id=publish_id,
+    )
+
+
+def site_version_rollback_started(
+    *, actor_id: UUID, client_id: UUID, site_id: UUID, version_id: UUID, publish_id: UUID
+) -> NewActivity:
+    """Record that a team member asked to go back to an earlier publish.
+
+    `version_id` is the version the earlier publish deployed, and `publish_id`
+    the rollback itself.
+    """
+    return NewActivity(
+        kind="site_version.rollback_started",
+        actor_id=actor_id,
+        client_id=client_id,
+        site_id=site_id,
+        version_id=version_id,
+        publish_id=publish_id,
+    )
+
+
+def site_version_publish_accepted(
+    *, actor_id: UUID, client_id: UUID, site_id: UUID, version_id: UUID, publish_id: UUID
+) -> NewActivity:
+    """Record that a team member accepted that a publish's ending stays unknown."""
+    return NewActivity(
+        kind="site_version.publish_accepted",
+        actor_id=actor_id,
+        client_id=client_id,
+        site_id=site_id,
+        version_id=version_id,
+        publish_id=publish_id,
     )
 
 

@@ -22,7 +22,13 @@ being published: placeholders, filler text, poor alt text, contact facts that
 differ from the client's intake, and quote forms. Each check is listed in
 `docs/reference/pre-publish-checks.md`.
 
-`PublishTarget` is the interface a host for client sites implements (`taban-api-clients` has Netlify's), with its results `HostingSite` and `SiteDeploy`, its errors (each a `PublishTargetError`), and `hosting_site_name(slug, suffix)`, which names a client's hosting site.
+`PublishTarget` is the interface a host for client sites implements (`taban-api-clients` has Netlify's), with its results `HostingSite` and `SiteDeploy`, its errors (each a `PublishTargetError`), and `hosting_site_name(slug, suffix)`, which names a client's hosting site. Three
+facts are optional, and publishing treats one that isn't given as unknown: `SiteDeploy.live`,
+`PublishTargetError.deploy_id` and `PublishTargetError.nothing_changed`.
+
+A `Publish`, its `PublishResult` and its `PublishSettlement` make a `PublishRecord`, which says
+where it stands. `judge_deploy` is the one rule for what a host's answer proves.
+`docs/reference/publishing.md` lists the states and reasons.
 
 Themes live here too: `THEMES` is the catalogue, `resolve_theme(site.theme)`
 returns the final tokens with overrides applied, and `check_theme` lists any

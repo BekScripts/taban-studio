@@ -248,6 +248,90 @@ build_results = Table(
     ),
 )
 
+hosting_sites = Table(
+    "hosting_sites",
+    metadata,
+    _id(),
+    Column("client_id", UUID(as_uuid=True), nullable=False),
+    Column("site_id", UUID(as_uuid=True), nullable=False),
+    Column("target", Text, nullable=False),
+    Column("host_site_id", Text, nullable=False),
+    Column("address", Text, nullable=False),
+    _time("created_at"),
+    # One hosting site per client on each host, and never one for two clients.
+    UniqueConstraint("client_id", "target"),
+    UniqueConstraint("target", "host_site_id"),
+    ForeignKeyConstraint(["site_id", "client_id"], ["sites.id", "sites.client_id"]),
+    CheckConstraint("target ~ '^[a-z][a-z0-9-]{0,31}$'", name="target"),
+    _length("host_site_id", 1, 200),
+    CheckConstraint("address LIKE 'https://%' AND char_length(address) <= 2000", name="address"),
+)
+
+publishes = Table(
+    "publishes",
+    metadata,
+    _id(),
+    Column("site_id", UUID(as_uuid=True), nullable=False),
+    Column("version_id", UUID(as_uuid=True), nullable=False),
+    Column("build_id", UUID(as_uuid=True), nullable=False),
+    Column("target", Text, nullable=False),
+    Column("restores_id", UUID(as_uuid=True)),
+    Column("hosting_name", Text),
+    Column("requested_by", ForeignKey("team_members.user_id"), nullable=False),
+    _time("requested_at"),
+    # What a rollback's and an activity entry's keys point at.
+    UniqueConstraint("site_id", "id"),
+    ForeignKeyConstraint(["site_id", "version_id"], ["site_versions.site_id", "site_versions.id"]),
+    ForeignKeyConstraint(["version_id", "build_id"], ["builds.version_id", "builds.id"]),
+    # A rollback goes back to a publish of the same site. MATCH SIMPLE skips
+    # the check while restores_id is NULL, which is what a publish needs.
+    ForeignKeyConstraint(["site_id", "restores_id"], ["publishes.site_id", "publishes.id"]),
+    CheckConstraint("target ~ '^[a-z][a-z0-9-]{0,31}$'", name="target"),
+    CheckConstraint(
+        "restores_id IS NULL OR (restores_id <> id AND hosting_name IS NULL)", name="rollback"
+    ),
+    _length("hosting_name", 1, 63),
+)
+Index(
+    "ix_publishes_site_id_requested_at",
+    publishes.c.site_id,
+    publishes.c.requested_at.desc(),
+    publishes.c.id.desc(),
+)
+
+publish_results = Table(
+    "publish_results",
+    metadata,
+    Column("publish_id", ForeignKey("publishes.id"), primary_key=True),
+    Column("state", Text, nullable=False),
+    Column("reason", Text),
+    Column("deploy_id", Text),
+    _time("recorded_at"),
+    # What a settlement's key points at, so only an unknown one can be settled.
+    UniqueConstraint("publish_id", "state"),
+    CheckConstraint("state IN ('ready', 'failed', 'unknown')", name="state"),
+    CheckConstraint("(state = 'ready') = (reason IS NULL)", name="reason"),
+    CheckConstraint("state <> 'ready' OR deploy_id IS NOT NULL", name="ready_has_deploy"),
+    _length("deploy_id", 1, 200),
+)
+
+publish_settlements = Table(
+    "publish_settlements",
+    metadata,
+    Column("publish_id", UUID(as_uuid=True), primary_key=True),
+    # Always 'unknown': it is here for the key below, which refuses a
+    # settlement of a publish that ended any other way, or has not ended.
+    Column("result_state", Text, nullable=False, server_default=text("'unknown'")),
+    Column("outcome", Text, nullable=False),
+    Column("settled_by", ForeignKey("team_members.user_id"), nullable=False),
+    _time("settled_at"),
+    ForeignKeyConstraint(
+        ["publish_id", "result_state"], ["publish_results.publish_id", "publish_results.state"]
+    ),
+    CheckConstraint("result_state = 'unknown'", name="result_state"),
+    CheckConstraint("outcome IN ('ready', 'failed', 'accepted')", name="outcome"),
+)
+
 activity = Table(
     "activity",
     metadata,
@@ -261,25 +345,29 @@ activity = Table(
     Column("intake_version_id", UUID(as_uuid=True)),
     Column("member_id", ForeignKey("team_members.user_id")),
     Column("build_id", UUID(as_uuid=True)),
+    Column("publish_id", UUID(as_uuid=True)),
     ForeignKeyConstraint(["site_id", "client_id"], ["sites.id", "sites.client_id"]),
     ForeignKeyConstraint(["site_id", "version_id"], ["site_versions.site_id", "site_versions.id"]),
     ForeignKeyConstraint(
         ["client_id", "intake_version_id"], ["intake_versions.client_id", "intake_versions.id"]
     ),
     ForeignKeyConstraint(["version_id", "build_id"], ["builds.version_id", "builds.id"]),
+    ForeignKeyConstraint(["site_id", "publish_id"], ["publishes.site_id", "publishes.id"]),
     CheckConstraint(
-        "num_nonnulls(client_id, site_id, version_id, intake_version_id, member_id, build_id) >= 1",
+        "num_nonnulls(client_id, site_id, version_id, intake_version_id, member_id, build_id, "
+        "publish_id) >= 1",
         name="subject",
     ),
     CheckConstraint("actor_id IS NOT NULL OR kind LIKE 'team.%'", name="actor"),
     # The composite keys above are MATCH SIMPLE: one NULL column skips the
     # whole check. These make sure a site always comes with its client, and a
-    # version with its site, an intake version with its client, and a build
-    # with its version, so every key is always checked.
+    # version with its site, an intake version with its client, a build with
+    # its version, and a publish with its site, so every key is always checked.
     CheckConstraint("site_id IS NULL OR client_id IS NOT NULL", name="site_has_client"),
     CheckConstraint("version_id IS NULL OR site_id IS NOT NULL", name="version_has_site"),
     CheckConstraint("intake_version_id IS NULL OR client_id IS NOT NULL", name="intake_has_client"),
     CheckConstraint("build_id IS NULL OR version_id IS NOT NULL", name="build_has_version"),
+    CheckConstraint("publish_id IS NULL OR site_id IS NOT NULL", name="publish_has_site"),
 )
 Index(
     "ix_activity_client_id_occurred_at",
@@ -288,7 +376,17 @@ Index(
     activity.c.id.desc(),
 )
 
-APPEND_ONLY: Final = ("site_versions", "intake_versions", "activity", "builds", "build_results")
+APPEND_ONLY: Final = (
+    "site_versions",
+    "intake_versions",
+    "activity",
+    "builds",
+    "build_results",
+    "hosting_sites",
+    "publishes",
+    "publish_results",
+    "publish_settlements",
+)
 """Tables whose rows are never changed or deleted: the app role may only read
 and add to them, and triggers refuse anyone else."""
 
@@ -302,6 +400,10 @@ APP_PRIVILEGES: Final = {
     "activity": frozenset({"SELECT", "INSERT"}),
     "builds": frozenset({"SELECT", "INSERT"}),
     "build_results": frozenset({"SELECT", "INSERT"}),
+    "hosting_sites": frozenset({"SELECT", "INSERT"}),
+    "publishes": frozenset({"SELECT", "INSERT"}),
+    "publish_results": frozenset({"SELECT", "INSERT"}),
+    "publish_settlements": frozenset({"SELECT", "INSERT"}),
     "alembic_version": frozenset({"SELECT"}),
 }
 """Exactly what the API's role may do on each table. No DELETE or TRUNCATE anywhere."""

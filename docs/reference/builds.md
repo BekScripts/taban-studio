@@ -132,7 +132,7 @@ A succeeded build's output is moved to `<BUILD_DIR>/outputs/<build id>/`.
 It is kept while it is:
 
 - one of its site's 3 newest succeeded outputs in its mode;
-- published (once publishing exists, #48); or
+- published, unless that publish is proven to have failed ([Publishing](publishing.md)); or
 - under 14 days old.
 
 Any other output is deleted at startup and after each build. The records are

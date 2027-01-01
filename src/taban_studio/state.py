@@ -15,7 +15,13 @@ from fastapi import Request  # noqa: TC002 — FastAPI reads the getters' annota
 
 if TYPE_CHECKING:
     from taban_domain import TeamDirectory
-    from taban_services import BuildService, ClientService, IntakeService, SiteService
+    from taban_services import (
+        BuildService,
+        ClientService,
+        IntakeService,
+        PublishService,
+        SiteService,
+    )
     from taban_studio.auth.tokens import TokenVerifier
 
 
@@ -33,6 +39,8 @@ class AppState:
         builds: Builds of saved site versions; None when this API may not
             build (no `BUILD_DIR`, no database, or no Node), in which case
             the build routes answer 503.
+        publishes: Publishes and rollbacks; None when no host to publish to is
+            set up, in which case the publish routes answer 503.
     """
 
     verifier: TokenVerifier | None
@@ -41,6 +49,7 @@ class AppState:
     sites: SiteService
     intakes: IntakeService
     builds: BuildService | None = None
+    publishes: PublishService | None = None
 
 
 def app_state(request: Request) -> AppState:
@@ -79,3 +88,8 @@ def intake_service(request: Request) -> IntakeService:
 def build_service(request: Request) -> BuildService | None:
     """Return the build service, or None if this API may not build, for a route's `Depends`."""
     return app_state(request).builds
+
+
+def publish_service(request: Request) -> PublishService | None:
+    """Return the publish service, or None if there is no host to publish to."""
+    return app_state(request).publishes

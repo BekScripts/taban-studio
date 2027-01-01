@@ -120,8 +120,11 @@ class ActivityOut(BaseModel):
     kind: ActivityKind = Field(description="What changed.")
     client_id: UUID | None = Field(description="The client changed, or the site's client.")
     site_id: UUID | None = Field(description="The site changed, or the version's site.")
-    version_id: UUID | None = Field(description="The site version saved, or the version built.")
+    version_id: UUID | None = Field(description="The site version saved, built or published.")
     build_id: UUID | None = Field(description="The build started.")
+    publish_id: UUID | None = Field(
+        description="The publish or rollback started, or the one accepted as unknown."
+    )
     intake_version_id: UUID | None = Field(description="The intake version saved.")
     member_id: UUID | None = Field(description="The team member added or removed.")
 

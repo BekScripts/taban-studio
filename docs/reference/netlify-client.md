@@ -10,6 +10,10 @@ title: Netlify client
 constructs it yet. Netlify publishing (task 4.3, #48) adds the token setting
 and the wiring.
 
+It doesn't yet set the optional `live`, `deploy_id` and `nothing_changed`, so
+[publishing](publishing.md) would record more of its answers as `unknown`, and
+never a rollback as `ready`. That is #48's too.
+
 ## Endpoints
 
 All requests go to `https://api.netlify.com/api/v1`, with
