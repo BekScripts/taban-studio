@@ -29,6 +29,8 @@ from taban_domain import (
 from taban_services import (
     BuildNeededError,
     CannotRestoreError,
+    HostingClaimUnclearError,
+    HostingSitePendingError,
     HostingSiteUnclearError,
     HostUnavailableError,
     OtherSiteError,
@@ -51,6 +53,26 @@ log = structlog.get_logger(__name__)
 
 RETRY_SECONDS: Final = 30
 """How long a caller should wait when the queue is full or the host can't be asked."""
+
+HOSTING_REFUSALS: Final[dict[type[Exception], tuple[ErrorCode, HTTPStatus, str]]] = {
+    OtherSiteError: (
+        ErrorCode.PUBLISH_OTHER_SITE,
+        HTTPStatus.CONFLICT,
+        "This client's hosting already serves another of their sites.",
+    ),
+    HostingSitePendingError: (
+        ErrorCode.HOSTING_SITE_IN_PROGRESS,
+        HTTPStatus.CONFLICT,
+        "This client's hosting is being set up by another publish or preview. Wait for it to end.",
+    ),
+    HostingClaimUnclearError: (
+        ErrorCode.HOSTING_SITE_UNCLEAR,
+        HTTPStatus.CONFLICT,
+        "It isn't known whether this client's hosting was set up, and trying again could set up "
+        "a second one.",
+    ),
+}
+"""What a client's shared hosting site refuses, for publishes and previews alike."""
 
 _REFUSALS: Final[dict[type[Exception], tuple[ErrorCode, HTTPStatus, str]]] = {
     SiteNotFoundError: (
@@ -88,11 +110,7 @@ _REFUSALS: Final[dict[type[Exception], tuple[ErrorCode, HTTPStatus, str]]] = {
         HTTPStatus.CONFLICT,
         "This version has no finished publish build to deploy. Build it in publish mode first.",
     ),
-    OtherSiteError: (
-        ErrorCode.PUBLISH_OTHER_SITE,
-        HTTPStatus.CONFLICT,
-        "This client's hosting already serves another of their sites.",
-    ),
+    **HOSTING_REFUSALS,
     CannotRestoreError: (
         ErrorCode.PUBLISH_CANNOT_RESTORE,
         HTTPStatus.CONFLICT,

@@ -19,6 +19,7 @@ import { BuildError } from "./errors.ts";
 import type { BuildReason } from "./errors.ts";
 import { FAVICON_FILE, FAVICON_HREF, faviconSvg } from "./favicon.ts";
 import { prepareFonts } from "./fonts.ts";
+import { HEADERS_FILE, PREVIEW_LINK_HEADERS } from "./headers.ts";
 import { checkLinks } from "./links.ts";
 import { prepareMedia, recordMedia, resolvers } from "./media.ts";
 import type { OutputFile, StandIn } from "./media.ts";
@@ -54,6 +55,12 @@ export interface BuildOptions {
    * the media folder, instead of stopping. Refused in a publish build.
    */
   readonly standIns?: boolean;
+  /**
+   * In a preview build, build for a link a client opens: every page carries
+   * the "Preview by Taban Digital" banner and the robots meta tag, and the
+   * folder holds a `_headers` file. Refused in a publish build.
+   */
+  readonly previewLink?: boolean;
   /** How the site file is validated. Defaults to Python's parser. */
   readonly validate?: SiteFileValidator;
 }
@@ -173,6 +180,13 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
       { code: "arguments" },
     );
   }
+  const previewLink = options.previewLink ?? false;
+  if (previewLink && mode !== "preview") {
+    throw new BuildError(
+      "A preview link is for preview builds only: a published site never carries its banner or its headers.",
+      { code: "arguments" },
+    );
+  }
   if (!Number.isInteger(year) || year < 1000 || year > 9999) {
     throw new BuildError(
       `--year ${String(options.year)} is not a four-digit year.`,
@@ -198,13 +212,21 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
       ? { structuredData: true, siteUrl: baseUrl }
       : {};
 
+  const linked = previewLink ? { previewLink: true } : {};
+
   let files: OutputFile[];
   let prepared: Awaited<ReturnType<typeof prepareMedia>>;
   try {
     // First pass: which media do the pages draw? In a publish build this is
     // also where a placeholder stops the build, before any image work.
     const recorder = recordMedia(site);
-    await renderAll(site, { mode, year, ...published, ...recorder });
+    await renderAll(site, {
+      mode,
+      year,
+      ...published,
+      ...linked,
+      ...recorder,
+    });
 
     const fonts = await prepareFonts(themeFontFiles(site.theme.id));
 
@@ -218,6 +240,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
       mode,
       year,
       ...published,
+      ...linked,
       faviconHref: FAVICON_HREF,
       resolveFont: fonts.resolveFont,
       ...resolvers(prepared),
@@ -233,6 +256,12 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
       path: "robots.txt",
       bytes: encoder.encode(robotsTxt(mode, baseUrl)),
     });
+    if (previewLink) {
+      files.push({
+        path: HEADERS_FILE,
+        bytes: encoder.encode(PREVIEW_LINK_HEADERS),
+      });
+    }
     if (mode === "publish" && baseUrl !== null) {
       const slugs = site.pages.map((page) => page.slug);
       files.push({

@@ -157,6 +157,10 @@ class _BuildRequest(RecordModel):
         base_url: The site's address. Needed to publish; optional in a preview.
         year: The footer's copyright year: the year the build was asked for.
         requested_by: The team member who asked for it.
+        preview_link: Whether it is for a link a client opens: every page then
+            carries the preview banner and the robots meta tag, the output has
+            a `_headers` file, and no placeholder shows its own note. Only in
+            preview mode.
     """
 
     site_id: UUID
@@ -165,6 +169,7 @@ class _BuildRequest(RecordModel):
     base_url: BaseUrl | None = None
     year: BuildYear
     requested_by: UUID
+    preview_link: bool = False
 
 
 class NewBuild(_BuildRequest):
@@ -178,6 +183,8 @@ class NewBuild(_BuildRequest):
         problem = base_url_problem(self.mode, self.base_url)
         if problem is not None:
             raise ValueError(problem)
+        if self.preview_link and self.mode != "preview":
+            raise ValueError("only a preview build can be for a preview link")
         return self
 
 

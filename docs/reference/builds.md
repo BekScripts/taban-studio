@@ -18,6 +18,11 @@ it ([API](api.md#builds)). How builds run is recorded in
 | `publish` | any problem refuses it, listing every one; the site file's before the builder starts | refused, before the builder starts, listing every one | refused (`media.missing`) | allows crawlers; sitemap written | needed: exactly an `https://` origin ([The publish address](#the-publish-address)) |
 | `preview` | each problem listed as a note, code prefixed `check.` | shown as "Needs: …" badges | drawn as a stand-in (`media.stand_in`) | tells crawlers to stay out; no sitemap | optional; `http` or `https`, with a host and no credentials, query or fragment |
 
+A build for a [preview link](previews.md#what-a-links-build-holds) is a
+`preview` build, recorded with `preview_link` true, that also has the preview
+banner, the robots meta tag and a `_headers` file, and shows the same words for
+every placeholder. Only the preview routes start one.
+
 A stand-in image is a flat grey picture of the image's shape; a stand-in
 video is a one-second grey clip, so its poster still shows; missing captions
 are left out.
@@ -100,7 +105,8 @@ site file and a `media` id.
 
 A build is two rows, both append-only ([Database](database.md)): `builds`,
 written when it is started, with one `site_version.build_started` activity
-entry in the same transaction; and `build_results`, written once when it
+entry in the same transaction (a preview link's build shares the preview's
+entry); and `build_results`, written once when it
 ends. A build's record keeps every input (`version_id`, `mode`, `base_url`,
 `year`), so it can be built again, and its output's hash, so the rebuild can
 be compared.
@@ -115,8 +121,8 @@ from another platform's libvips may differ.
 
 | | |
 | --- | --- |
-| Command | `node --max-old-space-size=<BUILD_NODE_HEAP_MB> --import @taban/sections/jsx-loader src/cli.ts --site … --media … --out … --year … --report … [--base-url …] [--preview --stand-ins]`, in `BUILDER_DIR` |
-| Work folder | `<BUILD_DIR>/work/<build id>/`: `site.json` (the version's site file after `parse_site_file`), `media/` (the files the site file names, hard-linked where possible), `out/`, `report.json`. Removed after every build, and at startup |
+| Command | `node --max-old-space-size=<BUILD_NODE_HEAP_MB> --import @taban/sections/jsx-loader src/cli.ts --site … --media … --out … --year … --report … [--base-url …] [--preview --stand-ins [--preview-link]]`, in `BUILDER_DIR` |
+| Work folder | `<BUILD_DIR>/work/<build id>/`: `site.json` (the version's site file after `parse_site_file`; for a preview link, with every placeholder's note replaced), `media/` (the files the site file names, hard-linked where possible), `out/`, `report.json`. Removed after every build, and at startup |
 | Environment | `PATH` with only Node's and uv's folders, `HOME`, `LANG=C.UTF-8`, `TZ=UTC`, `NO_COLOR=1`, `VIPS_CONCURRENCY=2`, `UV_THREADPOOL_SIZE=2`. Nothing else from the API's environment |
 | Time limit | `BUILD_TIMEOUT_SECONDS`; then SIGTERM to the builder's process group, SIGKILL 5 seconds later |
 | Memory | the JavaScript heap is capped by `BUILD_NODE_HEAP_MB`; image work is limited to two threads |

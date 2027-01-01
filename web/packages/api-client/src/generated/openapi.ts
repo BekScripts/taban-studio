@@ -226,6 +226,66 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/sites/{site_id}/previews": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List a site's preview links
+     * @description The site's preview links, newest first, a page at a time, those taken down included. For the next page, pass the last one's id as before.
+     */
+    get: operations["list_site_previews"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sites/{site_id}/previews/{preview_id}/reconcile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reconcile an unknown preview
+     * @description Asks the host how an unknown preview ended, and settles it if the answer proves it. Nothing is deployed or deleted. It answers 200 with the preview as it now stands, which is still unknown when the answer proves nothing. Any other preview is returned as it is.
+     */
+    post: operations["reconcile_preview"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sites/{site_id}/previews/{preview_id}/remove": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Take a preview link down
+     * @description Deletes the preview's draft from the host, then checks that it is gone. It answers 200 with the preview as it now stands: its removal is removed only when the host says it has no such deploy. If it is unknown, ask again. Copies, screenshots and link cards made before then can't be recalled.
+     */
+    post: operations["remove_preview"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/sites/{site_id}/publishes": {
     parameters: {
       query?: never;
@@ -350,6 +410,26 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/sites/{site_id}/versions/{version_id}/previews": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Make a preview link
+     * @description Builds a version for a client to look at and puts it on the host as a draft, without touching the live site. Anyone who has the address can open it: it is not private. One preview per client at a time. Read the site's previews until this one is no longer pending.
+     */
+    post: operations["create_site_preview"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/sites/{site_id}/versions/{version_id}/publishes": {
     parameters: {
       query?: never;
@@ -439,6 +519,8 @@ export type components = {
         | "site_version.publish_started"
         | "site_version.rollback_started"
         | "site_version.publish_accepted"
+        | "site_version.preview_started"
+        | "site_version.preview_removal_started"
         | "intake.saved"
         | "team.member_added"
         | "team.member_removed";
@@ -454,6 +536,11 @@ export type components = {
        */
       occurred_at: string;
       /**
+       * Preview Id
+       * @description The preview link made, or being taken down.
+       */
+      preview_id: string | null;
+      /**
        * Publish Id
        * @description The publish or rollback started, or the one accepted as unknown.
        */
@@ -465,7 +552,7 @@ export type components = {
       site_id: string | null;
       /**
        * Version Id
-       * @description The site version saved, built or published.
+       * @description The site version saved, built, published or previewed.
        */
       version_id: string | null;
     };
@@ -846,6 +933,16 @@ export type components = {
       | "publish.still_working"
       | "publish.hosting_site_unclear"
       | "publish.host_unavailable"
+      | "hosting_site.in_progress"
+      | "hosting_site.unclear"
+      | "preview.not_configured"
+      | "preview.not_found"
+      | "preview.busy"
+      | "preview.in_progress"
+      | "preview.too_many_unknown"
+      | "preview.removal_in_progress"
+      | "preview.cannot_remove"
+      | "preview.host_unavailable"
       | "intake.conflict"
       | "internal";
     /**
@@ -1515,6 +1612,174 @@ export type components = {
        * @description Street and number, e.g. '12 Example Lane'.
        */
       street: string;
+    };
+    /**
+     * PreviewOut
+     * @description A preview link: what was asked for, how it ended, and whether it was taken down.
+     */
+    PreviewOut: {
+      /**
+       * Address
+       * @description Where it can be opened, by anyone who has the address: it is not private. Only while the preview is ready and not removed.
+       */
+      address: string | null;
+      /**
+       * Build Id
+       * Format: uuid
+       * @description The build made for it.
+       */
+      build_id: string;
+      /**
+       * Finished At
+       * @description When it ended.
+       */
+      finished_at: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The preview's id.
+       */
+      id: string;
+      /**
+       * Reason
+       * @description Why it did not end ready. Kept when it is settled.
+       */
+      reason:
+        | (
+            | "build_failed"
+            | "output_missing"
+            | "output_changed"
+            | "nothing_changed"
+            | "host_failed"
+            | "hosting_site_unclear"
+            | "unclear"
+            | "still_working"
+            | "wrong_answer"
+            | "timed_out"
+            | "interrupted"
+            | "internal"
+          )
+        | null;
+      /** @description The removal that took the link down; otherwise the last one asked for. Null when nobody asked. */
+      removal: components["schemas"]["PreviewRemovalOut"] | null;
+      /**
+       * Requested At
+       * Format: date-time
+       * @description When it was asked for.
+       */
+      requested_at: string;
+      /**
+       * Requested By
+       * Format: uuid
+       * @description The team member who asked for it.
+       */
+      requested_by: string;
+      /** @description What the host proved about an unknown one; null until then. */
+      settlement: components["schemas"]["PreviewSettlementOut"] | null;
+      /**
+       * Site Id
+       * Format: uuid
+       * @description The site.
+       */
+      site_id: string;
+      /**
+       * State
+       * @description pending while it is built and deployed; then ready (the host serves it), failed (proven not to be served) or unknown (nobody can say: reconcile it).
+       * @enum {string}
+       */
+      state: "pending" | "ready" | "failed" | "unknown";
+      /**
+       * Version Id
+       * Format: uuid
+       * @description The version it shows.
+       */
+      version_id: string;
+    };
+    /**
+     * PreviewPage
+     * @description One page of a site's previews, newest first.
+     */
+    PreviewPage: {
+      /**
+       * Has More
+       * @description Whether older ones follow: ask again with before set to the last item's id.
+       */
+      has_more: boolean;
+      /**
+       * Items
+       * @description The previews on this page.
+       */
+      items: components["schemas"]["PreviewOut"][];
+    };
+    /**
+     * PreviewRemovalOut
+     * @description A request to take a link down, and how it ended.
+     */
+    PreviewRemovalOut: {
+      /**
+       * Finished At
+       * @description When it ended.
+       */
+      finished_at: string | null;
+      /**
+       * Reason
+       * @description Why it was not proven to be removed.
+       */
+      reason:
+        | (
+            | "not_removable"
+            | "nothing_changed"
+            | "host_unavailable"
+            | "not_seen"
+            | "still_there"
+            | "not_confirmed"
+            | "unclear"
+            | "interrupted"
+            | "internal"
+          )
+        | null;
+      /**
+       * Requested At
+       * Format: date-time
+       * @description When it was asked for.
+       */
+      requested_at: string;
+      /**
+       * Requested By
+       * Format: uuid
+       * @description The team member who asked for it.
+       */
+      requested_by: string;
+      /**
+       * State
+       * @description pending until it ends; then removed (the host says it has no such deploy), failed (the deploy was certainly left alone) or unknown (nobody can say: remove it again).
+       * @enum {string}
+       */
+      state: "pending" | "removed" | "failed" | "unknown";
+    };
+    /**
+     * PreviewSettlementOut
+     * @description What the host proved about an unknown preview.
+     */
+    PreviewSettlementOut: {
+      /**
+       * Outcome
+       * @description ready or failed, as the host said.
+       * @enum {string}
+       */
+      outcome: "ready" | "failed";
+      /**
+       * Settled At
+       * Format: date-time
+       * @description When it was settled.
+       */
+      settled_at: string;
+      /**
+       * Settled By
+       * Format: uuid
+       * @description The team member who reconciled it.
+       */
+      settled_by: string;
     };
     /**
      * PrimaryCheckOut
@@ -2933,6 +3198,259 @@ export interface operations {
       };
     };
   };
+  list_site_previews: {
+    parameters: {
+      query?: {
+        /** @description The most previews to return. */
+        limit?: number;
+        /** @description Return previews older than this one, which must be this site's. */
+        before?: string | null;
+      };
+      header?: never;
+      path: {
+        site_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PreviewPage"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconcile_preview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        preview_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PreviewOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  remove_preview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        preview_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PreviewOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   list_site_publishes: {
     parameters: {
       query?: {
@@ -3482,6 +4000,92 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  create_site_preview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        version_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PreviewOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };

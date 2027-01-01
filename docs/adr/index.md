@@ -45,3 +45,4 @@ See the `adr` skill for when to write one and the format to use.
 | [0029](0029-generated-content-forms.md) | Content forms are generated from the site file's schema | Accepted |
 | [0030](0030-publishing-records-and-reconcile.md) | A publish asks the host once, and an unclear answer stays unknown until a person settles it | Accepted |
 | [0031](0031-the-local-gate-covers-hosted-ci.md) | The local gate covers every hosted check, and a hosted run is a rare backstop | Accepted |
+| [0033](0033-preview-links-as-draft-deploys.md) | A preview link is a draft deploy on the client's own hosting site, and it is not private | Accepted |

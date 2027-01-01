@@ -120,9 +120,9 @@ shows.
 ## Preview links
 
 Written only when the caller passes `previewLink: true` in the render
-context, for a page shared on a preview link. It is off by default, and
-nothing passes it yet: preview-link builds will (#47). The team app's
-preview frame never does.
+context, for a page shared on a [preview link](previews.md). It is off by
+default: only a build for a preview link passes it. The team app's preview
+frame never does.
 
 `renderPage` throws when `previewLink` is set with `mode: "publish"`, before
 it renders anything: a published page never carries either of these.
