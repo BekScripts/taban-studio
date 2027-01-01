@@ -69,7 +69,9 @@ def client() -> TestClient:
     return TestClient(build_app())
 
 
-AUTH = bearer(ISSUER.token())
+def auth() -> dict[str, str]:
+    """Headers with a token signed now: one made at import expires in a long run."""
+    return bearer(ISSUER.token())
 
 
 def assert_problem(response: httpx2.Response, status: int, code: str) -> Problem:
@@ -84,7 +86,7 @@ def assert_problem(response: httpx2.Response, status: int, code: str) -> Problem
 
 @pytest.mark.unit
 def test_validation_errors_name_each_field_at_fault(client: TestClient) -> None:
-    response = client.post("/v1/forms", headers=AUTH, json={"business": {"phone": 5}})
+    response = client.post("/v1/forms", headers=auth(), json={"business": {"phone": 5}})
 
     body = assert_problem(response, 422, "request.invalid")
     assert body["title"] == "Unprocessable Content"
@@ -103,7 +105,7 @@ def test_validation_errors_name_each_field_at_fault(client: TestClient) -> None:
 def test_validation_errors_never_repeat_the_value_sent(client: TestClient) -> None:
     response = client.post(
         "/v1/forms",
-        headers=AUTH,
+        headers=auth(),
         json={"business": {"name": "Acme", "phone": "1"}, "tags": [LEAKY_DETAIL, {"x": 1}]},
     )
 
@@ -122,7 +124,7 @@ def test_validation_errors_never_repeat_the_value_sent(client: TestClient) -> No
 def test_a_query_parameter_is_located_in_the_query(client: TestClient) -> None:
     response = client.post(
         "/v1/forms?limit=many",
-        headers=AUTH,
+        headers=auth(),
         json={"business": {"name": "Acme", "phone": "1"}},
     )
 
@@ -134,7 +136,7 @@ def test_a_query_parameter_is_located_in_the_query(client: TestClient) -> None:
 def test_a_body_that_is_not_json_is_located_at_the_body(client: TestClient) -> None:
     response = client.post(
         "/v1/forms",
-        headers={**AUTH, "Content-Type": "application/json"},
+        headers={**auth(), "Content-Type": "application/json"},
         content=b'{"business": ',
     )
 
@@ -152,7 +154,7 @@ def test_an_unknown_route_is_a_problem(client: TestClient) -> None:
 
 @pytest.mark.unit
 def test_a_wrong_method_is_a_problem_with_the_allowed_methods(client: TestClient) -> None:
-    response = client.delete("/v1/me", headers=AUTH)
+    response = client.delete("/v1/me", headers=auth())
 
     body = assert_problem(response, 405, "request.method_not_allowed")
     assert body["detail"] == "This address does not accept DELETE."
@@ -164,7 +166,7 @@ def test_an_unexpected_exception_is_a_generic_500_with_details_only_in_the_log(
     client: TestClient,
 ) -> None:
     with structlog.testing.capture_logs() as logs:
-        response = client.get("/v1/boom", headers=AUTH)
+        response = client.get("/v1/boom", headers=auth())
 
     body = assert_problem(response, 500, "internal")
     assert body["detail"] == (
@@ -179,7 +181,7 @@ def test_an_unexpected_exception_is_a_generic_500_with_details_only_in_the_log(
 
 @pytest.mark.unit
 def test_another_http_exception_hides_its_detail(client: TestClient) -> None:
-    response = client.get("/v1/teapot", headers=AUTH)
+    response = client.get("/v1/teapot", headers=auth())
 
     body = assert_problem(response, 409, "request.rejected")
     assert body["detail"] == "The request was rejected."
@@ -188,7 +190,7 @@ def test_another_http_exception_hides_its_detail(client: TestClient) -> None:
 
 @pytest.mark.unit
 def test_an_api_error_from_a_route_is_a_problem_with_its_headers(client: TestClient) -> None:
-    response = client.get("/v1/gone", headers=AUTH)
+    response = client.get("/v1/gone", headers=auth())
 
     body = assert_problem(response, 404, "request.not_found")
     assert body["detail"] == "That client does not exist."
@@ -199,7 +201,7 @@ def test_an_api_error_from_a_route_is_a_problem_with_its_headers(client: TestCli
 def test_every_response_carries_a_fresh_request_id(client: TestClient) -> None:
     ids = [
         client.get("/health").headers["x-request-id"],
-        client.get("/v1/me", headers=AUTH).headers["x-request-id"],
+        client.get("/v1/me", headers=auth()).headers["x-request-id"],
         client.get("/v1/me").headers["x-request-id"],
     ]
 
