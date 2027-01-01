@@ -226,6 +226,66 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  "/v1/sites/{site_id}/publishes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List a site's publishes
+     * @description The site's publishes and rollbacks, newest first, a page at a time. For the next page, pass the last one's id as before.
+     */
+    get: operations["list_site_publishes"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sites/{site_id}/publishes/{publish_id}/reconcile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reconcile an unknown publish
+     * @description Asks the host how an unknown publish ended, and settles it if the answer proves it. Nothing is deployed. It answers 200 with the publish as it now stands, which is still unknown when the answer proves nothing: accept_unknown then lets the client publish again. A publish already settled is returned as it is.
+     */
+    post: operations["reconcile_publish"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sites/{site_id}/publishes/{publish_id}/rollback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Go back to an earlier publish
+     * @description Makes an earlier publish of the site live again: records a rollback, as a publish of its own, and queues it. The earlier publish must have gone live, and not be the newest. Nothing is deleted.
+     */
+    post: operations["roll_back_site"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/sites/{site_id}/versions": {
     parameters: {
       query?: never;
@@ -284,6 +344,26 @@ export type paths = {
      * @description Records a build of the site's version in publish or preview mode and queues it. Builds run one at a time; read the build until its status is no longer queued or running. A publish build needs an https base_url.
      */
     post: operations["start_site_build"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/sites/{site_id}/versions/{version_id}/publishes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publish a version
+     * @description Makes a version live: records the publish and queues it. It deploys the version's newest finished publish build; nothing is built. One publish or rollback per client at a time. Read the site's publishes until this one is no longer pending.
+     */
+    post: operations["publish_site_version"];
     delete?: never;
     options?: never;
     head?: never;
@@ -356,6 +436,9 @@ export type components = {
         | "site.created"
         | "site_version.saved"
         | "site_version.build_started"
+        | "site_version.publish_started"
+        | "site_version.rollback_started"
+        | "site_version.publish_accepted"
         | "intake.saved"
         | "team.member_added"
         | "team.member_removed";
@@ -371,13 +454,18 @@ export type components = {
        */
       occurred_at: string;
       /**
+       * Publish Id
+       * @description The publish or rollback started, or the one accepted as unknown.
+       */
+      publish_id: string | null;
+      /**
        * Site Id
        * @description The site changed, or the version's site.
        */
       site_id: string | null;
       /**
        * Version Id
-       * @description The site version saved, or the version built.
+       * @description The site version saved, built or published.
        */
       version_id: string | null;
     };
@@ -747,6 +835,17 @@ export type components = {
       | "build.not_found"
       | "build.busy"
       | "build.unavailable"
+      | "publish.not_configured"
+      | "publish.not_found"
+      | "publish.busy"
+      | "publish.in_progress"
+      | "publish.unresolved"
+      | "publish.build_needed"
+      | "publish.other_site"
+      | "publish.cannot_restore"
+      | "publish.still_working"
+      | "publish.hosting_site_unclear"
+      | "publish.host_unavailable"
       | "intake.conflict"
       | "internal";
     /**
@@ -1514,6 +1613,124 @@ export type components = {
       title: string;
     };
     /**
+     * PublishOut
+     * @description A publish or a rollback: what was asked for, and how it ended.
+     */
+    PublishOut: {
+      /**
+       * Build Id
+       * Format: uuid
+       * @description The build whose output was deployed.
+       */
+      build_id: string;
+      /**
+       * Deploy Id
+       * @description The host's id for the deploy, if it is known.
+       */
+      deploy_id: string | null;
+      /**
+       * Finished At
+       * @description When it ended.
+       */
+      finished_at: string | null;
+      /**
+       * Hosting Name
+       * @description The name chosen for the client's hosting site, when this publish creates it.
+       */
+      hosting_name: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description The publish's id.
+       */
+      id: string;
+      /**
+       * Reason
+       * @description Why it did not end ready. Kept when it is settled.
+       */
+      reason:
+        | (
+            | "nothing_changed"
+            | "host_failed"
+            | "output_missing"
+            | "output_changed"
+            | "hosting_site_unclear"
+            | "unclear"
+            | "still_working"
+            | "not_confirmed"
+            | "wrong_answer"
+            | "timed_out"
+            | "interrupted"
+            | "internal"
+          )
+        | null;
+      /**
+       * Requested At
+       * Format: date-time
+       * @description When it was asked for.
+       */
+      requested_at: string;
+      /**
+       * Requested By
+       * Format: uuid
+       * @description The team member who asked for it.
+       */
+      requested_by: string;
+      /**
+       * Restores Id
+       * @description The earlier publish this one goes back to; null unless it is a rollback.
+       */
+      restores_id: string | null;
+      /** @description How an unknown one was settled; null while it holds up the next publish. */
+      settlement: components["schemas"]["SettlementOut"] | null;
+      /**
+       * Site Id
+       * Format: uuid
+       * @description The site.
+       */
+      site_id: string;
+      /**
+       * State
+       * @description pending until it ends; then ready (the host said it is live), failed (proven not to be live) or unknown (nobody can say, so it holds up the client's next publish until it is reconciled).
+       * @enum {string}
+       */
+      state: "pending" | "ready" | "failed" | "unknown";
+      /**
+       * Version Id
+       * Format: uuid
+       * @description The version made live.
+       */
+      version_id: string;
+    };
+    /**
+     * PublishPage
+     * @description One page of a site's publishes, newest first.
+     */
+    PublishPage: {
+      /**
+       * Has More
+       * @description Whether older ones follow: ask again with before set to the last item's id.
+       */
+      has_more: boolean;
+      /**
+       * Items
+       * @description The publishes and rollbacks on this page.
+       */
+      items: components["schemas"]["PublishOut"][];
+    };
+    /**
+     * ReconcileIn
+     * @description How to reconcile an unknown publish.
+     */
+    ReconcileIn: {
+      /**
+       * Accept Unknown
+       * @description Send true only after checking the host yourself: if the host still can't say how the publish ended, accept that it stays unknown, so the client can publish again. It is recorded in your name.
+       * @default false
+       */
+      accept_unknown: boolean;
+    };
+    /**
      * SaveIntakeIn
      * @description An intake to save as the client's new current version.
      */
@@ -1525,6 +1742,30 @@ export type components = {
       base_version_id: string | null;
       /** @description The intake. A fact left out is unknown; a draft is saved like any other. */
       intake: components["schemas"]["Intake"];
+    };
+    /**
+     * SettlementOut
+     * @description How an unknown publish was settled.
+     */
+    SettlementOut: {
+      /**
+       * Outcome
+       * @description ready or failed, as the host said; or accepted, by the team member.
+       * @enum {string}
+       */
+      outcome: "ready" | "failed" | "accepted";
+      /**
+       * Settled At
+       * Format: date-time
+       * @description When it was settled.
+       */
+      settled_at: string;
+      /**
+       * Settled By
+       * Format: uuid
+       * @description The team member who reconciled it.
+       */
+      settled_by: string;
     };
     /**
      * SiteDetail
@@ -2692,6 +2933,263 @@ export interface operations {
       };
     };
   };
+  list_site_publishes: {
+    parameters: {
+      query?: {
+        /** @description The most publishes to return. */
+        limit?: number;
+        /** @description Return publishes older than this one, which must be this site's. */
+        before?: string | null;
+      };
+      header?: never;
+      path: {
+        site_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PublishPage"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  reconcile_publish: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        publish_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconcileIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PublishOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  roll_back_site: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        publish_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PublishOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   list_site_versions: {
     parameters: {
       query?: {
@@ -2984,6 +3482,92 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  publish_site_version: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        site_id: string;
+        version_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PublishOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
         headers: {
           [name: string]: unknown;
         };

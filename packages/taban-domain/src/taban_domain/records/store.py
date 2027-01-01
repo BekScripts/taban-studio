@@ -22,6 +22,17 @@ from taban_domain.records.assets import AssetRecord, NewAsset
 from taban_domain.records.builds import Build, BuildRecord, BuildResult, NewBuild, NewBuildResult
 from taban_domain.records.clients import Client, ClientStatus, NewClient
 from taban_domain.records.intake import StoredIntakeVersion
+from taban_domain.records.publishes import (
+    HostingRecord,
+    NewHostingRecord,
+    NewPublish,
+    NewPublishResult,
+    NewPublishSettlement,
+    Publish,
+    PublishRecord,
+    PublishResult,
+    PublishSettlement,
+)
 from taban_domain.records.sites import Site, SiteVersionSummary, StoredSiteVersion
 from taban_domain.team import TeamRoster
 
@@ -101,6 +112,18 @@ class BuildNotFoundError(StoreError):
 
 class BuildAlreadyFinishedError(StoreError):
     """The build already has a result: a build ends once."""
+
+
+class PublishRecordNotFoundError(StoreError):
+    """The site has no publish with that id."""
+
+
+class PublishAlreadyFinishedError(StoreError):
+    """The publish already has a result: a publish ends once."""
+
+
+class PublishAlreadySettledError(StoreError):
+    """The publish is already settled: that happens once."""
 
 
 class ClientRepository(Protocol):
@@ -246,6 +269,82 @@ class BuildRepository(Protocol):
         """Return the ids of the builds that succeeded at or after `since`."""
         ...
 
+    async def newest_to_publish(self, site_id: UUID, version_id: UUID) -> BuildRecord | None:
+        """Return the version's newest succeeded build in publish mode, or None.
+
+        A preview build is never returned: it may hold placeholders.
+        """
+        ...
+
+
+class PublishRepository(Protocol):
+    """Publishes, their results and settlements, and hosting sites. Added, never changed."""
+
+    async def add(self, publish: NewPublish) -> Publish:
+        """Store a publish or a rollback and return it."""
+        ...
+
+    async def finish(self, result: NewPublishResult) -> PublishResult:
+        """Store how a publish ended and return it.
+
+        Raises:
+            PublishRecordNotFoundError: There is no such publish.
+            PublishAlreadyFinishedError: The publish already has a result.
+        """
+        ...
+
+    async def settle(self, settlement: NewPublishSettlement) -> PublishSettlement:
+        """Store how an `unknown` publish was settled and return it.
+
+        Raises:
+            PublishAlreadySettledError: The publish is already settled.
+            StoreError: The publish did not end `unknown`.
+        """
+        ...
+
+    async def get(self, site_id: UUID, publish_id: UUID) -> PublishRecord | None:
+        """Return the site's publish, or None, also when it belongs to another site."""
+        ...
+
+    async def newest(self, site_id: UUID) -> PublishRecord | None:
+        """Return the site's newest publish, however it ended, or None."""
+        ...
+
+    async def unsettled_for_client(self, client_id: UUID) -> PublishRecord | None:
+        """Return a publish of any of the client's sites that is not settled, or None."""
+        ...
+
+    async def pending(self) -> list[Publish]:
+        """Return every publish with no result yet, oldest first."""
+        ...
+
+    async def list_for_site(
+        self, site_id: UUID, *, limit: int, before: UUID | None = None
+    ) -> ResultPage[PublishRecord]:
+        """Return the site's publishes, newest first.
+
+        Args:
+            site_id: The site.
+            limit: The most publishes to return.
+            before: Return only publishes older than this one.
+
+        Raises:
+            CursorError: `before` names no publish of this site's.
+        """
+        ...
+
+    async def published_builds(self) -> frozenset[UUID]:
+        """Return every build with a publish that has not been proven to have failed."""
+        ...
+
+    async def hosting(self, client_id: UUID, target: str) -> HostingRecord | None:
+        """Return the client's hosting site on a target, or None."""
+        ...
+
+    async def add_hosting(self, hosting: NewHostingRecord) -> HostingRecord:
+        """Store a client's hosting site and return it."""
+        ...
+
 
 class ActivityLog(Protocol):
     """The activity log. Entries are added, never changed."""
@@ -301,6 +400,11 @@ class Transaction(Protocol):
     @property
     def builds(self) -> BuildRepository:
         """Builds and their results."""
+        ...
+
+    @property
+    def publishes(self) -> PublishRepository:
+        """Publishes and the clients' hosting sites."""
         ...
 
     @property

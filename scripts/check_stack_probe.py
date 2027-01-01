@@ -144,6 +144,30 @@ def check_round_trip(client: httpx2.Client, token: str, site_file: object) -> di
     return ids
 
 
+def check_publishing_is_off(client: httpx2.Client, ids: dict[str, str]) -> None:
+    """Check that a team member can publish nothing: no host is set up on the server.
+
+    The ids that exist and the one that doesn't answer alike, so nothing was
+    looked up before the refusal.
+    """
+    site, version = ids["site"], ids["version"]
+    unknown = "00000000-0000-4000-8000-000000000000"
+    calls = [
+        ("POST", f"sites/{site}/versions/{version}/publishes", None),
+        ("GET", f"sites/{site}/publishes", None),
+        ("GET", f"sites/{unknown}/publishes", None),
+        ("POST", f"sites/{site}/publishes/{unknown}/rollback", None),
+        ("POST", f"sites/{site}/publishes/{unknown}/reconcile", {"accept_unknown": True}),
+    ]
+    wrong = []
+    for method, path, body in calls:
+        answer = client.request(method, f"{API}/v1/{path}", json=body)
+        code = answer.json().get("code") if answer.status_code == 503 else None
+        if code != "publish.not_configured":
+            wrong.append(f"{method} {path}: {answer.status_code}")
+    report("publishing answers 503 while no host is set up", not wrong, "; ".join(wrong))
+
+
 def check_saved(
     client: httpx2.Client, token: str, site_file: object, ids: dict[str, str], name: str
 ) -> None:
@@ -193,6 +217,7 @@ def main() -> int:
         check_tokens(client, asked["token"], asked["admin_key"])
         check_rate_limit(client)
         ids = check_round_trip(client, asked["token"], asked["site_file"])
+        check_publishing_is_off(client, ids)
         print(json.dumps({"ids": ids}), flush=True)
     return 0
 
