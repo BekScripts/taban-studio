@@ -287,7 +287,8 @@ most sections have two layouts, as few as one section in eleven is laid out
 differently between them.
 
 For a business that serves `at_location`, `service_area_hours` has no areas to show,
-so its `side_by_side` layout leaves the second column empty.
+so its `side_by_side` layout is drawn as `stacked`: in that section the variations
+differ only by theme and palette.
 
 ### Pictures for review
 

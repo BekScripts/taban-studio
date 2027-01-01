@@ -216,6 +216,10 @@ not count.
   width is centred in it (`mx-auto md:w-2/3`), never left against the left
   edge with a third of the screen empty. Look at every layout in the catalog
   at 1280px.
+- **No column for content that is not there.** A two-column layout whose
+  second block can be absent falls back to one centred column:
+  `service_area_hours` in `side_by_side` with no areas to show is drawn as
+  `stacked`.
 - A carousel's cards fill the row when they all fit; when they do not, their
   widths make the row end part-way through a card (`carouselWidth` in
   `reviews.tsx`), which shows there is more.
@@ -420,8 +424,12 @@ Since task 1.7d four more section types have three layouts:
   list; on phones `tiles-1` instead of `tiles-2` when any description is
   over 60 characters, so long descriptions are not two or three words a
   line. Tile text is left-aligned at every width;
-  `tile` on each item: a wrapping flex row, short last row centred, every
-  tile in a row stretched to the tallest. Descriptions are shown in full in
+  `tile tile-words` on each item: a wrapping flex row, short last row
+  centred from `md:`, every tile in a row stretched to the tallest. On
+  phones `tile-words` cuts no word shorter than a full row: a tile whose longest word does not
+  fit beside its neighbour takes a row of its own, and a tile alone in its
+  row fills it. `browser/section-layout.browser.test.ts` measures this in
+  every theme. Descriptions are shown in full in
   small text: never clamped, truncated or given a fixed height. A tick on
   every tile unless every service has an icon. No pictures.
 - **`reviews: featured`**: the **first review as written in the site file**

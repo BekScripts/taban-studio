@@ -2660,6 +2660,88 @@ describe("tiles on phones", () => {
   });
 });
 
+describe("service tiles keep words whole on phones", () => {
+  // What the rule does to the layout is measured in a real browser:
+  // browser/section-layout.browser.test.ts.
+  const css = (doc: Document) =>
+    doc.querySelector("style[data-css]")?.textContent ?? "";
+
+  it("carry tile-words, which applies below md only", async () => {
+    const doc = await page(siteWith([{ ...SERVICES, layout: "tiles" }]));
+    const tiles = [...doc.querySelectorAll("#services li")];
+
+    expect(tiles).toHaveLength(SERVICES.items.length);
+    for (const tile of tiles) {
+      expect(tile.classList.contains("tile")).toBe(true);
+      expect(tile.classList.contains("tile-words")).toBe(true);
+    }
+    expect(css(doc)).toMatch(
+      /@media not all and \(min-width:48rem\)\{\.tile-words\.tile\{flex-grow:1;min-width:min-content\}\.tile-words\.tile>:is\(h2,h3,p\)\{max-width:min\([^}]*100vw[^}]*;overflow-wrap:break-word\}\}/,
+    );
+  });
+
+  it("leave team cards, and the services' other layouts, as they were", async () => {
+    for (const section of [
+      { ...TEAM, layout: "grid" },
+      { ...SERVICES, layout: "grid" },
+      { ...SERVICES, layout: "list" },
+    ] as const) {
+      const doc = await page(siteWith([section]));
+
+      expect(doc.querySelector(".tile-words")).toBeNull();
+      expect(css(doc)).not.toContain("tile-words");
+    }
+  });
+});
+
+describe("the hours section, side by side", () => {
+  type Serves = SiteFile["business"]["serves"];
+  const hours = async (
+    layout: ServiceAreaHoursSection["layout"],
+    serves: Serves,
+    areas: string[],
+  ) => {
+    const site = siteWith([{ ...AREAS, layout }]);
+    site.business.serves = serves;
+    site.business.service_areas = areas;
+    return (await page(site)).getElementById("area-hours");
+  };
+  const LISTED = ["Fictional Falls", "North Example"];
+
+  it.each<[string, Serves, string[]]>([
+    ["customers only visit", "at_location", []],
+    [
+      "customers only visit, with areas left in the file",
+      "at_location",
+      LISTED,
+    ],
+    ["travels but has listed no areas", "on_site", []],
+    ["does both but has listed no areas", "both", []],
+  ])("is drawn as stacked for a business that %s", async (_, serves, areas) => {
+    const side = await hours("side_by_side", serves, areas);
+    const stacked = await hours("stacked", serves, areas);
+
+    expect(side?.querySelectorAll("dt")).toHaveLength(7);
+    expect(text(side)).not.toContain("Service areas");
+    expect(side?.outerHTML).toBe(stacked?.outerHTML);
+    expect(side?.querySelector(".md\\:grid-cols-2")).toBeNull();
+    expect(side?.querySelector(".mx-auto.md\\:w-1\\/2")).not.toBeNull();
+  });
+
+  it.each<Serves>(["on_site", "both"])(
+    "keeps two columns, areas then hours, for %s with areas",
+    async (serves) => {
+      const side = await hours("side_by_side", serves, LISTED);
+      const columns = side?.querySelector(".md\\:grid-cols-2");
+
+      expect(columns?.children).toHaveLength(2);
+      expect(text(columns?.children[0] ?? null)).toContain("North Example");
+      expect(columns?.children[1]?.querySelectorAll("dt")).toHaveLength(7);
+      expect(side?.querySelector(".md\\:w-1\\/2")).toBeNull();
+    },
+  );
+});
+
 describe("team", () => {
   // A hero in front, so the team's heading is an h2 and each name an h3.
   const LEAD: Section = { ...HERO, media_id: null };
