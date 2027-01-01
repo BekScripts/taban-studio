@@ -436,6 +436,7 @@ describe("a publish build", () => {
     ` ${BASE_URL}`,
     "http://fictional-falls.example",
     "https://owner:hunter2@fictional-falls.example",
+    "https://xn--bcher-kva.example",
   ])("refuses the base URL %j, and never repeats it", async (baseUrl) => {
     const outDir = freshOut();
 
@@ -452,7 +453,7 @@ describe("a publish build", () => {
       {
         code: "arguments",
         message:
-          "--base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password.",
+          "--base-url must be exactly an https:// address and its host to publish, such as https://example.com: no path, query, fragment, user name or password, and no international (xn--) name.",
       },
     ]);
     await expect(readdir(outDir)).rejects.toThrow(/ENOENT/);

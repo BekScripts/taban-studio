@@ -87,8 +87,8 @@ def _is_https_origin(address: str) -> bool:
     The builder's own rule (`isHttpsOrigin` in `web/apps/builder/src/build.ts`),
     which wins if the two disagree. pydantic's URL parser follows the same
     standard as the builder's `URL`; `urllib.parse` does not. They differ only
-    on rare `xn--` names: see `known_differences` in
-    `fixtures/publish-addresses.json`.
+    on `xn--` names, all of which the builder refuses: see `known_differences`
+    in `fixtures/publish-addresses.json`.
     """
     try:
         url = AnyUrl(address)
