@@ -1,6 +1,7 @@
 # 0031. The local gate covers every hosted check, and a hosted run is a rare backstop
 
-- Status: Accepted
+- Status: Accepted; while the repository is public, who starts a hosted run, and
+  when it is worth it, superseded by [ADR 0032](0032-hosted-ci-beside-the-local-gate.md)
 - Date: 2026-12-31
 - Supersedes: in [ADR 0009](0009-local-gate.md), "`make check` already runs
   every one of those checks locally", the docs site being built only by hand,

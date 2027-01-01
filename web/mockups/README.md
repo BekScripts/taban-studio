@@ -4,8 +4,8 @@ Design mockups and throwaway prototypes for Taban Studio: static HTML,
 screenshots, exported design files, quick experiments with a section layout.
 
 Nothing here ships. This directory is not a workspace member, and it is
-excluded from ESLint, Prettier, the type check, Vitest and the manual CI
-workflow's path filters, so it may hold rough or incomplete work.
+excluded from ESLint, Prettier, the type check, Vitest and what the
+hosted CI workflow runs for, so it may hold rough or incomplete work.
 
 **Belongs here:** visual explorations, layout sketches, prototypes that inform a
 section or theme before it is built in `packages/`.

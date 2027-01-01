@@ -103,7 +103,7 @@ its own change with the reason stated.
 
 ## Which Python runs them
 
-Python 3.13, from `.python-version`, everywhere: `make check`, the manual CI
+Python 3.13, from `.python-version`, everywhere: `make check`, the hosted CI
 workflow and the API's image. It is also the oldest version the packages accept,
 so nothing older needs testing (ADR 0031).
 

@@ -7,7 +7,7 @@ title: Commands
 
 Every `make` target. Python targets wrap `uv run`, so the workspace environment
 is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
-`corepack pnpm` and can be overridden (the manual CI workflow passes `PNPM=pnpm`).
+`corepack pnpm` and can be overridden (the hosted CI workflow passes `PNPM=pnpm`).
 
 | Target | Runs |
 | --- | --- |
@@ -59,12 +59,20 @@ is always used. Web targets run `$(PNPM)` from inside `web/`; `PNPM` defaults to
 | `make clean` | Removes caches and build artifacts |
 
 `make check` is the gate: the push hook runs it, and so does `make signoff`.
-`tests/unit/test_gate_parity.py` fails if a hosted workflow runs a check that
-`make check` doesn't, uses another Python version, or can start without a
-person. It also fails if a job in `ci.yml` runs `make test-ci`, `make check-web`
-or `make check-contracts` without installing the web side first, or skips it for
-a change to either side, and if the final `ci` job doesn't wait for every other
-job.
+While the repository is public, `ci.yml` runs the same checks on GitHub, on the
+owner's pull requests and on `main`, for comparison only
+([ADR 0032](../adr/0032-hosted-ci-beside-the-local-gate.md)).
+
+`tests/unit/test_gate_parity.py` fails if `make check` and `ci.yml` don't run the
+same checks, or use different Python versions. It also fails if:
+
+- a workflow can start in a way not agreed, or a job lacks the guard that keeps
+  out forks and other people;
+- a job has more than read access, no time limit, a larger runner, a secret, or an
+  action not pinned to a commit;
+- a job runs a check that needs the web side without installing it first;
+- a job can be skipped for a file off the skip list, or the final `ci` job passes
+  without every needed job.
 
 ## On the home server
 
