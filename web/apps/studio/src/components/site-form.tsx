@@ -17,11 +17,15 @@ import button from "./button.module.css";
 import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
 import { Working } from "./form-status.tsx";
+import type { Unloaded } from "./unloaded.tsx";
+import { UnloadedPage } from "./unloaded.tsx";
 
 export function SiteForm({
   clientId,
   action,
   className,
+  postTo,
+  unloaded,
 }: {
   readonly clientId: string;
   readonly action: (
@@ -29,15 +33,25 @@ export function SiteForm({
     form: FormData,
   ) => Promise<SiteFormState>;
   /** The page's own layout for the field and its button. */
-  readonly className: string | undefined;
+  readonly className?: string | undefined;
+  /** This page's address, for a save with JavaScript off. */
+  readonly postTo?: string | undefined;
+  /** Set when the page couldn't load: see `unloaded.tsx`. */
+  readonly unloaded?: Unloaded | undefined;
 }) {
-  const [state, formAction, pending] = useActionState(action, EMPTY_SITE_FORM);
+  const [state, formAction, pending] = useActionState(
+    action,
+    EMPTY_SITE_FORM,
+    postTo,
+  );
   const alert = useRef<HTMLDivElement>(null);
   useEffect(() => {
     alert.current?.focus();
   }, [state]);
 
-  return (
+  if (unloaded !== undefined && state === EMPTY_SITE_FORM)
+    return unloaded.problem;
+  const form = (
     <form action={formAction} className={className} noValidate>
       {state.failure === undefined ? null : (
         <FormFailure failure={state.failure} ref={alert} />
@@ -82,5 +96,10 @@ export function SiteForm({
         {pending ? "Adding…" : "Add site"}
       </button>
     </form>
+  );
+  return unloaded === undefined ? (
+    form
+  ) : (
+    <UnloadedPage title={unloaded.title}>{form}</UnloadedPage>
   );
 }

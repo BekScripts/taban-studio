@@ -45,6 +45,8 @@ class BuilderRun:
         base_url: The site's address; None only in a preview.
         year: The footer's copyright year.
         stand_ins: Draw a stand-in for each missing media file. Preview only.
+        preview_link: Build for a preview link: the banner, the robots meta tag
+            and the `_headers` file. Preview only.
     """
 
     work_dir: Path
@@ -52,6 +54,7 @@ class BuilderRun:
     base_url: str | None
     year: int
     stand_ins: bool = False
+    preview_link: bool = False
 
     @property
     def site_file(self) -> Path:

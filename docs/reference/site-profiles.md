@@ -19,13 +19,18 @@ A **skeleton** is an outline turned into a complete, valid site file: the
 intake's facts in place, and a placeholder for every piece of writing. Writing
 the words is generation's job (task 3.1, #39).
 
-All three are plain Python in `taban_domain`, with no I/O and no AI:
+**Design variations** are the same skeleton in up to three looks, each from the
+profile's own lists.
+
+All four are plain Python in `taban_domain`, with no I/O and no AI:
 - `PROFILES` maps every `BusinessKind` to its `Profile`, in
   `taban_domain/profiles/catalogue.py`;
 - `site_outline(facts)` takes the `IntakeFacts` from
   [`intake_facts`](intake.md#for-generation) and returns a `SiteOutline`;
 - `site_skeleton(facts)` takes the same facts, runs `site_outline`, and returns
-  a `SiteFile` that `parse_site_file` has accepted.
+  a `SiteFile` that `parse_site_file` has accepted;
+- `design_variations(facts)` takes the same facts and returns one to three such
+  `SiteFile`s.
 
 The kind comes only from the intake: the team chooses it, and nothing here
 guesses it.
@@ -203,6 +208,96 @@ the page shell writes itself (`SHELL_IDS`: `main`) is never used.
   outline, because the intake holds no facts for one;
 - a page whose slug has no navigation label.
 
+## Variations
+
+`design_variations(facts)`, in `taban_domain/variations.py`, returns a
+`DesignVariations`: the `variations`, best first, and `short_of`.
+
+- Variation 1 is the site skeleton, byte for byte.
+- The others differ from it only in `theme.id`, `theme.palette` and the sections'
+  `layout`. The facts, pages, sections, order, ids, placeholders and search fields
+  are the same, so words written for one variation's [slots](#word-slots) fit them
+  all.
+- Every theme, palette and layout is one the profile lists. The same facts always
+  give the same variations.
+- Like the skeleton, a variation can be previewed and never published as it is.
+
+### Themes and palettes
+
+Each variation has a theme and a palette no other has, and the palette is made for
+the theme. They are chosen together: as many variations as possible, up to three,
+then the best-ranked themes, then the best-ranked palettes for them. The first is
+always the profile's first theme with its first palette.
+
+| Kind | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| `trade` | bold, signal | clean, harbour | warm, honey |
+| `home_services` | clean, moss | warm, sage | soft, mint |
+| `beauty` | soft, plum | editorial, noir | warm, clay |
+| `wellness` | soft, sage | clean, mint | warm, clay |
+| `food` | rich, terracotta | warm, honey | editorial, noir |
+| `fitness` | bold, signal | clean, mint | |
+| `health` | clean, clinic | soft, harbour | |
+| `auto` | bold, signal | clean, harbour | |
+| `retail` | editorial, terracotta | warm, sage | clean, noir |
+| `education` | clean, harbour | soft, mint | warm, sage |
+| `pet_care` | soft, candy | warm, honey | clean, mint |
+| `other` | clean, harbour | warm, terracotta | soft, sage |
+
+With fewer than three, `short_of` is the first of these that is true. Otherwise it
+is `None`.
+
+| `short_of` | The profile lists |
+| --- | --- |
+| `themes` | fewer than three themes: `fitness`, `health` and `auto` today |
+| `palettes` | fewer than three palettes |
+| `pairs` | enough of both, but no three pairs made for each other |
+
+### Layouts
+
+Variation 2 draws each section with the second layout its slot allows, and
+variation 3 with the third. Image-led layouts are skipped while there are no
+photos, as in the outline. A section with fewer layouts uses its last one again,
+never its first.
+
+Each variation's `repeated` lists the sections drawn as in an earlier one: the page,
+the section's id, the layout, and the first variation that has it (`same_as`).
+
+Without photos, every `hero` is `centered` and every `about` is `stacked`, in every
+variation.
+
+### Motion
+
+`theme.motion` is `subtle` in every variation. No profile lists a motion, and
+neither decision about scripts is about this setting: D26 (ADR 0015) allows the
+cover hero's video script, and D27 (#33) two scripted effects.
+
+### How different they are
+
+The tests hold every kind to these rules:
+
+- no two variations share a theme or a palette;
+- variations 2 and 3 each change, from variation 1, every section that has another
+  layout;
+- that is at least half of the site's sections, and a third of the home page's;
+- variations 2 and 3 differ from each other in at least one home page layout.
+
+Variations 2 and 3 differ from each other mostly by theme and palette. Where
+most sections have two layouts, as few as one section in eleven is laid out
+differently between them.
+
+For a business that serves `at_location`, `service_area_hours` has no areas to show,
+so its `side_by_side` layout is drawn as `stacked`: in that section the variations
+differ only by theme and palette.
+
+### Pictures for review
+
+`uv run scripts/preview_variations.py` builds the variations of two fictional
+fixtures, `copperlark-plumbing` and `quillfeather-kitchen`, and takes a picture of
+each home page at 375px and 1280px, into `.preview/variations/`. It needs Chrome,
+and works on no other intake. The pictures show placeholders and no photos, so they
+are for judging colour, type and layout.
+
 ## Word slots
 
 A **slot** is one place in a skeleton the AI may write. `word_slots(site, facts)`
@@ -353,6 +448,11 @@ schema and the catalogues:
 - every slot has a layout that needs no photo;
 - `call` is an action, and `quote` or `booking` has its section in the profile;
 - every `ask_for` path names an intake field.
+
+`test_design_variations.py` holds each kind's looks, written out by hand, and the
+rules under [How different they are](#how-different-they-are). A change to a
+profile's themes, palettes or layouts usually needs the table there, and the one on
+this page, brought up to date.
 
 `test_site_outline.py` checks the rules above against every kind and every
 `serves` value, the shared 500 seeded intakes, and the fixture intakes.

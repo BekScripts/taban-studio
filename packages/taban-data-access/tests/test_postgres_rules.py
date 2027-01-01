@@ -26,6 +26,11 @@ from taban_domain import (
     NewBuildResult,
     NewClient,
     NewHostingRecord,
+    NewPreview,
+    NewPreviewRemoval,
+    NewPreviewRemovalResult,
+    NewPreviewResult,
+    NewPreviewSettlement,
     NewPublish,
     NewPublishResult,
     NewPublishSettlement,
@@ -124,6 +129,53 @@ async def publish(
     return added.id
 
 
+@pytest.fixture
+async def preview(
+    store: PostgresStore, site: Site, version: UUID, publish: UUID, member: UUID
+) -> UUID:
+    """A preview that ended unknown, was settled, and was then removed."""
+    async with store.transaction() as tx:
+        build = await tx.builds.add(
+            NewBuild(
+                site_id=site.id,
+                version_id=version,
+                mode="preview",
+                year=2026,
+                requested_by=member,
+                preview_link=True,
+            )
+        )
+        added = await tx.previews.add(
+            NewPreview(
+                site_id=site.id,
+                version_id=version,
+                build_id=build.id,
+                target="fake",
+                requested_by=member,
+            )
+        )
+        await tx.previews.finish(
+            NewPreviewResult(
+                preview_id=added.id, state="unknown", reason="unclear", deploy_id="deploy-1"
+            )
+        )
+        await tx.previews.settle(
+            NewPreviewSettlement(
+                preview_id=added.id,
+                outcome="ready",
+                address="https://deploy-1.example",
+                settled_by=member,
+            )
+        )
+        removal = await tx.previews.add_removal(
+            NewPreviewRemoval(preview_id=added.id, requested_by=member)
+        )
+        await tx.previews.finish_removal(
+            NewPreviewRemovalResult(removal_id=removal.id, state="removed")
+        )
+    return added.id
+
+
 # Append-only: the app role is refused by its grants, the owner by the triggers.
 
 CHANGES = [
@@ -154,12 +206,27 @@ CHANGES = [
     "UPDATE taban.publish_settlements SET outcome = 'ready'",
     "DELETE FROM taban.publish_settlements",
     "TRUNCATE taban.publish_settlements",
+    "UPDATE taban.previews SET target = 'changed'",
+    "DELETE FROM taban.previews",
+    "TRUNCATE taban.previews CASCADE",
+    "UPDATE taban.preview_results SET state = 'failed'",
+    "DELETE FROM taban.preview_results",
+    "TRUNCATE taban.preview_results CASCADE",
+    "UPDATE taban.preview_settlements SET outcome = 'failed'",
+    "DELETE FROM taban.preview_settlements",
+    "TRUNCATE taban.preview_settlements",
+    "UPDATE taban.preview_removals SET requested_at = now()",
+    "DELETE FROM taban.preview_removals",
+    "TRUNCATE taban.preview_removals CASCADE",
+    "UPDATE taban.preview_removal_results SET state = 'removed'",
+    "DELETE FROM taban.preview_removal_results",
+    "TRUNCATE taban.preview_removal_results",
 ]
 
 
 @pytest.mark.parametrize("statement", CHANGES)
 async def test_the_app_role_cannot_change_an_append_only_table(
-    app_engine: AsyncEngine, version: UUID, intake_version: UUID, publish: UUID, statement: str
+    app_engine: AsyncEngine, intake_version: UUID, preview: UUID, statement: str
 ) -> None:
     message = await _refusal(app_engine, statement)
 
@@ -174,7 +241,7 @@ async def test_even_the_owner_cannot_change_an_append_only_table(
     member: UUID,
     version: UUID,
     intake_version: UUID,
-    publish: UUID,
+    preview: UUID,
     statement: str,
 ) -> None:
 
@@ -224,8 +291,104 @@ PUBLISH_RESULT = (
 SETTLEMENT = (
     "INSERT INTO taban.publish_settlements (publish_id, result_state, outcome, settled_by) VALUES "
 )
+PREVIEW = (
+    "INSERT INTO taban.previews "
+    "(site_id, version_id, build_id, target, requested_by, hosting_name) VALUES "
+)
+PREVIEW_RESULT = (
+    "INSERT INTO taban.preview_results (preview_id, state, reason, deploy_id, address) VALUES "
+    f"({NEW_ID}, "
+)
+PREVIEW_SETTLEMENT = (
+    "INSERT INTO taban.preview_settlements "
+    "(preview_id, result_state, outcome, address, settled_by) VALUES "
+)
+REMOVAL_RESULT = (
+    f"INSERT INTO taban.preview_removal_results (removal_id, state, reason) VALUES ({NEW_ID}, "
+)
+SHOWN = "'https://d.example'"
 
 VIOLATIONS = [
+    (
+        "INSERT INTO taban.builds "
+        "(site_id, version_id, mode, base_url, year, requested_by, preview_link) VALUES "
+        f"({SITE}, {VERSION}, 'publish', 'https://a.example', 2026, {MEMBER}, true)",
+        "ck_builds_preview_link_mode",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, preview_id) VALUES "
+        f"({MEMBER}, 'site_version.preview_started', {NEW_ID})",
+        "ck_activity_preview_has_site",
+    ),
+    (
+        "INSERT INTO taban.activity (actor_id, kind, client_id, site_id, version_id, preview_id) "
+        f"VALUES ({MEMBER}, 'site_version.preview_started', {CLIENT}, {SITE}, {VERSION}, {NEW_ID})",
+        "fk_activity_site_id_preview_id",
+    ),
+    (f"{PREVIEW}({SITE}, {VERSION}, {NEW_ID}, 'FAKE', {MEMBER}, NULL)", "ck_previews_target"),
+    (
+        f"{PREVIEW}({SITE}, {VERSION}, {NEW_ID}, 'fake', {MEMBER}, '')",
+        "ck_previews_hosting_name_length",
+    ),
+    (
+        f"{PREVIEW}({NEW_ID}, {VERSION}, {NEW_ID}, 'fake', {MEMBER}, NULL)",
+        "fk_previews_site_id_version_id",
+    ),
+    (
+        f"{PREVIEW}({SITE}, {VERSION}, {NEW_ID}, 'fake', {MEMBER}, NULL)",
+        "fk_previews_version_id_build_id",
+    ),
+    (f"{PREVIEW_RESULT}'done', 'unclear', NULL, NULL)", "ck_preview_results_state"),
+    (f"{PREVIEW_RESULT}'ready', 'unclear', 'd', {SHOWN})", "ck_preview_results_reason"),
+    (f"{PREVIEW_RESULT}'unknown', NULL, 'd', NULL)", "ck_preview_results_reason"),
+    (f"{PREVIEW_RESULT}'failed', NULL, NULL, NULL)", "ck_preview_results_reason"),
+    (f"{PREVIEW_RESULT}'ready', NULL, NULL, {SHOWN})", "ck_preview_results_ready_has_deploy"),
+    (f"{PREVIEW_RESULT}'ready', NULL, 'd', NULL)", "ck_preview_results_ready_has_address"),
+    (
+        f"{PREVIEW_RESULT}'unknown', 'unclear', 'd', {SHOWN})",
+        "ck_preview_results_ready_has_address",
+    ),
+    (f"{PREVIEW_RESULT}'ready', NULL, 'd', 'http://d.example')", "ck_preview_results_address"),
+    (f"{PREVIEW_RESULT}'ready', NULL, 'd', 'https://')", "ck_preview_results_address"),
+    (
+        f"{PREVIEW_RESULT}'ready', NULL, 'd', 'https://' || repeat('a', 2000))",
+        "ck_preview_results_address",
+    ),
+    (f"{PREVIEW_RESULT}'unknown', 'unclear', '', NULL)", "ck_preview_results_deploy_id_length"),
+    (f"{PREVIEW_RESULT}'unknown', 'unclear', NULL, NULL)", "fk_preview_results_preview_id"),
+    (
+        f"{PREVIEW_SETTLEMENT}({NEW_ID}, 'ready', 'failed', NULL, {MEMBER})",
+        "ck_preview_settlements_result_state",
+    ),
+    (
+        f"{PREVIEW_SETTLEMENT}({NEW_ID}, 'unknown', 'accepted', NULL, {MEMBER})",
+        "ck_preview_settlements_outcome",
+    ),
+    (
+        f"{PREVIEW_SETTLEMENT}({NEW_ID}, 'unknown', 'ready', NULL, {MEMBER})",
+        "ck_preview_settlements_ready_has_address",
+    ),
+    (
+        f"{PREVIEW_SETTLEMENT}({NEW_ID}, 'unknown', 'failed', {SHOWN}, {MEMBER})",
+        "ck_preview_settlements_ready_has_address",
+    ),
+    (
+        f"{PREVIEW_SETTLEMENT}({NEW_ID}, 'unknown', 'ready', 'ftp://d.example', {MEMBER})",
+        "ck_preview_settlements_address",
+    ),
+    (
+        f"{PREVIEW_SETTLEMENT}({NEW_ID}, 'unknown', 'failed', NULL, {MEMBER})",
+        "fk_preview_settlements_preview_id_result_state",
+    ),
+    (
+        "INSERT INTO taban.preview_removals (preview_id, requested_by) VALUES "
+        f"({NEW_ID}, {MEMBER})",
+        "fk_preview_removals_preview_id",
+    ),
+    (f"{REMOVAL_RESULT}'done', 'unclear')", "ck_preview_removal_results_state"),
+    (f"{REMOVAL_RESULT}'removed', 'unclear')", "ck_preview_removal_results_reason"),
+    (f"{REMOVAL_RESULT}'unknown', NULL)", "ck_preview_removal_results_reason"),
+    (f"{REMOVAL_RESULT}'removed', NULL)", "fk_preview_removal_results_removal_id"),
     (
         "INSERT INTO taban.team_members (user_id, email, role) VALUES "
         "(gen_random_uuid(), 'Ops@Taban.Example', 'member')",
@@ -714,6 +877,14 @@ async def test_the_startup_check_refuses_the_owner(owner_engine: AsyncEngine) ->
         ("UPDATE ON taban.publish_results", "has UPDATE on taban.publish_results"),
         ("DELETE ON taban.publish_settlements", "has DELETE on taban.publish_settlements"),
         ("TRUNCATE ON taban.hosting_sites", "has TRUNCATE on taban.hosting_sites"),
+        ("UPDATE ON taban.previews", "has UPDATE on taban.previews"),
+        ("UPDATE ON taban.preview_results", "has UPDATE on taban.preview_results"),
+        ("DELETE ON taban.preview_settlements", "has DELETE on taban.preview_settlements"),
+        ("DELETE ON taban.preview_removals", "has DELETE on taban.preview_removals"),
+        (
+            "TRUNCATE ON taban.preview_removal_results",
+            "has TRUNCATE on taban.preview_removal_results",
+        ),
         ("DELETE ON taban.clients", "has DELETE on taban.clients"),
         ("TRUNCATE ON taban.sites", "has TRUNCATE on taban.sites"),
         ("DELETE ON taban.team_members", "has DELETE on taban.team_members"),

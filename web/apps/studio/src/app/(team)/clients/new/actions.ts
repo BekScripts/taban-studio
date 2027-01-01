@@ -25,8 +25,11 @@ export async function createClient(
   form: FormData,
 ): Promise<ClientFormState> {
   const gate = await requireMember();
-  if (!gate.ok) return { values: {}, errors: {}, failure: gate.failure };
   const read = readClientForm(form);
+  if (!gate.ok) {
+    const { values } = read.ok ? read : read.state;
+    return { values, errors: {}, failure: gate.failure };
+  }
   if (!read.ok) return read.state;
   const outcome = await (await teamServices()).createClient(read.client);
   if (outcome.ok) redirect(safeNext(`/clients/${outcome.data.id}`));

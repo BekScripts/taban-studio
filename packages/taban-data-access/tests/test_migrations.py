@@ -90,6 +90,10 @@ OLD_TABLES = (
 )
 
 
+ADDED_SINCE = frozenset({"publish_id", "preview_id", "preview_link"})
+"""The columns that migrations after 0003 add to those tables."""
+
+
 def test_publishes_are_added_to_a_database_with_rows_and_change_none(
     postgres: RunPostgres,
 ) -> None:
@@ -100,7 +104,7 @@ def test_publishes_are_added_to_a_database_with_rows_and_change_none(
         with postgres.server.admin(name) as connection:
             return {
                 table: [
-                    {key: value for key, value in row[0].items() if key != "publish_id"}
+                    {key: value for key, value in row[0].items() if key not in ADDED_SINCE}
                     for row in connection.execute(
                         sql.SQL("SELECT to_jsonb(t) FROM taban.{} t").format(sql.Identifier(table))
                     )
@@ -153,6 +157,106 @@ def test_publishes_are_added_to_a_database_with_rows_and_change_none(
         assert rows() == before
         # A build from before the upgrade can be published by the app role.
         assert asyncio.run(publish()) == 1
+    finally:
+        drop_database(postgres.server, name)
+
+
+ROWS_ADDED_AT_0004 = """
+INSERT INTO taban.hosting_sites (client_id, site_id, target, host_site_id, address)
+    VALUES ('00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003',
+            'fake', 'host-1', 'https://host-1.example');
+INSERT INTO taban.publishes (id, site_id, version_id, build_id, target, requested_by)
+    VALUES ('00000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000003',
+            '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005',
+            'fake', '00000000-0000-4000-8000-000000000001');
+INSERT INTO taban.publish_results (publish_id, state, reason)
+    VALUES ('00000000-0000-4000-8000-000000000006', 'unknown', 'unclear');
+INSERT INTO taban.publish_settlements (publish_id, outcome, settled_by)
+    VALUES ('00000000-0000-4000-8000-000000000006', 'accepted',
+            '00000000-0000-4000-8000-000000000001');
+INSERT INTO taban.activity (actor_id, kind, client_id, site_id, version_id, publish_id)
+    VALUES ('00000000-0000-4000-8000-000000000001', 'site_version.publish_started',
+            '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003',
+            '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000006');
+"""
+TABLES_AT_0004 = (
+    *OLD_TABLES,
+    "hosting_sites",
+    "publishes",
+    "publish_results",
+    "publish_settlements",
+)
+
+
+def test_previews_are_added_to_a_database_with_rows_and_change_none(postgres: RunPostgres) -> None:
+    name = "upgrade_0004_to_0005"
+    ensure_database(postgres.server, name, owner=postgres.owner.name, app=postgres.app.name)
+
+    def rows() -> dict[str, list[dict[str, object]]]:
+        with postgres.server.admin(name) as connection:
+            return {
+                table: [
+                    row[0]
+                    for row in connection.execute(
+                        sql.SQL("SELECT to_jsonb(t) FROM taban.{} t ORDER BY t::text").format(
+                            sql.Identifier(table)
+                        )
+                    )
+                ]
+                for table in TABLES_AT_0004
+            }
+
+    async def to_0004() -> None:
+        engine = create_database_engine(postgres.server.config(name, postgres.owner))
+
+        def run(connection: Connection) -> None:
+            command.upgrade(alembic_config(connection, app_role=postgres.app.name), "0004")
+
+        try:
+            async with engine.connect() as connection:
+                await connection.run_sync(run)
+                await connection.commit()
+            async with engine.begin() as connection:
+                for statement in (ROWS_AT_0003 + ROWS_ADDED_AT_0004).split(";\n")[:-1]:
+                    await connection.exec_driver_sql(statement)
+            assert await schema_is_current(engine) is False
+        finally:
+            await engine.dispose()
+
+    async def preview() -> int | None:
+        engine = create_database_engine(postgres.server.config(name, postgres.app))
+        try:
+            async with engine.begin() as connection:
+                await connection.exec_driver_sql(
+                    "INSERT INTO taban.previews "
+                    "(site_id, version_id, build_id, target, requested_by) "
+                    "SELECT site_id, version_id, id, 'fake', requested_by FROM taban.builds"
+                )
+                count: int | None = await connection.scalar(
+                    text("SELECT count(*) FROM taban.previews")
+                )
+            assert await schema_is_current(engine) is True
+            assert await app_role_problems(engine) == []
+            return count
+        finally:
+            await engine.dispose()
+
+    try:
+        asyncio.run(to_0004())
+        before = rows()
+        migrate(postgres.server, name, owner=postgres.owner, app=postgres.app.name)
+        after = rows()
+
+        assert {table: len(found) for table, found in before.items()} == {
+            table: 2 if table == "activity" else 1 for table in TABLES_AT_0004
+        }
+        # Only the two new columns differ, and each has the value that changes nothing.
+        assert [row.pop("preview_link") for row in after["builds"]] == [False]
+        assert [row.pop("preview_id") for row in after["activity"]] == [None, None]
+        assert {table: sorted(found, key=str) for table, found in after.items()} == {
+            table: sorted(found, key=str) for table, found in before.items()
+        }
+        assert asyncio.run(preview()) == 1
     finally:
         drop_database(postgres.server, name)
 
@@ -238,6 +342,7 @@ def test_composite_keys_with_a_nullable_column_are_guarded() -> None:
         "fk_activity_client_id_intake_version_id",
         "fk_activity_version_id_build_id",
         "fk_activity_site_id_publish_id",
+        "fk_activity_site_id_preview_id",
     }
     composite = {
         str(constraint.name)
@@ -283,6 +388,16 @@ async def test_the_append_only_tables_have_their_triggers(owner_engine: AsyncEng
         ("publish_results", "publish_results_no_truncate"),
         ("publish_settlements", "publish_settlements_append_only"),
         ("publish_settlements", "publish_settlements_no_truncate"),
+        ("previews", "previews_append_only"),
+        ("previews", "previews_no_truncate"),
+        ("preview_results", "preview_results_append_only"),
+        ("preview_results", "preview_results_no_truncate"),
+        ("preview_settlements", "preview_settlements_append_only"),
+        ("preview_settlements", "preview_settlements_no_truncate"),
+        ("preview_removals", "preview_removals_append_only"),
+        ("preview_removals", "preview_removals_no_truncate"),
+        ("preview_removal_results", "preview_removal_results_append_only"),
+        ("preview_removal_results", "preview_removal_results_no_truncate"),
     }
 
 

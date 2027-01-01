@@ -158,7 +158,8 @@ class NodeSiteBuilder:
         home: The home folder `uv` keeps its cache under.
         timeout_seconds: How long a run may take before it is stopped.
         heap_mb: The largest JavaScript heap Node may use, in megabytes.
-        kill_grace_seconds: How long a stopped run has between SIGTERM and SIGKILL.
+        kill_grace_seconds: How long a stopped run has between SIGTERM and SIGKILL,
+            and how long to wait for its output to end after SIGKILL.
         program: The command to run in place of Node and the builder, with
             the builder's options added after it. For tests.
     """
@@ -220,15 +221,20 @@ class NodeSiteBuilder:
             arguments.append("--preview")
         if run.stand_ins:
             arguments.append("--stand-ins")
+        if run.preview_link:
+            arguments.append("--preview-link")
         return arguments
 
     async def build(self, run: BuilderRun) -> BuilderResult:
         """Run the builder once, and say how it ended.
 
         A run that passes the time limit is sent SIGTERM, then SIGKILL, as a
-        whole process group, so the Python step it started stops too. A run
-        whose caller is cancelled is killed the same way before the
-        cancellation goes on.
+        whole process group. A run whose caller is cancelled is sent SIGKILL
+        before the cancellation goes on. The Python step has a group of its
+        own, which kills itself when the builder ends. Everything the builder
+        starts holds its stderr, so this waits for the output to end: then
+        they have all stopped. It waits at most the grace period after each
+        signal, in case something left the group or can't be killed.
 
         Args:
             run: What to build, and where.
@@ -258,16 +264,13 @@ class NodeSiteBuilder:
         try:
             async with asyncio.timeout(self._timeout):
                 await process.wait()
-                await readers
+                await asyncio.shield(readers)
         except TimeoutError:
-            await self._stop(process, readers)
+            await self._stop(process, readers, signal.SIGTERM, signal.SIGKILL)
             log.add("err", f"Stopped: the build ran past its {self._timeout:g}-second limit.")
             return self._result("timed_out", log, None, started_at)
         except asyncio.CancelledError:
-            _signal_group(process, signal.SIGKILL)
-            readers.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await asyncio.shield(process.wait())
+            await self._stop(process, readers, signal.SIGKILL)
             raise
         # A negative return code is the signal that ended it: there is no exit code.
         exit_code = process.returncode
@@ -276,20 +279,38 @@ class NodeSiteBuilder:
         return self._finish(run, log, exit_code, started_at)
 
     async def _stop(
+        self,
+        process: asyncio.subprocess.Process,
+        readers: asyncio.Future[tuple[None, None]],
+        *signals: signal.Signals,
+    ) -> None:
+        """Send each signal to the builder's group, and wait for its output to end.
+
+        However this ends, a second cancel included, nothing is left reading.
+        """
+        try:
+            for sig in signals:
+                _signal_group(process, sig)
+                await self._output_ended(process, readers)
+        except asyncio.CancelledError:
+            # Cancelled while a late build is being stopped. That is the first
+            # cancel, so it still stops everything before it goes on.
+            if signal.SIGTERM in signals:
+                _signal_group(process, signal.SIGKILL)
+                await self._output_ended(process, readers)
+            raise
+        finally:
+            readers.cancel()
+            await asyncio.gather(readers, return_exceptions=True)
+
+    async def _output_ended(
         self, process: asyncio.subprocess.Process, readers: asyncio.Future[tuple[None, None]]
     ) -> None:
-        """Stop a run that took too long: SIGTERM, a grace period, then SIGKILL."""
-        _signal_group(process, signal.SIGTERM)
-        try:
+        """Wait until the builder has ended and its output too, for at most the grace period."""
+        with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(self._grace):
                 await process.wait()
-        except TimeoutError:
-            pass
-        _signal_group(process, signal.SIGKILL)
-        await process.wait()
-        readers.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await readers
+                await asyncio.shield(readers)
 
     def _finish(
         self, run: BuilderRun, log: _Log, exit_code: int | None, started_at: datetime

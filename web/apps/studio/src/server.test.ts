@@ -24,6 +24,9 @@ import axe from "axe-core";
 import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { startApiProxy } from "../scripts/api-proxy.ts";
+import type { ApiProxy, Rule } from "../scripts/api-proxy.ts";
+
 import { PREVIEW_SANDBOX, previewPolicy } from "./lib/headers";
 import { PUBLIC_PATHS, SESSION_PATHS } from "./lib/routes";
 
@@ -55,6 +58,8 @@ const PROTECTED = [
 ];
 
 let stack: Stack;
+/** Between the app and the test API, so a test can take the API down. */
+let proxy: ApiProxy;
 let origin: string;
 let api: ChildProcess | undefined;
 let next: ChildProcess | undefined;
@@ -147,6 +152,7 @@ async function waitUntilUp(url: string): Promise<void> {
 
 beforeAll(async () => {
   stack = await startStack();
+  proxy = await startApiProxy(stack.base_url);
   const port = await freePort();
   origin = `http://127.0.0.1:${String(port)}`;
   // Next sets NODE_ENV itself for build and start.
@@ -158,7 +164,7 @@ beforeAll(async () => {
     ...inherited,
     SUPABASE_URL: stack.supabase_url,
     SUPABASE_PUBLISHABLE_KEY: stack.publishable_key,
-    TABAN_API_URL: stack.base_url,
+    TABAN_API_URL: proxy.url,
     STUDIO_ORIGIN: origin,
     NEXT_TELEMETRY_DISABLED: "1",
   };
@@ -185,9 +191,11 @@ afterAll(async () => {
   next?.kill("SIGTERM");
   api?.stdin?.end();
   await Promise.all([stopped(next), stopped(api)]);
+  await proxy.close();
 }, 20_000);
 
 beforeEach(async () => {
+  proxy.use();
   await fake("outage", { mode: "none" });
   await fake("token-lifetime", { seconds: 3600 });
 });
@@ -3756,4 +3764,429 @@ describe("secrets", () => {
     ])
       expect(logs).not.toContain(text);
   });
+});
+
+// --- the API down at Save ---------------------------------------------------------------
+
+/** Every request dropped, or only those under a path, whatever the method. */
+const ALL: Rule = { answer: { kind: "drop" } };
+const under = (path: RegExp): Rule => ({ path, answer: { kind: "drop" } });
+
+/** The fixture whose home page posts the most. */
+const LARGEST = "fixtures/sites/lumenpetal-nail-studio/site.json";
+/** What a server action takes (`next.config.ts`). */
+const BODY_LIMIT = 256 * 1024;
+
+/** How many times a form would post the version it was opened from. */
+function versionsIn(html: string, path: string): number {
+  const values = [...formOf(html, path, {}).body.values()];
+  return values
+    .map((value) => (typeof value === "string" ? value : ""))
+    .reduce((sum, value) => sum + value.split(/\\?"file\\?":\{/).length - 1, 0);
+}
+
+/** A form's own fields as it would post them now, without React's or the version. */
+function fieldsOf(
+  html: string,
+  path: string,
+  fill: Readonly<Record<string, string | File>> = {},
+): string[] {
+  return [...formOf(html, path, fill).body]
+    .filter(
+      ([name]) => !name.startsWith("$ACTION") && name !== "opened_version",
+    )
+    .map(
+      ([name, value]) =>
+        `${name}=${typeof value === "string" ? value.replaceAll("\r\n", "\n") : "file"}`,
+    )
+    .sort();
+}
+
+/** Headings more than one level below the one before them. */
+function headingJumps(document: Document): number {
+  const levels = [
+    ...document.querySelectorAll("main :is(h1, h2, h3, h4, h5, h6)"),
+  ].map((heading) => Number(heading.tagName.slice(1)));
+  return levels.filter((level, at) => level > (levels[at - 1] ?? 0) + 1).length;
+}
+
+/** What is wrong with a page that should show a failure and the form as sent. */
+function pageWithForm(html: string): readonly unknown[] {
+  const { document } = new JSDOM(html).window;
+  return [
+    document.querySelectorAll("main form").length,
+    document.querySelectorAll("main h1").length,
+    document.querySelector("main form [role=alert]") !== null ||
+      document.querySelector("main [role=alert]") !== null,
+    document.querySelectorAll("main details:not([open]) form").length,
+    headingJumps(document),
+  ];
+}
+
+describe("the API down at Save, with JavaScript off", () => {
+  interface Place {
+    readonly client: string;
+    readonly site: string;
+  }
+  interface Case {
+    readonly what: string;
+    readonly path: (place: Place) => string;
+    readonly typed: Readonly<Record<string, string>>;
+    /** What is stored once the API is back, and words that must be in it. */
+    readonly stored: readonly string[];
+    readonly read: (place: Place, answer: Response) => Promise<unknown>;
+  }
+
+  async function readApi(path: string): Promise<unknown> {
+    const response = await fetch(`${stack.base_url}/v1${path}`, {
+      headers: { authorization: `Bearer ${await apiToken(stack.users.admin)}` },
+    });
+    return response.json();
+  }
+  const readSite = ({ site }: Place) => readApi(site);
+  const part =
+    (key: string) =>
+    ({ site }: Place) =>
+      editing(site, key);
+
+  const CASES: readonly Case[] = [
+    {
+      what: "a new client",
+      path: () => "/clients/new",
+      typed: {
+        ...CLIENT,
+        phone: "+15555550123",
+        business_kind: "food",
+        status: "active",
+        notes: "First line\nSecond line",
+      },
+      stored: ["Rowan Fictional", "food", "active", "Second line"],
+      read: (_, answer) => readApi(target(answer) ?? ""),
+    },
+    {
+      what: "a new site",
+      path: ({ client }) => client,
+      typed: { name: "Summer site" },
+      stored: ["Summer site"],
+      read: (_, answer) => readApi(target(answer) ?? ""),
+    },
+    {
+      what: "the intake",
+      path: ({ client }) => `${client}/intake/edit`,
+      typed: {
+        "business.kind": "food",
+        "business.serves": "both",
+        package: "business_site",
+        "contact.booking_url.none": "on",
+        "business.service_areas": "Larkmoor\nPenny Hill",
+        notes: "Closed in August",
+      },
+      stored: ["food", "both", "business_site", "Penny Hill", "August"],
+      read: ({ client }) => readApi(`${client}/intake`),
+    },
+    {
+      what: "a site's business",
+      path: part("business"),
+      typed: {
+        "business.trade": "typed trade",
+        "business.kind": "food",
+      },
+      stored: ["typed trade", '"kind":"food"'],
+      read: readSite,
+    },
+    {
+      what: "a page's words",
+      path: part("page:"),
+      typed: { "pages[0].nav_label": "Typed label" },
+      stored: ["Typed label"],
+      read: readSite,
+    },
+    {
+      what: "the look",
+      path: part("look"),
+      typed: { "theme.motion": "none" },
+      stored: ['"motion":"none"'],
+      read: readSite,
+    },
+    {
+      what: "the main button",
+      path: part("action"),
+      typed: { primary_action: "call" },
+      stored: ['"primary_action":"call"'],
+      read: readSite,
+    },
+    {
+      what: "a page's sections",
+      path: part("sections:contact"),
+      typed: { "pages[1].sections[3].hidden": "on", new_section_at: "1" },
+      stored: ['"hidden":true'],
+      read: readSite,
+    },
+  ];
+
+  /** A client with a site holding the full sample. */
+  async function place(jar: Jar): Promise<Place> {
+    const client = await addClient(jar);
+    const site = target(await submit(client, jar, { name: "Main site" })) ?? "";
+    await saveThroughApi(site.slice("/sites/".length), SAMPLE, null);
+    return { client, site };
+  }
+
+  it.each(CASES)(
+    "keeps $what on the page as typed, asks the API nothing, and saves it once back",
+    async ({ path: at, typed, stored, read }) => {
+      const { jar } = await signIn(stack.users.member);
+      const where = await place(jar);
+      const path = at(where);
+      const html = await (await call(path, { jar })).text();
+
+      proxy.use(ALL);
+      const first = await submit(path, jar, typed, { origin }, html);
+      const down = await first.text();
+      // Once more, untouched: the answer is enough to draw the next one from.
+      const again = await (
+        await submit(path, jar, {}, { origin }, down)
+      ).text();
+      const forwarded = proxy.forwarded;
+      proxy.use();
+
+      const sent = fieldsOf(html, path, typed);
+      expect(fieldsOf(down, path)).toEqual(sent);
+      expect(fieldsOf(again, path)).toEqual(sent);
+      expect(forwarded).toBe(0);
+      expect(pageWithForm(down)).toEqual([1, 1, true, 0, 0]);
+      // Once, or never for a form that doesn't need it.
+      const carried = path.includes("part=") ? 1 : 0;
+      expect([html, down, again].map((one) => versionsIn(one, path))).toEqual([
+        carried,
+        carried,
+        carried,
+      ]);
+      expect(down).not.toMatch(/Saved as version|sentinel/);
+
+      const saved = await submit(path, jar, {}, { origin }, again);
+      const text = JSON.stringify(await read(where, saved));
+      for (const value of stored)
+        expect(text).toContain(value.replaceAll("\n", "\\n"));
+    },
+    30_000,
+  );
+
+  it.each(CASES.slice(1))(
+    "keeps $what when the membership check passes and the page then can't load",
+    async ({ path: at, typed }) => {
+      const { jar } = await signIn(stack.users.member);
+      const where = await place(jar);
+      const path = at(where);
+      const html = await (await call(path, { jar })).text();
+
+      proxy.use(under(/^\/v1\/(clients|sites)\//));
+      const down = await (
+        await submit(path, jar, typed, { origin }, html)
+      ).text();
+      const forwarded = proxy.forwarded;
+
+      expect(fieldsOf(down, path)).toEqual(fieldsOf(html, path, typed));
+      expect(forwarded).toBeGreaterThan(0);
+      expect(pageWithForm(down)).toEqual([1, 1, true, 0, 0]);
+    },
+    30_000,
+  );
+
+  it("keeps a field marked as still to fill in, with its note", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const where = await place(jar);
+    const path = editing(where.site, "business");
+
+    const html = await (await call(path, { jar })).text();
+    proxy.use(ALL);
+    const marked = {
+      "business.tagline~mark": "on",
+      "business.tagline~note": "Ask Rowan",
+    };
+    const down = await (
+      await submit(path, jar, marked, { origin }, html)
+    ).text();
+    proxy.use();
+    await submit(path, jar, {}, { origin }, down);
+
+    expect(fieldsOf(down, path)).toContain(
+      "business.tagline~placeholder=Ask Rowan",
+    );
+    expect(JSON.stringify(await readApi(where.site))).toContain(
+      '"tagline":{"placeholder":true,"note":"Ask Rowan"}',
+    );
+  }, 30_000);
+
+  it("keeps a refused form when only the site's client can't be read", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const path = editing((await place(jar)).site, "business");
+    const html = await (await call(path, { jar })).text();
+    const typed = { "business.trade": "typed trade", "business.name": "" };
+
+    proxy.use(under(/^\/v1\/clients\//));
+    const down = await (
+      await submit(path, jar, typed, { origin }, html)
+    ).text();
+
+    expect(fieldsOf(down, path)).toEqual(fieldsOf(html, path, typed));
+    expect(pageWithForm(down)).toEqual([1, 1, true, 0, 0]);
+  }, 30_000);
+
+  it("keeps a version's note, says to choose the file again, and still refuses a stale save", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site } = await place(jar);
+    const html = await (await call(site, { jar })).text();
+    const fill = { note: "Typed note", site_file: await siteFile(SAMPLE) };
+
+    for (const rule of [
+      ALL,
+      under(/^\/v1\/sites\//),
+      under(/^\/v1\/(clients\/|sites\/[^/]+\/versions)/),
+    ]) {
+      proxy.use(rule);
+      const down = await (
+        await submit(site, jar, fill, { origin }, html)
+      ).text();
+      proxy.use();
+      // All but the file: a browser can't be given one back.
+      expect(fieldsOf(down, site)).toEqual(
+        fieldsOf(html, site, { note: fill.note, site_file: "" }),
+      );
+      expect(down).toContain("choose it again");
+      expect(pageWithForm(down)).toEqual([1, 1, true, 0, 0]);
+
+      const saved = await submit(
+        site,
+        jar,
+        { site_file: fill.site_file },
+        { origin },
+        down,
+      );
+      const text = await saved.text();
+      // The first pass saves version 2; the others are then stale, as before.
+      expect(text).toMatch(
+        rule === ALL ? /Saved as version 2\./ : /a newer version was saved/,
+      );
+    }
+  }, 60_000);
+
+  it("shows only the problem on a plain visit, as before", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const where = await place(jar);
+
+    proxy.use(ALL);
+    for (const path of [
+      "/clients/new",
+      where.client,
+      `${where.client}/intake/edit`,
+      where.site,
+      editing(where.site, "business"),
+      editing(where.site, "look"),
+      `/sites/${UNKNOWN}`,
+      "/clients/nope",
+    ]) {
+      const response = await call(path, { jar });
+      const { document } = new JSDOM(await response.text()).window;
+      expect([
+        path,
+        response.status,
+        document.querySelectorAll("main form, main input").length,
+        document.querySelectorAll("main h1").length,
+      ]).toEqual([path, 200, 0, 1]);
+    }
+  }, 30_000);
+
+  it("still sends a signed-out visitor to sign in, and someone not on the team away, with no form", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { jar: stranger } = await signIn(stack.users.stranger);
+    const where = await place(jar);
+
+    for (const { path: at, typed } of CASES) {
+      const path = at(where);
+      const html = await (await call(path, { jar })).text();
+      proxy.use();
+      const away = await submit(path, stranger, typed, { origin }, html);
+      const asked = proxy.forwarded;
+      proxy.use(ALL);
+      const out = await submit(path, new Jar(), typed, { origin }, html);
+      const unasked = proxy.forwarded;
+      proxy.use();
+
+      expect([path, target(away)]).toEqual([path, "/not-on-team"]);
+      // The proxy's own answer to any signed-out post, with nothing in it.
+      expect([out.status, await out.text()]).toEqual([401, ""]);
+      // Only the membership check itself.
+      expect([asked, unasked]).toEqual([1, 0]);
+    }
+  }, 60_000);
+
+  it("says so when a page is too big to be kept, shows no old values as typed, and saves as before", async () => {
+    const { jar } = await signIn(stack.users.member);
+    const { site } = await place(jar);
+    const first = (await readApi(site)) as { current_version_id: string };
+    await saveThroughApi(
+      site.slice("/sites/".length),
+      LARGEST,
+      first.current_version_id,
+    );
+    const path = editing(site, "page:");
+    const html = await (await call(path, { jar })).text();
+    const typed = { "pages[0].nav_label": "Typed label" };
+
+    proxy.use(ALL);
+    const down = await (
+      await submit(path, jar, typed, { origin }, html)
+    ).text();
+    const forwarded = proxy.forwarded;
+    proxy.use();
+    const main = new JSDOM(down).window.document.querySelector("main");
+    await submit(path, jar, typed, { origin }, html);
+
+    expect(versionsIn(html, path)).toBe(0);
+    expect(main?.querySelectorAll("form, h1").length).toBe(1);
+    expect(main?.querySelector("[role=alert]")?.textContent).toContain(
+      "Nothing was saved, and what you typed couldn't be kept.",
+    );
+    expect(forwarded).toBe(0);
+    expect(JSON.stringify(await readApi(site))).toContain("Typed label");
+  }, 30_000);
+
+  it("posts at most half of what a server action takes when it carries a version, for every part of every fixture", async () => {
+    const { jar } = await signIn(stack.users.member);
+    let carrying = 0;
+    for (const fixture of [...FIXTURES, SAMPLE]) {
+      const { site } = await place(jar);
+      const id = site.slice("/sites/".length);
+      const first = (await readApi(site)) as { current_version_id: string };
+      await saveThroughApi(id, fixture, first.current_version_id);
+      const file = JSON.parse(await readFile(join(ROOT, fixture), "utf8")) as {
+        pages: { slug: string }[];
+      };
+      for (const key of [
+        ...partsOf(file),
+        "look",
+        "action",
+        ...file.pages.map((page) => `sections:${page.slug}`),
+      ]) {
+        const path = editing(site, key);
+        const html = await (await call(path, { jar })).text();
+        const { body, address } = formOf(html, path, {});
+        const sent = new Request(address, { method: "POST", body });
+        const bytes = (await sent.arrayBuffer()).byteLength;
+        const state = [...body]
+          .filter(([name]) => name.startsWith("$ACTION"))
+          .map(([, value]) => (typeof value === "string" ? value : ""))
+          .join("");
+        // With JavaScript on, React posts the state a second time.
+        const withScripts = bytes + Buffer.byteLength(state);
+        expect([key, state.includes('"base"')]).toEqual([key, true]);
+        expect([key, withScripts < BODY_LIMIT]).toEqual([key, true]);
+        if (versionsIn(html, path) === 0) continue;
+        carrying += 1;
+        expect([key, withScripts <= BODY_LIMIT / 2]).toEqual([key, true]);
+      }
+    }
+    expect(carrying).toBeGreaterThan(45);
+  }, 120_000);
 });

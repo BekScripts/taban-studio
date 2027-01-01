@@ -28,7 +28,7 @@ import type { LookField, LookValues, Panel } from "./look.ts";
 import { LOOK_NAMES, lookOf, panelFor } from "./look.ts";
 import type { AddGroup } from "./new-section.ts";
 import { addGroups } from "./new-section.ts";
-import type { PageRef, Row } from "./sections.ts";
+import type { Addition, PageRef, Row } from "./sections.ts";
 import {
   ADD_AT_NAME,
   ADD_NAME,
@@ -159,6 +159,8 @@ export interface SectionsView {
     readonly atId: string;
     readonly groups: readonly AddGroup[];
     readonly at: readonly Option[];
+    /** The section and place chosen so far; empty for none, or the end. */
+    readonly chosen: Addition;
     readonly error: string | undefined;
   };
   readonly focus: number | undefined;
@@ -170,6 +172,11 @@ export interface StructureState {
   readonly label: string;
   /** The version the form is drawn from, and saves on top of. */
   readonly base: string;
+  /**
+   * The version the form is drawn from, in the answer to a failed or refused
+   * save with JavaScript off: see `opened-field.ts`. Never for a save.
+   */
+  readonly opened?: string;
   readonly view: LookView | ActionView | SectionsView;
   readonly errors: readonly ErrorLink[];
   readonly elsewhere: readonly string[];
@@ -340,7 +347,11 @@ export function sectionsState(
   rows: readonly Row[] = openRows(site, part.page),
   local: ReadonlyMap<string, string> = new Map(),
   apiErrors: readonly LocatedError[] = [],
-  extra: { readonly confirm?: number; readonly focus?: number } = {},
+  extra: {
+    readonly confirm?: number;
+    readonly focus?: number;
+    readonly add?: Addition;
+  } = {},
 ): StructureState {
   const { page } = part;
   const list = listPath(page);
@@ -480,6 +491,10 @@ export function sectionsState(
       needs: needsTree?.children ?? [],
     };
   });
+  const groups = addGroups(site);
+  const at = places(rowViews);
+  const offered = (options: readonly Option[], value: string | undefined) =>
+    options.some((option) => option.value === value) ? (value ?? "") : "";
   const addError = fields.get(ADD_NAME);
   if (addError !== undefined) {
     links.push({
@@ -504,8 +519,15 @@ export function sectionsState(
         id: fieldId(ADD_NAME),
         atName: ADD_AT_NAME,
         atId: fieldId(ADD_AT_NAME),
-        groups: addGroups(site),
-        at: places(rowViews),
+        groups,
+        at,
+        chosen: {
+          section: offered(
+            groups.flatMap((group) => group.options),
+            extra.add?.section,
+          ),
+          at: offered(at, extra.add?.at),
+        },
         error: addError,
       },
       focus: extra.focus,

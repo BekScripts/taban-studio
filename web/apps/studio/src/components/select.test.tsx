@@ -344,7 +344,7 @@ describe("the content editor's form", () => {
   const full = site("clovermint-lawn-co");
 
   function reader(key: string, kind: () => Answer, answers: EditorState[]) {
-    return (_: EditorState, form: FormData): Promise<EditorState> => {
+    return (_: unknown, form: FormData): Promise<EditorState> => {
       const which = part(full, key);
       const post = readPost(
         which,
@@ -475,7 +475,7 @@ describe("the structure controls' form", () => {
   const full = site("clovermint-lawn-co");
 
   function reader(key: string, kind: () => Answer, answers: StructureState[]) {
-    return (_: StructureState, form: FormData): Promise<StructureState> => {
+    return (_: unknown, form: FormData): Promise<StructureState> => {
       const which = structurePart(full, key);
       const intent = readText(form, "intent", 200).value;
       const wanted = kind();

@@ -15,6 +15,8 @@ target is certain nothing changed, or the host was never asked. Everything
 else is `unknown`, and stays in the way until a team member reconciles it.
 Nothing here ever sends a publish again. Only writing its result is retried.
 
+A client's hosting site is shared with their preview links: see `hosting`.
+
 The queue lives in this process. Publishes with no result when the process
 stops are recorded as interrupted by `recover` when it starts again, which
 assumes one API process per database (ADR 0027).
@@ -28,10 +30,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from taban_domain import (
-    HOSTING_SITE_NAME_LIMIT,
     ClientArchivedError,
-    ClientNotFoundError,
-    NewHostingRecord,
     NewPublish,
     NewPublishResult,
     NewPublishSettlement,
@@ -42,13 +41,17 @@ from taban_domain import (
     SiteNotFoundError,
     SiteVersionNotFoundError,
     StoreError,
-    StoreUnavailableError,
-    hosting_site_name,
-    hosting_slug,
     judge_deploy,
     site_version_publish_accepted,
     site_version_publish_started,
     site_version_rollback_started,
+)
+from taban_services.hosting import (
+    ClientHosting,
+    HostingTarget,
+    HostingUnclearError,
+    host_id,
+    locked,
 )
 
 if TYPE_CHECKING:
@@ -62,9 +65,7 @@ if TYPE_CHECKING:
         Publish,
         PublishOutcome,
         PublishReason,
-        PublishTarget,
         ResultPage,
-        Site,
         SiteDeploy,
         Store,
         Transaction,
@@ -79,9 +80,6 @@ so it stops only a target that never answers."""
 
 DEFAULT_READ_SECONDS: Final = 20.0
 """The most reading a deploy may take while a team member waits for a reconcile."""
-
-RECORD_PAUSES: Final = (0.5, 2.0, 5.0)
-"""The pauses before each new try at writing what the host did."""
 
 
 class PublishesBusyError(Exception):
@@ -98,10 +96,6 @@ class PublishUnresolvedError(Exception):
 
 class BuildNeededError(Exception):
     """The version has no succeeded publish build whose output is still kept."""
-
-
-class OtherSiteError(Exception):
-    """The client's hosting site serves another of the client's sites."""
 
 
 class CannotRestoreError(Exception):
@@ -134,19 +128,6 @@ class PublishNotRecordedError(Exception):
     def __init__(self, deploy_id: str | None) -> None:
         super().__init__("the publish's result could not be recorded")
         self.deploy_id = deploy_id
-
-
-@dataclass(frozen=True)
-class HostingTarget:
-    """A host to publish to.
-
-    Attributes:
-        name: Its short name, recorded with every publish, such as `netlify`.
-        target: What talks to it.
-    """
-
-    name: str
-    target: PublishTarget
 
 
 @dataclass(frozen=True)
@@ -185,10 +166,6 @@ class PublishRun:
 
 class _OutputMissingError(Exception):
     """The build's output went missing after it was checked, before the host was asked."""
-
-
-class _HostingUnclearError(Exception):
-    """Creating or recording the hosting site failed after the host may have created it."""
 
 
 async def published_builds(store: Store) -> frozenset[UUID]:
@@ -243,10 +220,11 @@ class PublishService:
         self._target = hosting.target
         self._outputs = outputs
         self._limit = queue_limit
-        self._suffix = suffix
         self._host_seconds = host_seconds
         self._read_seconds = read_seconds
-        self._pause = pause
+        self._hosting = ClientHosting(
+            store, hosting=hosting, suffix=suffix, host_seconds=host_seconds, pause=pause
+        )
         self._queue: asyncio.Queue[QueuedPublish] = asyncio.Queue()
         self._waiting = 0
 
@@ -275,15 +253,18 @@ class PublishService:
             PublishInProgressError: The client has a publish under way.
             PublishUnresolvedError: The client has an `unknown` publish.
             OtherSiteError: The client's hosting site serves another site.
+            HostingSitePendingError: A preview may be making the client's
+                hosting site.
+            HostingClaimUnclearError: A preview may have made it.
             BuildNeededError: There is no publish build to deploy.
         """
 
         async def record(tx: Transaction) -> QueuedPublish:
-            site, client = await _locked(tx, site_id)
+            site, client = await locked(tx, site_id)
             if await tx.versions.get(site_id, version_id) is None:
                 raise SiteVersionNotFoundError(f"site {site_id} has no version {version_id}")
             await _require_free(tx, client)
-            hosting = await self._hosting(tx, site)
+            hosting, hosting_name = await self._hosting.find_or_name(tx, site, client)
             build = await tx.builds.newest_to_publish(site_id, version_id)
             output = None if build is None or build.result is None else build.result.output
             if build is None or output is None or await self._outputs.path(build.build.id) is None:
@@ -294,7 +275,7 @@ class PublishService:
                     version_id=version_id,
                     build_id=build.build.id,
                     target=self._name,
-                    hosting_name=self._new_name(client) if hosting is None else None,
+                    hosting_name=hosting_name,
                     requested_by=by,
                 )
             )
@@ -336,12 +317,12 @@ class PublishService:
         """
 
         async def record(tx: Transaction) -> QueuedPublish:
-            site, client = await _locked(tx, site_id)
+            site, client = await locked(tx, site_id)
             earlier = await tx.publishes.get(site_id, publish_id)
             if earlier is None:
                 raise PublishRecordNotFoundError(f"site {site_id} has no publish {publish_id}")
             await _require_free(tx, client)
-            hosting = await self._hosting(tx, site)
+            hosting = await self._hosting.find(tx, site)
             newest = await tx.publishes.newest(site_id)
             if (
                 earlier.state != "ready"
@@ -390,17 +371,6 @@ class PublishService:
         self._queue.put_nowait(queued)
         return PublishRecord(publish=queued.publish)
 
-    async def _hosting(self, tx: Transaction, site: Site) -> HostingRecord | None:
-        hosting = await tx.publishes.hosting(site.client_id, self._name)
-        if hosting is not None and hosting.site_id != site.id:
-            raise OtherSiteError(f"the client's hosting site serves site {hosting.site_id}")
-        return hosting
-
-    def _new_name(self, client: Client) -> str:
-        suffix = self._suffix()
-        limit = HOSTING_SITE_NAME_LIMIT - len(suffix) - 1
-        return hosting_site_name(hosting_slug(client.name, limit=limit), suffix)
-
     # --- running ----------------------------------------------------------------------
 
     async def next(self) -> QueuedPublish:
@@ -437,7 +407,7 @@ class PublishService:
                     publish_id=queued.publish.id,
                     state="unknown",
                     reason=reason,
-                    deploy_id=queued.deploy_id or _host_id(deploy_id),
+                    deploy_id=queued.deploy_id or host_id(deploy_id),
                 ),
                 None if error is None else type(error).__name__,
             )
@@ -448,7 +418,11 @@ class PublishService:
                 return PublishRun(
                     NewPublishResult(publish_id=queued.publish.id, state="failed", reason=problem)
                 )
-            hosting = queued.hosting or await self._create_hosting(queued)
+            hosting = queued.hosting or await self._hosting.create(
+                client_id=queued.client_id,
+                site_id=queued.publish.site_id,
+                name=queued.publish.hosting_name,
+            )
             async with asyncio.timeout(self._host_seconds):
                 deploy = await self._ask(queued, hosting)
             return PublishRun(_result(queued, hosting, deploy))
@@ -461,7 +435,7 @@ class PublishService:
             )
         except TimeoutError as error:
             return unknown("timed_out", error)
-        except _HostingUnclearError as error:
+        except HostingUnclearError as error:
             return PublishRun(unknown("hosting_site_unclear").result, str(error))
         except PublishTargetError as error:
             # Only an explicit True is proof. What the kind of error suggests
@@ -472,7 +446,7 @@ class PublishService:
                         publish_id=queued.publish.id,
                         state="failed",
                         reason="nothing_changed",
-                        deploy_id=queued.deploy_id or _host_id(error.deploy_id),
+                        deploy_id=queued.deploy_id or host_id(error.deploy_id),
                     ),
                     type(error).__name__,
                 )
@@ -493,31 +467,6 @@ class PublishService:
             return "output_missing"
         return None if output.hash == queued.output_hash else "output_changed"
 
-    async def _create_hosting(self, queued: QueuedPublish) -> HostingRecord:
-        """Create the client's hosting site and record it, before anything is deployed to it."""
-        publish = queued.publish
-        if publish.hosting_name is None:
-            raise RuntimeError("a publish with no hosting site has no name for one")
-        try:
-            async with asyncio.timeout(self._host_seconds):
-                created = await self._target.create_site(publish.hosting_name)
-            hosting = NewHostingRecord(
-                client_id=queued.client_id,
-                site_id=publish.site_id,
-                target=publish.target,
-                host_site_id=created.site_id,
-                address=created.address,
-            )
-            return await self._written(lambda tx: _add_hosting(tx, hosting))
-        except PublishTargetError as error:
-            if error.nothing_changed is True:
-                raise
-            raise _HostingUnclearError(type(error).__name__) from None
-        # A time-out, an answer that can't be recorded, the database failing: in
-        # each, the host may have made a site that nothing here knows the id of.
-        except Exception as error:
-            raise _HostingUnclearError(type(error).__name__) from None
-
     async def _ask(self, queued: QueuedPublish, hosting: HostingRecord) -> SiteDeploy:
         """The one request that can change what the site serves."""
         if queued.deploy_id is not None:
@@ -535,23 +484,9 @@ class PublishService:
                 await tx.publishes.finish(result)
 
         try:
-            await self._written(write)
+            await self._hosting.written(write)
         except StoreError:
             raise PublishNotRecordedError(result.deploy_id) from None
-
-    async def _written[T](self, write: Callable[[Transaction], Awaitable[T]]) -> T:
-        """Write in a transaction of its own, trying again when the database can't be reached.
-
-        `write` must first look for what an earlier try may have written.
-        """
-        for pause in RECORD_PAUSES:
-            try:
-                async with self._store.transaction() as tx:
-                    return await write(tx)
-            except StoreUnavailableError:
-                await self._pause(pause)
-        async with self._store.transaction() as tx:
-            return await write(tx)
 
     async def recover(self) -> int:
         """Record every publish with no result as interrupted, and so `unknown`.
@@ -680,7 +615,7 @@ class PublishService:
     ) -> PublishRecord:
         publish = record.publish
         async with self._store.transaction() as tx:
-            _, client = await _locked(tx, publish.site_id)
+            _, client = await locked(tx, publish.site_id)
             now = await _publish(tx, publish.site_id, publish.id)
             # Somebody else reconciled it while the host was being asked.
             if not now.unsettled:
@@ -699,22 +634,6 @@ class PublishService:
                     )
                 )
             return await _publish(tx, publish.site_id, publish.id)
-
-
-async def _locked(tx: Transaction, site_id: UUID) -> tuple[Site, Client]:
-    """Lock the site, then its client, until the transaction ends.
-
-    In that order: saving a version locks them so, and the other way round the
-    two would wait for each other. The client's lock is what lets only one
-    start at a time look for a publish in the way.
-    """
-    site = await tx.sites.get(site_id, lock="update")
-    if site is None:
-        raise SiteNotFoundError(f"no site {site_id}")
-    client = await tx.clients.get(site.client_id, lock="update")
-    if client is None:
-        raise ClientNotFoundError(f"no client {site.client_id}")
-    return site, client
 
 
 async def _require_free(tx: Transaction, client: Client) -> None:
@@ -736,19 +655,6 @@ async def _publish(tx: Transaction, site_id: UUID, publish_id: UUID) -> PublishR
     return record
 
 
-async def _add_hosting(tx: Transaction, hosting: NewHostingRecord) -> HostingRecord:
-    """Record a hosting site, unless an earlier try already did."""
-    stored = await tx.publishes.hosting(hosting.client_id, hosting.target)
-    if stored is not None and stored.host_site_id == hosting.host_site_id:
-        return stored
-    return await tx.publishes.add_hosting(hosting)
-
-
-def _host_id(value: str | None) -> str | None:
-    """A deploy id fit to record, or None. One the target got wrong is not worth a failed write."""
-    return value if value and len(value) <= 200 else None
-
-
 def _result(queued: QueuedPublish, hosting: HostingRecord, deploy: SiteDeploy) -> NewPublishResult:
     """Turn the host's answer into the publish's result."""
     state, reason = judge_deploy(
@@ -758,7 +664,7 @@ def _result(queued: QueuedPublish, hosting: HostingRecord, deploy: SiteDeploy) -
         rollback=queued.deploy_id is not None,
     )
     # A deploy of another hosting site is not this publish's: don't record its id.
-    made = _host_id(deploy.deploy_id) if deploy.site_id == hosting.host_site_id else None
+    made = host_id(deploy.deploy_id) if deploy.site_id == hosting.host_site_id else None
     return NewPublishResult(
         publish_id=queued.publish.id,
         state=state,

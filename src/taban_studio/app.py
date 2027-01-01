@@ -52,6 +52,7 @@ from taban_services import (
     BuildService,
     ClientService,
     IntakeService,
+    PreviewService,
     PublishService,
     SiteService,
     TeamService,
@@ -67,6 +68,8 @@ from taban_studio.errors import PROBLEM_MEDIA_TYPE, install_error_handlers, prob
 from taban_studio.intake import routes as intake
 from taban_studio.limits import RequestLimitsMiddleware
 from taban_studio.middleware import RequestContextMiddleware
+from taban_studio.previews import routes as previews_routes
+from taban_studio.previews.worker import run_previews
 from taban_studio.publishes import routes as publishes_routes
 from taban_studio.publishes.worker import run_publishes
 from taban_studio.sites import routes as sites
@@ -196,8 +199,8 @@ def create_app(
         builder: Runs the static site builder; Node, with `web/apps/builder`,
             when omitted. Used only when `BUILD_DIR` and the database are set.
         hosting: Where sites are published. When omitted, as it always is
-            until a real host is wired in (#48), the publish routes answer 503.
-            Used only when `BUILD_DIR` and the database are set.
+            until a real host is wired in (#48), the publish and preview routes
+            answer 503. Used only when `BUILD_DIR` and the database are set.
 
     Returns:
         A FastAPI application with every router mounted.
@@ -224,6 +227,7 @@ def create_app(
     intakes = IntakeService(store)
     builds: BuildService | None = None
     publishes: PublishService | None = None
+    previews: PreviewService | None = None
     if settings.builds_configured and settings.build_dir is not None:
         outputs = LocalBuildOutputs(settings.build_dir)
         if hosting is not None:
@@ -239,6 +243,8 @@ def create_app(
                 intakes=intakes,
                 published=partial(published_builds, store),
             )
+            if hosting is not None:
+                previews = PreviewService(store, builds=builds, hosting=hosting, outputs=outputs)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -250,6 +256,8 @@ def create_app(
             log.warning("builds not available: BUILD_DIR, the database, Node or uv is missing")
         if publishes is None:
             log.info("publishing not set up: every publish route will refuse")
+        if previews is None:
+            log.info("preview links not set up: every preview route will refuse")
         workers: list[asyncio.Task[None]] = []
         try:
             if engine is not None:
@@ -268,6 +276,12 @@ def create_app(
                 if interrupted:
                     log.warning("publishes interrupted by a restart", count=interrupted)
                 workers.append(asyncio.create_task(run_publishes(publishes), name="publishes"))
+            if previews is not None and builds is not None:
+                # After the builds: a preview whose build never succeeded has failed.
+                interrupted = await previews.recover()
+                if interrupted:
+                    log.warning("previews interrupted by a restart", count=interrupted)
+                workers.append(asyncio.create_task(run_previews(previews, builds), name="previews"))
             yield
         finally:
             for worker in workers:
@@ -297,6 +311,7 @@ def create_app(
         intakes=intakes,
         builds=builds,
         publishes=publishes,
+        previews=previews,
     )
     install_error_handlers(app)
     # The last added runs first: the request id is set before any limit refuses.
@@ -315,6 +330,7 @@ def create_app(
     v1.include_router(intake.router)
     v1.include_router(builds_routes.router)
     v1.include_router(publishes_routes.router)
+    v1.include_router(previews_routes.router)
     v1.include_router(themes.router)
     app.include_router(v1)
 

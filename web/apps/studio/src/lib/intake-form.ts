@@ -150,6 +150,14 @@ export interface IntakeFormState extends FormState<string> {
     | undefined;
 }
 
+/** The form of a page that couldn't load the intake: see `unloaded.tsx`. */
+export const UNOPENED_INTAKE: IntakeFormState = {
+  values: {},
+  errors: {},
+  rows: { services: 0, links: 0 },
+  base: "",
+};
+
 // --- from an intake to the form -------------------------------------------------------
 
 /**

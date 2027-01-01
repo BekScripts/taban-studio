@@ -28,10 +28,10 @@ export type Answer =
       readonly code: string;
     };
 
-/** The requests an answer is for: every one with this method and path. */
+/** The requests an answer is for: every one with this method and path, or with any. */
 export interface Rule {
-  readonly method: string;
-  readonly path: RegExp;
+  readonly method?: string;
+  readonly path?: RegExp;
   readonly answer: Answer;
 }
 
@@ -42,6 +42,8 @@ export interface ApiProxy {
   readonly address: AddressInfo;
   /** How many requests have matched the rule in force. */
   readonly matched: number;
+  /** How many requests have been passed on to the API since the last `use`. */
+  readonly forwarded: number;
   /** Puts a rule in force in place of the last one, or none. */
   use(rule?: Rule): void;
   close(): Promise<void>;
@@ -78,6 +80,7 @@ export async function startApiProxy(target: string): Promise<ApiProxy> {
     throw new Error("The proxy forwards only to the test API, on 127.0.0.1.");
   let rule: Rule | undefined;
   let matched = 0;
+  let forwarded = 0;
 
   const forward = (
     incoming: IncomingMessage,
@@ -114,7 +117,8 @@ export async function startApiProxy(target: string): Promise<ApiProxy> {
     }
     const body = await bodyOf(incoming);
     const applies = ({ method, path: its }: Rule): boolean =>
-      method === incoming.method && its.test(path);
+      (method === undefined || method === incoming.method) &&
+      (its === undefined || its.test(path));
     const now = rule !== undefined && applies(rule) ? rule.answer : undefined;
     if (now !== undefined) matched += 1;
     if (now?.kind === "drop") {
@@ -129,6 +133,7 @@ export async function startApiProxy(target: string): Promise<ApiProxy> {
       return;
     }
     if (now?.kind === "hold") await now.until;
+    forwarded += 1;
     forward(incoming, outgoing, body, path);
   };
 
@@ -146,9 +151,13 @@ export async function startApiProxy(target: string): Promise<ApiProxy> {
     get matched() {
       return matched;
     },
+    get forwarded() {
+      return forwarded;
+    },
     use(next) {
       rule = next;
       matched = 0;
+      forwarded = 0;
     },
     close() {
       return new Promise((resolve) => {

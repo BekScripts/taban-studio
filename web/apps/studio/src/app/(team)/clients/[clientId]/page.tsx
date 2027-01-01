@@ -19,6 +19,7 @@ import {
   labelOf,
 } from "../../../../lib/labels.ts";
 import { requireMember } from "../../../../lib/member.ts";
+import type { ShownFailure } from "../../../../lib/respond.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
 import shared from "../clients.module.css";
 
@@ -39,8 +40,23 @@ export default async function ClientPage({
   readonly params: Promise<{ readonly clientId: string }>;
 }) {
   const gate = await requireMember();
-  if (!gate.ok) return <Problem failure={gate.failure} retry={gate.path} />;
   const { clientId } = await params;
+  const postTo = `/clients/${clientId}`;
+  /** The new-site form only if it holds this post's answer: see `unloaded.tsx`. */
+  const unloaded = (failure: ShownFailure) => {
+    const problem = <Problem failure={failure} retry={gate.path} />;
+    return isUuid(clientId) ? (
+      <SiteForm
+        clientId={clientId}
+        action={createSite}
+        postTo={postTo}
+        unloaded={{ title: "New site", problem }}
+      />
+    ) : (
+      problem
+    );
+  };
+  if (!gate.ok) return unloaded(gate.failure);
   if (!isUuid(clientId)) notFound();
   const services = await teamServices();
   const [found, intake] = await Promise.all([
@@ -56,9 +72,7 @@ export default async function ClientPage({
     ) {
       notFound();
     }
-    return (
-      <Problem failure={await shown(failure, gate.path)} retry={gate.path} />
-    );
+    return unloaded(await shown(failure, gate.path));
   }
   if (!found.ok || !intake.ok) return null;
   const client = found.data;
@@ -177,6 +191,7 @@ export default async function ClientPage({
                 clientId={clientId}
                 action={createSite}
                 className={styles.newSite}
+                postTo={postTo}
               />
             )}
           </section>

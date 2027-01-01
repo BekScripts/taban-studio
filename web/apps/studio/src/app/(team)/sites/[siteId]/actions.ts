@@ -27,9 +27,17 @@
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 
+import {
+  PART_MAX,
+  contentAsSent,
+  structureAsSent,
+} from "../../../../lib/as-sent.ts";
 import { readText } from "../../../../lib/forms.ts";
+import type { Unkept } from "../../../../lib/forms.ts";
 import { isUuid } from "../../../../lib/ids.ts";
 import { requireMember } from "../../../../lib/member.ts";
+import { postedVersion } from "../../../../lib/opened-field.ts";
+import { withOpened } from "../../../../lib/opened.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
 import { readPost, siteToSave } from "../../../../lib/site-editor/editor.ts";
 import {
@@ -59,6 +67,7 @@ import {
 import {
   changeRows,
   checkRows,
+  readAddition,
   readListIntent,
   readRows,
   sectionsNote,
@@ -76,20 +85,23 @@ import type { StructureState } from "../../../../lib/structure/state.ts";
 import type { LocatedError } from "../../../../lib/site-editor/errors.ts";
 import type { JsonObject } from "../../../../lib/site-editor/schema.ts";
 import type { Services } from "@taban/services";
-import { issuesFrom, readVersionForm } from "../../../../lib/site-forms.ts";
+import {
+  NOTE_MAX,
+  issuesFrom,
+  readVersionForm,
+} from "../../../../lib/site-forms.ts";
 import type { VersionFormState } from "../../../../lib/site-forms.ts";
 
-/** The longest part key: `page:` and a page's slug. */
-const PART_MAX = 80;
 /** The longest intent: a verb and a path into the site file. */
 const INTENT_MAX = 200;
 
 export async function saveContent(
-  previous: EditorState,
+  previous: EditorState | Unkept,
   form: FormData,
-): Promise<EditorState> {
+): Promise<EditorState | Unkept> {
   const gate = await requireMember();
-  if (!gate.ok) return { ...previous, failure: gate.failure };
+  const sent = { previous, form, path: gate.path };
+  if (!gate.ok) return contentAsSent(sent, gate.failure);
   const siteId = readText(form, "site_id", 36).value;
   const opened = readText(form, "base_version_id", 36).value;
   const intent = readText(form, "intent", INTENT_MAX).value;
@@ -106,7 +118,7 @@ export async function saveContent(
   if (!version.ok) {
     const { failure } = version;
     if (failure.kind === "problem") notFound();
-    return { ...previous, failure: await shown(failure, gate.path) };
+    return contentAsSent(sent, await shown(failure, gate.path));
   }
   const site = siteFileOf(version.data.site_file);
   const part =
@@ -115,11 +127,16 @@ export async function saveContent(
       : partFor(site, readText(form, "part", PART_MAX).value);
   if (site === undefined || part === undefined) notFound();
 
+  /** An answer handing on the version the post carried: see `opened.ts`. */
+  const posted = postedVersion(previous, form);
+  const drawn = (state: EditorState) => withOpened(state, siteId, site, posted);
+
   const post = readPost(part, site, form, intent);
   if (post.kind === "unknown") notFound();
-  if (post.kind === "changed") return changedState(site, part, opened, post);
+  if (post.kind === "changed")
+    return drawn(changedState(site, part, opened, post));
   if (post.errors.size > 0) {
-    return editorState(site, part, opened, post.draft, post.errors);
+    return drawn(editorState(site, part, opened, post.draft, post.errors));
   }
 
   const outcome = await services.saveSiteVersion(siteId, {
@@ -143,15 +160,16 @@ export async function saveContent(
   const { failure } = outcome;
   const problem = failure.kind === "problem" ? failure.problem : undefined;
   const typed = (apiErrors = problem?.errors ?? []) =>
-    editorState(site, part, opened, post.draft, new Map(), apiErrors);
+    drawn(editorState(site, part, opened, post.draft, new Map(), apiErrors));
   if (problem?.code === "site.not_found") notFound();
   if (problem?.code === "site_version.conflict") {
-    revalidatePath(`/sites/${siteId}`);
     const current = await services.getSite(siteId);
     const newest = current.ok ? current.data.current_version : null;
     if (newest === null) {
       return { ...typed(), failure: await shown(failure, gate.path) };
     }
+    // Only now: drawn again with the API down, the page would lose the form.
+    revalidatePath(`/sites/${siteId}`);
     return {
       ...typed(),
       conflict: {
@@ -186,11 +204,12 @@ const LOOK_CHOICES: ReadonlySet<string> = new Set([
 ]);
 
 export async function saveStructure(
-  previous: StructureState,
+  previous: StructureState | Unkept,
   form: FormData,
-): Promise<StructureState> {
+): Promise<StructureState | Unkept> {
   const gate = await requireMember();
-  if (!gate.ok) return { ...previous, failure: gate.failure };
+  const sent = { previous, form, path: gate.path };
+  if (!gate.ok) return structureAsSent(sent, gate.failure);
   const siteId = readText(form, "site_id", 36).value;
   const opened = readText(form, "base_version_id", 36).value;
   const intent = readText(form, "intent", INTENT_MAX).value;
@@ -207,7 +226,7 @@ export async function saveStructure(
   if (!version.ok) {
     const { failure } = version;
     if (failure.kind === "problem") notFound();
-    return { ...previous, failure: await shown(failure, gate.path) };
+    return structureAsSent(sent, await shown(failure, gate.path));
   }
   const site = siteFileOf(version.data.site_file);
   const part =
@@ -215,6 +234,11 @@ export async function saveStructure(
       ? undefined
       : structurePartFor(site, readText(form, "part", PART_MAX).value);
   if (site === undefined || part === undefined) notFound();
+
+  /** An answer handing on the version the post carried: see `opened.ts`. */
+  const posted = postedVersion(previous, form);
+  const drawn = (state: StructureState) =>
+    withOpened(state, siteId, site, posted);
 
   /** Saves the file, and draws the outcome with `again` for a refusal. */
   const save = async (
@@ -260,7 +284,9 @@ export async function saveStructure(
         apiErrors: readonly LocatedError[] = [],
         answer?: Parameters<typeof lookState>[6],
       ) =>
-        lookState(site, part, opened, values, read.errors, apiErrors, answer);
+        drawn(
+          lookState(site, part, opened, values, read.errors, apiErrors, answer),
+        );
       if (read.errors.size > 0) return draw();
       if (intent === "refresh") {
         return {
@@ -315,7 +341,9 @@ export async function saveStructure(
         notFound();
       const read = readAction(site, form);
       const draw = (apiErrors: readonly LocatedError[] = []) =>
-        actionState(site, part, opened, read.value, read.error, apiErrors);
+        drawn(
+          actionState(site, part, opened, read.value, read.error, apiErrors),
+        );
       if (read.error !== undefined) return draw();
       const label = ACTIONS.find((action) => action.id === read.value)?.label;
       return save(
@@ -336,19 +364,23 @@ export async function saveStructure(
         const change = changeRows(site, page, read.rows, wanted, form);
         if (change === undefined) notFound();
         if ("error" in change) {
-          return sectionsState(
-            site,
-            part,
-            opened,
-            read.rows,
-            new Map([[change.error.path, change.error.message]]),
+          return drawn(
+            sectionsState(
+              site,
+              part,
+              opened,
+              read.rows,
+              new Map([[change.error.path, change.error.message]]),
+            ),
           );
         }
         return {
-          ...sectionsState(site, part, opened, change.rows, new Map(), [], {
-            ...(change.confirm !== undefined && { confirm: change.confirm }),
-            ...(change.focus !== undefined && { focus: change.focus }),
-          }),
+          ...drawn(
+            sectionsState(site, part, opened, change.rows, new Map(), [], {
+              ...(change.confirm !== undefined && { confirm: change.confirm }),
+              ...(change.focus !== undefined && { focus: change.focus }),
+            }),
+          ),
           status: change.status,
         };
       }
@@ -357,7 +389,11 @@ export async function saveStructure(
         ...checkRows(site, page, read.rows),
       ]);
       const draw = (apiErrors: readonly LocatedError[] = []) =>
-        sectionsState(site, part, opened, read.rows, errors, apiErrors);
+        drawn(
+          sectionsState(site, part, opened, read.rows, errors, apiErrors, {
+            add: readAddition(form),
+          }),
+        );
       if (errors.size > 0) return draw();
       return save(
         withSections(site, page, sectionsToSave(site, page, read.rows)),
@@ -382,12 +418,13 @@ async function refused(
   const problem = failure.kind === "problem" ? failure.problem : undefined;
   if (problem?.code === "site.not_found") notFound();
   if (problem?.code === "site_version.conflict") {
-    revalidatePath(`/sites/${siteId}`);
     const current = await services.getSite(siteId);
     const newest = current.ok ? current.data.current_version : null;
     if (newest === null) {
       return { ...again(), failure: await shown(failure, path) };
     }
+    // Only now: drawn again with the API down, the page would lose the form.
+    revalidatePath(`/sites/${siteId}`);
     return {
       ...again(),
       conflict: {
@@ -418,12 +455,17 @@ export async function saveVersion(
   form: FormData,
 ): Promise<VersionFormState> {
   const gate = await requireMember();
-  if (!gate.ok) return { note: "", errors: {}, failure: gate.failure };
+  const base = readText(form, "base_version_id", 36).value;
+  const based = isUuid(base) ? { base } : {};
+  if (!gate.ok) {
+    const note = readText(form, "note", NOTE_MAX).value;
+    return { note, errors: {}, ...based, failure: gate.failure };
+  }
   const siteId = readText(form, "site_id", 36).value;
   // Only a tampered form gets this wrong.
   if (!isUuid(siteId)) notFound();
   const read = await readVersionForm(form);
-  if (!read.ok) return read.state;
+  if (!read.ok) return { ...read.state, ...based };
   const { save } = read;
   const note = save.note ?? "";
   const outcome = await (
@@ -462,5 +504,10 @@ export async function saveVersion(
       },
     };
   }
-  return { note, errors: {}, failure: await shown(failure, gate.path) };
+  return {
+    note,
+    errors: {},
+    ...based,
+    failure: await shown(failure, gate.path),
+  };
 }

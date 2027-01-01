@@ -26,26 +26,38 @@ import styles from "./form.module.css";
 import { FormFailure } from "./form-failure.tsx";
 import { SavedLine, Working } from "./form-status.tsx";
 import editor from "./site-editor/site-editor.module.css";
+import type { Unloaded } from "./unloaded.tsx";
+import { UnloadedPage } from "./unloaded.tsx";
 
 export function SiteVersionForm({
   siteId,
   base,
   action,
   className,
+  postTo,
+  unloaded,
 }: {
   readonly siteId: string;
-  /** The id of the version the page shows, or null before the first save. */
-  readonly base: string | null;
+  /**
+   * The id of the version the page shows, or null before the first save.
+   * Undefined when the page couldn't load: the form keeps the one it posted.
+   */
+  readonly base: string | null | undefined;
   readonly action: (
     previous: VersionFormState,
     form: FormData,
   ) => Promise<VersionFormState>;
   /** The disclosure's look: the page it sits in lays it out. */
   readonly className?: string | undefined;
+  /** This page's address, for a save with JavaScript off. */
+  readonly postTo?: string | undefined;
+  /** Set when the page couldn't load: see `unloaded.tsx`. */
+  readonly unloaded?: Unloaded | undefined;
 }) {
   const [state, formAction, pending] = useActionState(
     action,
     EMPTY_VERSION_FORM,
+    postTo,
   );
   const { errors } = state;
   const alert = useRef<HTMLDivElement>(null);
@@ -63,7 +75,9 @@ export function SiteVersionForm({
     state.conflict === true ||
     refused;
 
-  return (
+  if (unloaded !== undefined && state === EMPTY_VERSION_FORM)
+    return unloaded.problem;
+  const form = (
     <details open={base === null || told} className={className}>
       <summary>Save a version from a site file</summary>
       <p className={styles.hint}>
@@ -76,7 +90,7 @@ export function SiteVersionForm({
         )}
         {state.saved === undefined ? null : (
           <SavedLine ref={said}>
-            {`Saved as version ${String(state.saved)}. The preview shows it.`}
+            {`Saved as version ${String(state.saved)}.${unloaded === undefined ? " The preview shows it." : ""}`}
           </SavedLine>
         )}
         {state.conflict === true ? (
@@ -119,7 +133,11 @@ export function SiteVersionForm({
           </div>
         ) : null}
         <input type="hidden" name="site_id" value={siteId} />
-        <input type="hidden" name="base_version_id" value={base ?? ""} />
+        <input
+          type="hidden"
+          name="base_version_id"
+          value={base === undefined ? (state.base ?? "") : (base ?? "")}
+        />
         <div className={styles.field}>
           <label htmlFor="site-file" className={styles.label}>
             Site file
@@ -128,6 +146,11 @@ export function SiteVersionForm({
             A <code>.json</code> site file. It&apos;s checked before it&apos;s
             saved.
           </p>
+          {state.failure === undefined ? null : (
+            <p id="site-file-again" className={styles.hint}>
+              A browser can&apos;t keep a chosen file: choose it again.
+            </p>
+          )}
           {fileError === undefined ? null : (
             <p id="site-file-error" className={styles.error}>
               {fileError}
@@ -157,6 +180,7 @@ export function SiteVersionForm({
             aria-invalid={fileError === undefined ? undefined : true}
             aria-describedby={[
               "site-file-hint",
+              state.failure === undefined ? undefined : "site-file-again",
               fileError === undefined ? undefined : "site-file-error",
               state.issues === undefined ? undefined : "site-file-issues",
             ]
@@ -196,5 +220,10 @@ export function SiteVersionForm({
         <Working pending={pending}>Saving…</Working>
       </form>
     </details>
+  );
+  return unloaded === undefined ? (
+    form
+  ) : (
+    <UnloadedPage title={unloaded.title}>{form}</UnloadedPage>
   );
 }

@@ -34,6 +34,8 @@ import { FormFailure } from "./form-failure.tsx";
 import { SavedLine, Working } from "./form-status.tsx";
 import intake from "./intake-form.module.css";
 import { Answered, Select } from "./select.tsx";
+import type { Unloaded } from "./unloaded.tsx";
+import { UnloadedPage } from "./unloaded.tsx";
 
 const SECTIONS = [
   ["business", "Business"],
@@ -116,8 +118,15 @@ export interface IntakeFormProps {
   ) => Promise<IntakeFormState>;
   readonly initial: IntakeFormState;
   readonly clientId: string;
-  /** The number of the version the form was opened from, if there is one. */
-  readonly version: number | null;
+  /**
+   * The number of the version the form was opened from, if there is one.
+   * Undefined when the page couldn't load it: then the form doesn't say.
+   */
+  readonly version: number | null | undefined;
+  /** This page's address, for a save with JavaScript off. */
+  readonly postTo?: string | undefined;
+  /** Set when the page couldn't load: see `unloaded.tsx`. */
+  readonly unloaded?: Unloaded | undefined;
 }
 
 export function IntakeForm({
@@ -125,8 +134,11 @@ export function IntakeForm({
   initial,
   clientId,
   version,
+  postTo,
+  unloaded,
 }: IntakeFormProps) {
-  const [state, formAction, pending] = useActionState(action, initial);
+  const [first] = useState(initial);
+  const [state, formAction, pending] = useActionState(action, first, postTo);
   const { values, errors, rows, conflict, failure, saved } = state;
   const alert = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
@@ -139,6 +151,7 @@ export function IntakeForm({
   const [number, setNumber] = useState(version);
   if (saved !== undefined && saved.number !== number) setNumber(saved.number);
   const wrong = Object.keys(errors);
+  if (unloaded !== undefined && state === first) return unloaded.problem;
 
   const value = (name: string) => values[name] ?? "";
   const ticked = (name: string) => values[name] === "on";
@@ -240,7 +253,7 @@ export function IntakeForm({
     </fieldset>
   );
 
-  return (
+  const form = (
     <form action={formAction} className={styles.form} noValidate>
       <input type="hidden" name="client_id" value={clientId} />
       <input type="hidden" name="base_version_id" value={state.base} />
@@ -267,7 +280,9 @@ export function IntakeForm({
         Save as often as you like: a half-finished intake is a draft.{" "}
         {number === null
           ? "Nothing is saved yet."
-          : `You're changing version ${String(number)}.`}
+          : number === undefined
+            ? null
+            : `You're changing version ${String(number)}.`}
       </p>
       {failure === undefined ? null : (
         <FormFailure failure={failure} ref={alert} />
@@ -650,6 +665,11 @@ export function IntakeForm({
         <a href={`/clients/${clientId}/intake`}>View the intake</a>
       </div>
     </form>
+  );
+  return unloaded === undefined ? (
+    form
+  ) : (
+    <UnloadedPage title={unloaded.title}>{form}</UnloadedPage>
   );
 
   function time(name: string, label: string): ReactNode {
