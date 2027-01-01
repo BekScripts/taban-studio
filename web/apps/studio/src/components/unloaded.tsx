@@ -38,3 +38,19 @@ export function UnloadedPage({
     </section>
   );
 }
+
+/** The same page when what was typed couldn't be kept: no form, and why. */
+export function LostPage({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby="unloaded-title">
+      <h1 id="unloaded-title">{title}</h1>
+      {children}
+    </section>
+  );
+}

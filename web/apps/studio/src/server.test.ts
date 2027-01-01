@@ -3772,17 +3772,29 @@ describe("secrets", () => {
 const ALL: Rule = { answer: { kind: "drop" } };
 const under = (path: RegExp): Rule => ({ path, answer: { kind: "drop" } });
 
+/** The fixture whose home page posts the most. */
+const LARGEST = "fixtures/sites/lumenpetal-nail-studio/site.json";
 /** What a server action takes (`next.config.ts`). */
 const BODY_LIMIT = 256 * 1024;
 
-/** A form's own fields as it would post them now, without React's. */
+/** How many times a form would post the version it was opened from. */
+function versionsIn(html: string, path: string): number {
+  const values = [...formOf(html, path, {}).body.values()];
+  return values
+    .map((value) => (typeof value === "string" ? value : ""))
+    .reduce((sum, value) => sum + value.split(/\\?"file\\?":\{/).length - 1, 0);
+}
+
+/** A form's own fields as it would post them now, without React's or the version. */
 function fieldsOf(
   html: string,
   path: string,
   fill: Readonly<Record<string, string | File>> = {},
 ): string[] {
   return [...formOf(html, path, fill).body]
-    .filter(([name]) => !name.startsWith("$ACTION"))
+    .filter(
+      ([name]) => !name.startsWith("$ACTION") && name !== "opened_version",
+    )
     .map(
       ([name, value]) =>
         `${name}=${typeof value === "string" ? value.replaceAll("\r\n", "\n") : "file"}`,
@@ -3943,6 +3955,13 @@ describe("the API down at Save, with JavaScript off", () => {
       expect(fieldsOf(again, path)).toEqual(sent);
       expect(forwarded).toBe(0);
       expect(pageWithForm(down)).toEqual([1, 1, true, 0, 0]);
+      // Once, or never for a form that doesn't need it.
+      const carried = path.includes("part=") ? 1 : 0;
+      expect([html, down, again].map((one) => versionsIn(one, path))).toEqual([
+        carried,
+        carried,
+        carried,
+      ]);
       expect(down).not.toMatch(/Saved as version|sentinel/);
 
       const saved = await submit(path, jar, {}, { origin }, again);
@@ -4102,14 +4121,40 @@ describe("the API down at Save, with JavaScript off", () => {
     }
   }, 60_000);
 
-  it("posts less than a server action takes, JavaScript on or off, for every part of every fixture", async () => {
+  it("says so when a page is too big to be kept, shows no old values as typed, and saves as before", async () => {
     const { jar } = await signIn(stack.users.member);
-    const sizes: {
-      what: string;
-      bytes: number;
-      withScripts: number;
-      carried: number;
-    }[] = [];
+    const { site } = await place(jar);
+    const first = (await readApi(site)) as { current_version_id: string };
+    await saveThroughApi(
+      site.slice("/sites/".length),
+      LARGEST,
+      first.current_version_id,
+    );
+    const path = editing(site, "page:");
+    const html = await (await call(path, { jar })).text();
+    const typed = { "pages[0].nav_label": "Typed label" };
+
+    proxy.use(ALL);
+    const down = await (
+      await submit(path, jar, typed, { origin }, html)
+    ).text();
+    const forwarded = proxy.forwarded;
+    proxy.use();
+    const main = new JSDOM(down).window.document.querySelector("main");
+    await submit(path, jar, typed, { origin }, html);
+
+    expect(versionsIn(html, path)).toBe(0);
+    expect(main?.querySelectorAll("form, h1").length).toBe(1);
+    expect(main?.querySelector("[role=alert]")?.textContent).toContain(
+      "Nothing was saved, and what you typed couldn't be kept.",
+    );
+    expect(forwarded).toBe(0);
+    expect(JSON.stringify(await readApi(site))).toContain("Typed label");
+  }, 30_000);
+
+  it("posts at most half of what a server action takes when it carries a version, for every part of every fixture", async () => {
+    const { jar } = await signIn(stack.users.member);
+    let carrying = 0;
     for (const fixture of [...FIXTURES, SAMPLE]) {
       const { site } = await place(jar);
       const id = site.slice("/sites/".length);
@@ -4129,25 +4174,19 @@ describe("the API down at Save, with JavaScript off", () => {
         const { body, address } = formOf(html, path, {});
         const sent = new Request(address, { method: "POST", body });
         const bytes = (await sent.arrayBuffer()).byteLength;
-        const state = [...body].find(
-          ([, value]) =>
-            typeof value === "string" && value.includes('"opened":'),
-        )?.[1];
-        const parsed = JSON.parse(
-          typeof state === "string" ? state : "[]",
-        ) as readonly { readonly opened?: string }[];
-        sizes.push({
-          what: `${fixture} ${key}`,
-          bytes,
-          // With JavaScript on, React posts the state a second time.
-          withScripts:
-            bytes + Buffer.byteLength(typeof state === "string" ? state : ""),
-          carried: JSON.stringify(parsed[0]?.opened ?? "").length,
-        });
+        const state = [...body]
+          .filter(([name]) => name.startsWith("$ACTION"))
+          .map(([, value]) => (typeof value === "string" ? value : ""))
+          .join("");
+        // With JavaScript on, React posts the state a second time.
+        const withScripts = bytes + Buffer.byteLength(state);
+        expect([key, state.includes('"base"')]).toEqual([key, true]);
+        expect([key, withScripts < BODY_LIMIT]).toEqual([key, true]);
+        if (versionsIn(html, path) === 0) continue;
+        carrying += 1;
+        expect([key, withScripts <= BODY_LIMIT / 2]).toEqual([key, true]);
       }
     }
-    const largest = sizes.sort((a, b) => b.withScripts - a.withScripts)[0];
-    expect(Math.min(...sizes.map(({ carried }) => carried))).toBeGreaterThan(2);
-    expect(largest?.withScripts).toBeLessThan(BODY_LIMIT);
+    expect(carrying).toBeGreaterThan(45);
   }, 120_000);
 });

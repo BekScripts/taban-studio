@@ -35,7 +35,7 @@ import { StructureForm } from "../../../../components/structure/structure-form.t
 import { PREVIEW_SANDBOX } from "../../../../lib/headers.ts";
 import { isUuid } from "../../../../lib/ids.ts";
 import { requireMember } from "../../../../lib/member.ts";
-import { withOpened } from "../../../../lib/opened.ts";
+import { openedText } from "../../../../lib/opened.ts";
 import {
   PHONE,
   PREVIEW_WIDTHS,
@@ -419,9 +419,9 @@ export default async function SitePage({
               <StructureForm
                 key={structure.key}
                 action={saveStructure}
-                initial={withOpened(
-                  openStructure(siteFile, structure, version.id),
-                  siteId,
+                initial={openStructure(siteFile, structure, version.id)}
+                opened={openedText(
+                  { siteId, versionId: version.id, part: structure.key },
                   siteFile,
                 )}
                 siteId={siteId}
@@ -433,9 +433,9 @@ export default async function SitePage({
               <SiteEditorForm
                 key={part.key}
                 action={saveContent}
-                initial={withOpened(
-                  openState(siteFile, part, version.id),
-                  siteId,
+                initial={openState(siteFile, part, version.id)}
+                opened={openedText(
+                  { siteId, versionId: version.id, part: part.key },
                   siteFile,
                 )}
                 siteId={siteId}

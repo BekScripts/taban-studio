@@ -14,7 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EMPTY_VERSION_FORM } from "../lib/site-forms.ts";
 import { UNOPENED_INTAKE, firstValues, rowsFor } from "../lib/intake-form.ts";
-import { withOpened } from "../lib/opened.ts";
+import { HELD_NAME, OPENED_NAME } from "../lib/opened-field.ts";
+import { openedText } from "../lib/opened.ts";
 import type { JsonObject } from "../lib/site-editor/schema.ts";
 import { openState, partFor } from "../lib/site-editor/state.ts";
 import { site } from "../lib/site-editor/testing.tsx";
@@ -206,15 +207,23 @@ async function save(): Promise<void> {
   });
 }
 
+/** A part's form as its page opens it, and the version it is given to carry. */
 function content(key: string, file: JsonObject = FILE) {
   const part = partFor(file, key);
   if (part === undefined) throw new Error(`no part ${key}`);
-  return withOpened(openState(file, part, VERSION), ID, file);
+  const from = { siteId: ID, versionId: VERSION, part: key };
+  return {
+    initial: openState(file, part, VERSION),
+    opened: openedText(from, file),
+  };
 }
 
 function structure(key: string, file: JsonObject = FILE) {
-  const state = openStructure(file, structurePart(file, key), VERSION);
-  return withOpened(state, ID, file);
+  const from = { siteId: ID, versionId: VERSION, part: key };
+  return {
+    initial: openStructure(file, structurePart(file, key), VERSION),
+    opened: openedText(from, file),
+  };
 }
 
 const editorProps = { siteId: ID, newestHref: "/sites/x", postTo: "/sites/x" };
@@ -286,7 +295,7 @@ const CASES: readonly Case[] = [
     form: (
       <SiteEditorForm
         action={saveContent}
-        initial={content("business")}
+        {...content("business")}
         {...editorProps}
       />
     ),
@@ -300,7 +309,7 @@ const CASES: readonly Case[] = [
     form: (
       <SiteEditorForm
         action={saveContent}
-        initial={content("page:")}
+        {...content("page:")}
         {...editorProps}
       />
     ),
@@ -314,7 +323,7 @@ const CASES: readonly Case[] = [
     form: (
       <StructureForm
         action={saveStructure}
-        initial={structure("look")}
+        {...structure("look")}
         {...editorProps}
         actionHref="/sites/x"
       />
@@ -329,7 +338,7 @@ const CASES: readonly Case[] = [
     form: (
       <StructureForm
         action={saveStructure}
-        initial={structure("action")}
+        {...structure("action")}
         {...editorProps}
         actionHref="/sites/x"
       />
@@ -344,7 +353,7 @@ const CASES: readonly Case[] = [
     form: (
       <StructureForm
         action={saveStructure}
-        initial={structure("sections:contact")}
+        {...structure("sections:contact")}
         {...editorProps}
         actionHref="/sites/x"
       />
@@ -465,17 +474,6 @@ describe("a stale save when the API goes down before the newest version is read"
 });
 
 describe("a version a browser made up", () => {
-  /** The state, carrying a version whose values are all someone else's. */
-  function forged<State extends { readonly opened?: string }>(
-    state: State,
-  ): State {
-    const opened = state.opened?.replaceAll(
-      "Fictional Falls Plumbing Co.",
-      "Forged Name",
-    );
-    return opened === undefined ? state : { ...state, opened };
-  }
-
   it.each(["page:", "sections:contact", "action", "look", "business"])(
     "is never what a save of %s is built on, nor sent to the API",
     async (key) => {
@@ -491,21 +489,25 @@ describe("a version a browser made up", () => {
           nav_label: "Forged label",
         })),
       };
-      const previous = forged(
-        isContent ? content(key, sentinel) : structure(key, sentinel),
+      const { opened } = isContent
+        ? content(key, sentinel)
+        : structure(key, sentinel);
+      const forged = opened?.replaceAll(
+        "Fictional Falls Plumbing Co.",
+        "Forged Name",
       );
-      const genuine = isContent ? content(key) : structure(key);
+      if (forged === undefined) throw new Error("nothing forged");
       mount(
         isContent ? (
           <SiteEditorForm
             action={saveContent}
-            initial={genuine as ReturnType<typeof content>}
+            {...content(key)}
             {...editorProps}
           />
         ) : (
           <StructureForm
             action={saveStructure}
-            initial={genuine as ReturnType<typeof structure>}
+            {...structure(key)}
             {...editorProps}
             actionHref="/sites/x"
           />
@@ -515,10 +517,13 @@ describe("a version a browser made up", () => {
       if (element === null) throw new Error("no form");
       const form = new FormData(element);
       form.set("intent", "save");
+      // Everywhere a post could have one.
+      form.set(HELD_NAME, forged);
+      form.set(OPENED_NAME, forged);
       fake.services = { ...LOADED, saveSiteVersion: down };
       await (isContent
-        ? saveContent(previous as ReturnType<typeof content>, form)
-        : saveStructure(previous as ReturnType<typeof structure>, form));
+        ? saveContent({ ...content(key).initial, opened: forged }, form)
+        : saveStructure({ ...structure(key).initial, opened: forged }, form));
 
       expect(fake.calls[0]?.name).toBe("getSiteVersion");
       const last = fake.calls.at(-1);
@@ -540,7 +545,7 @@ describe("a version a browser made up", () => {
     mount(
       <SiteEditorForm
         action={saveContent}
-        initial={content("business")}
+        {...content("business")}
         {...editorProps}
       />,
     );
@@ -552,6 +557,56 @@ describe("a version a browser made up", () => {
     expect(container.querySelector("form")).toBeNull();
     expect(alert()).toContain("couldn't be kept");
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/sites/x");
+    expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("the version a form carries", () => {
+  const field = () =>
+    container.querySelector<HTMLInputElement>(
+      `input[name="${HELD_NAME}"], input[name="${OPENED_NAME}"]`,
+    );
+  const editor = (given: ReturnType<typeof content>, newest = given.opened) => (
+    <SiteEditorForm
+      action={saveContent}
+      initial={given.initial}
+      opened={newest}
+      {...editorProps}
+    />
+  );
+
+  it("stays the form's own when the page moves on to a newer one", () => {
+    const given = content("business");
+    const newer = given.opened?.replace(VERSION, NEXT_VERSION);
+    mount(editor(given));
+    expect(field()?.value).toBe(given.opened);
+
+    mount(editor(given, newer));
+    expect(field()?.value).toBe(given.opened);
+  });
+
+  it("is posted once, and not repeated in an answer", async () => {
+    const given = content("business");
+    mount(editor(given));
+    fake.gate.ok = false;
+    await save();
+
+    expect(posted().filter((one) => one.includes('"file":'))).toEqual([
+      `${HELD_NAME}=${given.opened ?? ""}`,
+    ]);
+  });
+
+  it("is left out of a form too big for it, which says what was typed is lost, and never shows old values as typed", async () => {
+    mount(editor(content("page:", site("lumenpetal-nail-studio"))));
+    expect(field()).toBeNull();
+    fill({ "pages[0].nav_label": "Typed label" });
+
+    fake.gate.ok = false;
+    await save();
+    expect(container.querySelector("form")).toBeNull();
+    expect(alert()).toContain(
+      "Nothing was saved, and what you typed couldn't be kept.",
+    );
     expect(fake.calls).toEqual([]);
   });
 });

@@ -36,6 +36,7 @@ import { readText } from "../../../../lib/forms.ts";
 import type { Unkept } from "../../../../lib/forms.ts";
 import { isUuid } from "../../../../lib/ids.ts";
 import { requireMember } from "../../../../lib/member.ts";
+import { postedVersion } from "../../../../lib/opened-field.ts";
 import { withOpened } from "../../../../lib/opened.ts";
 import { shown, teamServices } from "../../../../lib/services.ts";
 import { readPost, siteToSave } from "../../../../lib/site-editor/editor.ts";
@@ -126,8 +127,9 @@ export async function saveContent(
       : partFor(site, readText(form, "part", PART_MAX).value);
   if (site === undefined || part === undefined) notFound();
 
-  /** An answer drawn from the opened version, carrying it: see `opened.ts`. */
-  const drawn = (state: EditorState) => withOpened(state, siteId, site);
+  /** An answer handing on the version the post carried: see `opened.ts`. */
+  const posted = postedVersion(previous, form);
+  const drawn = (state: EditorState) => withOpened(state, siteId, site, posted);
 
   const post = readPost(part, site, form, intent);
   if (post.kind === "unknown") notFound();
@@ -151,7 +153,7 @@ export async function saveContent(
     return {
       ...(saved === undefined || next === undefined
         ? editorState(site, part, outcome.data.id, post.draft)
-        : withOpened(openState(saved, next, outcome.data.id), siteId, saved)),
+        : openState(saved, next, outcome.data.id)),
       saved: outcome.data.number,
     };
   }
@@ -233,8 +235,10 @@ export async function saveStructure(
       : structurePartFor(site, readText(form, "part", PART_MAX).value);
   if (site === undefined || part === undefined) notFound();
 
-  /** An answer drawn from the opened version, carrying it: see `opened.ts`. */
-  const drawn = (state: StructureState) => withOpened(state, siteId, site);
+  /** An answer handing on the version the post carried: see `opened.ts`. */
+  const posted = postedVersion(previous, form);
+  const drawn = (state: StructureState) =>
+    withOpened(state, siteId, site, posted);
 
   /** Saves the file, and draws the outcome with `again` for a refusal. */
   const save = async (
@@ -257,11 +261,7 @@ export async function saveStructure(
       return {
         ...(saved === undefined || next === undefined
           ? again()
-          : withOpened(
-              openStructure(saved, next, outcome.data.id),
-              siteId,
-              saved,
-            )),
+          : openStructure(saved, next, outcome.data.id)),
         saved: outcome.data.number,
       };
     }

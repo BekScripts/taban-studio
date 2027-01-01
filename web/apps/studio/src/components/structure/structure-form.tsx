@@ -25,6 +25,7 @@ import type {
 } from "../../lib/structure/state.ts";
 import { FormFailure, NotKept } from "../form-failure.tsx";
 import styles from "../form.module.css";
+import { OpenedField } from "../opened-field.tsx";
 import { Answered, Select } from "../select.tsx";
 import { Field } from "../site-editor/controls.tsx";
 import {
@@ -34,7 +35,7 @@ import {
 } from "../site-editor/save-panels.tsx";
 import editor from "../site-editor/site-editor.module.css";
 import type { Unloaded } from "../unloaded.tsx";
-import { UnloadedPage } from "../unloaded.tsx";
+import { LostPage, UnloadedPage } from "../unloaded.tsx";
 
 import structure from "./structure.module.css";
 
@@ -55,6 +56,8 @@ export interface StructureFormProps {
   readonly postTo?: string;
   /** The Main button's part, for the quote rule's link. */
   readonly actionHref: string;
+  /** The version the page opened the form from: see `opened-field.tsx`. */
+  readonly opened?: string | undefined;
   /** Set when the page couldn't load: see `unloaded.tsx`. */
   readonly unloaded?: Unloaded | undefined;
 }
@@ -686,6 +689,7 @@ export function StructureForm({
   newestHref,
   postTo,
   actionHref,
+  opened,
   unloaded,
 }: StructureFormProps) {
   const [state, formAction, pending] = useActionState(action, initial, postTo);
@@ -696,9 +700,12 @@ export function StructureForm({
     else alert.current.focus();
   }, [state]);
   if (isUnkept(state)) {
-    if (unloaded !== undefined) return unloaded.problem;
-    return state.failure === undefined ? null : (
-      <NotKept failure={state.failure} again={postTo} ref={alert} />
+    if (state.failure === undefined) return unloaded?.problem ?? null;
+    const lost = <NotKept failure={state.failure} again={postTo} ref={alert} />;
+    return unloaded === undefined ? (
+      lost
+    ) : (
+      <LostPage title={unloaded.title}>{lost}</LostPage>
     );
   }
   const { conflict, failure, errors, elsewhere, saved, status, view } = state;
@@ -714,6 +721,7 @@ export function StructureForm({
       <input type="hidden" name="site_id" value={siteId} />
       <input type="hidden" name="part" value={state.part} />
       <input type="hidden" name="base_version_id" value={state.base} />
+      <OpenedField siteId={siteId} state={state} opened={opened} />
       {/* Enter in a field presses the form's first submit button: make that a
           plain save, never a move, a removal or a colour choice. */}
       <button

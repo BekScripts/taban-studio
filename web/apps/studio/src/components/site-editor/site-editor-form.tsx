@@ -19,9 +19,10 @@ import { isUnkept } from "../../lib/forms.ts";
 import type { EditorState } from "../../lib/site-editor/state.ts";
 import { FormFailure, NotKept } from "../form-failure.tsx";
 import styles from "../form.module.css";
+import { OpenedField } from "../opened-field.tsx";
 import { Answered } from "../select.tsx";
 import type { Unloaded } from "../unloaded.tsx";
-import { UnloadedPage } from "../unloaded.tsx";
+import { LostPage, UnloadedPage } from "../unloaded.tsx";
 
 import { Field } from "./controls.tsx";
 import { ConflictPanel, ErrorSummary, SaveBar } from "./save-panels.tsx";
@@ -42,6 +43,8 @@ export interface SiteEditorFormProps {
    * "Skip to the form" keeps the browser from focusing the answer.
    */
   readonly postTo?: string;
+  /** The version the page opened the form from: see `opened-field.tsx`. */
+  readonly opened?: string | undefined;
   /** Set when the page couldn't load: see `unloaded.tsx`. */
   readonly unloaded?: Unloaded | undefined;
 }
@@ -52,6 +55,7 @@ export function SiteEditorForm({
   siteId,
   newestHref,
   postTo,
+  opened,
   unloaded,
 }: SiteEditorFormProps) {
   const [state, formAction, pending] = useActionState(action, initial, postTo);
@@ -62,9 +66,12 @@ export function SiteEditorForm({
     else alert.current.focus();
   }, [state]);
   if (isUnkept(state)) {
-    if (unloaded !== undefined) return unloaded.problem;
-    return state.failure === undefined ? null : (
-      <NotKept failure={state.failure} again={postTo} ref={alert} />
+    if (state.failure === undefined) return unloaded?.problem ?? null;
+    const lost = <NotKept failure={state.failure} again={postTo} ref={alert} />;
+    return unloaded === undefined ? (
+      lost
+    ) : (
+      <LostPage title={unloaded.title}>{lost}</LostPage>
     );
   }
   const { conflict, failure, errors, elsewhere, saved, status } = state;
@@ -75,6 +82,7 @@ export function SiteEditorForm({
       <input type="hidden" name="site_id" value={siteId} />
       <input type="hidden" name="part" value={state.part} />
       <input type="hidden" name="base_version_id" value={state.base} />
+      <OpenedField siteId={siteId} state={state} opened={opened} />
       {/* Enter in a field presses the form's first submit button: make that a
           plain save, never "save mine over theirs", "add" or "remove". */}
       <button

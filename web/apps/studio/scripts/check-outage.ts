@@ -9,7 +9,9 @@
  * typed (#114). With JavaScript off the page is drawn again without its data,
  * so that page is also measured at 320px and given to axe.
  *
- * The site is the fixture whose forms post the most, and the largest post is
+ * The site is the fixture whose forms post the most. Its home page is too big
+ * to carry the version it is drawn again from (`lib/post-size.ts`): what was
+ * typed there is lost, and the page must say so. The largest posts are
  * reported against what a server action takes.
  */
 import { readFile } from "node:fs/promises";
@@ -44,7 +46,7 @@ const ALERT = `(document.querySelector('main [role="alert"]')?.textContent.trim(
 
 /** Every control of the form, by name, with what it holds. */
 const CONTROLS = `[...(${FORM}?.elements ?? [])]
-  .filter((one) => one.name && one.type !== "submit" && !one.name.startsWith("$ACTION"))
+  .filter((one) => one.name && one.type !== "submit" && !one.name.startsWith("$ACTION") && !/^(opened|held)_version$/.test(one.name))
   .map((one) => one.name + "=" + (one.type === "radio" || one.type === "checkbox"
     ? one.value + ":" + one.checked : one.value))
   .sort()`;
@@ -111,6 +113,7 @@ export async function checkOutage(options: {
 
   const file = JSON.parse(await readFile(join(ROOT, FIXTURE), "utf8")) as Json;
   let largest = 0;
+  const sizes: string[] = [];
   const unwatch = tab.on("Network.requestWillBeSentExtraInfo", (params) => {
     const headers = (params?.headers ?? {}) as Record<string, string>;
     const length = Object.entries(headers).find(
@@ -233,14 +236,14 @@ export async function checkOutage(options: {
       },
       {
         what: "a page's words",
-        path: part("page:"),
+        path: part("page:visit"),
         typed: {
-          "pages[0].nav_label": "Front",
-          "pages[0].sections[1].heading": "A typed heading",
+          "pages[2].nav_label": "Find us",
+          "pages[2].sections[2].heading": "A typed heading",
         },
         stored: async () => {
-          const [page] = (await siteFile()).pages;
-          return [page?.nav_label, page?.sections[1]?.heading];
+          const [, , page] = (await siteFile()).pages;
+          return [page?.nav_label, page?.sections[2]?.heading];
         },
       },
       {
@@ -275,6 +278,46 @@ export async function checkOutage(options: {
     ];
 
     await tab.scripts(scripts);
+    const size = (what: string) => {
+      sizes.push(
+        `${what}, JavaScript ${scripts ? "on" : "off"}: ${String(largest)} (${String(Math.round((largest / BODY_LIMIT) * 100))}%)`,
+      );
+      return largest;
+    };
+    /** A form too big to be drawn again: what went wrong, or nothing. */
+    const lost = async (): Promise<string[]> => {
+      const wrong: string[] = [];
+      const typed = `Front ${scripts ? "on" : "off"}`;
+      await tab.navigate(`${origin}${part("page:")}`);
+      wrong.push(...(await fill(tab, { "pages[0].nav_label": typed })));
+      largest = 0;
+      proxy.use({ answer: { kind: "drop" } });
+      if (!(await save(tab, scripts, `${ALERT} !== ""`)))
+        wrong.push("no failure was shown");
+      if (proxy.forwarded !== 0)
+        wrong.push(`${String(proxy.forwarded)} requests reached the API`);
+      if (size("the largest page") >= BODY_LIMIT) wrong.push("it was too big");
+      const said = await tab.text(ALERT);
+      if (!said.includes("what you typed couldn't be kept"))
+        wrong.push(`it says "${said}"`);
+      if (
+        (await tab.evaluate(
+          `document.querySelector('[name="pages[0].nav_label"]') === null`,
+        )) !== true
+      )
+        wrong.push("a form was still shown");
+      proxy.use();
+      await tab.navigate(`${origin}${part("page:")}`);
+      await fill(tab, { "pages[0].nav_label": typed });
+      await save(
+        tab,
+        scripts,
+        `[...document.querySelectorAll('[role="status"]')].some((one) => one.textContent.includes("Saved as version"))`,
+      );
+      const kept = (await siteFile()).pages[0]?.nav_label;
+      if (kept !== typed) wrong.push(`the API holds ${String(kept)}`);
+      return wrong;
+    };
     /** Takes one form through an outage: what went wrong, or nothing. */
     const outage = async (form: OutageForm): Promise<string[]> => {
       const { path, typed, stored } = form;
@@ -283,11 +326,15 @@ export async function checkOutage(options: {
       wrong.push(...(await fill(tab, typed)));
       const before = await tab.list(CONTROLS);
 
+      largest = 0;
       proxy.use({ answer: { kind: "drop" } });
       if (!(await save(tab, scripts, `${ALERT} !== ""`)))
         wrong.push("no failure was shown");
       if (proxy.forwarded !== 0)
         wrong.push(`${String(proxy.forwarded)} requests reached the API`);
+      if (form.path === part("business")) size("the Business part");
+      if (largest === 0 || largest >= BODY_LIMIT)
+        wrong.push(`the post was ${String(largest)} bytes`);
       const after = await tab.list(CONTROLS);
       wrong.push(
         ...before
@@ -324,6 +371,15 @@ export async function checkOutage(options: {
       }
       return wrong;
     };
+    const wrong = await within(60, lost()).catch((error: unknown) => [
+      error instanceof Error ? error.message : String(error),
+    ]);
+    proxy.use();
+    await tab.scripts(scripts);
+    report(
+      wrong.length === 0,
+      `${js}, a page too big to be kept says so when the API is down at Save, and saves once it is back${wrong.length === 0 ? "" : `: ${wrong.join("; ")}`}`,
+    );
     for (const form of forms) {
       const { what, stored } = form;
       const wrong = await within(60, outage(form)).catch((error: unknown) => [
@@ -339,8 +395,5 @@ export async function checkOutage(options: {
   }
   await tab.scripts(true);
   unwatch();
-  report(
-    largest > 0 && largest < BODY_LIMIT,
-    `the largest post was ${String(largest)} bytes, ${String(Math.round((largest / BODY_LIMIT) * 100))}% of what a server action takes`,
-  );
+  report(sizes.length === 4, `posts in bytes: ${sizes.join("; ")}`);
 }

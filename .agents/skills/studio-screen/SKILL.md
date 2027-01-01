@@ -117,8 +117,10 @@ the small worked example (`actions.ts`, `lib/client-form.ts`,
   membership check itself fails. With JavaScript off the page then has no data,
   so each form takes `postTo` and `unloaded` (`components/unloaded.tsx`), with
   the page's `<Problem>` as its stand-in. State the browser sends back only
-  draws the form (`lib/opened.ts`): no save, check or API call may use it. Call
-  `revalidatePath` only once nothing more can fail.
+  draws the form (`lib/opened.ts`): no save, check or API call may use it. A
+  form carries it only if its whole post is sure to fit, so count any new
+  named control in `lib/post-size.ts`. Call `revalidatePath` only once nothing
+  more can fail.
 - **The form** is a client component that holds no token and fetches nothing.
   Fields are uncontrolled, with `defaultValue` from the state. A refused post
   shows an error summary (`role="alert"`, `tabIndex={-1}`, `autoFocus`, and

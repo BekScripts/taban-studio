@@ -1,6 +1,6 @@
 /**
- * The version a site form was opened from, carried in the form's own state,
- * so that a save that fails while the API is down can be drawn again with
+ * The version a site form was opened from, carried by the form, once, so
+ * that a save that fails while the API is down can be drawn again with
  * what was typed (#114). The content editor and the section list read a post
  * on top of that version, and the API can't be asked for it then.
  *
@@ -14,8 +14,14 @@
  * - **What comes back** is used only for the same site, version and part, at
  *   most `OPENED_MAX_BYTES`, and only if it fits the site file's schema. It is
  *   built again from the schema's names, so an unknown one is dropped.
+ *
+ * Where in a post it is: `opened-field.ts`. A form too big for it to be sure
+ * to fit goes without (`post-size.ts`), and loses its input in an outage.
  */
 import { isUuid } from "./ids.ts";
+import { openedFor } from "./opened-field.ts";
+import type { PartState } from "./post-size.ts";
+import { bytesOf, fits, postBytes } from "./post-size.ts";
 import {
   isPlaceholder,
   isRecord,
@@ -40,16 +46,6 @@ import { structurePartFor } from "./structure/state.ts";
  * isn't carried, so its form can't be drawn again in an outage.
  */
 export const OPENED_MAX_BYTES = 64_000;
-
-/**
- * The most a form's state may be with its version, in bytes of JSON. With
- * JavaScript on, React posts the state twice (as the action's argument, and
- * in the hidden fields the server drew), beside the fields themselves, and a
- * server action refuses a post over 256 KB. This leaves the fields 36 KB. A
- * bigger form goes without its version: carrying one must not make a save too
- * big that would have fitted.
- */
-export const STATE_MAX_BYTES = 113_000;
 
 /** Which version of which site, and the part of it a form edits. */
 export interface OpenedFrom {
@@ -215,57 +211,58 @@ function fitted(file: JsonObject, part: string): JsonObject | undefined {
   }
 }
 
-function bytes(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
-
 /**
- * A form's state, carrying the version it was drawn from. The version is left
- * out if it is too big, would make the post too big, or doesn't fit the
- * schema.
+ * A version as a part's form carries it, or undefined if it is too big, or
+ * doesn't fit the schema.
  *
  * @param file The version's site file, as the API gave it.
  */
-export function withOpened<
-  State extends { readonly part: string; readonly base: string },
->(
-  state: State,
-  siteId: string,
+export function openedText(
+  { siteId, versionId, part }: OpenedFrom,
   file: JsonObject,
-): State & { readonly opened?: string } {
-  const kept = fitted(file, state.part);
-  if (kept === undefined) return state;
-  const opened = JSON.stringify({
-    site: siteId,
-    version: state.base,
-    part: state.part,
-    file: kept,
-  });
-  if (bytes(opened) > OPENED_MAX_BYTES) return state;
-  const carrying = { ...state, opened };
-  return bytes(JSON.stringify(carrying)) > STATE_MAX_BYTES ? state : carrying;
+): string | undefined {
+  const kept = fitted(file, part);
+  if (kept === undefined) return undefined;
+  const text = `${openedFor(siteId, versionId, part)}${JSON.stringify(kept)}}`;
+  return bytesOf(text) > OPENED_MAX_BYTES ? undefined : text;
 }
 
 /**
- * The version a form's last state carried, for drawing the form again.
- * Undefined unless it is for the site, version and part asked for, is small
- * enough, and fits the schema.
+ * The answer to a post, handing on the version the post carried in its state,
+ * if the form doesn't keep it itself and the next post is sure to fit.
  *
- * @param previous The form's last state, as the browser sent it back.
+ * @param file The version's site file: what was carried, or the API's own.
+ */
+export function withOpened<State extends PartState>(
+  state: State,
+  siteId: string,
+  file: JsonObject,
+  posted: { readonly text: unknown; readonly held: boolean },
+): State {
+  if (posted.held || typeof posted.text !== "string") return state;
+  const from = { siteId, versionId: state.base, part: state.part };
+  const opened = openedText(from, file);
+  if (opened === undefined) return state;
+  const carrying = { ...state, opened };
+  return fits(postBytes(carrying)) ? carrying : state;
+}
+
+/**
+ * The version a post carried, for drawing the form again. Undefined unless it
+ * is for the site, version and part asked for, is small enough, and fits the
+ * schema.
+ *
+ * @param text What the browser sent: see `postedVersion`.
  */
 export function readOpened(
-  previous: unknown,
+  text: unknown,
   from: OpenedFrom,
 ): JsonObject | undefined {
   if (!isUuid(from.siteId) || !isUuid(from.versionId)) return undefined;
-  if (typeof previous !== "object" || previous === null) return undefined;
-  const text: unknown = Object.hasOwn(previous, "opened")
-    ? (previous as { readonly opened?: unknown }).opened
-    : undefined;
   // The length first: a string is never shorter in bytes than in characters.
   if (typeof text !== "string" || text.length > OPENED_MAX_BYTES)
     return undefined;
-  if (bytes(text) > OPENED_MAX_BYTES) return undefined;
+  if (bytesOf(text) > OPENED_MAX_BYTES) return undefined;
   let carried: Json;
   try {
     carried = JSON.parse(text) as Json;
